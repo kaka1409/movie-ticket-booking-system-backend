@@ -5,9 +5,404 @@
 
 generator client {
   provider = "prisma-client"
-  output   = "../generated/prisma"
+  output   = "../src/generated/prisma"
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+// ─── User ──────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullname     String
+  phone        String?
+  dob          DateTime? @db.Date
+  avatarUrl    String?   @map("avatar_url")
+  role         String   @default("USER")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  bookings          Booking[]
+  reviews           Review[]
+  wishlists         Wishlist[]
+  notifications     Notification[]
+  sentTransfers     TicketTransfer[] @relation("SentTransfer")
+  receivedTransfers TicketTransfer[] @relation("ReceivedTransfer")
+
+  @@map("user")
+}
+
+// ─── Movie ─────────────────────────────────────────
+
+model Movie {
+  id          String   @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String   @unique
+  synopsis    String?  @db.Text
+  director    String?
+  language    String?
+  duration    Int?
+  releaseDate DateTime? @map("release_date") @db.Date
+  ageRating   String?   @map("age_rating")
+  posterUrl   String?   @map("poster_url")
+  rating      Decimal  @default(0) @db.Decimal(2, 1)
+  status      String   @default("coming_soon")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  genres      MovieGenre[]
+  castMembers MovieCast[]
+  showtimes   Showtime[]
+  reviews     Review[]
+  wishlists   Wishlist[]
+
+  @@map("movie")
+}
+
+// ─── Genre ─────────────────────────────────────────
+
+model Genre {
+  id   String @id @default(uuid()) @db.Uuid
+  name String @unique
+
+  movies MovieGenre[]
+
+  @@map("genre")
+}
+
+// ─── Movie ↔ Genre ─────────────────────────────────
+
+model MovieGenre {
+  movieId String @map("movie_id") @db.Uuid
+  genreId String @map("genre_id") @db.Uuid
+
+  movie Movie @relation(fields: [movieId], references: [id])
+  genre Genre @relation(fields: [genreId], references: [id])
+
+  @@id([movieId, genreId])
+  @@map("movie_genre")
+}
+
+// ─── Cast Member ───────────────────────────────────
+
+model CastMember {
+  id       String  @id @default(uuid()) @db.Uuid
+  name     String
+  imageUrl String? @map("image_url")
+
+  movies MovieCast[]
+
+  @@map("cast_member")
+}
+
+// ─── Movie ↔ Cast ──────────────────────────────────
+
+model MovieCast {
+  movieId    String  @map("movie_id") @db.Uuid
+  castId     String  @map("cast_id") @db.Uuid
+  roleName   String? @map("role_name")
+
+  movie      Movie      @relation(fields: [movieId], references: [id])
+  castMember CastMember @relation(fields: [castId], references: [id])
+
+  @@id([movieId, castId])
+  @@map("movie_cast")
+}
+
+// ─── Cinema ────────────────────────────────────────
+
+model Cinema {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  address   String
+  badge     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  rooms Room[]
+
+  @@map("cinema")
+}
+
+// ─── Room ──────────────────────────────────────────
+
+model Room {
+  id       String @id @default(uuid()) @db.Uuid
+  cinemaId String @map("cinema_id") @db.Uuid
+  name     String
+
+  cinema      Cinema           @relation(fields: [cinemaId], references: [id])
+  seats       Seat[]
+  seatConfigs RoomSeatConfig[]
+  showtimes   Showtime[]
+
+  @@map("room")
+}
+
+// ─── Seat Type ─────────────────────────────────────
+
+model SeatType {
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String
+  basePrice Decimal @map("base_price") @db.Decimal
+
+  seats       Seat[]
+  seatConfigs RoomSeatConfig[]
+
+  @@map("seat_type")
+}
+
+// ─── Seat ──────────────────────────────────────────
+
+model Seat {
+  id         String @id @default(uuid()) @db.Uuid
+  roomId     String @map("room_id") @db.Uuid
+  seatTypeId String @map("seat_type_id") @db.Uuid
+  rowLabel   String @map("row_label")
+  seatNumber Int    @map("seat_number")
+
+  room         Room         @relation(fields: [roomId], references: [id])
+  seatType     SeatType     @relation(fields: [seatTypeId], references: [id])
+  bookingSeats BookingSeat[]
+
+  @@unique([roomId, rowLabel, seatNumber])
+  @@map("seat")
+}
+
+// ─── Room Seat Config ──────────────────────────────
+
+model RoomSeatConfig {
+  id           String @id @default(uuid()) @db.Uuid
+  roomId       String @map("room_id") @db.Uuid
+  rowLabel     String @map("row_label")
+  segmentStart Int    @map("segment_start")
+  segmentEnd   Int    @map("segment_end")
+  seatTypeId   String @map("seat_type_id") @db.Uuid
+
+  room     Room     @relation(fields: [roomId], references: [id])
+  seatType SeatType @relation(fields: [seatTypeId], references: [id])
+
+  @@unique([roomId, rowLabel, segmentStart])
+  @@map("room_seat_config")
+}
+
+// ─── Showtime ──────────────────────────────────────
+
+model Showtime {
+  id        String   @id @default(uuid()) @db.Uuid
+  movieId   String   @map("movie_id") @db.Uuid
+  roomId    String   @map("room_id") @db.Uuid
+  date      DateTime @db.Date
+  startTime DateTime @map("start_time") @db.Time
+  endTime   DateTime @map("end_time") @db.Time
+  format    String   @default("2D")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  movie   Movie    @relation(fields: [movieId], references: [id])
+  room    Room     @relation(fields: [roomId], references: [id])
+  bookings Booking[]
+
+  @@map("showtime")
+}
+
+// ─── Booking ───────────────────────────────────────
+
+model Booking {
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  showtimeId  String    @map("showtime_id") @db.Uuid
+  status      String    @default("pending")
+  totalPrice  Decimal   @map("total_price") @db.Decimal
+  checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+
+  user      User           @relation(fields: [userId], references: [id])
+  showtime  Showtime       @relation(fields: [showtimeId], references: [id])
+  seats     BookingSeat[]
+  combos    BookingCombo[]
+  foods     BookingFood[]
+  payment   Payment?
+  transfers TicketTransfer[]
+
+  @@map("booking")
+}
+
+// ─── Booking Seat ──────────────────────────────────
+
+model BookingSeat {
+  id        String  @id @default(uuid()) @db.Uuid
+  bookingId String  @map("booking_id") @db.Uuid
+  seatId    String  @map("seat_id") @db.Uuid
+  price     Decimal @db.Decimal
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  seat    Seat    @relation(fields: [seatId], references: [id])
+
+  @@unique([bookingId, seatId])
+  @@map("booking_seat")
+}
+
+// ─── Combo ─────────────────────────────────────────
+
+model Combo {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  price       Decimal  @db.Decimal
+  image       String?
+  tag         String?
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  bookings BookingCombo[]
+
+  @@map("combo")
+}
+
+// ─── Booking Combo ─────────────────────────────────
+
+model BookingCombo {
+  id        String @id @default(uuid()) @db.Uuid
+  bookingId String @map("booking_id") @db.Uuid
+  comboId   String @map("combo_id") @db.Uuid
+  quantity  Int    @default(1)
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  combo   Combo   @relation(fields: [comboId], references: [id])
+
+  @@unique([bookingId, comboId])
+  @@map("booking_combo")
+}
+
+// ─── Food Item ─────────────────────────────────────
+
+model FoodItem {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  category  String
+  price     Decimal  @db.Decimal
+  image     String?
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  bookings BookingFood[]
+
+  @@map("food_item")
+}
+
+// ─── Booking Food ──────────────────────────────────
+
+model BookingFood {
+  id         String @id @default(uuid()) @db.Uuid
+  bookingId  String @map("booking_id") @db.Uuid
+  foodItemId String @map("food_item_id") @db.Uuid
+  quantity   Int    @default(1)
+
+  booking  Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  foodItem FoodItem @relation(fields: [foodItemId], references: [id])
+
+  @@unique([bookingId, foodItemId])
+  @@map("booking_food")
+}
+
+// ─── Payment ───────────────────────────────────────
+
+model Payment {
+  id             String   @id @default(uuid()) @db.Uuid
+  bookingId      String   @map("booking_id") @db.Uuid @unique
+  method         String
+  amount         Decimal  @db.Decimal
+  status         String   @default("pending")
+  transactionRef String?  @map("transaction_ref") @unique
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  booking Booking @relation(fields: [bookingId], references: [id])
+  refund  Refund?
+
+  @@map("payment")
+}
+
+// ─── Ticket Transfer ───────────────────────────────
+
+model TicketTransfer {
+  id               String   @id @default(uuid()) @db.Uuid
+  bookingId        String   @map("booking_id") @db.Uuid
+  senderId         String   @map("sender_id") @db.Uuid
+  recipientId      String   @map("recipient_id") @db.Uuid
+  transferredSeats String[] @map("transferred_seats") @db.Text
+  transferSnacks   Boolean  @default(false) @map("transfer_snacks")
+  status           String   @default("pending")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  booking   Booking @relation(fields: [bookingId], references: [id])
+  sender    User    @relation("SentTransfer", fields: [senderId], references: [id])
+  recipient User    @relation("ReceivedTransfer", fields: [recipientId], references: [id])
+
+  @@map("ticket_transfer")
+}
+
+// ─── Refund ────────────────────────────────────────
+
+model Refund {
+  id        String   @id @default(uuid()) @db.Uuid
+  paymentId String   @map("payment_id") @db.Uuid @unique
+  amount    Decimal  @db.Decimal
+  status    String   @default("pending")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@map("refund")
+}
+
+// ─── Review ────────────────────────────────────────
+
+model Review {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  movieId   String   @map("movie_id") @db.Uuid
+  rating    Int
+  comment   String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user  User  @relation(fields: [userId], references: [id])
+  movie Movie @relation(fields: [movieId], references: [id])
+
+  @@unique([userId, movieId])
+  @@map("review")
+}
+
+// ─── Wishlist ──────────────────────────────────────
+
+model Wishlist {
+  userId  String @map("user_id") @db.Uuid
+  movieId String @map("movie_id") @db.Uuid
+
+  user  User  @relation(fields: [userId], references: [id])
+  movie Movie @relation(fields: [movieId], references: [id])
+
+  @@id([userId, movieId])
+  @@map("wishlist")
+}
+
+// ─── Notification ──────────────────────────────────
+
+model Notification {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  meta        String?
+  type        String
+  title       String
+  message     String?  @db.Text
+  href        String?
+  actionLabel String?  @map("action_label")
+  isRead      Boolean  @default(false) @map("is_read")
+  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("notification")
 }
