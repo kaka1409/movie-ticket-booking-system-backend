@@ -5,8 +5,15 @@ import { AppModule } from './app.module';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
+  // Api prefix
   app.setGlobalPrefix('api/v1')
-  app.enableCors()
+
+  // CORs Config
+  app.enableCors({
+    origin: ['http://localhost:3000'],
+    Credential: true
+  })
+  
   app.useGlobalPipes(new ValidationPipe({
     whitelist: true,
     transform: true,
