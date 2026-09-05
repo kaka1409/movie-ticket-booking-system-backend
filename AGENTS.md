@@ -68,7 +68,7 @@ src/
 
 - Framework: NestJS 11
 - Database: PostgreSQL
-- ORM: Prisma 7 (`prisma-client-js` provider)
+- ORM: Prisma 7 (`prisma-client` provider)
 - Auth: JWT (`@nestjs/jwt` + `passport` + `passport-jwt`)
 - Password hashing: bcrypt
 - Validation: `class-validator` + `class-transformer`
@@ -79,7 +79,7 @@ src/
 
 ```
 PORT=8080
-DATABASE_URL="postgresql://postgres:password@localhost:5432/movie_booking?schema=public"
+DATABASE_URL="YOUR-DATABASE-URL"
 JWT_SECRET="your-secret-key"
 JWT_EXPIRES_IN="7d"
 ```
@@ -89,9 +89,42 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 ## Prisma
 
 - Schema file: `prisma/schema.prisma`
-- Prisma config: `prisma7.config.ts` (contains `datasource.url`)
-- Generated client: `node_modules/.prisma/client` (default with `prisma-client-js` provider)
+- Prisma config: `prisma7.config.ts` (contains `datasource.url` + seed command)
+- Generator provider: `prisma-client` (NOT `prisma-client-js`)
+- Generated client output: `src/generated/prisma`
+- Seed config: in `prisma7.config.ts` under `migrations.seed` (NOT in `package.json`)
 - Seed script: `prisma/seed.ts`
+
+## Prisma 7 Gotchas
+
+> Prisma 7 has breaking changes from Prisma 5/6. Keep these in mind.
+
+1. **Driver adapter required** — `PrismaClient` cannot connect without an adapter. Always use:
+   ```typescript
+   import { PrismaClient } from '@prisma/client';
+   import { PrismaPg } from '@prisma/adapter-pg';
+   import { Pool } from 'pg';
+
+   const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+   const adapter = new PrismaPg(pool);
+   const prisma = new PrismaClient({ adapter });
+   ```
+
+2. **Seed config in `prisma7.config.ts`** — NOT in `package.json`:
+   ```typescript
+   // prisma7.config.ts
+   export default defineConfig({
+     migrations: {
+       seed: "pnpm exec ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts",
+     },
+   });
+   ```
+
+3. **`npx` broken on Windows** — Use `pnpm exec` instead of `npx` for seed command.
+
+4. **Generator provider** — Use `provider = "prisma-client"` (not `prisma-client-js`).
+
+5. **`url` removed from schema** — Database URL is configured in `prisma7.config.ts` via `datasource.url`, not in `schema.prisma`.
 
 ## Key Conventions
 
@@ -133,143 +166,58 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 
 ---
 
-# Implementation Plan
+# Implementation Progress
 
-## Step 1: DB Connection
+## Step 1: DB Connection ✅ COMPLETED
 
-### 1.1 Fix PrismaService import
+- [x] Fix PrismaService to use `@prisma/client` + `PrismaPg` adapter
+- [x] Create PostgreSQL database `movie_booking`
+- [x] Fill `DATABASE_URL` in `.env.local`
+- [x] Run `pnpm prisma migrate dev --name init` — 21 tables created
+- [x] Verify with `pnpm prisma studio`
 
-```typescript
-// src/database/prisma/prisma.service.ts
-// CURRENT (broken):
-import { PrismaClient } from 'generated/prisma/client';
+## Step 2: Seed Data ✅ COMPLETED
 
-// FIX TO:
-import { PrismaClient } from '@prisma/client';
-```
+- [x] Add seed config to `prisma7.config.ts` (`migrations.seed`)
+- [x] Create `prisma/seed.ts` orchestrator with `PrismaPg` adapter
+- [x] Create `prisma/seeds/*.ts` (11 seed files)
+- [x] Run `pnpm prisma db seed` — all data seeded
 
-### 1.2 PostgreSQL Setup
-
-```bash
-# Create database
-psql -U postgres -c "CREATE DATABASE movie_booking;"
-
-# Or via createdb
-createdb -U postgres movie_booking
-```
-
-### 1.3 Fill .env.local
-
-```
-DATABASE_URL="postgresql://postgres:password@localhost:5432/movie_booking?schema=public"
-```
-
-### 1.4 Run Migration
-
-```bash
-pnpm prisma migrate dev --name init
-```
-
-### 1.5 Verify
-
-```bash
-pnpm prisma studio
-```
-
----
-
-## Step 2: Seed Data
-
-### File Structure
+### Seed Files
 
 ```
 prisma/
-├── seed.ts                 # Orchestrator — imports and runs all seeds in order
+├── seed.ts                 # Orchestrator — PrismaPg adapter, imports + runs all seeds
 ├── seeds/
-│   ├── users.ts            # 1 admin + 2 regular users (bcrypt hashed passwords)
-│   ├── genres.ts           # Action, Drama, Comedy, Horror, Sci-Fi, Animation
-│   ├── cast.ts             # 10-12 actors
-│   ├── movies.ts           # 6 movies (4 now_showing + 2 coming_soon)
-│   ├── cinemas.ts          # 3 cinemas
-│   ├── rooms.ts            # 2-3 rooms per cinema
-│   ├── seat-types.ts       # Standard, VIP, SweetBox
-│   ├── seats.ts            # Generate seats from room config
-│   ├── showtimes.ts        # Multiple showtimes per movie
+│   ├── users.ts            # 1 admin + 2 users (bcrypt hashed)
+│   ├── genres.ts           # 8 genres (match frontend constants)
+│   ├── cast.ts             # 12 cast members + CAST_MAP
+│   ├── movies.ts           # 12 movies (7 now_showing + 5 coming_soon)
+│   ├── cinemas.ts          # 6 cinemas + rooms
+│   ├── seat-types.ts       # Standard (90k), VIP (140k), SweetBox (280k)
+│   ├── room-seat-config.ts # Config + seats per room
+│   ├── showtimes.ts        # 25 showtimes across cinemas
 │   ├── combos.ts           # 4 combos
-│   └── food-items.ts       # 5-8 food items
-```
-
-### package.json Config
-
-```json
-"prisma": {
-  "seed": "ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts"
-}
+│   └── food-items.ts       # 8 food items
 ```
 
 ### Seed Data Summary
 
-**Users:**
-| email | name | role |
-|-------|------|------|
-| admin@primseat.com | Admin | ADMIN |
-| user1@example.com | Nguyen Van A | USER |
-| user2@example.com | Tran Thi B | USER |
+| Table | Count | Notes |
+|-------|-------|-------|
+| users | 3 | 1 admin + 2 regular users |
+| genres | 8 | Action, Adventure, Comedy, Drama, Horror, Romance, Sci-Fi, Thriller |
+| cast_members | 12 | From frontend mock |
+| movies | 12 | 7 now_showing + 5 coming_soon (match frontend mock) |
+| cinemas | 6 | Thu Duc, Go Vap, Quan 1, Tan Binh, Binh Tan, Ha Noi |
+| rooms | 30 | 4-6 screens per cinema |
+| seat_types | 3 | Standard 90k, VIP 140k, SweetBox 280k |
+| seats | 2640 | 10 rows (A-J) x 10 cols per room |
+| showtimes | 25 | Across all cinemas and movies |
+| combos | 4 | Couple's Combo, Family Pack, Solo Snack, Kid's Box |
+| food_items | 8 | Popcorn (3), Drinks (3), Candy (2) |
 
-**Genres:** Action, Drama, Comedy, Horror, Sci-Fi, Animation
-
-**Movies (6):** Match frontend mock — Dune Part Two, The Batman, Spider-Man No Way Home, Oppenheimer, Frozen 2, Alien Romulus
-
-**Cinemas (3):**
-| name | address | badge |
-|------|---------|-------|
-| PrimeSeat Thao Dien | 123 Nguyen Hue, Q.1, TP.HCM | IMAX |
-| PrimeSeat Crescent Mall | 722 Tran Hung Dao, Q.5 | STANDARD |
-| PrimeSeat Landmark | 208 Nguyen Hu Tho, Q.7 | DOLBY ATMOS |
-
-**Rooms:** Screen 1, Screen 2, Screen 3 per cinema
-
-**Seat Types:**
-| name | base_price |
-|------|-----------|
-| Standard | 75000 |
-| VIP | 120000 |
-| SweetBox | 150000 |
-
-**Room Seat Config (per room):**
-```
-Row A-C: Standard  (cols 1-6 seg1, cols 7-12 seg2)
-Row D-F: VIP       (cols 1-6 seg1, cols 7-12 seg2)
-Row G-H: Standard  (cols 1-6 seg1, cols 7-12 seg2)
-Row I-J: SweetBox  (cols 1-2 seg1, cols 3-4 seg2)
-```
-
-**Combos:**
-| name | price | tag |
-|------|-------|-----|
-| Combo Bun + Nuoc | 85000 | Best Seller |
-| Combo Couple | 150000 | Couple |
-| Combo Gia Dinh | 220000 | Family |
-| Combo Solo Premium | 120000 | Premium |
-
-**Food Items:**
-| name | category | price |
-|------|----------|-------|
-| Ban Pho Mai | popcorn | 55000 |
-| Ban Bo | popcorn | 45000 |
-| Nuoc Ngot | drinks | 30000 |
-| Nuoc Ep Cam | drinks | 40000 |
-| Keo Mut | candy | 25000 |
-
-### Command
-
-```bash
-pnpm prisma db seed
-```
-
----
-
-## Step 3: Code Modules
+## Step 3: Code Modules — PENDING
 
 ### Module Dependency Order
 
