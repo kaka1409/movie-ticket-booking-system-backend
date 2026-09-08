@@ -5,7 +5,7 @@ import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/common/decorators/current-user';
 
 @UseGuards(JwtAuthGuard)
-@Controller('users')
+@Controller('user')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
@@ -16,6 +16,6 @@ export class UsersController {
 
   @Patch()
   updateUser(@CurrentUser() user: any, @Body() updateUserDto: UpdateUserDto) {
-    return this.usersService.updateUserById(user.id, updateUserDto)
+    return this.usersService.updateUserById(user.id, updateUserDto);
   }
 }

@@ -1,6 +1,10 @@
 import {
-  IsEmail, IsNotEmpty, IsString, MinLength, Matches
-} from 'class-validator'
+  IsEmail,
+  IsNotEmpty,
+  IsString,
+  MinLength,
+  Matches,
+} from 'class-validator';
 
 export class LoginDto {
   @IsString()

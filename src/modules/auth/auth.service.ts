@@ -11,58 +11,62 @@ import { RegisterDto } from './dto/register.dto'
 export class AuthService {
   constructor(
     private prisma: PrismaService,
-    private jwtService: JwtService
+    private jwtService: JwtService,
   ) {}
 
   async register(dto: RegisterDto) {
-
     // Check if email already existed or not
     const existingEmail = await this.prisma.user.findUnique({
-      where: {email: dto.email}
-    })
+      where: { email: dto.email },
+    });
 
     if (existingEmail) throw new ConflictException('Email already exists');
 
     // Hashing password for security
-    const passwordHash = await bcrypt.hash(dto.password, 10)
+    const passwordHash = await bcrypt.hash(dto.password, 10);
 
     await this.prisma.user.create({
       data: {
         fullname: dto.fullname,
         email: dto.email,
-        passwordHash: passwordHash
-      }
-    })
+        passwordHash: passwordHash,
+      },
+    });
+
+    return { message: 'User registered successfully' };
   }
 
   async login(dto: LoginDto) {
-
     // Find user by email
     const user = await this.prisma.user.findUnique({
-      where: {email: dto.email}
-    })
+      where: { email: dto.email },
+    });
 
-    if (!user) throw new UnauthorizedException('Invalid email or password')
+    if (!user) throw new UnauthorizedException('Invalid email or password');
 
     // Password Hash comparison
-    const isValid = await bcrypt.compare(dto.password, user.passwordHash)
+    const isValid = await bcrypt.compare(dto.password, user.passwordHash);
 
-    if (!isValid) throw new UnauthorizedException('Invalid email or password')
+    if (!isValid) throw new UnauthorizedException('Invalid email or password');
 
     const payload = {
       sub: user.id,
-      role: user.role
-    }
+      role: user.role,
+    };
 
-    const accessToken = this.jwtService.sign(payload)
+    const accessToken = this.jwtService.sign(payload);
 
     return {
       accessToken,
-      user: this.mapUser(user)
-    }
+      user: this.mapUser(user),
+    };
   }
 
   async logout() {
+    // TODO
+  }
+
+  async refreshToken(refreshToken: string) {
     // TODO
   }
 
@@ -75,7 +79,6 @@ export class AuthService {
       dob: user.dob,
       avatarUrl: user.avatarUrl,
       role: user.role,
-    }
+    };
   }
-  
 }

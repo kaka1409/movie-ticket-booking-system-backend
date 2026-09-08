@@ -8,28 +8,32 @@ export class UsersService {
 
   async getUserById(id: string) {
     const user = await this.prismaService.user.findUnique({
-      where: { id }
-    })
+      where: { id },
+    });
 
-    if (!user) throw new NotFoundException('User not found')
+    if (!user) throw new NotFoundException('User not found');
     return this.mapUser(user);
   }
 
   async updateUserById(id: string, updateUserDto: UpdateUserDto) {
     const user = await this.prismaService.user.findUnique({
-      where: { id }
-    })
+      where: { id },
+    });
 
-    if (!user) throw new NotFoundException('User not found')
+    if (!user) throw new NotFoundException('User not found');
 
     const updatedUser = await this.prismaService.user.update({
       where: { id },
       data: {
-        ...(updateUserDto.fullname !== undefined && { fullname: updateUserDto.fullname }),
-        ...(updateUserDto.phone !== undefined && { phone: updateUserDto.phone }),
+        ...(updateUserDto.fullname !== undefined && {
+          fullname: updateUserDto.fullname,
+        }),
+        ...(updateUserDto.phone !== undefined && {
+          phone: updateUserDto.phone,
+        }),
         ...(updateUserDto.dob !== undefined && { dob: updateUserDto.dob }),
-      }
-    })
+      },
+    });
 
     return this.mapUser(updatedUser);
   }
