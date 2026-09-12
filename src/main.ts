@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import cookieParser from 'cookie-parser';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
@@ -13,9 +14,11 @@ async function bootstrap() {
   // CORs Config
   app.enableCors({
     origin: ['http://localhost:3000'],
-    credential: true,
+    credentials: true,
+    allowedHeaders: ['Content-Type', 'Authorization']
   });
 
+  app.use(cookieParser());
   app.useGlobalInterceptors(new TransformInterceptor());
   app.useGlobalFilters(new HttpExceptionFilter());
 
