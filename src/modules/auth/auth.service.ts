@@ -1,6 +1,7 @@
 import {
   Injectable, ConflictException, UnauthorizedException
 } from '@nestjs/common'
+import { Cron, CronExpression } from '@nestjs/schedule'
 import { JwtService } from '@nestjs/jwt'
 import * as bcrypt from 'bcrypt'
 import { PrismaService } from 'src/database/prisma/prisma.service'
@@ -136,6 +137,15 @@ export class AuthService {
     }
   }
 
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async cleanupExpiredRefreshTokens() {
+    const { count } = await this.prisma.refreshToken.deleteMany(({
+      where: {
+        expiresAt: { lt: new Date() }
+      }
+    })) 
+  }
+  
   private generateRefreshToken(): string {
     // Random string 64 hex chars = 256 bits entropy
     const array = new Uint8Array(32)
@@ -149,7 +159,7 @@ export class AuthService {
     const ms = this.parseDuration(expiresIn);
     return new Date(Date.now() + ms);
   }
-
+  
   private parseDuration(duration: string): number {
     const match = duration.match(/^(\d+)([dhms])$/);
     if (!match) return 30 * 24 * 60 * 60 * 1000; // default 30 days
