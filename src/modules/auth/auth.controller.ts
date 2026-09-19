@@ -29,7 +29,7 @@ export class AuthController {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/api/v1/auth/refresh',
+      path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
@@ -53,7 +53,7 @@ export class AuthController {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/api/v1/auth/refresh',
+      path: '/',
     })
 
     return result;
@@ -72,7 +72,7 @@ export class AuthController {
       httpOnly: true,
       secure: true,
       sameSite: 'strict',
-      path: '/api/v1/auth/refresh',
+      path: '/',
       maxAge: 30 * 24 * 60 * 60 * 1000,      
     })
     

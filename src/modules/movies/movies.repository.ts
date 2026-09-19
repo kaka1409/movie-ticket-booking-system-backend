@@ -1,0 +1,151 @@
+import { PrismaService } from "src/database/prisma/prisma.service";
+import { Injectable } from "@nestjs/common";
+import { GetMoviesDto } from "./dto/get-movies.dto";
+import { Prisma } from "src/generated/prisma/client";
+
+@Injectable()
+export class MoviesRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private buildFilterConditions(params: GetMoviesDto): Prisma.MovieWhereInput {
+    const filterConditions: Prisma.MovieWhereInput = {};
+
+    // Filter by status
+    if (params.status) {
+      filterConditions.status = params.status;
+    }
+
+    // Filter by search (case-insensitive)
+    if (params.search) {
+      filterConditions.title = {
+        contains: params.search,
+        mode: 'insensitive',
+      };
+    }
+
+    // Filter by genres (split by commas and trim whitespace)
+    if (params.genres) {
+      const genreList = params.genres
+        .split(',')
+        .map((genre) => genre.trim())
+        .filter(Boolean);
+
+      filterConditions.genres = {
+        some: {
+          genre: {
+            name: {
+              in: genreList,
+              mode: 'insensitive',
+            },
+          },
+        },
+      };
+    }
+
+    // Filter by age rating (case-insensitive)
+    if (params.ageRating) {
+      filterConditions.ageRating = {
+        equals: params.ageRating,
+        mode: 'insensitive',
+      };
+    }
+
+    // Filter by rating (greater than or equal to)
+    if (params.rating) {
+      const minRating = Number(params.rating);
+      if (!isNaN(minRating)) {
+        filterConditions.rating = {
+          gte: minRating,
+        };
+      }
+    }
+
+    return filterConditions;
+  }
+
+  async getMovies(params: GetMoviesDto) {
+    const page = Number(params.page) || 1;
+    const limit = Number(params.limit) || 12;
+
+    const filterConditions = this.buildFilterConditions(params);
+
+    return this.prisma.movie.findMany({
+      where: filterConditions,
+
+      // Select fields slug, title, posterUrl, rating, and genres for return data
+      select: {
+        slug: true,
+        title: true,
+        posterUrl: true,
+        rating: true,
+
+        genres: {
+          select: {
+            genre: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+      },
+
+      // Skip and take for pagination
+      skip: (page - 1) * limit,
+      take: limit,
+
+      // Descending order by release date
+      orderBy: {
+        releaseDate: 'desc',
+      },
+
+    })
+  }
+
+  async countMovies(params: GetMoviesDto) {
+    const filterConditions = this.buildFilterConditions(params);
+
+    return this.prisma.movie.count({
+      where: filterConditions
+    });
+  }
+
+  async getMoviesBySlug(slug: string) {
+    return this.prisma.movie.findUnique({
+      where: { slug },
+
+      include: {
+        genres: {
+          include: {
+            genre: true,
+          },
+        },
+
+        castMembers: {
+          include: {
+            castMember: true,
+          },
+        },
+      },
+
+    });
+  }
+
+  async getMovieById(id: string) {
+    return this.prisma.movie.findUnique({
+      where: { id },
+      include: {
+        genres: {
+          include: {
+            genre: true,
+          },
+        },
+        castMembers: {
+          include: {
+            castMember: true,
+          },
+        },
+      },
+    });
+  }
+}
