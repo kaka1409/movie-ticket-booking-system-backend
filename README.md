@@ -95,6 +95,7 @@ src/
 
 - 21 tables (user, movie, genre, movie_genre, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, combo, booking_combo, food_item, booking_food, payment, ticket_transfer, refund, review, wishlist, notification)
 - Seeded with: 12 movies, 6 cinemas (30 rooms), 2640 seats, 25 showtimes, 4 combos, 8 food items
+- Movie model has 3 featured fields: `is_featured` (Boolean), `featured_label` (String), `featured_description` (Text)
 
 ## API Endpoints
 
@@ -107,6 +108,7 @@ All endpoints use `/api/v1/` prefix.
 | Auth | GET | `/api/v1/auth/profile` | JWT | Get current user profile |
 | Movies | GET | `/api/v1/movies` | No | List movies (query: status, genres, rating, format, ageRating) |
 | Movies | GET | `/api/v1/movies/:slug` | No | Movie detail (genres, cast) |
+| Movies | GET | `/api/v1/movies/featured` | No | Featured movies (label, description + full movie data) |
 | Cinemas | GET | `/api/v1/cinemas` | No | List cinemas with rooms |
 | Showtimes | GET | `/api/v1/showtimes` | No | List showtimes (query: movieId, date, cinemaId) |
 | Seats | GET | `/api/v1/seats` | No | Seat map for showtime |

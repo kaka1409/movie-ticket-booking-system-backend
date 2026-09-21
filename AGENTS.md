@@ -147,7 +147,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 | Module | Endpoints |
 |--------|-----------|
 | Auth | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/profile` |
-| Movies | `GET /api/v1/movies`, `GET /api/v1/movies/:slug` |
+| Movies | `GET /api/v1/movies`, `GET /api/v1/movies/:slug`, `GET /api/v1/movies/featured` |
 | Cinemas | `GET /api/v1/cinemas` |
 | Showtimes | `GET /api/v1/showtimes` |
 | Seats | `GET /api/v1/seats`, `GET /api/v1/seats/prices` |
@@ -280,8 +280,8 @@ src/modules/auth/
 ```
 src/modules/movies/
 ├── movies.module.ts
-├── movies.controller.ts         # GET /, GET /:slug
-├── movies.service.ts            # findAll (filterable), findBySlug (with genres + cast)
+├── movies.controller.ts         # GET /, GET /:slug, GET /featured
+├── movies.service.ts            # findAll (filterable), findBySlug (with genres + cast), findFeatured
 ```
 
 **Endpoints:**
@@ -289,6 +289,7 @@ src/modules/movies/
 |--------|------|------|-------------|
 | GET | `/api/v1/movies` | No | List movies (query: status, genres, rating, format, ageRating) |
 | GET | `/api/v1/movies/:slug` | No | Movie detail (includes genres, cast members) |
+| GET | `/api/v1/movies/featured` | No | Featured movies (isFeatured + label + description + full movie data) |
 
 ### 3.4 Cinemas Module
 

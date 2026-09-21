@@ -1,5 +1,5 @@
 export enum MovieStatus {
-  NOW_PLAYING = 'now_playing',
+  NOW_SHOWING = 'now_showing',
   COMING_SOON = 'coming_soon',
   ENDED = 'ended',
 }
