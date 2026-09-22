@@ -67,6 +67,15 @@ model Movie {
   posterUrl   String?   @map("poster_url")
   rating      Decimal  @default(0) @db.Decimal(2, 1)
   status      String   @default("coming_soon")
+
+  // featured fields
+  isFeatured          Boolean   @default(false) @map("is_featured")
+  featuredLabel       String?   @map("featured_label")
+  featuredDescription String?   @db.Text @map("featured_description")
+  featuredFrom        DateTime? @map("featured_from")  @db.Date
+  featuredTo          DateTime? @map("featured_to")  @db.Date
+  featuredOrder       Int?      @map("featured_order")
+  
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
 

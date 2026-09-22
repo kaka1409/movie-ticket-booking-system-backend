@@ -135,6 +135,12 @@ export const MovieScalarFieldEnum = {
   posterUrl: 'posterUrl',
   rating: 'rating',
   status: 'status',
+  isFeatured: 'isFeatured',
+  featuredLabel: 'featuredLabel',
+  featuredDescription: 'featuredDescription',
+  featuredFrom: 'featuredFrom',
+  featuredTo: 'featuredTo',
+  featuredOrder: 'featuredOrder',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

@@ -8,6 +8,17 @@ export class MoviesService {
   constructor(private readonly moviesRepository: MoviesRepository) {}
 
   async getMovies(query: GetMoviesDto) {
+
+    // Featured movies
+    if (query.featured) {
+      const movies = await this.moviesRepository.getMovies(query);
+      return {
+        movies: movies.map(movie => this.mapMovie(movie)),
+        pagination: {} // featured movies don't need pagination
+      }
+    }
+
+    // Movies listing
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 12;
     
@@ -53,20 +64,22 @@ export class MoviesService {
       duration: movie.duration ?? 0,
       src: movie.posterUrl ?? undefined,
       posterUrl: movie.posterUrl ?? undefined,
-      synopsis: movie.synopsis ?? '',
-      director: movie.director ?? '',
-      language: movie.language ?? '',
-      ageRating: movie.ageRating ?? '',
+      synopsis: movie.synopsis ?? "",
+      director: movie.director ?? "",
+      language: movie.language ?? "",
+      ageRating: movie.ageRating ?? "",
+      featuredLabel: movie.featuredLabel ?? "",
+      featuredDescription: movie.featuredDescription ?? "",
       releaseDate: movie.releaseDate
         ? (typeof movie.releaseDate === 'string'
             ? movie.releaseDate
             : movie.releaseDate.toISOString().slice(0, 10))
-        : '',
+        : "",
       cast: movie.castMembers
         ? movie.castMembers.map((item: any) => ({
-            name: item.castMember?.name ?? '',
-            role: item.roleName ?? '',
-            src: item.castMember?.imageUrl ?? '',
+            name: item.castMember?.name ?? "",
+            role: item.roleName ?? "",
+            src: item.castMember?.imageUrl ?? "",
           }))
         : [],
     };

@@ -1,8 +1,14 @@
-import { Type } from "class-transformer";
-import { IsOptional, IsEnum, IsString, IsInt, Min, Max } from "class-validator";
+import { Type, Transform } from "class-transformer";
+import { IsOptional, IsEnum, IsString, IsInt, IsBoolean, Min, Max } from "class-validator";
 import { MovieStatus } from "../enum/movie-status.enum";
 
+
 export class GetMoviesDto {
+  @IsOptional()
+  @Transform(({ value }) => value === "true")
+  @IsBoolean()
+  featured?: boolean;
+
   @IsOptional()
   @IsEnum(MovieStatus)
   status?: MovieStatus;

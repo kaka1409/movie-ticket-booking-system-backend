@@ -5,11 +5,57 @@ import { Prisma } from "src/generated/prisma/client";
 
 @Injectable()
 export class MoviesRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
+
+  private readonly REGULAR_MOVIE_FIELDS = {
+    id: true,
+    slug: true,
+    title: true,
+    posterUrl: true,
+    rating: true,
+    genres: { select: { genre: { select: { name: true } } } },
+  } satisfies Prisma.MovieSelect;
+
+  private readonly FEATURED_MOVIE_FIELDS = {
+    id: true,
+    slug: true,
+    title: true,
+    posterUrl: true,
+    rating: true,
+    duration: true,
+    featuredLabel: true,
+    featuredDescription: true,
+    genres: { select: { genre: { select: { name: true } } } },
+  } satisfies Prisma.MovieSelect;
+
+  private readonly FULL_MOVIE_FIELDS = {
+    genres: { include: { genre: true } },
+    castMembers: { include: { castMember: true } },
+  } satisfies Prisma.MovieInclude;
 
   private buildFilterConditions(params: GetMoviesDto): Prisma.MovieWhereInput {
     const filterConditions: Prisma.MovieWhereInput = {};
 
+    // Filter by featured status
+    if (params.featured) {
+      const now = new Date();
+      filterConditions.isFeatured = true;
+      filterConditions.AND = [
+        { OR:
+          [
+            { featuredFrom: null },
+            { featuredFrom: { lte: now } }
+          ]
+        },
+        { OR:
+          [
+            { featuredTo: null },
+            { featuredTo: { gte: now } }
+          ]
+        },
+      ];
+    }
+    
     // Filter by status
     if (params.status) {
       filterConditions.status = params.status;
@@ -69,26 +115,22 @@ export class MoviesRepository {
 
     const filterConditions = this.buildFilterConditions(params);
 
+    if (params.featured) {
+      return this.prisma.movie.findMany({
+        where: filterConditions,
+        orderBy: [
+          { featuredOrder: "asc" },
+          { releaseDate: "desc" },
+        ],
+        select: this.FEATURED_MOVIE_FIELDS,
+      });
+    }
+
     return this.prisma.movie.findMany({
       where: filterConditions,
 
       // Select fields slug, title, posterUrl, rating, and genres for return data
-      select: {
-        slug: true,
-        title: true,
-        posterUrl: true,
-        rating: true,
-
-        genres: {
-          select: {
-            genre: {
-              select: {
-                name: true,
-              },
-            },
-          },
-        },
-      },
+      select: this.REGULAR_MOVIE_FIELDS,
 
       // Skip and take for pagination
       skip: (page - 1) * limit,
@@ -113,39 +155,14 @@ export class MoviesRepository {
   async getMoviesBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
-
-      include: {
-        genres: {
-          include: {
-            genre: true,
-          },
-        },
-
-        castMembers: {
-          include: {
-            castMember: true,
-          },
-        },
-      },
-
+      include: this.FULL_MOVIE_FIELDS
     });
   }
 
   async getMovieById(id: string) {
     return this.prisma.movie.findUnique({
       where: { id },
-      include: {
-        genres: {
-          include: {
-            genre: true,
-          },
-        },
-        castMembers: {
-          include: {
-            castMember: true,
-          },
-        },
-      },
+      include: this.FULL_MOVIE_FIELDS
     });
   }
 }
