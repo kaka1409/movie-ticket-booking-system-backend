@@ -8,7 +8,6 @@ export class MoviesService {
   constructor(private readonly moviesRepository: MoviesRepository) {}
 
   async getMovies(query: GetMoviesDto) {
-
     // Featured movies
     if (query.featured) {
       const movies = await this.moviesRepository.getMovies(query);
@@ -21,14 +20,14 @@ export class MoviesService {
     // Movies listing
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 12;
-    
+
     const [movies, total] = await Promise.all([
       this.moviesRepository.getMovies(query),
       this.moviesRepository.countMovies(query),
     ]);
 
     const totalPages = Math.ceil(total / limit);
-    
+
     return {
       movies: movies.map(movie => this.mapMovie(movie)),
       pagination: {

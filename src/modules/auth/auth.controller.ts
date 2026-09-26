@@ -23,7 +23,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.login(dto);
-    
+
     // Set refresh token cookie
     res.cookie('refreshToken', result.refreshToken, {
       httpOnly: true,
@@ -41,12 +41,9 @@ export class AuthController {
 
   @Post('logout')
   @HttpCode(HttpStatus.OK)
-  async logout(
-    @Req() req: Request,
-    @Res({ passthrough: true }) res: Response,
-  ) {
-    const refreshToken = req.cookies?.refreshToken
-    const result = await this.authService.logout(refreshToken)
+  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    const refreshToken = req.cookies?.refreshToken;
+    const result = await this.authService.logout(refreshToken);
 
     // Clear refreshToken cookie
     res.clearCookie('refreshToken', {
@@ -54,7 +51,7 @@ export class AuthController {
       secure: true,
       sameSite: 'strict',
       path: '/',
-    })
+    });
 
     return result;
   }
@@ -73,9 +70,9 @@ export class AuthController {
       secure: true,
       sameSite: 'strict',
       path: '/',
-      maxAge: 30 * 24 * 60 * 60 * 1000,      
-    })
-    
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+    });
+
     return {
       accessToken: result.accessToken,
       user: result.user,

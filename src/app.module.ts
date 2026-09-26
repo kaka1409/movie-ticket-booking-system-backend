@@ -5,6 +5,8 @@ import { PrismaModule } from './database/prisma/prisma.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { MoviesModule } from './modules/movies/movies.module';
+import { ReviewsModule } from './modules/reviews/reviews.module';
+import { ShowtimesModule } from './modules/showtimes/showtimes.module';
 
 @Module({
   imports: [
@@ -16,6 +18,8 @@ import { MoviesModule } from './modules/movies/movies.module';
     AuthModule,
     UsersModule,
     MoviesModule,
+    ReviewsModule,
+    ShowtimesModule,
     ScheduleModule.forRoot(),
   ],
 })

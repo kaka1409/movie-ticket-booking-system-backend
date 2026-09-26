@@ -1,11 +1,11 @@
-import { PrismaService } from "src/database/prisma/prisma.service";
-import { Injectable } from "@nestjs/common";
-import { GetMoviesDto } from "./dto/get-movies.dto";
-import { Prisma } from "src/generated/prisma/client";
+import { PrismaService } from 'src/database/prisma/prisma.service';
+import { Injectable } from '@nestjs/common';
+import { GetMoviesDto } from './dto/get-movies.dto';
+import { Prisma } from 'src/generated/prisma/client';
 
 @Injectable()
 export class MoviesRepository {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   private readonly REGULAR_MOVIE_FIELDS = {
     id: true,
@@ -41,21 +41,11 @@ export class MoviesRepository {
       const now = new Date();
       filterConditions.isFeatured = true;
       filterConditions.AND = [
-        { OR:
-          [
-            { featuredFrom: null },
-            { featuredFrom: { lte: now } }
-          ]
-        },
-        { OR:
-          [
-            { featuredTo: null },
-            { featuredTo: { gte: now } }
-          ]
-        },
+        { OR: [{ featuredFrom: null }, { featuredFrom: { lte: now } }] },
+        { OR: [{ featuredTo: null }, { featuredTo: { gte: now } }] },
       ];
     }
-    
+
     // Filter by status
     if (params.status) {
       filterConditions.status = params.status;
@@ -119,8 +109,8 @@ export class MoviesRepository {
       return this.prisma.movie.findMany({
         where: filterConditions,
         orderBy: [
-          { featuredOrder: "asc" },
-          { releaseDate: "desc" },
+          { featuredOrder: 'asc' },
+          { releaseDate: 'desc' },
         ],
         select: this.FEATURED_MOVIE_FIELDS,
       });
@@ -140,29 +130,29 @@ export class MoviesRepository {
       orderBy: {
         releaseDate: 'desc',
       },
-
-    })
+    });
   }
 
   async countMovies(params: GetMoviesDto) {
     const filterConditions = this.buildFilterConditions(params);
 
     return this.prisma.movie.count({
-      where: filterConditions
+      where: filterConditions,
     });
   }
 
   async getMoviesBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
-      include: this.FULL_MOVIE_FIELDS
+      include: this.FULL_MOVIE_FIELDS,
     });
   }
 
   async getMovieById(id: string) {
     return this.prisma.movie.findUnique({
       where: { id },
-      include: this.FULL_MOVIE_FIELDS
+      include: this.FULL_MOVIE_FIELDS,
     });
   }
+
 }
