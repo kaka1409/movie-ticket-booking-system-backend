@@ -1,0 +1,147 @@
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { CreateReviewDto } from './dto/create-review.dto';
+import { GetReviewsDto } from './dto/get-reviews.dto';
+import { UpdateReviewDto } from './dto/update-review.dto';
+import { ReviewsRepository } from './reviews.repository';
+
+const REVIEW_FILTERS = [
+  { key: 'recent', label: 'Recent' },
+  { key: 'highest', label: 'Highest Rated' },
+  { key: 'lowest', label: 'Lowest Rated' },
+] as const;
+
+@Injectable()
+export class ReviewsService {
+  constructor(private readonly reviewsRepository: ReviewsRepository) {}
+
+  getFilters() {
+    return REVIEW_FILTERS;
+  }
+
+  async getReviewsByMovieSlug(query: GetReviewsDto) {
+    const movie = await this.reviewsRepository.findMovieBySlug(query.movieSlug);
+    if (!movie) {
+      throw new NotFoundException(
+        `Movie with slug ${query.movieSlug} not found`,
+      );
+    }
+
+    const [reviews, total, [aggregate, groupedRatings]] = await Promise.all([
+      this.reviewsRepository.findByMovie(
+        movie.id,
+        query.skip,
+        query.limit,
+        query.sort,
+      ),
+      this.reviewsRepository.countByMovie(movie.id),
+      this.reviewsRepository.getRatingSummary(movie.id),
+    ]);
+
+    const countByRating = new Map(
+      groupedRatings.map((item) => [item.rating, item._count]),
+    );
+
+    return {
+      reviews: reviews.map((review) => this.toReviewResponse(review)),
+      total,
+      ratingSummary: {
+        average: Number(aggregate._avg.rating ?? 0),
+        total: aggregate._count,
+        ratingSummary: [5, 4, 3, 2, 1].map((stars) => ({
+          stars,
+          count: countByRating.get(stars) ?? 0,
+        })),
+      },
+    };
+  }
+
+  async createReview(userId: string, input: CreateReviewDto) {
+    const movie = await this.reviewsRepository.findMovieBySlug(input.movieSlug);
+    if (!movie) {
+      throw new NotFoundException(
+        `Movie with slug ${input.movieSlug} not found`,
+      );
+    }
+
+    try {
+      const review = await this.reviewsRepository.create({
+        userId,
+        movieId: movie.id,
+        rating: input.rating,
+        comment: input.comment,
+      });
+      return this.toReviewResponse(review);
+    } catch (error) {
+      if (this.isUniqueConstraintError(error)) {
+        throw new ConflictException('You have already reviewed this movie');
+      }
+      throw error;
+    }
+  }
+
+  async updateReview(
+    userId: string,
+    reviewId: string,
+    input: UpdateReviewDto,
+  ) {
+    if (input.rating === undefined && input.comment === undefined) {
+      throw new BadRequestException('Provide a rating or comment to update');
+    }
+
+    await this.getOwnedReview(userId, reviewId);
+    const review = await this.reviewsRepository.update(reviewId, input);
+    return this.toReviewResponse(review);
+  }
+
+  async deleteReview(userId: string, reviewId: string) {
+    await this.getOwnedReview(userId, reviewId);
+    await this.reviewsRepository.delete(reviewId);
+    return { id: reviewId, deleted: true };
+  }
+
+  private async getOwnedReview(userId: string, reviewId: string) {
+    const review = await this.reviewsRepository.findById(reviewId);
+    if (!review) throw new NotFoundException('Review not found');
+    if (review.userId !== userId) {
+      throw new ForbiddenException('You can only manage your own reviews');
+    }
+    return review;
+  }
+
+  private toReviewResponse(review: {
+    id: string;
+    userId: string;
+    rating: number;
+    comment: string | null;
+    createdAt: Date;
+    user: { id: string; fullname: string; avatarUrl: string | null };
+  }) {
+    return {
+      id: review.id,
+      userId: review.userId,
+      rating: review.rating,
+      comment: review.comment ?? '',
+      createdAt: review.createdAt.toISOString(),
+      user: {
+        id: review.user.id,
+        name: review.user.fullname,
+        avatarUrl: review.user.avatarUrl ?? '',
+      },
+    };
+  }
+
+  private isUniqueConstraintError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    );
+  }
+}
