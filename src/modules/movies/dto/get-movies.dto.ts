@@ -8,34 +8,66 @@ import {
   Min,
   Max,
 } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieStatus } from '../enum/movie-status.enum';
 
 export class GetMoviesDto {
+  @ApiPropertyOptional({
+    description: 'Filter only featured movies',
+    example: true,
+  })
   @IsOptional()
   @Transform(({ value }) => value === 'true')
   @IsBoolean()
   featured?: boolean;
 
+  @ApiPropertyOptional({
+    description: 'Movie status',
+    enum: MovieStatus,
+    example: MovieStatus.NOW_SHOWING,
+  })
   @IsOptional()
   @IsEnum(MovieStatus)
   status?: MovieStatus;
 
+  @ApiPropertyOptional({
+    description: 'Genres (comma-separated when specifying multiple genres)',
+    example: 'Action,Sci-Fi',
+  })
   @IsOptional()
   @IsString()
   genres?: string;
 
+  @ApiPropertyOptional({
+    description: 'Search movies by title',
+    example: 'Interstellar',
+  })
   @IsOptional()
   @IsString()
   search?: string;
 
+  @ApiPropertyOptional({
+    description: 'Minimum rating filter',
+    example: '8.0',
+  })
   @IsOptional()
   @IsString()
   rating?: string;
 
+  @ApiPropertyOptional({
+    description: 'Age rating filter (e.g. PG-13, R,...)',
+    example: 'PG-13',
+  })
   @IsOptional()
   @IsString()
   ageRating?: string;
 
+  @ApiPropertyOptional({
+    description: 'Page number',
+    default: 1,
+    minimum: 1,
+    maximum: 50,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
@@ -43,6 +75,11 @@ export class GetMoviesDto {
   @Max(50)
   page?: number = 1;
 
+  @ApiPropertyOptional({
+    description: 'Number of movies per page',
+    default: 12,
+    minimum: 1,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
