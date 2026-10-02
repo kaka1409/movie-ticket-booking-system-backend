@@ -94,6 +94,9 @@ model Genre {
   id   String @id @default(uuid()) @db.Uuid
   name String @unique
 
+  isActive  Boolean @default(true) @map("is_active")
+  sortOrder Int     @default(0) @map("sort_order")
+
   movies MovieGenre[]
 
   @@map("genre")
@@ -110,6 +113,37 @@ model MovieGenre {
 
   @@id([movieId, genreId])
   @@map("movie_genre")
+}
+
+// ─── Format (lookup for filter options) ───────────────────
+// NOTE: no FK to showtime.format yet — FK migration + seed refactor
+// deferred to the admin CRUD phase (see AGENTS.md "Known debt").
+
+model Format {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("format")
+}
+
+// ─── Age Rating (lookup for filter options) ───────────────
+// NOTE: no FK to movie.age_rating yet — same deferred plan as Format.
+
+model AgeRating {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true) @map("is_active")
+  sortOrder Int      @default(0) @map("sort_order")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  @@map("age_rating")
 }
 
 // ─── Cast Member ───────────────────────────────────
