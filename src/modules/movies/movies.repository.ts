@@ -13,6 +13,8 @@ export class MoviesRepository {
     title: true,
     posterUrl: true,
     rating: true,
+    duration: true,
+    ageRating: true,
     genres: { select: { genre: { select: { name: true } } } },
   } satisfies Prisma.MovieSelect;
 
@@ -51,12 +53,48 @@ export class MoviesRepository {
       filterConditions.status = params.status;
     }
 
-    // Filter by search (case-insensitive)
+    // Filter by search across title, director, or genre name (case-insensitive)
     if (params.search) {
-      filterConditions.title = {
-        contains: params.search,
-        mode: 'insensitive',
+      filterConditions.OR = [
+        { title: { contains: params.search, mode: 'insensitive' } },
+        { director: { contains: params.search, mode: 'insensitive' } },
+        {
+          genres: {
+            some: {
+              genre: {
+                name: { contains: params.search, mode: 'insensitive' },
+              },
+            },
+          },
+        },
+      ];
+    }
+
+    // Filter by duration range (minutes, inclusive)
+    if (params.durationMin !== undefined || params.durationMax !== undefined) {
+      const duration: { gte?: number; lte?: number } = {};
+      if (params.durationMin !== undefined) duration.gte = params.durationMin;
+      if (params.durationMax !== undefined) duration.lte = params.durationMax;
+      filterConditions.duration = duration;
+    }
+
+    // Filter by showtime format: movie must have ≥1 showtime with this format
+    if (params.format) {
+      filterConditions.showtimes = {
+        some: {
+          format: { equals: params.format, mode: 'insensitive' },
+        },
       };
+    }
+
+    // Filter by release date window (inclusive, YYYY-MM-DD)
+    if (params.releaseFrom !== undefined || params.releaseTo !== undefined) {
+      const releaseDate: { gte?: Date; lte?: Date } = {};
+      if (params.releaseFrom !== undefined)
+        releaseDate.gte = new Date(params.releaseFrom);
+      if (params.releaseTo !== undefined)
+        releaseDate.lte = new Date(params.releaseTo);
+      filterConditions.releaseDate = releaseDate;
     }
 
     // Filter by genres (split by commas and trim whitespace)
@@ -108,10 +146,7 @@ export class MoviesRepository {
     if (params.featured) {
       return this.prisma.movie.findMany({
         where: filterConditions,
-        orderBy: [
-          { featuredOrder: 'asc' },
-          { releaseDate: 'desc' },
-        ],
+        orderBy: [{ featuredOrder: 'asc' }, { releaseDate: 'desc' }],
         select: this.FEATURED_MOVIE_FIELDS,
       });
     }
@@ -154,5 +189,4 @@ export class MoviesRepository {
       include: this.FULL_MOVIE_FIELDS,
     });
   }
-
 }
