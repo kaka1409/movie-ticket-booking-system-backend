@@ -11,7 +11,11 @@ import { CinemasModule } from './modules/cinemas/cinemas.module';
 import { GenresModule } from './modules/genres/genres.module';
 import { FormatsModule } from './modules/formats/formats.module';
 import { AgeRatingsModule } from './modules/age-ratings/age-ratings.module';
-
+import { ComboModule } from './modules/combo/combo.module';
+import { FoodModule } from './modules/food/food.module';
+import { PaymentsModule } from './modules/payments/payments.module';
+import { SeatsModule } from './modules/seats/seats.module';
+import { BookingsModule } from './modules/bookings/bookings.module';
 
 @Module({
   imports: [
@@ -30,6 +34,11 @@ import { AgeRatingsModule } from './modules/age-ratings/age-ratings.module';
     GenresModule,
     FormatsModule,
     AgeRatingsModule,
+    ComboModule,
+    FoodModule,
+    PaymentsModule,
+    SeatsModule,
+    BookingsModule,
   ],
 })
 export class AppModule {}
