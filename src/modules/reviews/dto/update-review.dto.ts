@@ -24,13 +24,12 @@ export class UpdateReviewDto {
   rating?: number;
 
   @ApiPropertyOptional({
-    example: 'Great cinematography, but pacing was slightly slow in the middle.',
+    example:
+      'Great cinematography, but pacing was slightly slow in the middle.',
     description: 'Updated review comment',
   })
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ value }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
+  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
   @IsNotEmpty()
   comment?: string;

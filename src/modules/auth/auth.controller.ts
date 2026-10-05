@@ -1,11 +1,17 @@
 import {
-  Controller, Post, Body, HttpCode, HttpStatus, Req, Res
-} from "@nestjs/common";
-import { ApiTags, ApiOperation, ApiResponse } from "@nestjs/swagger";
-import type { Request, Response } from "express";
-import { AuthService } from "./auth.service";
-import { RegisterDto } from "./dto/register.dto";
-import { LoginDto } from "./dto/login.dto";
+  Controller,
+  Post,
+  Body,
+  HttpCode,
+  HttpStatus,
+  Req,
+  Res,
+} from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+import { AuthService } from './auth.service';
+import { RegisterDto } from './dto/register.dto';
+import { LoginDto } from './dto/login.dto';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -24,7 +30,10 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Login to the system' })
-  @ApiResponse({ status: 200, description: 'Login successful, returns accessToken and user info' })
+  @ApiResponse({
+    status: 200,
+    description: 'Login successful, returns accessToken and user info',
+  })
   @ApiResponse({ status: 401, description: 'Invalid email or password' })
   async login(
     @Body() dto: LoginDto,
@@ -50,7 +59,10 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Logout from the system' })
-  @ApiResponse({ status: 200, description: 'Logout successful, refreshToken cookie cleared' })
+  @ApiResponse({
+    status: 200,
+    description: 'Logout successful, refreshToken cookie cleared',
+  })
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const refreshToken = req.cookies?.refreshToken;
     const result = await this.authService.logout(refreshToken);
@@ -69,7 +81,10 @@ export class AuthController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Refresh access token' })
-  @ApiResponse({ status: 200, description: 'New access token issued successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'New access token issued successfully',
+  })
   @ApiResponse({ status: 401, description: 'Invalid or expired refresh token' })
   async refresh(
     @Req() req: Request,
