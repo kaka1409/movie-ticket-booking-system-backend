@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-pnpm dev              # start dev server (port 8080)
+pnpm start:dev        # start dev server with watch (port 8080)
 pnpm build            # production build
 pnpm start:prod       # production server
 pnpm lint             # ESLint
@@ -11,6 +11,7 @@ pnpm test             # Jest unit tests
 pnpm test:e2e         # End-to-end tests
 pnpm prisma generate  # regenerate Prisma client
 pnpm prisma migrate dev --name <name>  # create migration
+pnpm db:migrate -- --name <name>       # same via package script; without --name Prisma prompts for it interactively
 pnpm prisma db seed   # run seed data
 pnpm prisma studio    # open Prisma Studio GUI
 ```
@@ -30,39 +31,44 @@ src/
 ├── main.ts                    # Bootstrap, global prefix, CORS, ValidationPipe
 ├── app.module.ts              # Root module (ConfigModule, PrismaModule)
 ├── common/
+│   ├── constants/             # App constants
 │   ├── decorators/            # @CurrentUser(), @Roles()
 │   ├── filters/               # HttpExceptionFilter
 │   ├── guards/                # JwtAuthGuard, RolesGuard
 │   ├── interceptors/          # TransformInterceptor
-│   └── utils/                 # Shared helpers
+│   ├── middlewares/           # Custom middlewares
+│   ├── pipes/                 # Validation pipes
+│   ├── response/              # SuccessResponse wrapper
+│   └── utils/                 # (empty)
 ├── config/
 │   └── configuration.ts       # Environment variable config
 ├── database/
 │   └── prisma/                # PrismaModule (@Global), PrismaService
 │       ├── prisma.module.ts
 │       └── prisma.service.ts
-├── integrations/              # Third-party service integrations
-│   ├── email/
-│   ├── momo/
-│   ├── qr/
-│   └── vnpay/
+├── integrations/              # Third-party service integrations — all empty (planned)
+│   ├── email/  momo/  qr/  vnpay/
 └── modules/
-    ├── auth/                  # Register, login, JWT, guards, roles
-    ├── bookings/              # Booking flow
-    ├── cast/                  # Cast members
-    ├── checkin/               # QR code check-in
-    ├── combo/                 # Combo items
-    ├── food/                  # Food items + categories
-    ├── movies/                # Movie CRUD
-    ├── notifications/         # Notifications
-    ├── payments/              # Payment processing
-    ├── refunds/               # Refund processing
-    ├── reviews/               # Reviews & ratings
-    ├── seats/                 # Seat management
-    ├── showtimes/             # Showtime management
-    ├── tickets/               # Ticket management
-    └── users/                 # User profile management
+    ├── auth/                  # ✅ register, login, logout, refresh (cookie flow)
+    ├── users/                 # ✅ get/update current user profile
+    ├── movies/                # ✅ list with filters, detail by slug
+    ├── genres/                # ✅ genre filter options
+    ├── formats/               # ✅ format filter options
+    ├── age-ratings/           # ✅ age rating filter options
+    ├── cinemas/               # ✅ list + detail
+    ├── showtimes/             # ✅ list by movie/date, dates, detail
+    ├── reviews/               # ✅ CRUD + filter options
+    ├── bookings/              # ⬜ planned (empty)
+    ├── cast/                  # ⬜ planned (empty)
+    ├── combo/                 # ⬜ planned (empty)
+    ├── notifications/         # ⬜ planned (empty)
+    ├── payments/              # ⬜ planned (empty)
+    ├── refunds/               # ⬜ planned (empty)
+    ├── seats/                 # ⬜ planned (empty)
+    └── tickets/               # ⬜ planned (empty)
 ```
+
+> `checkin/` and `food/` do not exist yet; `bookings`, `cast`, `combo`, `notifications`, `payments`, `refunds`, `seats`, `tickets` are empty placeholder directories.
 
 ## Tech Stack
 
@@ -82,6 +88,8 @@ PORT=8080
 DATABASE_URL="YOUR-DATABASE-URL"
 JWT_SECRET="your-secret-key"
 JWT_EXPIRES_IN="7d"
+REFRESH_TOKEN_SECRET="your-refresh-token-secret"
+REFRESH_TOKEN_EXPIRES_IN="30d"
 ```
 
 Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values).
@@ -130,7 +138,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 
 - Global prefix: All API routes use `/api/v1/` prefix
 - DTO validation: All request bodies validated with class-validator decorators
-- Auth: JWT token in `Authorization: Bearer <token>` header
+- Auth: access token returned by login/refresh and sent as `Authorization: Bearer <token>`; refresh token in httpOnly cookie `refreshToken` (secure, sameSite=strict), rotated on refresh, cleared on logout
 - Roles: role field on User model — `USER` or `ADMIN`
 - Module pattern: Each feature has `*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`
 - Global PrismaModule: PrismaService available in all modules without importing
@@ -139,30 +147,46 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 
 - Frontend source: `../movie-ticket-booking-system-frontend/`
 - Frontend `libs/api.ts` uses `BACKEND_URL ?? "http://localhost:8080"`
-- Frontend has commented-out `apiFetch()` calls showing expected endpoints
+- Frontend is fully implemented — `libs/api.ts` (`apiFetch`) plus `features/*/api.ts` + `action.ts` server actions; treat frontend types as the source of truth for responses
 - All API responses must match frontend TypeScript types in `features/*/types.ts`
 
-## API Endpoints (Planned)
+## API Endpoints
+
+### Implemented
 
 | Module | Endpoints |
 |--------|-----------|
-| Auth | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/profile` |
-| Movies | `GET /api/v1/movies`, `GET /api/v1/movies/:slug`, `GET /api/v1/movies/featured` |
-| Cinemas | `GET /api/v1/cinemas` |
-| Showtimes | `GET /api/v1/showtimes` |
-| Seats | `GET /api/v1/seats`, `GET /api/v1/seats/prices` |
+| Auth | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` |
+| User | `GET /api/v1/user`, `PATCH /api/v1/user` |
+| Movies | `GET /api/v1/movies` (query: status, search, genres, rating, durationMin, durationMax, format, ageRating, releaseFrom, releaseTo, featured, page, limit), `GET /api/v1/movies/:slug` |
+| Genres | `GET /api/v1/genres` |
+| Formats | `GET /api/v1/formats` |
+| Age Ratings | `GET /api/v1/age-ratings` |
+| Cinemas | `GET /api/v1/cinemas`, `GET /api/v1/cinemas/:id` |
+| Showtimes | `GET /api/v1/showtimes`, `GET /api/v1/showtimes/dates`, `GET /api/v1/showtimes/:id` |
+| Reviews | `GET /api/v1/reviews`, `GET /api/v1/reviews/filters`, `POST /api/v1/reviews`, `PATCH /api/v1/reviews/:reviewId`, `DELETE /api/v1/reviews/:reviewId` |
+| Seats | `GET /api/v1/seats?showtimeId=` (seat map; prices + maxSeats + holdTTL embedded — contract §4.1) |
+| Seat holds | `PUT /api/v1/seat-holds`, `GET /api/v1/seat-holds?showtimeId=`, `DELETE /api/v1/seat-holds?showtimeId=` |
 | Combo | `GET /api/v1/combos` |
 | Food | `GET /api/v1/food-items`, `GET /api/v1/food-categories` |
-| Bookings | `POST /api/v1/bookings`, `GET /api/v1/bookings/:id` |
+| Bookings | `POST /api/v1/bookings`, `GET /api/v1/bookings/:id` (Bearer **or** refresh cookie) |
+| Payments | `GET /api/v1/payment-methods`, `POST /api/v1/payments/:bookingId/pay` |
+
+> `GET /formats` and `GET /age-ratings` return empty arrays until the `format`/`age_rating` seed data is added.
+
+### Planned (not implemented yet)
+
+| Module | Endpoints |
+|--------|-----------|
 | Tickets | `GET /api/v1/tickets/upcoming`, `GET /api/v1/tickets/past`, `GET /api/v1/tickets/:id` |
 | Tickets Transfer | `POST /api/v1/tickets/:id/transfer`, `DELETE /api/v1/tickets/:id/transfer` |
 | Tickets Modify | `GET /api/v1/tickets/:id/eligible-showtimes`, `PATCH /api/v1/tickets/:id/modify` |
 | Tickets Cancel | `POST /api/v1/tickets/:id/cancel` |
 | Check-in | `POST /api/v1/checkin` |
-| Payments | `POST /api/v1/payments/:bookingId/pay` |
-| Reviews | `GET /api/v1/reviews/filters` |
 | Wishlist | `GET /api/v1/wishlist`, `POST /api/v1/wishlist/:movieId`, `DELETE /api/v1/wishlist/:movieId` |
 | Notifications | `GET /api/v1/notifications` |
+
+> **Booking-flow contract**: [`docs/booking-api-contract.md`](docs/booking-api-contract.md) is the authoritative spec for the implemented Seats / Seat holds / Combo / Food / Bookings / Payments modules — schema (`SeatReservation`, booking contact + `expiresAt`, `Payment.reason`), auth modes (Bearer **or** refresh cookie for `GET /bookings/:id`), concurrency/transaction design, error codes, and FE impact.
 
 ---
 
@@ -173,14 +197,14 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 - [x] Fix PrismaService to use `@prisma/client` + `PrismaPg` adapter
 - [x] Create PostgreSQL database `movie_booking`
 - [x] Fill `DATABASE_URL` in `.env.local`
-- [x] Run `pnpm prisma migrate dev --name init` — 21 tables created
+- [x] Run `pnpm prisma migrate dev --name init` — 24 tables created
 - [x] Verify with `pnpm prisma studio`
 
 ## Step 2: Seed Data ✅ COMPLETED
 
 - [x] Add seed config to `prisma7.config.ts` (`migrations.seed`)
 - [x] Create `prisma/seed.ts` orchestrator with `PrismaPg` adapter
-- [x] Create `prisma/seeds/*.ts` (11 seed files)
+- [x] Create `prisma/seeds/*.ts` (10 seed files)
 - [x] Run `pnpm prisma db seed` — all data seeded
 
 ### Seed Files
@@ -217,7 +241,7 @@ prisma/
 | combos | 4 | Couple's Combo, Family Pack, Solo Snack, Kid's Box |
 | food_items | 8 | Popcorn (3), Drinks (3), Candy (2) |
 
-## Step 3: Code Modules — PENDING
+## Step 3: Code Modules — IN PROGRESS (9/17 module dirs implemented)
 
 ### Module Dependency Order
 
@@ -232,10 +256,11 @@ Payments (9) → Tickets (10) → Check-in (11)
               Reviews (12) ← Wishlist (13) ← Notifications (14)
 ```
 
-### 3.1 Common Utilities
+### 3.1 Common Utilities ✅
 
 ```
 src/common/
+├── constants/                 # App constants
 ├── decorators/
 │   ├── current-user.ts          # @CurrentUser() param decorator — extract user from JWT
 │   └── roles.ts                 # @Roles('ADMIN') — role check decorator
@@ -244,16 +269,20 @@ src/common/
 │   └── roles.guard.ts           # Check user role from @Roles metadata
 ├── filters/
 │   └── http-exception.filter.ts # Uniform error response: { statusCode, message, error }
-└── interceptors/
-    └── transform.interceptor.ts # Wrap response: { data: ... }
+├── interceptors/
+│   └── transform.interceptor.ts # Wrap response: { data: ... }
+├── middlewares/                 # Custom middlewares
+├── pipes/                       # Validation pipes
+├── response/                    # SuccessResponse wrapper
+└── utils/                       # (empty)
 ```
 
-### 3.2 Auth Module
+### 3.2 Auth Module ✅
 
 ```
 src/modules/auth/
 ├── auth.module.ts               # ConfigModule, JwtModule.registerAsync, PassportModule
-├── auth.controller.ts           # POST register, POST login, GET profile
+├── auth.controller.ts           # POST register, login, logout, refresh (httpOnly cookie)
 ├── auth.service.ts              # hashPassword, validateUser, register, login
 ├── dto/
 │   ├── register.dto.ts          # email, password, name, phone
@@ -271,70 +300,87 @@ src/modules/auth/
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/api/v1/auth/register` | No | Register new user, returns JWT |
-| POST | `/api/v1/auth/login` | No | Login, returns JWT |
-| GET | `/api/v1/auth/profile` | JWT | Get current user profile |
+| POST | `/api/v1/auth/register` | No | Register — returns accessToken + user |
+| POST | `/api/v1/auth/login` | No | Login — returns accessToken + user, sets httpOnly `refreshToken` cookie |
+| POST | `/api/v1/auth/refresh` | No | Rotate refresh cookie → new accessToken + user |
+| POST | `/api/v1/auth/logout` | No | Revoke refresh token, clear cookie |
 
-### 3.3 Movies Module
+### 3.3 Movies Module ✅
 
 ```
 src/modules/movies/
 ├── movies.module.ts
-├── movies.controller.ts         # GET /, GET /:slug, GET /featured
-├── movies.service.ts            # findAll (filterable), findBySlug (with genres + cast), findFeatured
+├── movies.controller.ts         # GET / (filters incl. featured=true), GET /:slug
+├── movies.service.ts            # findAll (filterable), findBySlug (with genres + cast)
 ```
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/v1/movies` | No | List movies (query: status, genres, rating, format, ageRating) |
+| GET | `/api/v1/movies` | No | List movies (query: status, search, genres, rating, durationMin, durationMax, format, ageRating, releaseFrom, releaseTo, featured, page, limit) |
 | GET | `/api/v1/movies/:slug` | No | Movie detail (includes genres, cast members) |
-| GET | `/api/v1/movies/featured` | No | Featured movies (isFeatured + label + description + full movie data) |
+| GET | `/api/v1/genres` | No | List active genres (movie filter options) |
+| GET | `/api/v1/formats` | No | List active showtime formats (movie filter options — empty until seeded) |
+| GET | `/api/v1/age-ratings` | No | List active age ratings (movie filter options — empty until seeded) |
 
-### 3.4 Cinemas Module
+> **Known debt**: `format` and `age_rating` are standalone lookup tables — `showtime.format` and
+> `movie.age_rating` are still plain strings. The FK migration + seed refactor is deliberately
+> deferred to the admin CRUD phase (movies/showtimes currently have no write endpoints).
+> Until then, validate values at the service layer when admin write routes are added.
+> The two lookup tables also have **no seed data yet**, so `GET /formats` and `GET /age-ratings`
+> return empty arrays.
+
+### 3.4 Cinemas Module ✅
 
 ```
 src/modules/cinemas/
 ├── cinemas.module.ts
-├── cinemas.controller.ts        # GET /
-├── cinemas.service.ts           # findAll (includes rooms)
+├── cinemas.controller.ts        # GET /, GET /:id
+├── cinemas.service.ts           # getAllCinemas (rooms + roomCount), getCinemaById
+├── cinemas.repository.ts        # Prisma queries (findAll, findById)
 ```
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/v1/cinemas` | No | List cinemas with rooms |
+| GET | `/api/v1/cinemas/:id` | No | Cinema detail by ID (with rooms) |
 
-### 3.5 Showtimes Module
+### 3.5 Showtimes Module ✅
 
 ```
 src/modules/showtimes/
 ├── showtimes.module.ts
-├── showtimes.controller.ts      # GET /
-├── showtimes.service.ts         # findByMovie, findByCinema+Date
+├── showtimes.controller.ts      # GET /, GET /dates, GET /:id
+├── showtimes.service.ts         # getShowtimes (grouped by cinema), getShowtimeDates, getShowtimeById
+├── showtimes.repository.ts      # slug lookup, cinema filter, distinct dates
+└── dto/
+    ├── get-showtimes.dto.ts     # movieSlug, date, cinemaId?
+    └── get-showtime-dates.dto.ts # movieSlug
 ```
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/v1/showtimes` | No | List showtimes (query: movieId, date, cinemaId) |
+| GET | `/api/v1/showtimes` | No | Showtimes for a movie + date, grouped by cinema (query: movieSlug, date, cinemaId) |
+| GET | `/api/v1/showtimes/dates` | No | Available showtime dates for a movie (query: movieSlug) |
+| GET | `/api/v1/showtimes/:id` | No | Showtime detail by ID |
 
-### 3.6 Seats Module
+### 3.6 Seats Module ✅ IMPLEMENTED
 
 ```
 src/modules/seats/
 ├── seats.module.ts
-├── seats.controller.ts          # GET /, GET /prices
-├── seats.service.ts             # findByShowtime (seat map with status), getPrices
+├── seats.controller.ts          # GET / (seat map for showtime)
+├── seats.service.ts             # findByShowtime (rows → segments → cells, idle/occupied incl. own-hold exclusion)
 ```
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/v1/seats` | No | Seat map for showtime (rows → segments → seats with idle/occupied status) |
-| GET | `/api/v1/seats/prices` | No | Seat prices by type (standard, vip, sweetbox) |
+| GET | `/api/v1/seats` | No | Seat map for showtime (rows → segments → seats with idle/occupied status; `seatPrices`, `maxSeatsPerBooking`, `holdTtlSeconds` embedded — contract §4.1) |
 
-### 3.7 Combo Module
+### 3.7 Combo Module ✅ IMPLEMENTED
 
 ```
 src/modules/combo/
@@ -348,7 +394,7 @@ src/modules/combo/
 |--------|------|------|-------------|
 | GET | `/api/v1/combos` | No | List combos |
 
-### 3.8 Food Module
+### 3.8 Food Module ✅ IMPLEMENTED
 
 ```
 src/modules/food/
@@ -363,7 +409,7 @@ src/modules/food/
 | GET | `/api/v1/food-items` | No | List food items (query: category) |
 | GET | `/api/v1/food-categories` | No | List food categories with labels |
 
-### 3.9 Bookings Module
+### 3.9 Bookings Module ✅ IMPLEMENTED
 
 ```
 src/modules/bookings/
@@ -377,10 +423,11 @@ src/modules/bookings/
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/api/v1/bookings` | JWT | Create booking (showtimeId, seatIds, comboIds, foodItems) |
-| GET | `/api/v1/bookings/:id` | JWT | Get booking detail |
+| POST | `/api/v1/bookings` | JWT | Create booking (showtimeId, seatIds, contact, combos?, foods?, paymentMethod) — single transaction, server pricing — contract §4.9 |
+| GET | `/api/v1/bookings/:id` | JWT **or** refresh cookie | Booking detail (contract §4.11) |
+| PUT / GET / DELETE | `/api/v1/seat-holds` | JWT | Soft seat hold upsert / read / release with TTL (contract §4.6–4.8) |
 
-### 3.10 Payments Module
+### 3.10 Payments Module ✅ IMPLEMENTED
 
 ```
 src/modules/payments/
@@ -394,9 +441,10 @@ src/modules/payments/
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/api/v1/payments/:bookingId/pay` | JWT | Process payment (simulate success/fail) |
+| GET | `/api/v1/payment-methods` | No | Static catalog (`vnpay`, `momo`) — contract §4.5 |
+| POST | `/api/v1/payments/:bookingId/pay` | JWT | Process payment (server simulation, contract §4.10) |
 
-### 3.11 Tickets Module
+### 3.11 Tickets Module ⬜ PLANNED (dir empty)
 
 ```
 src/modules/tickets/
@@ -421,7 +469,7 @@ src/modules/tickets/
 | PATCH | `/api/v1/tickets/:id/modify` | JWT | Modify showtime and/or seats |
 | POST | `/api/v1/tickets/:id/cancel` | JWT | Cancel ticket + initiate refund |
 
-### 3.12 Check-in Module
+### 3.12 Check-in Module ⬜ PLANNED (not created)
 
 ```
 src/modules/checkin/
@@ -452,21 +500,30 @@ src/modules/checkin/
 | Already checked in | 409 | Ticket already checked in |
 | Booking cancelled | 403 | Ticket is no longer valid |
 
-### 3.13 Reviews Module
+### 3.13 Reviews Module ✅
 
 ```
 src/modules/reviews/
 ├── reviews.module.ts
-├── reviews.controller.ts        # GET /filters
-├── reviews.service.ts           # findFilters
+├── reviews.controller.ts        # GET /, GET /filters, POST /, PATCH /:reviewId, DELETE /:reviewId
+├── reviews.service.ts           # CRUD + filters + rating summary
+├── reviews.repository.ts        # Prisma queries (countByMovie, getRatingSummary, ...)
+└── dto/
+    ├── get-reviews.dto.ts       # movieSlug, sort, pagination
+    ├── create-review.dto.ts     # movieSlug, rating, comment
+    └── update-review.dto.ts     # rating?, comment?
 ```
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
+| GET | `/api/v1/reviews` | No | Paginated reviews for a movie + rating summary (query: movieSlug, sort, pagination) |
 | GET | `/api/v1/reviews/filters` | No | List review filter options (recent, highest, lowest) |
+| POST | `/api/v1/reviews` | JWT | Create review (movieSlug, rating, comment) |
+| PATCH | `/api/v1/reviews/:reviewId` | JWT | Update own review |
+| DELETE | `/api/v1/reviews/:reviewId` | JWT | Delete own review |
 
-### 3.14 Wishlist Module
+### 3.14 Wishlist Module ⬜ PLANNED (not created)
 
 ```
 src/modules/wishlist/
@@ -482,7 +539,7 @@ src/modules/wishlist/
 | POST | `/api/v1/wishlist/:movieId` | JWT | Add movie to wishlist |
 | DELETE | `/api/v1/wishlist/:movieId` | JWT | Remove movie from wishlist |
 
-### 3.15 Notifications Module
+### 3.15 Notifications Module ⬜ PLANNED (dir empty)
 
 ```
 src/modules/notifications/
@@ -495,3 +552,85 @@ src/modules/notifications/
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/v1/notifications` | JWT | List notifications for current user |
+
+### 3.16 Users Module ✅
+
+```
+src/modules/users/
+├── users.module.ts
+├── users.controller.ts          # GET /, PATCH / (JwtAuthGuard, prefix "user")
+├── users.service.ts             # getUserById, updateUserById
+└── dto/
+    └── update-user.dto.ts
+```
+
+**Endpoints:**
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/api/v1/user` | JWT | Get current user profile |
+| PATCH | `/api/v1/user` | JWT | Update current user profile |
+
+## Step 4: Production Readiness — PENDING
+
+> **Audit: 2026-10-02** — ticks reflect actual code state (15/45).
+> Tags: `[now]` = do now, low effort · `[blocked]` = waiting on modules not yet written · `[before deploy]` = before deploy/demo · `[prod only]` = real production only
+
+### Level 1 — Foundation
+
+- [x] NestJS modular architecture
+- [ ] TypeScript strict — *missing `"strict": true`; `noImplicitAny: false` and `strictBindCallApply: false` are explicitly disabled* `[now]`
+- [x] pnpm
+- [ ] Environment configuration — *`@nestjs/config` + `.env.example` present; env not validated (Joi/zod); `DATABASE_URL` read directly from `process.env` in PrismaService* `[now]`
+- [x] Prisma
+- [x] PostgreSQL
+- [x] DTO validation — *global `ValidationPipe({ whitelist, transform })`*
+- [x] Global exception handling — *`HttpExceptionFilter` only catches `HttpException`; Prisma errors (P2002/P2025) unmapped, 5xx never logged*
+- [x] Swagger
+- [x] ESLint
+- [x] Prettier
+
+### Level 2 — Security
+
+- [x] Authentication — *JWT access + refresh rotation (DB table, revoked flag, daily cleanup cron)*
+- [ ] Authorization — *guards applied per route, no global `APP_GUARD` → new routes are easy to leave open* `[now]`
+- [ ] RBAC — *`role` is already in the JWT payload but no `@Roles()`/RolesGuard check exists* `[now]`
+- [x] Resource ownership — *reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`; bookings/tickets ownership `[blocked]`*
+- [x] Password hashing — *bcrypt, 10 rounds*
+- [x] JWT security — *secret/expiry from env, httpOnly+secure+sameSite cookie, rotation + revoke; refresh token still stored plaintext in DB*
+- [ ] CORS — *hardcoded `['http://localhost:3000']` in `main.ts` → blocks any real deploy* `[now]`
+- [ ] Helmet — *not installed* `[now]`
+- [ ] Rate limiting — *login/register/refresh have no throttler* `[now]`
+- [ ] Input validation — *missing `forbidNonWhitelisted` → unknown fields silently stripped instead of returning 400* `[now]`
+- [ ] Secret management — *seed commits `admin@primseat.com`/`password123`; `REFRESH_TOKEN_SECRET` is dead config* `[now]`
+- [ ] Swagger env-gate — *`/docs` enabled in every environment; must be disabled or protected in production* `[now]`
+
+### Level 3 — Reliability
+
+- [x] Database transactions — *interactive `$transaction` in booking create + seat holds; batch `$transaction([...])` in the cleanup cron (booking flow)*
+- [x] Unique constraints — *email, slug, seat, payment, review, refresh token — comprehensive*
+- [x] Concurrency control — *`SeatReservation` with `@@unique([showtimeId, seatId])` is the live-availability arbiter; `BookingSeat` stays history with no extra unique. Race on insert → P2002 → 409 `SEAT_TAKEN` — see `docs/booking-api-contract.md` §3/§5*
+- [ ] Idempotency — *momo/vnpay webhooks + booking creation when the client retries* `[blocked]`
+- [ ] Payment webhook verification — *`src/integrations/*` still empty* `[blocked]`
+- [ ] Retry strategy — `[blocked]`
+- [x] Background jobs — *`ScheduleModule` enabled; refresh token purge (daily) + booking cleanup cron (every minute: stale holds, expired pending bookings)*
+- [ ] Graceful shutdown — *`$disconnect` exists but `app.enableShutdownHooks()` is missing → pg pool leaks on SIGTERM* `[now]`
+- [ ] Health checks — *no endpoint* `[before deploy]`
+
+### Level 4 — Operations
+
+- [ ] Structured logging — *no Logger anywhere in the app; the filter does not log 5xx either* `[now]`
+- [ ] Request ID `[before deploy]`
+- [ ] Metrics `[prod only]`
+- [ ] Tracing `[prod only]`
+- [ ] Docker — *no Dockerfile/compose* `[before deploy]`
+- [ ] CI/CD — *no workflow* `[before deploy]`
+- [ ] Database backup — *include a restore drill: an untested backup is not a backup* `[before deploy]`
+- [ ] Migration strategy — *4 migrations committed, but the script is `migrate dev`; no `migrate deploy` for deploys* `[before deploy]`
+- [ ] Monitoring `[prod only]`
+- [ ] Alerting `[prod only]`
+
+### Tests
+
+- [ ] Unit tests — *0 `*.spec.ts` files; `pnpm test` fails ("no tests found")* `[now]`
+- [ ] E2E tests — *`test/app.e2e-spec.ts` is still the Hello World template* `[before deploy]`
+- [ ] Tests pass in CI `[before deploy]`
