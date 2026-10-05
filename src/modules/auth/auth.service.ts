@@ -1,8 +1,4 @@
-import {
-  Injectable,
-  ConflictException,
-  UnauthorizedException,
-} from '@nestjs/common';
+import { Injectable, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -10,6 +6,8 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ConfigService } from '@nestjs/config';
+import { AppException } from 'src/common/response/error.response';
+import { ERROR_CODES } from 'src/common/constants/error-codes';
 
 @Injectable()
 export class AuthService {
@@ -25,7 +23,12 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    if (existingEmail) throw new ConflictException('Email already exists');
+    if (existingEmail)
+      throw new AppException({
+        code: ERROR_CODES.EMAIL_EXISTS,
+        message: 'Email already exists',
+        status: HttpStatus.CONFLICT,
+      });
 
     // Hashing password for security
     const passwordHash = await bcrypt.hash(dto.password, 10);

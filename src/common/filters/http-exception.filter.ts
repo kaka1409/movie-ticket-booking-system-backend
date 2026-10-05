@@ -40,7 +40,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       401: ERROR_CODES.UNAUTHORIZED,
       403: ERROR_CODES.FORBIDDEN,
       404: ERROR_CODES.NOT_FOUND,
-      409: ERROR_CODES.EMAIL_EXISTS,
+      409: ERROR_CODES.CONFLICT,
       500: ERROR_CODES.INTERNAL_SERVER_ERROR,
     };
     return map[status] || 'UNKNOWN_ERROR';

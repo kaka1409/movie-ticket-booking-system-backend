@@ -1,7 +1,7 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,6 +9,8 @@ import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsRepository } from './reviews.repository';
+import { AppException } from 'src/common/response/error.response';
+import { ERROR_CODES } from 'src/common/constants/error-codes';
 
 const REVIEW_FILTERS = [
   { key: 'recent', label: 'Recent' },
@@ -79,17 +81,17 @@ export class ReviewsService {
       return this.toReviewResponse(review);
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
-        throw new ConflictException('You have already reviewed this movie');
+        throw new AppException({
+          code: ERROR_CODES.ALREADY_REVIEWED,
+          message: 'You have already reviewed this movie',
+          status: HttpStatus.CONFLICT,
+        });
       }
       throw error;
     }
   }
 
-  async updateReview(
-    userId: string,
-    reviewId: string,
-    input: UpdateReviewDto,
-  ) {
+  async updateReview(userId: string, reviewId: string, input: UpdateReviewDto) {
     if (input.rating === undefined && input.comment === undefined) {
       throw new BadRequestException('Provide a rating or comment to update');
     }
