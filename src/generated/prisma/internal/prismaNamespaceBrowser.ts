@@ -68,6 +68,7 @@ export const ModelName = {
   Showtime: 'Showtime',
   Booking: 'Booking',
   BookingSeat: 'BookingSeat',
+  SeatReservation: 'SeatReservation',
   Combo: 'Combo',
   BookingCombo: 'BookingCombo',
   FoodItem: 'FoodItem',
@@ -282,6 +283,10 @@ export const BookingScalarFieldEnum = {
   showtimeId: 'showtimeId',
   status: 'status',
   totalPrice: 'totalPrice',
+  contactName: 'contactName',
+  contactPhone: 'contactPhone',
+  contactEmail: 'contactEmail',
+  expiresAt: 'expiresAt',
   checkedInAt: 'checkedInAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -298,6 +303,19 @@ export const BookingSeatScalarFieldEnum = {
 } as const
 
 export type BookingSeatScalarFieldEnum = (typeof BookingSeatScalarFieldEnum)[keyof typeof BookingSeatScalarFieldEnum]
+
+
+export const SeatReservationScalarFieldEnum = {
+  id: 'id',
+  showtimeId: 'showtimeId',
+  seatId: 'seatId',
+  userId: 'userId',
+  bookingId: 'bookingId',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type SeatReservationScalarFieldEnum = (typeof SeatReservationScalarFieldEnum)[keyof typeof SeatReservationScalarFieldEnum]
 
 
 export const ComboScalarFieldEnum = {
@@ -351,6 +369,7 @@ export const PaymentScalarFieldEnum = {
   method: 'method',
   amount: 'amount',
   status: 'status',
+  reason: 'reason',
   transactionRef: 'transactionRef',
   createdAt: 'createdAt'
 } as const

@@ -40,6 +40,7 @@ export type PaymentMinAggregateOutputType = {
   method: string | null
   amount: runtime.Decimal | null
   status: string | null
+  reason: string | null
   transactionRef: string | null
   createdAt: Date | null
 }
@@ -50,6 +51,7 @@ export type PaymentMaxAggregateOutputType = {
   method: string | null
   amount: runtime.Decimal | null
   status: string | null
+  reason: string | null
   transactionRef: string | null
   createdAt: Date | null
 }
@@ -60,6 +62,7 @@ export type PaymentCountAggregateOutputType = {
   method: number
   amount: number
   status: number
+  reason: number
   transactionRef: number
   createdAt: number
   _all: number
@@ -80,6 +83,7 @@ export type PaymentMinAggregateInputType = {
   method?: true
   amount?: true
   status?: true
+  reason?: true
   transactionRef?: true
   createdAt?: true
 }
@@ -90,6 +94,7 @@ export type PaymentMaxAggregateInputType = {
   method?: true
   amount?: true
   status?: true
+  reason?: true
   transactionRef?: true
   createdAt?: true
 }
@@ -100,6 +105,7 @@ export type PaymentCountAggregateInputType = {
   method?: true
   amount?: true
   status?: true
+  reason?: true
   transactionRef?: true
   createdAt?: true
   _all?: true
@@ -197,6 +203,7 @@ export type PaymentGroupByOutputType = {
   method: string
   amount: runtime.Decimal
   status: string
+  reason: string | null
   transactionRef: string | null
   createdAt: Date
   _count: PaymentCountAggregateOutputType | null
@@ -230,6 +237,7 @@ export type PaymentWhereInput = {
   method?: Prisma.StringFilter<"Payment"> | string
   amount?: Prisma.DecimalFilter<"Payment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFilter<"Payment"> | string
+  reason?: Prisma.StringNullableFilter<"Payment"> | string | null
   transactionRef?: Prisma.StringNullableFilter<"Payment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
@@ -242,6 +250,7 @@ export type PaymentOrderByWithRelationInput = {
   method?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrderInput | Prisma.SortOrder
   transactionRef?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
@@ -258,6 +267,7 @@ export type PaymentWhereUniqueInput = Prisma.AtLeast<{
   method?: Prisma.StringFilter<"Payment"> | string
   amount?: Prisma.DecimalFilter<"Payment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFilter<"Payment"> | string
+  reason?: Prisma.StringNullableFilter<"Payment"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   refund?: Prisma.XOR<Prisma.RefundNullableScalarRelationFilter, Prisma.RefundWhereInput> | null
@@ -269,6 +279,7 @@ export type PaymentOrderByWithAggregationInput = {
   method?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrderInput | Prisma.SortOrder
   transactionRef?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.PaymentCountOrderByAggregateInput
@@ -287,6 +298,7 @@ export type PaymentScalarWhereWithAggregatesInput = {
   method?: Prisma.StringWithAggregatesFilter<"Payment"> | string
   amount?: Prisma.DecimalWithAggregatesFilter<"Payment"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringWithAggregatesFilter<"Payment"> | string
+  reason?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
   transactionRef?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Payment"> | Date | string
 }
@@ -296,6 +308,7 @@ export type PaymentCreateInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutPaymentInput
@@ -308,6 +321,7 @@ export type PaymentUncheckedCreateInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
   refund?: Prisma.RefundUncheckedCreateNestedOneWithoutPaymentInput
@@ -318,6 +332,7 @@ export type PaymentUpdateInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutPaymentNestedInput
@@ -330,6 +345,7 @@ export type PaymentUncheckedUpdateInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refund?: Prisma.RefundUncheckedUpdateOneWithoutPaymentNestedInput
@@ -341,6 +357,7 @@ export type PaymentCreateManyInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
 }
@@ -350,6 +367,7 @@ export type PaymentUpdateManyMutationInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -360,6 +378,7 @@ export type PaymentUncheckedUpdateManyInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -375,6 +394,7 @@ export type PaymentCountOrderByAggregateInput = {
   method?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -389,6 +409,7 @@ export type PaymentMaxOrderByAggregateInput = {
   method?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -399,6 +420,7 @@ export type PaymentMinOrderByAggregateInput = {
   method?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -463,6 +485,7 @@ export type PaymentCreateWithoutBookingInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
   refund?: Prisma.RefundCreateNestedOneWithoutPaymentInput
@@ -473,6 +496,7 @@ export type PaymentUncheckedCreateWithoutBookingInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
   refund?: Prisma.RefundUncheckedCreateNestedOneWithoutPaymentInput
@@ -499,6 +523,7 @@ export type PaymentUpdateWithoutBookingInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refund?: Prisma.RefundUpdateOneWithoutPaymentNestedInput
@@ -509,6 +534,7 @@ export type PaymentUncheckedUpdateWithoutBookingInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refund?: Prisma.RefundUncheckedUpdateOneWithoutPaymentNestedInput
@@ -519,6 +545,7 @@ export type PaymentCreateWithoutRefundInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutPaymentInput
@@ -530,6 +557,7 @@ export type PaymentUncheckedCreateWithoutRefundInput = {
   method: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   transactionRef?: string | null
   createdAt?: Date | string
 }
@@ -555,6 +583,7 @@ export type PaymentUpdateWithoutRefundInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutPaymentNestedInput
@@ -566,6 +595,7 @@ export type PaymentUncheckedUpdateWithoutRefundInput = {
   method?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -578,6 +608,7 @@ export type PaymentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   method?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   transactionRef?: boolean
   createdAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -590,6 +621,7 @@ export type PaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   method?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   transactionRef?: boolean
   createdAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -601,6 +633,7 @@ export type PaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   method?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   transactionRef?: boolean
   createdAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -612,11 +645,12 @@ export type PaymentSelectScalar = {
   method?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   transactionRef?: boolean
   createdAt?: boolean
 }
 
-export type PaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "method" | "amount" | "status" | "transactionRef" | "createdAt", ExtArgs["result"]["payment"]>
+export type PaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "method" | "amount" | "status" | "reason" | "transactionRef" | "createdAt", ExtArgs["result"]["payment"]>
 export type PaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   refund?: boolean | Prisma.Payment$refundArgs<ExtArgs>
@@ -640,6 +674,7 @@ export type $PaymentPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     method: string
     amount: runtime.Decimal
     status: string
+    reason: string | null
     transactionRef: string | null
     createdAt: Date
   }, ExtArgs["result"]["payment"]>
@@ -1072,6 +1107,7 @@ export interface PaymentFieldRefs {
   readonly method: Prisma.FieldRef<"Payment", 'String'>
   readonly amount: Prisma.FieldRef<"Payment", 'Decimal'>
   readonly status: Prisma.FieldRef<"Payment", 'String'>
+  readonly reason: Prisma.FieldRef<"Payment", 'String'>
   readonly transactionRef: Prisma.FieldRef<"Payment", 'String'>
   readonly createdAt: Prisma.FieldRef<"Payment", 'DateTime'>
 }

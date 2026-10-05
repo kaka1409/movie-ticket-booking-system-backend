@@ -31,6 +31,7 @@ model User {
   reviews           Review[]
   wishlists         Wishlist[]
   notifications     Notification[]
+  seatReservations  SeatReservation[]
   sentTransfers     TicketTransfer[] @relation("SentTransfer")
   receivedTransfers TicketTransfer[] @relation("ReceivedTransfer")
 
@@ -226,6 +227,7 @@ model Seat {
   room         Room         @relation(fields: [roomId], references: [id])
   seatType     SeatType     @relation(fields: [seatTypeId], references: [id])
   bookingSeats BookingSeat[]
+  reservations SeatReservation[]
 
   @@unique([roomId, rowLabel, seatNumber])
   @@map("seat")
@@ -263,6 +265,7 @@ model Showtime {
   movie   Movie    @relation(fields: [movieId], references: [id])
   room    Room     @relation(fields: [roomId], references: [id])
   bookings Booking[]
+  seatReservations SeatReservation[]
 
   @@map("showtime")
 }
@@ -275,6 +278,10 @@ model Booking {
   showtimeId  String    @map("showtime_id") @db.Uuid
   status      String    @default("pending")
   totalPrice  Decimal   @map("total_price") @db.Decimal
+  contactName  String?  @map("contact_name")
+  contactPhone String?  @map("contact_phone")
+  contactEmail String?  @map("contact_email")
+  expiresAt    DateTime? @map("expires_at") @db.Timestamptz
   checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz
   createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
   updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
@@ -286,6 +293,7 @@ model Booking {
   foods     BookingFood[]
   payment   Payment?
   transfers TicketTransfer[]
+  seatReservations SeatReservation[]
 
   @@map("booking")
 }
@@ -303,6 +311,31 @@ model BookingSeat {
 
   @@unique([bookingId, seatId])
   @@map("booking_seat")
+}
+
+// ─── Seat Reservation (live availability arbiter) ───
+// Holds (bookingId = null, expiresAt set) block other users until TTL;
+// committed rows (bookingId set) lock seats to a booking. Deleted on release,
+// so the unique on (showtimeId, seatId) always reflects live availability.
+
+model SeatReservation {
+  id         String    @id @default(uuid()) @db.Uuid
+  showtimeId String    @map("showtime_id") @db.Uuid
+  seatId     String    @map("seat_id") @db.Uuid
+  userId     String    @map("user_id") @db.Uuid
+  bookingId  String?   @map("booking_id") @db.Uuid
+  expiresAt  DateTime? @map("expires_at") @db.Timestamptz
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
+
+  showtime Showtime @relation(fields: [showtimeId], references: [id], onDelete: Cascade)
+  seat     Seat     @relation(fields: [seatId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking  Booking? @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@unique([showtimeId, seatId])
+  @@index([userId, showtimeId])
+  @@index([expiresAt])
+  @@map("seat_reservation")
 }
 
 // ─── Combo ─────────────────────────────────────────
@@ -374,6 +407,7 @@ model Payment {
   method         String
   amount         Decimal  @db.Decimal
   status         String   @default("pending")
+  reason         String?  // failure reason (payment_declined | insufficient_funds | network_error | expired_card)
   transactionRef String?  @map("transaction_ref") @unique
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 

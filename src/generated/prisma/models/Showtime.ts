@@ -209,6 +209,7 @@ export type ShowtimeWhereInput = {
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   bookings?: Prisma.BookingListRelationFilter
+  seatReservations?: Prisma.SeatReservationListRelationFilter
 }
 
 export type ShowtimeOrderByWithRelationInput = {
@@ -223,6 +224,7 @@ export type ShowtimeOrderByWithRelationInput = {
   movie?: Prisma.MovieOrderByWithRelationInput
   room?: Prisma.RoomOrderByWithRelationInput
   bookings?: Prisma.BookingOrderByRelationAggregateInput
+  seatReservations?: Prisma.SeatReservationOrderByRelationAggregateInput
 }
 
 export type ShowtimeWhereUniqueInput = Prisma.AtLeast<{
@@ -240,6 +242,7 @@ export type ShowtimeWhereUniqueInput = Prisma.AtLeast<{
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   bookings?: Prisma.BookingListRelationFilter
+  seatReservations?: Prisma.SeatReservationListRelationFilter
 }, "id">
 
 export type ShowtimeOrderByWithAggregationInput = {
@@ -280,6 +283,7 @@ export type ShowtimeCreateInput = {
   movie: Prisma.MovieCreateNestedOneWithoutShowtimesInput
   room: Prisma.RoomCreateNestedOneWithoutShowtimesInput
   bookings?: Prisma.BookingCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeUncheckedCreateInput = {
@@ -292,6 +296,7 @@ export type ShowtimeUncheckedCreateInput = {
   format?: string
   createdAt?: Date | string
   bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeUpdateInput = {
@@ -304,6 +309,7 @@ export type ShowtimeUpdateInput = {
   movie?: Prisma.MovieUpdateOneRequiredWithoutShowtimesNestedInput
   room?: Prisma.RoomUpdateOneRequiredWithoutShowtimesNestedInput
   bookings?: Prisma.BookingUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateInput = {
@@ -316,6 +322,7 @@ export type ShowtimeUncheckedUpdateInput = {
   format?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeCreateManyInput = {
@@ -495,6 +502,20 @@ export type ShowtimeUpdateOneRequiredWithoutBookingsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ShowtimeUpdateToOneWithWhereWithoutBookingsInput, Prisma.ShowtimeUpdateWithoutBookingsInput>, Prisma.ShowtimeUncheckedUpdateWithoutBookingsInput>
 }
 
+export type ShowtimeCreateNestedOneWithoutSeatReservationsInput = {
+  create?: Prisma.XOR<Prisma.ShowtimeCreateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedCreateWithoutSeatReservationsInput>
+  connectOrCreate?: Prisma.ShowtimeCreateOrConnectWithoutSeatReservationsInput
+  connect?: Prisma.ShowtimeWhereUniqueInput
+}
+
+export type ShowtimeUpdateOneRequiredWithoutSeatReservationsNestedInput = {
+  create?: Prisma.XOR<Prisma.ShowtimeCreateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedCreateWithoutSeatReservationsInput>
+  connectOrCreate?: Prisma.ShowtimeCreateOrConnectWithoutSeatReservationsInput
+  upsert?: Prisma.ShowtimeUpsertWithoutSeatReservationsInput
+  connect?: Prisma.ShowtimeWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ShowtimeUpdateToOneWithWhereWithoutSeatReservationsInput, Prisma.ShowtimeUpdateWithoutSeatReservationsInput>, Prisma.ShowtimeUncheckedUpdateWithoutSeatReservationsInput>
+}
+
 export type ShowtimeCreateWithoutMovieInput = {
   id?: string
   date: Date | string
@@ -504,6 +525,7 @@ export type ShowtimeCreateWithoutMovieInput = {
   createdAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutShowtimesInput
   bookings?: Prisma.BookingCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeUncheckedCreateWithoutMovieInput = {
@@ -515,6 +537,7 @@ export type ShowtimeUncheckedCreateWithoutMovieInput = {
   format?: string
   createdAt?: Date | string
   bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeCreateOrConnectWithoutMovieInput = {
@@ -566,6 +589,7 @@ export type ShowtimeCreateWithoutRoomInput = {
   createdAt?: Date | string
   movie: Prisma.MovieCreateNestedOneWithoutShowtimesInput
   bookings?: Prisma.BookingCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeUncheckedCreateWithoutRoomInput = {
@@ -577,6 +601,7 @@ export type ShowtimeUncheckedCreateWithoutRoomInput = {
   format?: string
   createdAt?: Date | string
   bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutShowtimeInput
+  seatReservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeCreateOrConnectWithoutRoomInput = {
@@ -614,6 +639,7 @@ export type ShowtimeCreateWithoutBookingsInput = {
   createdAt?: Date | string
   movie: Prisma.MovieCreateNestedOneWithoutShowtimesInput
   room: Prisma.RoomCreateNestedOneWithoutShowtimesInput
+  seatReservations?: Prisma.SeatReservationCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeUncheckedCreateWithoutBookingsInput = {
@@ -625,6 +651,7 @@ export type ShowtimeUncheckedCreateWithoutBookingsInput = {
   endTime: Date | string
   format?: string
   createdAt?: Date | string
+  seatReservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutShowtimeInput
 }
 
 export type ShowtimeCreateOrConnectWithoutBookingsInput = {
@@ -652,6 +679,7 @@ export type ShowtimeUpdateWithoutBookingsInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movie?: Prisma.MovieUpdateOneRequiredWithoutShowtimesNestedInput
   room?: Prisma.RoomUpdateOneRequiredWithoutShowtimesNestedInput
+  seatReservations?: Prisma.SeatReservationUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateWithoutBookingsInput = {
@@ -663,6 +691,71 @@ export type ShowtimeUncheckedUpdateWithoutBookingsInput = {
   endTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   format?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutShowtimeNestedInput
+}
+
+export type ShowtimeCreateWithoutSeatReservationsInput = {
+  id?: string
+  date: Date | string
+  startTime: Date | string
+  endTime: Date | string
+  format?: string
+  createdAt?: Date | string
+  movie: Prisma.MovieCreateNestedOneWithoutShowtimesInput
+  room: Prisma.RoomCreateNestedOneWithoutShowtimesInput
+  bookings?: Prisma.BookingCreateNestedManyWithoutShowtimeInput
+}
+
+export type ShowtimeUncheckedCreateWithoutSeatReservationsInput = {
+  id?: string
+  movieId: string
+  roomId: string
+  date: Date | string
+  startTime: Date | string
+  endTime: Date | string
+  format?: string
+  createdAt?: Date | string
+  bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutShowtimeInput
+}
+
+export type ShowtimeCreateOrConnectWithoutSeatReservationsInput = {
+  where: Prisma.ShowtimeWhereUniqueInput
+  create: Prisma.XOR<Prisma.ShowtimeCreateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedCreateWithoutSeatReservationsInput>
+}
+
+export type ShowtimeUpsertWithoutSeatReservationsInput = {
+  update: Prisma.XOR<Prisma.ShowtimeUpdateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedUpdateWithoutSeatReservationsInput>
+  create: Prisma.XOR<Prisma.ShowtimeCreateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedCreateWithoutSeatReservationsInput>
+  where?: Prisma.ShowtimeWhereInput
+}
+
+export type ShowtimeUpdateToOneWithWhereWithoutSeatReservationsInput = {
+  where?: Prisma.ShowtimeWhereInput
+  data: Prisma.XOR<Prisma.ShowtimeUpdateWithoutSeatReservationsInput, Prisma.ShowtimeUncheckedUpdateWithoutSeatReservationsInput>
+}
+
+export type ShowtimeUpdateWithoutSeatReservationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  endTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  format?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  movie?: Prisma.MovieUpdateOneRequiredWithoutShowtimesNestedInput
+  room?: Prisma.RoomUpdateOneRequiredWithoutShowtimesNestedInput
+  bookings?: Prisma.BookingUpdateManyWithoutShowtimeNestedInput
+}
+
+export type ShowtimeUncheckedUpdateWithoutSeatReservationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  roomId?: Prisma.StringFieldUpdateOperationsInput | string
+  date?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  startTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  endTime?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  format?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bookings?: Prisma.BookingUncheckedUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeCreateManyMovieInput = {
@@ -684,6 +777,7 @@ export type ShowtimeUpdateWithoutMovieInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutShowtimesNestedInput
   bookings?: Prisma.BookingUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateWithoutMovieInput = {
@@ -695,6 +789,7 @@ export type ShowtimeUncheckedUpdateWithoutMovieInput = {
   format?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateManyWithoutMovieInput = {
@@ -726,6 +821,7 @@ export type ShowtimeUpdateWithoutRoomInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movie?: Prisma.MovieUpdateOneRequiredWithoutShowtimesNestedInput
   bookings?: Prisma.BookingUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateWithoutRoomInput = {
@@ -737,6 +833,7 @@ export type ShowtimeUncheckedUpdateWithoutRoomInput = {
   format?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutShowtimeNestedInput
+  seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutShowtimeNestedInput
 }
 
 export type ShowtimeUncheckedUpdateManyWithoutRoomInput = {
@@ -756,10 +853,12 @@ export type ShowtimeUncheckedUpdateManyWithoutRoomInput = {
 
 export type ShowtimeCountOutputType = {
   bookings: number
+  seatReservations: number
 }
 
 export type ShowtimeCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | ShowtimeCountOutputTypeCountBookingsArgs
+  seatReservations?: boolean | ShowtimeCountOutputTypeCountSeatReservationsArgs
 }
 
 /**
@@ -779,6 +878,13 @@ export type ShowtimeCountOutputTypeCountBookingsArgs<ExtArgs extends runtime.Typ
   where?: Prisma.BookingWhereInput
 }
 
+/**
+ * ShowtimeCountOutputType without action
+ */
+export type ShowtimeCountOutputTypeCountSeatReservationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.SeatReservationWhereInput
+}
+
 
 export type ShowtimeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -792,6 +898,7 @@ export type ShowtimeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   bookings?: boolean | Prisma.Showtime$bookingsArgs<ExtArgs>
+  seatReservations?: boolean | Prisma.Showtime$seatReservationsArgs<ExtArgs>
   _count?: boolean | Prisma.ShowtimeCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["showtime"]>
 
@@ -837,6 +944,7 @@ export type ShowtimeInclude<ExtArgs extends runtime.Types.Extensions.InternalArg
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   bookings?: boolean | Prisma.Showtime$bookingsArgs<ExtArgs>
+  seatReservations?: boolean | Prisma.Showtime$seatReservationsArgs<ExtArgs>
   _count?: boolean | Prisma.ShowtimeCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ShowtimeIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -854,6 +962,7 @@ export type $ShowtimePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     movie: Prisma.$MoviePayload<ExtArgs>
     room: Prisma.$RoomPayload<ExtArgs>
     bookings: Prisma.$BookingPayload<ExtArgs>[]
+    seatReservations: Prisma.$SeatReservationPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1261,6 +1370,7 @@ export interface Prisma__ShowtimeClient<T, Null = never, ExtArgs extends runtime
   movie<T extends Prisma.MovieDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.MovieDefaultArgs<ExtArgs>>): Prisma.Prisma__MovieClient<runtime.Types.Result.GetResult<Prisma.$MoviePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   room<T extends Prisma.RoomDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.RoomDefaultArgs<ExtArgs>>): Prisma.Prisma__RoomClient<runtime.Types.Result.GetResult<Prisma.$RoomPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   bookings<T extends Prisma.Showtime$bookingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Showtime$bookingsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BookingPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  seatReservations<T extends Prisma.Showtime$seatReservationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Showtime$seatReservationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SeatReservationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1720,6 +1830,30 @@ export type Showtime$bookingsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.BookingScalarFieldEnum | Prisma.BookingScalarFieldEnum[]
+}
+
+/**
+ * Showtime.seatReservations
+ */
+export type Showtime$seatReservationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the SeatReservation
+   */
+  select?: Prisma.SeatReservationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the SeatReservation
+   */
+  omit?: Prisma.SeatReservationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.SeatReservationInclude<ExtArgs> | null
+  where?: Prisma.SeatReservationWhereInput
+  orderBy?: Prisma.SeatReservationOrderByWithRelationInput | Prisma.SeatReservationOrderByWithRelationInput[]
+  cursor?: Prisma.SeatReservationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.SeatReservationScalarFieldEnum | Prisma.SeatReservationScalarFieldEnum[]
 }
 
 /**

@@ -16,8 +16,8 @@ const SEAT_ROWS: SeatRowConfig[] = [
   { rowLabel: 'F', seatTypeName: 'VIP', segments: [{ start: 1, end: 5 }, { start: 6, end: 10 }] },
   { rowLabel: 'G', seatTypeName: 'Standard', segments: [{ start: 1, end: 5 }, { start: 6, end: 10 }] },
   { rowLabel: 'H', seatTypeName: 'Standard', segments: [{ start: 1, end: 5 }, { start: 6, end: 10 }] },
-  { rowLabel: 'I', seatTypeName: 'SweetBox', segments: [{ start: 1, end: 2 }, { start: 3, end: 4 }] },
-  { rowLabel: 'J', seatTypeName: 'SweetBox', segments: [{ start: 1, end: 2 }, { start: 3, end: 4 }] },
+  { rowLabel: 'I', seatTypeName: 'SweetBox', segments: [{ start: 1, end: 2 }, { start: 3, end: 4 }, { start: 5, end: 6 }, { start: 7, end: 8 }] },
+  { rowLabel: 'J', seatTypeName: 'SweetBox', segments: [{ start: 1, end: 2 }, { start: 3, end: 4 }, { start: 5, end: 6 }, { start: 7, end: 8 }] },
 ];
 
 export async function seedRoomSeatConfig(

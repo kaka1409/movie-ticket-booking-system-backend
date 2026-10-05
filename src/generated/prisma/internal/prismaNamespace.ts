@@ -414,6 +414,7 @@ export const ModelName = {
   Showtime: 'Showtime',
   Booking: 'Booking',
   BookingSeat: 'BookingSeat',
+  SeatReservation: 'SeatReservation',
   Combo: 'Combo',
   BookingCombo: 'BookingCombo',
   FoodItem: 'FoodItem',
@@ -439,7 +440,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "refund" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "refund" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1701,6 +1702,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SeatReservation: {
+      payload: Prisma.$SeatReservationPayload<ExtArgs>
+      fields: Prisma.SeatReservationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SeatReservationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SeatReservationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        findFirst: {
+          args: Prisma.SeatReservationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SeatReservationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        findMany: {
+          args: Prisma.SeatReservationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>[]
+        }
+        create: {
+          args: Prisma.SeatReservationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        createMany: {
+          args: Prisma.SeatReservationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SeatReservationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>[]
+        }
+        delete: {
+          args: Prisma.SeatReservationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        update: {
+          args: Prisma.SeatReservationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        deleteMany: {
+          args: Prisma.SeatReservationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SeatReservationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SeatReservationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>[]
+        }
+        upsert: {
+          args: Prisma.SeatReservationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatReservationPayload>
+        }
+        aggregate: {
+          args: Prisma.SeatReservationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSeatReservation>
+        }
+        groupBy: {
+          args: Prisma.SeatReservationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeatReservationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SeatReservationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeatReservationCountAggregateOutputType> | number
+        }
+      }
+    }
     Combo: {
       payload: Prisma.$ComboPayload<ExtArgs>
       fields: Prisma.ComboFieldRefs
@@ -2666,6 +2741,10 @@ export const BookingScalarFieldEnum = {
   showtimeId: 'showtimeId',
   status: 'status',
   totalPrice: 'totalPrice',
+  contactName: 'contactName',
+  contactPhone: 'contactPhone',
+  contactEmail: 'contactEmail',
+  expiresAt: 'expiresAt',
   checkedInAt: 'checkedInAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
@@ -2682,6 +2761,19 @@ export const BookingSeatScalarFieldEnum = {
 } as const
 
 export type BookingSeatScalarFieldEnum = (typeof BookingSeatScalarFieldEnum)[keyof typeof BookingSeatScalarFieldEnum]
+
+
+export const SeatReservationScalarFieldEnum = {
+  id: 'id',
+  showtimeId: 'showtimeId',
+  seatId: 'seatId',
+  userId: 'userId',
+  bookingId: 'bookingId',
+  expiresAt: 'expiresAt',
+  createdAt: 'createdAt'
+} as const
+
+export type SeatReservationScalarFieldEnum = (typeof SeatReservationScalarFieldEnum)[keyof typeof SeatReservationScalarFieldEnum]
 
 
 export const ComboScalarFieldEnum = {
@@ -2735,6 +2827,7 @@ export const PaymentScalarFieldEnum = {
   method: 'method',
   amount: 'amount',
   status: 'status',
+  reason: 'reason',
   transactionRef: 'transactionRef',
   createdAt: 'createdAt'
 } as const
@@ -3078,6 +3171,7 @@ export type GlobalOmitConfig = {
   showtime?: Prisma.ShowtimeOmit
   booking?: Prisma.BookingOmit
   bookingSeat?: Prisma.BookingSeatOmit
+  seatReservation?: Prisma.SeatReservationOmit
   combo?: Prisma.ComboOmit
   bookingCombo?: Prisma.BookingComboOmit
   foodItem?: Prisma.FoodItemOmit

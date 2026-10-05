@@ -103,6 +103,11 @@ export type Booking = Prisma.BookingModel
  */
 export type BookingSeat = Prisma.BookingSeatModel
 /**
+ * Model SeatReservation
+ * 
+ */
+export type SeatReservation = Prisma.SeatReservationModel
+/**
  * Model Combo
  * 
  */
