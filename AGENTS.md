@@ -12,12 +12,12 @@ pnpm test:e2e         # End-to-end tests
 pnpm prisma generate  # regenerate Prisma client
 pnpm prisma migrate dev --name <name>  # create migration
 pnpm db:migrate -- --name <name>       # same via package script; without --name Prisma prompts for it interactively
-pnpm prisma db seed   # run seed data
 pnpm prisma studio    # open Prisma Studio GUI
 ```
 
 ## Architecture
 
+- Deep dive: [`docs/architecture.md`](docs/architecture.md) — layering, request lifecycle, auth flows, background jobs, config
 - NestJS 11 + TypeScript — modular architecture under `src/modules/`
 - Port: 8080 (matches frontend BACKEND_URL)
 - Global prefix: `/api/v1` (all routes prefixed automatically)
@@ -97,11 +97,10 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 ## Prisma
 
 - Schema file: `prisma/schema.prisma`
-- Prisma config: `prisma7.config.ts` (contains `datasource.url` + seed command)
+- Prisma config: `prisma7.config.ts` (contains `datasource.url` + migrations path)
 - Generator provider: `prisma-client` (NOT `prisma-client-js`)
 - Generated client output: `src/generated/prisma`
-- Seed config: in `prisma7.config.ts` under `migrations.seed` (NOT in `package.json`)
-- Seed script: `prisma/seed.ts`
+- Data: seed scripts removed (2026-10-05) — data lives in the DB; full pg_dump (plain SQL) at `prisma/sql/backup.sql` — restore with `psql -f` ([`docs/demo-runbook.md`](docs/demo-runbook.md) §3); pgAdmin Query Tool cannot run it (`\restrict` meta-commands)
 
 ## Prisma 7 Gotchas
 
@@ -118,21 +117,11 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
    const prisma = new PrismaClient({ adapter });
    ```
 
-2. **Seed config in `prisma7.config.ts`** — NOT in `package.json`:
-   ```typescript
-   // prisma7.config.ts
-   export default defineConfig({
-     migrations: {
-       seed: "pnpm exec ts-node --compiler-options {\"module\":\"CommonJS\"} prisma/seed.ts",
-     },
-   });
-   ```
+2. **`npx` broken on Windows** — Use `pnpm exec` instead of `npx` in scripts and one-off commands.
 
-3. **`npx` broken on Windows** — Use `pnpm exec` instead of `npx` for seed command.
+3. **Generator provider** — Use `provider = "prisma-client"` (not `prisma-client-js`).
 
-4. **Generator provider** — Use `provider = "prisma-client"` (not `prisma-client-js`).
-
-5. **`url` removed from schema** — Database URL is configured in `prisma7.config.ts` via `datasource.url`, not in `schema.prisma`.
+4. **`url` removed from schema** — Database URL is configured in `prisma7.config.ts` via `datasource.url`, not in `schema.prisma`.
 
 ## Key Conventions
 
@@ -151,6 +140,9 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 - All API responses must match frontend TypeScript types in `features/*/types.ts`
 
 ## API Endpoints
+
+> Authoritative HTTP surface: [`docs/api-contract.md`](docs/api-contract.md) — envelopes, auth modes, validation, per-endpoint request/response.
+> **Maintenance rule:** adding or changing an endpoint → update `docs/api-contract.md` and the README endpoint table in the same commit.
 
 ### Implemented
 
@@ -172,7 +164,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 | Bookings | `POST /api/v1/bookings`, `GET /api/v1/bookings/:id` (Bearer **or** refresh cookie) |
 | Payments | `GET /api/v1/payment-methods`, `POST /api/v1/payments/:bookingId/pay` |
 
-> `GET /formats` and `GET /age-ratings` return empty arrays until the `format`/`age_rating` seed data is added.
+> `GET /formats` and `GET /age-ratings` return empty arrays — the `format`/`age_rating` lookup tables have no rows yet.
 
 ### Planned (not implemented yet)
 
@@ -200,46 +192,13 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 - [x] Run `pnpm prisma migrate dev --name init` — 24 tables created
 - [x] Verify with `pnpm prisma studio`
 
-## Step 2: Seed Data ✅ COMPLETED
+## Step 2: Database Data ✅ COMPLETED (seed removed)
 
-- [x] Add seed config to `prisma7.config.ts` (`migrations.seed`)
-- [x] Create `prisma/seed.ts` orchestrator with `PrismaPg` adapter
-- [x] Create `prisma/seeds/*.ts` (10 seed files)
-- [x] Run `pnpm prisma db seed` — all data seeded
+> Seed scripts (`prisma/seed.ts`, `prisma/seeds/*.ts`, `migrations.seed` config, `db:seed` script) were **removed 2026-10-05** — do not recreate them; data is managed via SQL.
 
-### Seed Files
-
-```
-prisma/
-├── seed.ts                 # Orchestrator — PrismaPg adapter, imports + runs all seeds
-├── seeds/
-│   ├── users.ts            # 1 admin + 2 users (bcrypt hashed)
-│   ├── genres.ts           # 8 genres (match frontend constants)
-│   ├── cast.ts             # 12 cast members + CAST_MAP
-│   ├── movies.ts           # 12 movies (7 now_showing + 5 coming_soon)
-│   ├── cinemas.ts          # 6 cinemas + rooms
-│   ├── seat-types.ts       # Standard (90k), VIP (140k), SweetBox (280k)
-│   ├── room-seat-config.ts # Config + seats per room
-│   ├── showtimes.ts        # 25 showtimes across cinemas
-│   ├── combos.ts           # 4 combos
-│   └── food-items.ts       # 8 food items
-```
-
-### Seed Data Summary
-
-| Table | Count | Notes |
-|-------|-------|-------|
-| users | 3 | 1 admin + 2 regular users |
-| genres | 8 | Action, Adventure, Comedy, Drama, Horror, Romance, Sci-Fi, Thriller |
-| cast_members | 12 | From frontend mock |
-| movies | 12 | 7 now_showing + 5 coming_soon (match frontend mock) |
-| cinemas | 6 | Thu Duc, Go Vap, Quan 1, Tan Binh, Binh Tan, Ha Noi |
-| rooms | 30 | 4-6 screens per cinema |
-| seat_types | 3 | Standard 90k, VIP 140k, SweetBox 280k |
-| seats | 2640 | 10 rows (A-J) x 10 cols per room |
-| showtimes | 25 | Across all cinemas and movies |
-| combos | 4 | Couple's Combo, Family Pack, Solo Snack, Kid's Box |
-| food_items | 8 | Popcorn (3), Drinks (3), Candy (2) |
+- **Backup**: `prisma/sql/backup.sql` — full pg_dump (schema + data, pg_dump 18.6, snapshot 2026-10-05)
+- **Restore**: drop schema first (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`), then `psql -U postgres -d <db> -f prisma\sql\backup.sql` — full steps + expected counts: [`docs/demo-runbook.md`](docs/demo-runbook.md) §3 (plain-SQL dump contains `\restrict` meta-commands, so pgAdmin Query Tool fails)
+- **Demo data edits**: one-off SQL scripts live in `prisma/sql/` and are run manually in pgAdmin Query Tool
 
 ## Step 3: Code Modules — IN PROGRESS (9/17 module dirs implemented)
 
@@ -601,7 +560,7 @@ src/modules/users/
 - [ ] Helmet — *not installed* `[now]`
 - [ ] Rate limiting — *login/register/refresh have no throttler* `[now]`
 - [ ] Input validation — *missing `forbidNonWhitelisted` → unknown fields silently stripped instead of returning 400* `[now]`
-- [ ] Secret management — *seed commits `admin@primseat.com`/`password123`; `REFRESH_TOKEN_SECRET` is dead config* `[now]`
+- [ ] Secret management — *demo creds `admin@primseat.com`/`password123` live in DB + `prisma/sql/backup.sql`; `REFRESH_TOKEN_SECRET` is dead config* `[now]`
 - [ ] Swagger env-gate — *`/docs` enabled in every environment; must be disabled or protected in production* `[now]`
 
 ### Level 3 — Reliability

@@ -28,10 +28,11 @@ pnpm install
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL
 pnpm prisma generate                # generate Prisma Client
-pnpm prisma migrate dev           # apply all migrations (creates 27 tables)
-pnpm prisma db seed                 # seed database (12 movies, 6 cinemas, etc.)
+pnpm prisma migrate dev           # apply all migrations (creates 28 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
+
+> Demo setup with data restore and walkthrough: [`docs/demo-runbook.md`](docs/demo-runbook.md).
 
 ### Environment Variables (.env.local)
 
@@ -105,14 +106,16 @@ src/
 
 ## Database
 
-- 27 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, combo, booking_combo, food_item, booking_food, payment, ticket_transfer, refund, review, wishlist, notification)
-- `format` and `age_rating` tables exist but are **not seeded yet** — their lookup endpoints return empty arrays until seeds are added
-- Seeded with: 12 movies, 6 cinemas (30 rooms), 2640 seats, 25 showtimes, 4 combos, 8 food items
+Schema reference: [`docs/database.md`](docs/database.md) — table inventory, FK/restore order, unique constraints, status vocabularies.
+
+- 28 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment, ticket_transfer, refund, review, wishlist, notification)
+- `format` and `age_rating` tables exist but are **empty** — their lookup endpoints return empty arrays until rows are added
+- Demo data (12 movies, 6 cinemas / 30 rooms, 445 showtimes, 4 combos, 8 food items) — full pg_dump backup: `prisma/sql/backup.sql`
 - Movie model has 3 featured fields: `is_featured` (Boolean), `featured_label` (String), `featured_description` (Text)
 
 ## API Endpoints
 
-All endpoints use `/api/v1/` prefix.
+All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api-contract.md`](docs/api-contract.md).
 
 ### Implemented
 
@@ -127,8 +130,8 @@ All endpoints use `/api/v1/` prefix.
 | Movies | GET | `/api/v1/movies` | No | List movies (query: status, search, genres, rating, durationMin, durationMax, format, ageRating, releaseFrom, releaseTo, featured, page, limit) |
 | Movies | GET | `/api/v1/movies/:slug` | No | Movie detail (genres, cast) |
 | Genres | GET | `/api/v1/genres` | No | Active genres (filter options) |
-| Formats | GET | `/api/v1/formats` | No | Active showtime formats (filter options — empty until seeded) |
-| Age Ratings | GET | `/api/v1/age-ratings` | No | Active age ratings (filter options — empty until seeded) |
+| Formats | GET | `/api/v1/formats` | No | Active showtime formats (filter options — empty table) |
+| Age Ratings | GET | `/api/v1/age-ratings` | No | Active age ratings (filter options — empty table) |
 | Cinemas | GET | `/api/v1/cinemas` | No | List cinemas with rooms |
 | Cinemas | GET | `/api/v1/cinemas/:id` | No | Cinema detail by ID (with rooms) |
 | Showtimes | GET | `/api/v1/showtimes` | No | Showtimes for a movie + date, grouped by cinema (query: movieSlug, date, cinemaId) |
@@ -168,13 +171,15 @@ All endpoints use `/api/v1/` prefix.
 | Notifications | GET | `/api/v1/notifications` | JWT | List notifications |
 
 > Booking-flow design (schema, concurrency, error codes, FE impact): [`docs/booking-api-contract.md`](docs/booking-api-contract.md).
+>
+> More docs: [`architecture.md`](docs/architecture.md) (internals) · [`demo-runbook.md`](docs/demo-runbook.md) (setup + walkthrough) · [`database.md`](docs/database.md) (schema)
 
 ## Prisma 7 Notes
 
 This project uses Prisma 7 which has breaking changes from Prisma 5/6:
 
 - **Driver adapter required** — `PrismaClient` must be instantiated with a `PrismaPg` adapter
-- **Seed config** — Lives in `prisma7.config.ts` under `migrations.seed`, not in `package.json`
+- **Data backup** — full pg_dump at `prisma/sql/backup.sql`; seed scripts removed (managed via SQL in pgAdmin)
 - **Generator provider** — Use `prisma-client` (not `prisma-client-js`)
 - **No `url` in schema** — Database URL configured in `prisma7.config.ts`, not in `schema.prisma`
 

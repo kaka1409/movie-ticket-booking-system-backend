@@ -104,7 +104,7 @@ model Payment {
 }
 ```
 
-### 3.3 Seed changes (`prisma/seeds/room-seat-config.ts`)
+### 3.3 Room seat config changes (rows I/J)
 
 Rows `I` and `J` gain two more segments so the map matches the frontend mock (4 couple-pairs per row, seats 1–8):
 
@@ -113,7 +113,7 @@ Rows `I` and `J` gain two more segments so the map matches the frontend mock (4 
 { rowLabel: 'J', seatTypeName: 'SweetBox', segments: [{start:1,end:2},{start:3,end:4},{start:5,end:6},{start:7,end:8}] },
 ```
 
-`seat-types.ts` unchanged: **SweetBox = 280 000 VND per seat** → one pair = 560 000 VND (2 individual seats).
+`seat_types` unchanged: **SweetBox = 280 000 VND per seat** → one pair = 560 000 VND (2 individual seats).
 
 ### 3.4 Status vocabularies (from `prisma/schema.sql`)
 
@@ -461,7 +461,7 @@ Additions to `src/common/constants/error-codes.ts`:
 
 ## 7. Backend implementation checklist (order)
 
-1. **Migrations + regenerate** — `SeatReservation` model, `Booking` contact/`expiresAt`, `Payment.reason`, seed segments for rows I/J → `pnpm prisma migrate dev --name booking_flow` → `pnpm prisma generate`.
+1. **Migrations + regenerate** — `SeatReservation` model, `Booking` contact/`expiresAt`, `Payment.reason`, room-seat-config segments for rows I/J → `pnpm prisma migrate dev --name booking_flow` → `pnpm prisma generate`.
 2. **Prerequisite fixes** — §6 filter/error-code work (`AppException`, 409 codes, P2002/P2025).
 3. **Auth guards** — `ReadAuthGuard`, `OptionalReadAuthGuard` under `src/common/guards/`.
 4. **Catalog modules** (independent, public): `combo` (§4.2), `food` (§4.3–4.4), `payments` static `GET /payment-methods` (§4.5).
@@ -490,10 +490,10 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 
 ## 9. Demo / operational notes
 
-- **Re-seed showtimes before any demo.** `prisma/seeds/showtimes.ts` freezes `date = seed day`; `GET /showtimes/dates` filters `date >= today`, so after the seed day the cinema step shows no dates and every showtime reads `isAvailable: false`.
-- No `Booking`/`Payment` rows are seeded → seat maps start all-`idle`.
+- **Data is managed via SQL** — full pg_dump backup at `prisma/sql/backup.sql`; seed scripts were removed (2026-10-05).
+- **Showtimes are date-frozen** — `GET /showtimes/dates` filters `date >= today`, so before a demo either restore `backup.sql` or shift showtime dates forward, otherwise the cinema step shows no dates and every showtime reads `isAvailable: false`.
 - After schema changes: `pnpm prisma migrate dev` **and** `pnpm prisma generate` (client output lives in `src/generated/prisma`).
-- `GET /formats` / `GET /age-ratings` are still empty (unseeded lookup tables) — irrelevant to booking, but `/showtimes` returns `format` as a plain string.
+- `GET /formats` / `GET /age-ratings` are still empty (lookup tables have no rows) — irrelevant to booking, but `/showtimes` returns `format` as a plain string.
 - Payment simulation randomness is server-side; for deterministic e2e runs later, gate it behind an env flag (e.g. `PAYMENT_SIMULATION_MODE=random|success`) — not part of this contract's required surface.
 
 ---
