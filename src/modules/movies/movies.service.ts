@@ -3,6 +3,35 @@ import { GetMoviesDto } from './dto/get-movies.dto';
 import { MoviesRepository } from './movies.repository';
 import { NotFoundException } from '@nestjs/common';
 
+/**
+ * Input accepted by `mapMovie` — structural view over Prisma movie rows
+ * (list select or full include). Fields the mapper defends with `??`/guards
+ * are optional so both repository shapes are assignable.
+ */
+export interface MovieViewInput {
+  id: string;
+  title: string;
+  slug?: string;
+  rating?: unknown;
+  duration?: number | null;
+  posterUrl?: string | null;
+  synopsis?: string | null;
+  director?: string | null;
+  language?: string | null;
+  ageRating?: string | null;
+  featuredLabel?: string | null;
+  featuredDescription?: string | null;
+  releaseDate?: Date | string | null;
+  genres?:
+    { genre?: { name?: string | null } | null; name?: string | null }[] | null;
+  castMembers?:
+    | {
+        castMember?: { name?: string | null; imageUrl?: string | null } | null;
+        roleName?: string | null;
+      }[]
+    | null;
+}
+
 @Injectable()
 export class MoviesService {
   constructor(private readonly moviesRepository: MoviesRepository) {}
@@ -12,7 +41,7 @@ export class MoviesService {
     if (query.featured) {
       const movies = await this.moviesRepository.getMovies(query);
       return {
-        movies: movies.map((movie) => this.mapMovie(movie)),
+        movies: movies.map((movie: MovieViewInput) => this.mapMovie(movie)),
         pagination: {}, // featured movies don't need pagination
       };
     }
@@ -29,7 +58,7 @@ export class MoviesService {
     const totalPages = Math.ceil(total / limit);
 
     return {
-      movies: movies.map((movie) => this.mapMovie(movie)),
+      movies: movies.map((movie: MovieViewInput) => this.mapMovie(movie)),
       pagination: {
         total,
         totalPages,
@@ -49,9 +78,9 @@ export class MoviesService {
     return this.mapMovie(movie);
   }
 
-  private mapMovie(movie: any) {
+  private mapMovie(movie: MovieViewInput) {
     const genresList = movie.genres
-      ? movie.genres.map((item: any) => item.genre?.name || item.name)
+      ? movie.genres.map((item) => item.genre?.name || item.name)
       : [];
 
     return {
@@ -76,7 +105,7 @@ export class MoviesService {
           : movie.releaseDate.toISOString().slice(0, 10)
         : '',
       cast: movie.castMembers
-        ? movie.castMembers.map((item: any) => ({
+        ? movie.castMembers.map((item) => ({
             name: item.castMember?.name ?? '',
             role: item.roleName ?? '',
             src: item.castMember?.imageUrl ?? '',

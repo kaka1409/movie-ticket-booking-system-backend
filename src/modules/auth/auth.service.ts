@@ -3,6 +3,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from 'src/database/prisma/prisma.service';
+import { User } from 'src/generated/prisma/client';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ConfigService } from '@nestjs/config';
@@ -144,7 +145,7 @@ export class AuthService {
 
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async cleanupExpiredRefreshTokens() {
-    const { count } = await this.prisma.refreshToken.deleteMany({
+    await this.prisma.refreshToken.deleteMany({
       where: {
         expiresAt: { lt: new Date() },
       },
@@ -162,7 +163,10 @@ export class AuthService {
 
   private getRefreshTokenExpiry(): Date {
     // Calculate refresh token expiry
-    const expiresIn = this.configService.get('REFRESH_TOKEN_EXPIRES_IN', '30d');
+    const expiresIn = this.configService.get<string>(
+      'REFRESH_TOKEN_EXPIRES_IN',
+      '30d',
+    );
     const ms = this.parseDuration(expiresIn);
     return new Date(Date.now() + ms);
   }
@@ -183,7 +187,7 @@ export class AuthService {
     }
   }
 
-  private mapUser(user: any) {
+  private mapUser(user: User) {
     return {
       id: user.id,
       name: user.fullname,

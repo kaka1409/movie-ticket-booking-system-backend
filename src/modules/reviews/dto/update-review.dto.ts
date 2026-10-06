@@ -29,7 +29,9 @@ export class UpdateReviewDto {
     description: 'Updated review comment',
   })
   @ValidateIf((_object, value) => value !== undefined)
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
   comment?: string;

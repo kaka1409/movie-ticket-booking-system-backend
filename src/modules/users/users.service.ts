@@ -1,5 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
+import { User } from 'src/generated/prisma/client';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Injectable()
@@ -38,7 +39,7 @@ export class UsersService {
     return this.mapUser(updatedUser);
   }
 
-  private mapUser(user: any) {
+  private mapUser(user: User) {
     return {
       id: user.id,
       name: user.fullname,

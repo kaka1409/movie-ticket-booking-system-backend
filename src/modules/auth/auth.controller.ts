@@ -12,6 +12,7 @@ import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { SuccessResponse } from 'src/common/response/success.response';
 
 @ApiTags('Auth')
 @Controller('auth')
@@ -50,10 +51,10 @@ export class AuthController {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    return {
+    return new SuccessResponse({
       accessToken: result.accessToken,
       user: result.user,
-    };
+    });
   }
 
   @Post('logout')
@@ -64,7 +65,7 @@ export class AuthController {
     description: 'Logout successful, refreshToken cookie cleared',
   })
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const refreshToken = req.cookies?.refreshToken;
+    const refreshToken = req.cookies?.refreshToken as string;
     const result = await this.authService.logout(refreshToken);
 
     // Clear refreshToken cookie
@@ -75,7 +76,7 @@ export class AuthController {
       path: '/',
     });
 
-    return result;
+    return new SuccessResponse(result);
   }
 
   @Post('refresh')
@@ -90,7 +91,7 @@ export class AuthController {
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const refreshToken = req.cookies?.refreshToken;
+    const refreshToken = req.cookies?.refreshToken as string;
     const result = await this.authService.refresh(refreshToken);
 
     res.cookie('refreshToken', result.refreshToken, {
@@ -101,9 +102,9 @@ export class AuthController {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    return {
+    return new SuccessResponse({
       accessToken: result.accessToken,
       user: result.user,
-    };
+    });
   }
 }

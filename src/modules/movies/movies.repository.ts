@@ -16,7 +16,7 @@ export class MoviesRepository {
     duration: true,
     ageRating: true,
     genres: { select: { genre: { select: { name: true } } } },
-  } satisfies Prisma.MovieSelect;
+  } as const satisfies Prisma.MovieSelect;
 
   private readonly FEATURED_MOVIE_FIELDS = {
     id: true,
@@ -28,7 +28,7 @@ export class MoviesRepository {
     featuredLabel: true,
     featuredDescription: true,
     genres: { select: { genre: { select: { name: true } } } },
-  } satisfies Prisma.MovieSelect;
+  } as const satisfies Prisma.MovieSelect;
 
   private readonly FULL_MOVIE_FIELDS = {
     genres: { include: { genre: true } },

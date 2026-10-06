@@ -4,27 +4,33 @@ import {
   ExecutionContext,
   CallHandler,
 } from '@nestjs/common';
-import { Response } from 'express';
 import { Observable, map } from 'rxjs';
 import { SuccessResponse } from '../response/success.response';
+
+export interface WrappedResponse<T> {
+  data: T;
+  meta?: Record<string, unknown>;
+}
 
 @Injectable()
 export class TransformInterceptor<T> implements NestInterceptor<
   T,
-  Response<T>
+  WrappedResponse<T>
 > {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<any> {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler<T>,
+  ): Observable<WrappedResponse<T>> {
     return next.handle().pipe(
-      map((data) => {
+      map((data: unknown): WrappedResponse<T> => {
         if (data instanceof SuccessResponse) {
-          const response: any = {
-            data: data.data,
-          };
-
-          if (data.meta) response.meta = data.meta;
+          const response: WrappedResponse<T> = { data: data.data as T };
+          if (data.meta) {
+            response.meta = data.meta;
+          }
           return response;
         }
-        return { data };
+        return { data: data as T };
       }),
     );
   }

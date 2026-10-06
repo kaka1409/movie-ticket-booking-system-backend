@@ -27,7 +27,9 @@ export class CreateReviewDto {
     example: 'Incredible visual effects and touching storyline!',
     description: 'Review comment / review body',
   })
-  @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() : value,
+  )
   @IsString()
   @IsNotEmpty()
   comment: string;
