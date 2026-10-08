@@ -1,66 +1,131 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
-import { AppModule } from './app.module';
+import { ValidationPipe, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import {
+  json,
+  urlencoded,
+  type Application as ExpressApplication,
+} from 'express';
+import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
+import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
+import { UnknownExceptionFilter } from './common/filters/unknown-exception.filter';
+import { RequestIdMiddleware } from './common/middlewares/request-id.middleware';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  const config = app.get(ConfigService);
+  const logger = new Logger('Bootstrap');
+
+  // Graceful shutdown: flush onModuleDestroy (pg pool end) on SIGTERM/SIGINT
+  app.enableShutdownHooks();
 
   // Api prefix
   app.setGlobalPrefix('api/v1');
 
-  // CORs Config
+  // Behind Nginx/Docker the real client IP lives in X-Forwarded-For
+  if (config.get<string>('TRUST_PROXY') === 'true') {
+    const expressApp = app.getHttpAdapter().getInstance() as ExpressApplication;
+    expressApp.set('trust proxy', 1);
+  }
+
+  // CORs Config — comma-separated allowlist from env
+  const corsOrigins = (config.get<string>('CORS_ORIGINS') ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   app.enableCors({
-    origin: ['http://localhost:3000'],
+    origin: corsOrigins,
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
+  // Security headers (helmet) — CSP relaxed so Swagger UI at /docs still renders
+  app.use(
+    helmet({
+      contentSecurityPolicy: false,
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+
+  // Explicit body limit (default 100kb is silent otherwise) + request timeout
+  app.use(json({ limit: '1mb' }));
+  app.use(urlencoded({ extended: true, limit: '1mb' }));
+  const httpServer = app.getHttpServer() as import('http').Server & {
+    requestTimeout?: number;
+  };
+  httpServer.requestTimeout = 15000;
+
   app.use(cookieParser());
+
+  // Correlation id on every request (logged by the exception filters)
+  const requestIdMiddleware = new RequestIdMiddleware();
+  app.use(requestIdMiddleware.use.bind(requestIdMiddleware));
+
   app.useGlobalInterceptors(new TransformInterceptor());
-  app.useGlobalFilters(new PrismaExceptionFilter(), new HttpExceptionFilter());
+  // Order matters: Nest reverses the list, so catch-all runs last
+  app.useGlobalFilters(
+    new UnknownExceptionFilter(),
+    new PrismaExceptionFilter(),
+    new HttpExceptionFilter(),
+  );
 
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
+      forbidNonWhitelisted: true,
       transform: true,
     }),
   );
 
-  // Swagger Configuration
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('PRIMESEAT - Movie Ticket Booking API')
-    .setDescription('RESTful API documentation for Movie Ticket Booking System')
-    .setVersion('1.0')
-    .addBearerAuth(
-      {
-        type: 'http',
-        scheme: 'bearer',
-        bearerFormat: 'JWT',
-        in: 'header',
-        name: 'Authorization',
-        description: 'Enter access token in format: Bearer <JWT>',
+  // Swagger — disabled by default in production (ENABLE_SWAGGER=true to force)
+  const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
+  const swaggerFlag = config.get<string | undefined>('ENABLE_SWAGGER');
+  const enableSwagger =
+    swaggerFlag === 'true' ||
+    (swaggerFlag !== 'false' && nodeEnv !== 'production');
+
+  if (enableSwagger) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('PRIMESEAT - Movie Ticket Booking API')
+      .setDescription(
+        'RESTful API documentation for Movie Ticket Booking System',
+      )
+      .setVersion('1.0')
+      .addBearerAuth(
+        {
+          type: 'http',
+          scheme: 'bearer',
+          bearerFormat: 'JWT',
+          in: 'header',
+          name: 'Authorization',
+          description: 'Enter access token in format: Bearer <JWT>',
+        },
+        'JWT-auth',
+      )
+      .addTag('Auth', 'Authentication, login, register, refresh token, logout')
+      .addTag('Users', 'User profile management')
+      .addTag('Movies', 'Browse movies, movie details')
+      .addTag('Showtimes', 'Movie showtimes and cinema schedules')
+      .addTag('Reviews', 'Movie reviews, ratings, and comments')
+      .build();
+
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document, {
+      swaggerOptions: {
+        persistAuthorization: true,
       },
-      'JWT-auth',
-    )
-    .addTag('Auth', 'Authentication, login, register, refresh token, logout')
-    .addTag('Users', 'User profile management')
-    .addTag('Movies', 'Browse movies, movie details')
-    .addTag('Showtimes', 'Movie showtimes and cinema schedules')
-    .addTag('Reviews', 'Movie reviews, ratings, and comments')
-    .build();
+    });
+  }
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document, {
-    swaggerOptions: {
-      persistAuthorization: true,
-    },
-  });
-
-  await app.listen(process.env.PORT ?? 8080);
+  const port = config.get<number>('PORT') ?? 8080;
+  await app.listen(port);
+  logger.log(
+    `Listening on :${port} | Swagger ${enableSwagger ? 'ON (/docs)' : 'OFF'} | CORS: ${corsOrigins.join(', ') || '(none)'}`,
+  );
 }
 void bootstrap();
