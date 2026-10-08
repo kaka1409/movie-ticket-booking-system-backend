@@ -2,9 +2,11 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { MoviesService } from './movies.service';
 import { GetMoviesDto } from './dto/get-movies.dto';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 
 @ApiTags('Movies')
+@Public()
 @Controller('movies')
 export class MoviesController {
   constructor(private readonly moviesService: MoviesService) {}

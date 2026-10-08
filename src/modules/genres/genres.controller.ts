@@ -1,9 +1,11 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GenresService } from './genres.service';
 
 @ApiTags('Genres')
+@Public()
 @Controller('genres')
 export class GenresController {
   constructor(private readonly genresService: GenresService) {}

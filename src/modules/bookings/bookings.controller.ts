@@ -13,8 +13,8 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
+import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { CreateBookingDto } from './dto/create-booking.dto';
@@ -27,7 +27,6 @@ export class BookingsController {
 
   @Post()
   @ApiBearerAuth('JWT-auth')
-  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary:
       'Create booking (server pricing, seats committed in one transaction)',
@@ -54,6 +53,9 @@ export class BookingsController {
 
   @Get(':id')
   @ApiBearerAuth('JWT-auth')
+  // @Public skips the global Bearer guard; ReadAuthGuard below resolves
+  // Bearer OR the refreshToken cookie (FE status pages forward cookies only).
+  @Public()
   @UseGuards(ReadAuthGuard)
   @ApiOperation({
     summary:

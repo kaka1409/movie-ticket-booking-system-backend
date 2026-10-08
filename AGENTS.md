@@ -531,7 +531,7 @@ src/modules/users/
 
 ## Step 4: Production Readiness — PENDING
 
-> **Audit: 2026-10-02** — ticks reflect actual code state (15/45).
+> **Audit: 2026-10-02, re-checked 2026-10-06** — ticks reflect actual code state (17/56).
 > Tags: `[now]` = do now, low effort · `[blocked]` = waiting on modules not yet written · `[before deploy]` = before deploy/demo · `[prod only]` = real production only
 
 ### Level 1 — Foundation
@@ -553,7 +553,7 @@ src/modules/users/
 - [x] Authentication — *JWT access + refresh rotation (DB table, revoked flag, daily cleanup cron)*
 - [ ] Authorization — *guards applied per route, no global `APP_GUARD` → new routes are easy to leave open* `[now]`
 - [ ] RBAC — *`role` is already in the JWT payload but no `@Roles()`/RolesGuard check exists* `[now]`
-- [x] Resource ownership — *reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`; bookings/tickets ownership `[blocked]`*
+- [x] Resource ownership — *reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`, bookings ownership enforced (foreign id → 404); tickets ownership `[blocked]`*
 - [x] Password hashing — *bcrypt, 10 rounds*
 - [x] JWT security — *secret/expiry from env, httpOnly+secure+sameSite cookie, rotation + revoke; refresh token still stored plaintext in DB*
 - [ ] CORS — *hardcoded `['http://localhost:3000']` in `main.ts` → blocks any real deploy* `[now]`
@@ -562,6 +562,12 @@ src/modules/users/
 - [ ] Input validation — *missing `forbidNonWhitelisted` → unknown fields silently stripped instead of returning 400* `[now]`
 - [ ] Secret management — *demo creds `admin@primseat.com`/`password123` live in DB + `prisma/sql/backup.sql`; `REFRESH_TOKEN_SECRET` is dead config* `[now]`
 - [ ] Swagger env-gate — *`/docs` enabled in every environment; must be disabled or protected in production* `[now]`
+- [ ] Real payment gateway — *`POST /payments/:bookingId/pay` is a 50/50 simulation; production needs VNPay/Momo redirect + callback + signature verification + an append-only payment-attempt log (the current `Payment` row is overwritten on retry)* `[blocked]`
+- [ ] Auth completeness — *no forgot-password / change-password endpoints (`PATCH /user` covers fullname/phone/dob only); a forgotten password means a permanently locked account* `[now]`
+- [ ] Admin bootstrap — *register only creates `USER` (`role` defaults to `"USER"`, no API path to `ADMIN`); seeds are removed, so a fresh prod DB has no admin and no content-management path — decide: admin CRUD phase or a documented SQL bootstrap* `[now]`
+- [ ] Refresh-token reuse detection — *rotation + revoked-check exist, but presenting an already-revoked token only throws instead of revoking the token family/session* `[now]`
+- [ ] Trust proxy — *`app.set('trust proxy')` is missing; behind Nginx/Docker the client IP is the proxy's (breaks throttling/logging) and secure cookies depend on it* `[before deploy]`
+- [ ] HTTPS required in production — *refresh cookie is hardcoded `secure: true` + `sameSite: strict`; login breaks over plain HTTP (browsers exempt localhost, not prod)* `[before deploy]`
 
 ### Level 3 — Reliability
 
@@ -574,19 +580,24 @@ src/modules/users/
 - [x] Background jobs — *`ScheduleModule` enabled; refresh token purge (daily) + booking cleanup cron (every minute: stale holds, expired pending bookings)*
 - [ ] Graceful shutdown — *`$disconnect` exists but `app.enableShutdownHooks()` is missing → pg pool leaks on SIGTERM* `[now]`
 - [ ] Health checks — *no endpoint* `[before deploy]`
+- [ ] Hot-path indexes — *verified: `seat_reservation` and `refresh_token` are indexed, but `showtime(movieId,date)`, `review(movieId)` and `booking(userId)` have no `@@index` → seq scans on the busiest reads* `[now]`
+- [ ] Request timeout + body limit — *neither is set explicitly; Express defaults apply silently — configure both* `[now]`
+- [ ] Money-type convention — *booking/seat/combo responses `Number()` every Prisma `Decimal` today (verified); keep the rule — every new money field must convert before leaving the service, otherwise JSON carries strings* `[now]`
 
 ### Level 4 — Operations
 
-- [ ] Structured logging — *no Logger anywhere in the app; the filter does not log 5xx either* `[now]`
+- [ ] Structured logging — *no Logger anywhere in the app; the filter does not log 5xx either; when added, redact password/token/cookie fields* `[now]`
 - [ ] Request ID `[before deploy]`
 - [ ] Metrics `[prod only]`
 - [ ] Tracing `[prod only]`
 - [ ] Docker — *no Dockerfile/compose* `[before deploy]`
 - [ ] CI/CD — *no workflow* `[before deploy]`
 - [ ] Database backup — *include a restore drill: an untested backup is not a backup* `[before deploy]`
-- [ ] Migration strategy — *4 migrations committed, but the script is `migrate dev`; no `migrate deploy` for deploys* `[before deploy]`
+- [ ] Migration strategy — *5 migrations committed; deploys must use `migrate deploy` — add a `db:deploy` script (`db:migrate` still runs `migrate dev`)* `[before deploy]`
 - [ ] Monitoring `[prod only]`
 - [ ] Alerting `[prod only]`
+- [ ] Staging environment + deploy runbook — *`docs/demo-runbook.md` covers local demo only; production needs a staging env, deploy steps (`migrate deploy`, env, HTTPS) and a rollback procedure (backup restore)* `[before deploy]`
+- [ ] Dependency audit in CI — *run `pnpm audit` on every build; no bot configured* `[before deploy]`
 
 ### Tests
 

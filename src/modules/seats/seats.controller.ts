@@ -1,12 +1,16 @@
 import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { OptionalReadAuthGuard } from 'src/common/guards/optional-read-auth.guard';
+import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GetSeatMapDto } from './dto/get-seat-map.dto';
 import { SeatsService } from './seats.service';
 
 @ApiTags('Seats')
+// Public endpoint with optional identity — @Public skips the global Bearer
+// guard; OptionalReadAuthGuard still resolves req.user from cookie/Bearer.
+@Public()
 @Controller('seats')
 export class SeatsController {
   constructor(private readonly seatsService: SeatsService) {}

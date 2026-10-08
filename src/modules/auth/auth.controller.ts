@@ -7,49 +7,54 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { RegisterDto } from './dto/register.dto';
 import { LoginDto } from './dto/login.dto';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 
 @ApiTags('Auth')
+@Public()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
   @HttpCode(HttpStatus.CREATED)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Register a new account' })
   @ApiResponse({ status: 201, description: 'Registration successful' })
   @ApiResponse({ status: 409, description: 'Email already exists' })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
   register(@Body() dto: RegisterDto) {
     return this.authService.register(dto);
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @ApiOperation({ summary: 'Login to the system' })
   @ApiResponse({
     status: 200,
     description: 'Login successful, returns accessToken and user info',
   })
   @ApiResponse({ status: 401, description: 'Invalid email or password' })
+  @ApiResponse({ status: 429, description: 'Too many requests' })
   async login(
     @Body() dto: LoginDto,
     @Res({ passthrough: true }) res: Response,
   ) {
     const result = await this.authService.login(dto);
 
-    // Set refresh token cookie
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
+    // Set refresh token cookie (httpOnly, env-driven secure + TTL)
+    res.cookie(
+      'refreshToken',
+      result.refreshToken,
+      this.authService.getRefreshCookieOptions(),
+    );
 
     return new SuccessResponse({
       accessToken: result.accessToken,
@@ -69,18 +74,14 @@ export class AuthController {
     const result = await this.authService.logout(refreshToken);
 
     // Clear refreshToken cookie
-    res.clearCookie('refreshToken', {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      path: '/',
-    });
+    res.clearCookie('refreshToken', this.authService.getClearCookieOptions());
 
     return new SuccessResponse(result);
   }
 
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @ApiOperation({ summary: 'Refresh access token' })
   @ApiResponse({
     status: 200,
@@ -94,13 +95,11 @@ export class AuthController {
     const refreshToken = req.cookies?.refreshToken as string;
     const result = await this.authService.refresh(refreshToken);
 
-    res.cookie('refreshToken', result.refreshToken, {
-      httpOnly: true,
-      secure: true,
-      sameSite: 'strict',
-      path: '/',
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-    });
+    res.cookie(
+      'refreshToken',
+      result.refreshToken,
+      this.authService.getRefreshCookieOptions(),
+    );
 
     return new SuccessResponse({
       accessToken: result.accessToken,

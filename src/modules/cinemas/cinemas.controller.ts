@@ -1,9 +1,11 @@
 import { Controller, Get, Param, ParseUUIDPipe } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { CinemasService } from './cinemas.service';
 
 @ApiTags('Cinemas')
+@Public()
 @Controller('cinemas')
 export class CinemasController {
   constructor(private readonly cinemasService: CinemasService) {}

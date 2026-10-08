@@ -1,11 +1,13 @@
 import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GetShowtimesDto } from './dto/get-showtimes.dto';
 import { GetShowtimeDatesDto } from './dto/get-showtime-dates.dto';
 import { ShowtimesService } from './showtimes.service';
 
 @ApiTags('Showtimes')
+@Public()
 @Controller('showtimes')
 export class ShowtimesController {
   constructor(private readonly showtimesService: ShowtimesService) {}

@@ -7,7 +7,6 @@ import {
   HttpStatus,
   Put,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -15,7 +14,6 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GetSeatHoldDto, UpsertSeatHoldsDto } from './dto/seat-holds.dto';
@@ -24,7 +22,6 @@ import { SeatHoldsService } from './seat-holds.service';
 @ApiTags('Seat holds')
 @ApiBearerAuth('JWT-auth')
 @Controller('seat-holds')
-@UseGuards(JwtAuthGuard)
 export class SeatHoldsController {
   constructor(private readonly seatHoldsService: SeatHoldsService) {}
 

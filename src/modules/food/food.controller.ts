@@ -1,10 +1,12 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { FoodService } from './food.service';
 import { GetFoodItemsDto } from './dto/get-food-items.dto';
 
 @ApiTags('Food')
+@Public()
 @Controller()
 export class FoodController {
   constructor(private readonly foodService: FoodService) {}

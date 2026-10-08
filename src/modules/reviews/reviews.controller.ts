@@ -8,7 +8,6 @@ import {
   Patch,
   Post,
   Query,
-  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,7 +17,7 @@ import {
   ApiParam,
 } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user';
-import { JwtAuthGuard } from 'src/common/guards/jwt-auth.guard';
+import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
@@ -27,12 +26,15 @@ import { ReviewsService } from './reviews.service';
 
 type AuthenticatedUser = { id: string };
 
+// Writes are protected by the global deny-by-default auth guard; only the
+// two GET endpoints are explicitly public.
 @ApiTags('Reviews')
 @Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
   @Get('filters')
+  @Public()
   @ApiOperation({ summary: 'Get review filter and sort options' })
   @ApiResponse({
     status: 200,
@@ -43,6 +45,7 @@ export class ReviewsController {
   }
 
   @Get()
+  @Public()
   @ApiOperation({ summary: 'Get paginated reviews for a movie' })
   @ApiResponse({
     status: 200,
@@ -55,7 +58,6 @@ export class ReviewsController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Create a new movie review' })
   @ApiResponse({ status: 201, description: 'Review submitted successfully' })
@@ -74,7 +76,6 @@ export class ReviewsController {
   }
 
   @Patch(':reviewId')
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Update an existing review' })
   @ApiParam({
@@ -104,7 +105,6 @@ export class ReviewsController {
   }
 
   @Delete(':reviewId')
-  @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Delete a review' })
   @ApiParam({
