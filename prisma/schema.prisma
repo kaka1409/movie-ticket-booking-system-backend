@@ -15,25 +15,25 @@ datasource db {
 // ─── User ──────────────────────────────────────────
 
 model User {
-  id            String   @id @default(uuid()) @db.Uuid
-  email         String   @unique
-  passwordHash  String   @map("password_hash")
+  id            String         @id @default(uuid()) @db.Uuid
+  email         String         @unique
+  passwordHash  String         @map("password_hash")
   fullname      String
   phone         String?
-  dob           DateTime? @db.Date
-  avatarUrl     String?   @map("avatar_url")
-  role          String   @default("USER")
+  dob           DateTime?      @db.Date
+  avatarUrl     String?        @map("avatar_url")
+  role          String         @default("USER")
   refreshTokens RefreshToken[]
-  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt     DateTime @default(now()) @map("updated_at") @db.Timestamptz
+  createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime       @default(now()) @map("updated_at") @db.Timestamptz
 
   bookings          Booking[]
   reviews           Review[]
   wishlists         Wishlist[]
   notifications     Notification[]
   seatReservations  SeatReservation[]
-  sentTransfers     TicketTransfer[] @relation("SentTransfer")
-  receivedTransfers TicketTransfer[] @relation("ReceivedTransfer")
+  sentTransfers     TicketTransfer[]  @relation("SentTransfer")
+  receivedTransfers TicketTransfer[]  @relation("ReceivedTransfer")
 
   @@map("user")
 }
@@ -56,29 +56,29 @@ model RefreshToken {
 // ─── Movie ─────────────────────────────────────────
 
 model Movie {
-  id          String   @id @default(uuid()) @db.Uuid
+  id          String    @id @default(uuid()) @db.Uuid
   title       String
-  slug        String   @unique
-  synopsis    String?  @db.Text
+  slug        String    @unique
+  synopsis    String?   @db.Text
   director    String?
   language    String?
   duration    Int?
   releaseDate DateTime? @map("release_date") @db.Date
   ageRating   String?   @map("age_rating")
   posterUrl   String?   @map("poster_url")
-  rating      Decimal  @default(0) @db.Decimal(2, 1)
-  status      String   @default("coming_soon")
+  rating      Decimal   @default(0) @db.Decimal(2, 1)
+  status      String    @default("coming_soon")
 
   // featured fields
   isFeatured          Boolean   @default(false) @map("is_featured")
   featuredLabel       String?   @map("featured_label")
-  featuredDescription String?   @db.Text @map("featured_description")
-  featuredFrom        DateTime? @map("featured_from")  @db.Date
-  featuredTo          DateTime? @map("featured_to")  @db.Date
+  featuredDescription String?   @map("featured_description") @db.Text
+  featuredFrom        DateTime? @map("featured_from") @db.Date
+  featuredTo          DateTime? @map("featured_to") @db.Date
   featuredOrder       Int?      @map("featured_order")
-  
-  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime @default(now()) @map("updated_at") @db.Timestamptz
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
   genres      MovieGenre[]
   castMembers MovieCast[]
@@ -121,10 +121,10 @@ model MovieGenre {
 // deferred to the admin CRUD phase (see AGENTS.md "Known debt").
 
 model Format {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @unique
-  isActive  Boolean  @default(true) @map("is_active")
-  sortOrder Int      @default(0) @map("sort_order")
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @unique
+  isActive  Boolean @default(true) @map("is_active")
+  sortOrder Int     @default(0) @map("sort_order")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
@@ -136,10 +136,10 @@ model Format {
 // NOTE: no FK to movie.age_rating yet — same deferred plan as Format.
 
 model AgeRating {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String   @unique
-  isActive  Boolean  @default(true) @map("is_active")
-  sortOrder Int      @default(0) @map("sort_order")
+  id        String  @id @default(uuid()) @db.Uuid
+  name      String  @unique
+  isActive  Boolean @default(true) @map("is_active")
+  sortOrder Int     @default(0) @map("sort_order")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
@@ -162,9 +162,9 @@ model CastMember {
 // ─── Movie ↔ Cast ──────────────────────────────────
 
 model MovieCast {
-  movieId    String  @map("movie_id") @db.Uuid
-  castId     String  @map("cast_id") @db.Uuid
-  roleName   String? @map("role_name")
+  movieId  String  @map("movie_id") @db.Uuid
+  castId   String  @map("cast_id") @db.Uuid
+  roleName String? @map("role_name")
 
   movie      Movie      @relation(fields: [movieId], references: [id])
   castMember CastMember @relation(fields: [castId], references: [id])
@@ -224,8 +224,8 @@ model Seat {
   rowLabel   String @map("row_label")
   seatNumber Int    @map("seat_number")
 
-  room         Room         @relation(fields: [roomId], references: [id])
-  seatType     SeatType     @relation(fields: [seatTypeId], references: [id])
+  room         Room              @relation(fields: [roomId], references: [id])
+  seatType     SeatType          @relation(fields: [seatTypeId], references: [id])
   bookingSeats BookingSeat[]
   reservations SeatReservation[]
 
@@ -262,39 +262,42 @@ model Showtime {
   format    String   @default("2D")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
-  movie   Movie    @relation(fields: [movieId], references: [id])
-  room    Room     @relation(fields: [roomId], references: [id])
-  bookings Booking[]
+  movie            Movie             @relation(fields: [movieId], references: [id])
+  room             Room              @relation(fields: [roomId], references: [id])
+  bookings         Booking[]
   seatReservations SeatReservation[]
 
+  @@index([movieId, date])
   @@map("showtime")
 }
 
 // ─── Booking ───────────────────────────────────────
 
 model Booking {
-  id          String    @id @default(uuid()) @db.Uuid
-  userId      String    @map("user_id") @db.Uuid
-  showtimeId  String    @map("showtime_id") @db.Uuid
-  status      String    @default("pending")
-  totalPrice  Decimal   @map("total_price") @db.Decimal
-  contactName  String?  @map("contact_name")
-  contactPhone String?  @map("contact_phone")
-  contactEmail String?  @map("contact_email")
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  showtimeId   String    @map("showtime_id") @db.Uuid
+  status       String    @default("pending")
+  totalPrice   Decimal   @map("total_price") @db.Decimal
+  contactName  String?   @map("contact_name")
+  contactPhone String?   @map("contact_phone")
+  contactEmail String?   @map("contact_email")
   expiresAt    DateTime? @map("expires_at") @db.Timestamptz
-  checkedInAt DateTime? @map("checked_in_at") @db.Timestamptz
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz
+  checkedInAt  DateTime? @map("checked_in_at") @db.Timestamptz
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime  @default(now()) @map("updated_at") @db.Timestamptz
 
-  user      User           @relation(fields: [userId], references: [id])
-  showtime  Showtime       @relation(fields: [showtimeId], references: [id])
-  seats     BookingSeat[]
-  combos    BookingCombo[]
-  foods     BookingFood[]
-  payment   Payment?
-  transfers TicketTransfer[]
+  user             User              @relation(fields: [userId], references: [id])
+  showtime         Showtime          @relation(fields: [showtimeId], references: [id])
+  seats            BookingSeat[]
+  combos           BookingCombo[]
+  foods            BookingFood[]
+  payment          Payment?
+  transfers        TicketTransfer[]
   seatReservations SeatReservation[]
 
+  @@index([userId, showtimeId])
+  @@index([status, expiresAt])
   @@map("booking")
 }
 
@@ -335,6 +338,7 @@ model SeatReservation {
   @@unique([showtimeId, seatId])
   @@index([userId, showtimeId])
   @@index([expiresAt])
+  @@index([bookingId])
   @@map("seat_reservation")
 }
 
@@ -403,12 +407,12 @@ model BookingFood {
 
 model Payment {
   id             String   @id @default(uuid()) @db.Uuid
-  bookingId      String   @map("booking_id") @db.Uuid @unique
+  bookingId      String   @unique @map("booking_id") @db.Uuid
   method         String
   amount         Decimal  @db.Decimal
   status         String   @default("pending")
-  reason         String?  // failure reason (payment_declined | insufficient_funds | network_error | expired_card)
-  transactionRef String?  @map("transaction_ref") @unique
+  reason         String? // failure reason (payment_declined | insufficient_funds | network_error | expired_card)
+  transactionRef String?  @unique @map("transaction_ref")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   booking Booking @relation(fields: [bookingId], references: [id])
@@ -440,7 +444,7 @@ model TicketTransfer {
 
 model Refund {
   id        String   @id @default(uuid()) @db.Uuid
-  paymentId String   @map("payment_id") @db.Uuid @unique
+  paymentId String   @unique @map("payment_id") @db.Uuid
   amount    Decimal  @db.Decimal
   status    String   @default("pending")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -464,6 +468,7 @@ model Review {
   movie Movie @relation(fields: [movieId], references: [id])
 
   @@unique([userId, movieId])
+  @@index([movieId])
   @@map("review")
 }
 
