@@ -1,6 +1,7 @@
 import { ExecutionContext, Injectable } from '@nestjs/common';
 import { AuthGuard } from '@nestjs/passport';
 import { PrismaService } from 'src/database/prisma/prisma.service';
+import { sha256Hex } from 'src/common/utils/token-hash';
 
 /**
  * Optional identity: same credential resolution as ReadAuthGuard (Bearer JWT
@@ -46,7 +47,8 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
     const token = request.cookies?.refreshToken;
     if (token) {
       const refreshToken = await this.prisma.refreshToken.findUnique({
-        where: { token },
+        // DB stores hashes only (see AuthService)
+        where: { token: sha256Hex(token) },
         include: { user: true },
       });
       if (

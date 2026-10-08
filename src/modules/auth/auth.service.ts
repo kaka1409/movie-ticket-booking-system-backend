@@ -2,6 +2,7 @@ import { Injectable, HttpStatus, UnauthorizedException } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import type { CookieOptions } from 'express';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { User } from 'src/generated/prisma/client';
 import { LoginDto } from './dto/login.dto';
@@ -9,6 +10,8 @@ import { RegisterDto } from './dto/register.dto';
 import { ConfigService } from '@nestjs/config';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { parseDuration } from 'src/common/utils/duration';
+import { sha256Hex } from 'src/common/utils/token-hash';
 
 @Injectable()
 export class AuthService {
@@ -63,14 +66,15 @@ export class AuthService {
       role: user.role,
     };
 
-    // Generate access token and refresh token
+    // Generate access token and refresh token. Only the SHA-256 hash of the
+    // refresh token is stored — a DB leak cannot be replayed as a session.
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.generateRefreshToken();
 
     // Save refresh token to database
     await this.prisma.refreshToken.create({
       data: {
-        token: refreshToken,
+        token: sha256Hex(refreshToken),
         userId: user.id,
         expiresAt: this.getRefreshTokenExpiry(),
       },
@@ -84,10 +88,10 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
-    // Logout function will revoke the refresh token
+    // Logout revokes the refresh token (hashed lookup; missing → noop)
     if (refreshToken) {
       await this.prisma.refreshToken.updateMany({
-        where: { token: refreshToken },
+        where: { token: sha256Hex(refreshToken) },
         data: { revoked: true },
       });
     }
@@ -98,21 +102,45 @@ export class AuthService {
     // Check if refresh token is provided before db query
     if (!refreshToken) throw new UnauthorizedException('Invalid refresh token');
 
-    // Get token from database
+    // DB holds SHA-256 hashes only; hash the presented cookie first
+    const hashedToken = sha256Hex(refreshToken);
     const token = await this.prisma.refreshToken.findUnique({
-      where: { token: refreshToken },
+      where: { token: hashedToken },
     });
 
     // Validate existed token
     if (!token) throw new UnauthorizedException('Invalid refresh token');
-    if (token.revoked) throw new UnauthorizedException('Refresh token revoked');
+
+    if (token.revoked) {
+      // Reuse detection: a revoked token presented again means the token
+      // family is compromised — revoke every live token of that user so both
+      // the attacker and the legitimate client must re-authenticate.
+      await this.prisma.refreshToken.updateMany({
+        where: { userId: token.userId, revoked: false },
+        data: { revoked: true },
+      });
+      throw new UnauthorizedException(
+        'Refresh token reuse detected — all sessions revoked',
+      );
+    }
     if (token.expiresAt < new Date())
       throw new UnauthorizedException('Refresh token expired');
 
-    await this.prisma.refreshToken.update({
-      where: { token: refreshToken },
-      data: { revoked: true },
-    });
+    // Rotation in one transaction so revoke + reissue never half-apply
+    const newRefreshToken = this.generateRefreshToken();
+    await this.prisma.$transaction([
+      this.prisma.refreshToken.update({
+        where: { token: hashedToken },
+        data: { revoked: true },
+      }),
+      this.prisma.refreshToken.create({
+        data: {
+          token: sha256Hex(newRefreshToken),
+          userId: token.userId,
+          expiresAt: this.getRefreshTokenExpiry(),
+        },
+      }),
+    ]);
 
     const user = await this.prisma.user.findUnique({
       where: { id: token.userId },
@@ -124,16 +152,6 @@ export class AuthService {
     const accessToken = this.jwtService.sign({
       sub: user.id,
       role: user.role,
-    });
-
-    const newRefreshToken = this.generateRefreshToken();
-
-    await this.prisma.refreshToken.create({
-      data: {
-        token: newRefreshToken,
-        userId: user.id,
-        expiresAt: this.getRefreshTokenExpiry(),
-      },
     });
 
     return {
@@ -167,24 +185,38 @@ export class AuthService {
       'REFRESH_TOKEN_EXPIRES_IN',
       '30d',
     );
-    const ms = this.parseDuration(expiresIn);
+    const ms = parseDuration(expiresIn);
     return new Date(Date.now() + ms);
   }
 
-  private parseDuration(duration: string): number {
-    const match = duration.match(/^(\d+)([dhms])$/);
-    if (!match) return 30 * 24 * 60 * 60 * 1000; // default 30 days
-    const value = parseInt(match[1]);
-    switch (match[2]) {
-      case 'd':
-        return value * 24 * 60 * 60 * 1000;
-      case 'h':
-        return value * 60 * 60 * 1000;
-      case 'm':
-        return value * 60 * 1000;
-      default:
-        return 30 * 24 * 60 * 60 * 1000;
-    }
+  /**
+   * Refresh-cookie options derived from env: `maxAge` always matches the
+   * configured refresh-token TTL (previously hardcoded 30 days), and
+   * `secure` is forced on unless explicitly disabled.
+   */
+  getRefreshCookieOptions(): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: this.cookieSecure(),
+      sameSite: 'strict',
+      path: '/',
+      maxAge: parseDuration(
+        this.configService.get<string>('REFRESH_TOKEN_EXPIRES_IN', '30d'),
+      ),
+    };
+  }
+
+  getClearCookieOptions(): CookieOptions {
+    return {
+      httpOnly: true,
+      secure: this.cookieSecure(),
+      sameSite: 'strict',
+      path: '/',
+    };
+  }
+
+  private cookieSecure(): boolean {
+    return this.configService.get<string>('COOKIE_SECURE', 'true') !== 'false';
   }
 
   private mapUser(user: User) {
