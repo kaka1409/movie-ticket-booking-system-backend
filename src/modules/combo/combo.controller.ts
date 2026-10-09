@@ -14,7 +14,7 @@ export class ComboController {
   @ApiOperation({ summary: 'List combos (snack step)' })
   @ApiResponse({ status: 200, description: 'Returns all combos' })
   async getAllCombos() {
-    const combos = await this.comboService.findAll();
+    const combos = await this.comboService.getAllCombos();
     return new SuccessResponse(combos);
   }
 }

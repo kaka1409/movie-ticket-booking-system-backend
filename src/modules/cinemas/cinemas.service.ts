@@ -6,7 +6,7 @@ export class CinemasService {
   constructor(private readonly cinemasRepository: CinemasRepository) {}
 
   async getAllCinemas() {
-    const cinemas = await this.cinemasRepository.findAll();
+    const cinemas = await this.cinemasRepository.getCinemas();
     return cinemas.map((cinema) => ({
       id: cinema.id,
       name: cinema.name,
@@ -18,7 +18,7 @@ export class CinemasService {
   }
 
   async getCinemaById(id: string) {
-    const cinema = await this.cinemasRepository.findById(id);
+    const cinema = await this.cinemasRepository.getCinemaById(id);
     if (!cinema) {
       throw new NotFoundException(`Cinema with id ${id} not found`);
     }

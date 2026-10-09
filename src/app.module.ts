@@ -14,7 +14,7 @@ import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ShowtimesModule } from './modules/showtimes/showtimes.module';
 import { CinemasModule } from './modules/cinemas/cinemas.module';
 import { GenresModule } from './modules/genres/genres.module';
-import { FormatsModule } from './modules/formats/formats.module';
+import { MovieFormatsModule } from './modules/movie-formats/movie-formats.module';
 import { AgeRatingsModule } from './modules/age-ratings/age-ratings.module';
 import { ComboModule } from './modules/combo/combo.module';
 import { FoodModule } from './modules/food/food.module';
@@ -41,7 +41,7 @@ import { HealthModule } from './modules/health/health.module';
     ScheduleModule.forRoot(),
     CinemasModule,
     GenresModule,
-    FormatsModule,
+    MovieFormatsModule,
     AgeRatingsModule,
     ComboModule,
     FoodModule,

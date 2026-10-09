@@ -53,7 +53,7 @@ src/
     ├── users/                 # ✅ get/update current user profile
     ├── movies/                # ✅ list with filters, detail by slug
     ├── genres/                # ✅ genre filter options
-    ├── formats/               # ✅ format filter options
+    ├── movie-formats/         # ✅ movie format filter options
     ├── age-ratings/           # ✅ age rating filter options
     ├── cinemas/               # ✅ list + detail
     ├── showtimes/             # ✅ list by movie/date, dates, detail
@@ -270,7 +270,7 @@ src/modules/auth/
 src/modules/movies/
 ├── movies.module.ts
 ├── movies.controller.ts         # GET / (filters incl. featured=true), GET /:slug
-├── movies.service.ts            # findAll (filterable), findBySlug (with genres + cast)
+├── movies.service.ts            # getMovies (filterable), getMoviesBySlug (with genres + cast)
 ```
 
 **Endpoints:**
@@ -296,7 +296,7 @@ src/modules/cinemas/
 ├── cinemas.module.ts
 ├── cinemas.controller.ts        # GET /, GET /:id
 ├── cinemas.service.ts           # getAllCinemas (rooms + roomCount), getCinemaById
-├── cinemas.repository.ts        # Prisma queries (findAll, findById)
+├── cinemas.repository.ts        # Prisma queries (getCinemas, getCinemaById)
 ```
 
 **Endpoints:**
@@ -345,7 +345,7 @@ src/modules/seats/
 src/modules/combo/
 ├── combo.module.ts
 ├── combo.controller.ts          # GET /
-├── combo.service.ts             # findAll
+├── combo.service.ts             # getAllCombos
 ```
 
 **Endpoints:**
@@ -359,7 +359,7 @@ src/modules/combo/
 src/modules/food/
 ├── food.module.ts
 ├── food.controller.ts           # GET /items, GET /categories
-├── food.service.ts              # findItems, findCategories
+├── food.service.ts              # getFoodItems, getFoodCategories
 ```
 
 **Endpoints:**
@@ -374,7 +374,7 @@ src/modules/food/
 src/modules/bookings/
 ├── bookings.module.ts
 ├── bookings.controller.ts       # POST /, GET /:id
-├── bookings.service.ts          # create, findById, findByUser
+├── bookings.service.ts          # createBooking, getBookingDetail, cleanupExpired
 ├── dto/
 │   └── create-booking.dto.ts    # showtimeId, seatIds, combos?, foodItems?
 ```
@@ -409,7 +409,7 @@ src/modules/payments/
 src/modules/tickets/
 ├── tickets.module.ts
 ├── tickets.controller.ts        # GET /upcoming, GET /past, GET /:id, etc.
-├── tickets.service.ts           # findUpcoming, findPast, findById, generateQrToken
+├── tickets.service.ts           # getUpcomingTickets, getPastTickets, getTicketById, generateQrToken
 ├── dto/
 │   ├── transfer.dto.ts          # recipient, seats, transferSnacks
 │   ├── modify.dto.ts            # modificationType, newShowtime?, newSeats?

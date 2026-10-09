@@ -6,7 +6,7 @@ export class AgeRatingsService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Active age ratings for filter options — sorted by sortOrder, then name. */
-  findAll() {
+  getAllAgeRatings() {
     return this.prisma.ageRating.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],

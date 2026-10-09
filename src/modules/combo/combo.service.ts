@@ -6,7 +6,7 @@ export class ComboService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** All combos (snake-order per FE ComboItem). Prices as plain numbers. */
-  findAll() {
+  getAllCombos() {
     return this.prisma.combo
       .findMany({ orderBy: { createdAt: 'asc' } })
       .then((combos) =>

@@ -17,7 +17,7 @@ export class GenresController {
     description: 'Returns active genres ordered by sortOrder then name',
   })
   async getAllGenres() {
-    const genres = await this.genresService.findAll();
+    const genres = await this.genresService.getAllGenres();
     return new SuccessResponse(genres);
   }
 }

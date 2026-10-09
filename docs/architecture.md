@@ -18,7 +18,7 @@ Service       business rules, transactions, cron jobs, AppException
 Repository    Prisma query shaping + row → API mapping
               (movies, cinemas, showtimes, reviews)
         │
-Service + PrismaService directly   (auth, users, genres, formats,
+Service + PrismaService directly   (auth, users, genres, movie-formats,
               age-ratings, combo, food, seats, bookings, payments)
         │
 PrismaService  (@Global module) — PrismaClient over PrismaPg pool
@@ -37,7 +37,7 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 └── dto/                    # class-validator request DTOs
 ```
 
-**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, Formats, AgeRatings, Combo, Food, Payments, Seats, Bookings — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `ScheduleModule`. Empty placeholders exist for `tickets`, `checkin`, `cast`, `notifications`, `refunds`, `wishlist` (see `AGENTS.md` Step 3 for the plan).
+**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `ScheduleModule`. Empty placeholders exist for `tickets`, `checkin`, `cast`, `notifications`, `refunds`, `wishlist` (see `AGENTS.md` Step 3 for the plan).
 
 ---
 

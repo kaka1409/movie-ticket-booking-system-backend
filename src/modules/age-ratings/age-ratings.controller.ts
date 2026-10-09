@@ -17,7 +17,7 @@ export class AgeRatingsController {
     description: 'Returns active age ratings ordered by sortOrder then name',
   })
   async getAllAgeRatings() {
-    const ageRatings = await this.ageRatingsService.findAll();
+    const ageRatings = await this.ageRatingsService.getAllAgeRatings();
     return new SuccessResponse(ageRatings);
   }
 }

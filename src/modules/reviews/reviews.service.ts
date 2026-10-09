@@ -27,7 +27,7 @@ export class ReviewsService {
   }
 
   async getReviewsByMovieSlug(query: GetReviewsDto) {
-    const movie = await this.reviewsRepository.findMovieBySlug(query.movieSlug);
+    const movie = await this.reviewsRepository.getMovieBySlug(query.movieSlug);
     if (!movie) {
       throw new NotFoundException(
         `Movie with slug ${query.movieSlug} not found`,
@@ -35,7 +35,7 @@ export class ReviewsService {
     }
 
     const [reviews, total, [aggregate, groupedRatings]] = await Promise.all([
-      this.reviewsRepository.findByMovie(
+      this.reviewsRepository.getReviewsByMovie(
         movie.id,
         query.skip,
         query.limit,
@@ -64,7 +64,7 @@ export class ReviewsService {
   }
 
   async createReview(userId: string, input: CreateReviewDto) {
-    const movie = await this.reviewsRepository.findMovieBySlug(input.movieSlug);
+    const movie = await this.reviewsRepository.getMovieBySlug(input.movieSlug);
     if (!movie) {
       throw new NotFoundException(
         `Movie with slug ${input.movieSlug} not found`,
@@ -108,7 +108,7 @@ export class ReviewsService {
   }
 
   private async getOwnedReview(userId: string, reviewId: string) {
-    const review = await this.reviewsRepository.findById(reviewId);
+    const review = await this.reviewsRepository.getReviewById(reviewId);
     if (!review) throw new NotFoundException('Review not found');
     if (review.userId !== userId) {
       throw new ForbiddenException('You can only manage your own reviews');

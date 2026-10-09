@@ -15,7 +15,7 @@ export class FoodController {
   @ApiOperation({ summary: 'List food items (snack step)' })
   @ApiResponse({ status: 200, description: 'Returns food items' })
   async getFoodItems(@Query() query: GetFoodItemsDto) {
-    const items = await this.foodService.findItems(query);
+    const items = await this.foodService.getFoodItems(query);
     return new SuccessResponse(items);
   }
 
@@ -23,7 +23,7 @@ export class FoodController {
   @ApiOperation({ summary: 'List food categories with labels' })
   @ApiResponse({ status: 200, description: 'Returns category id/label list' })
   async getFoodCategories() {
-    const categories = await this.foodService.findCategories();
+    const categories = await this.foodService.getFoodCategories();
     return new SuccessResponse(categories);
   }
 }

@@ -24,7 +24,7 @@ export class ShowtimesService {
   constructor(private readonly showtimesRepository: ShowtimesRepository) {}
 
   async getShowtimes(query: GetShowtimesDto) {
-    const movie = await this.showtimesRepository.findMovieBySlug(
+    const movie = await this.showtimesRepository.getMovieBySlug(
       query.movieSlug,
     );
 
@@ -34,7 +34,7 @@ export class ShowtimesService {
       );
     }
 
-    const showtimes = await this.showtimesRepository.findByMovieAndDate(
+    const showtimes = await this.showtimesRepository.getShowtimesByMovieAndDate(
       movie.id,
       query.date,
       query.cinemaId,
@@ -90,7 +90,7 @@ export class ShowtimesService {
   }
 
   async getShowtimeDates(query: GetShowtimeDatesDto) {
-    const movie = await this.showtimesRepository.findMovieBySlug(
+    const movie = await this.showtimesRepository.getMovieBySlug(
       query.movieSlug,
     );
 
@@ -103,7 +103,7 @@ export class ShowtimesService {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    const records = await this.showtimesRepository.findDistinctDatesByMovie(
+    const records = await this.showtimesRepository.getShowtimeDatesByMovie(
       movie.id,
       today,
     );
@@ -124,7 +124,7 @@ export class ShowtimesService {
   }
 
   async getShowtimeById(id: string) {
-    const showtime = await this.showtimesRepository.findById(id);
+    const showtime = await this.showtimesRepository.getShowtimeById(id);
 
     if (!showtime) {
       throw new NotFoundException(`Showtime with id ${id} not found`);

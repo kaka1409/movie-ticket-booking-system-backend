@@ -13,14 +13,14 @@ const REVIEW_USER_SELECT = {
 export class ReviewsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findMovieBySlug(slug: string) {
+  getMovieBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
       select: { id: true },
     });
   }
 
-  findByMovie(movieId: string, skip: number, limit: number, sort: ReviewSort) {
+  getReviewsByMovie(movieId: string, skip: number, limit: number, sort: ReviewSort) {
     const orderBy: Prisma.ReviewOrderByWithRelationInput[] =
       sort === 'highest'
         ? [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
@@ -68,7 +68,7 @@ export class ReviewsRepository {
     });
   }
 
-  findById(id: string) {
+  getReviewById(id: string) {
     return this.prisma.review.findUnique({
       where: { id },
       include: { user: { select: REVIEW_USER_SELECT } },

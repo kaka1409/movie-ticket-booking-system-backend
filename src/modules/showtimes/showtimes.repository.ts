@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class ShowtimesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findMovieBySlug(slug: string) {
+  getMovieBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
       select: {
@@ -19,7 +19,7 @@ export class ShowtimesRepository {
     });
   }
 
-  findByMovieAndDate(movieId: string, date: string, cinemaId?: string) {
+  getShowtimesByMovieAndDate(movieId: string, date: string, cinemaId?: string) {
     return this.prisma.showtime.findMany({
       where: {
         movieId,
@@ -51,7 +51,7 @@ export class ShowtimesRepository {
     });
   }
 
-  findDistinctDatesByMovie(movieId: string, fromDate?: Date) {
+  getShowtimeDatesByMovie(movieId: string, fromDate?: Date) {
     return this.prisma.showtime.findMany({
       where: {
         movieId,
@@ -67,7 +67,7 @@ export class ShowtimesRepository {
     });
   }
 
-  findById(id: string) {
+  getShowtimeById(id: string) {
     return this.prisma.showtime.findUnique({
       where: { id },
       select: {

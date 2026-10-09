@@ -14,7 +14,7 @@ const CATEGORY_ORDER = ['popcorn', 'drinks', 'candy'];
 export class FoodService {
   constructor(private readonly prisma: PrismaService) {}
 
-  findItems(query: GetFoodItemsDto) {
+  getFoodItems(query: GetFoodItemsDto) {
     return this.prisma.foodItem
       .findMany({
         where: query.category ? { category: query.category } : undefined,
@@ -31,7 +31,7 @@ export class FoodService {
       );
   }
 
-  async findCategories() {
+  async getFoodCategories() {
     const rows = await this.prisma.foodItem.findMany({
       distinct: ['category'],
       select: { category: true },

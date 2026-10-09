@@ -2,13 +2,13 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
-import { FormatsService } from './formats.service';
+import { MovieFormatsService } from './movie-formats.service';
 
-@ApiTags('Formats')
+@ApiTags('Movie Formats')
 @Public()
 @Controller('formats')
-export class FormatsController {
-  constructor(private readonly formatsService: FormatsService) {}
+export class MovieFormatsController {
+  constructor(private readonly movieFormatsService: MovieFormatsService) {}
 
   @Get()
   @ApiOperation({
@@ -18,8 +18,8 @@ export class FormatsController {
     status: 200,
     description: 'Returns active formats ordered by sortOrder then name',
   })
-  async getAllFormats() {
-    const formats = await this.formatsService.findAll();
+  async getAllMovieFormats() {
+    const formats = await this.movieFormatsService.getAllMovieFormats();
     return new SuccessResponse(formats);
   }
 }

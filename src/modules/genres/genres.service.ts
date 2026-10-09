@@ -6,7 +6,7 @@ export class GenresService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Active genres for filter options — sorted by sortOrder, then name. */
-  findAll() {
+  getAllGenres() {
     return this.prisma.genre.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
