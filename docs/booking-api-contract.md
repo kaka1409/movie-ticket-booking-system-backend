@@ -1,8 +1,8 @@
 # Booking Flow — API Contract
 
-> **Status: DESIGN — not yet implemented.** Scope: the booking flow only (seat map, catalogs, seat holds, booking creation, payment simulation, booking detail).
+> **Status: IMPLEMENTED.** Scope: the booking flow only (seat map, catalogs, seat holds, booking creation, payment simulation, booking detail).
 > Tickets / transfer / modify / cancel / check-in / wishlist / notifications are separate contracts (see `AGENTS.md` planned endpoints).
-> Source of truth for response shapes: frontend TypeScript types (`movie-ticket-booking-system-frontend/src/features/**`). This document is the authority until the modules are implemented.
+> Source of truth for response shapes: frontend TypeScript types (`movie-ticket-booking-system-frontend/src/features/**`); the HTTP surface is mirrored in [`api-contract.md`](api-contract.md).
 
 ---
 
@@ -15,21 +15,21 @@ cinema step          seats step               snack / credentials      payment s
     │   /showtimes/*)    │  GET /seat-holds (restore)│  GET /food-items     │  POST /bookings
     │                    │                          │  GET /food-categories│  POST /payments/:id/pay
     │                    │  PUT /seat-holds ──────► │                      │  GET /bookings/:id (refresh)
-    │                    │  (on every seat toggle)  │                      │       │
+    │                    │  (once, at the seats CTA)│                      │       │
     ▼                    ▼                          ▼                      ▼       ▼
-            seat reservation (TTL 6 min) ──► booking pending (payment window 10 min)
-                                                    │
-                                     pay success ───┴─── pay fail (retry while window open)
-                                            ▼                    ▼
-                                      status paid          status stays pending
-                                     (seats committed)     (retry / expires → released)
+      seat hold (Redis, TTL 600 s) ──► booking pending (payment window 10 min)
+                                                     │
+                                      pay success ───┴─── pay fail (retry while window open)
+                                             ▼                    ▼
+                                       status paid          status stays pending
+                                      (seats committed)     (retry / expires → released)
 ```
 
 Principles:
 
 - **Server-authoritative pricing.** The client sends ids and quantities; the server resolves every price from `SeatType.basePrice` / `Combo.price` / `FoodItem.price` and returns the breakdown. Client-computed totals are display-only.
 - **Single source of seat availability.** The `SeatReservation` table (with `@@unique([showtimeId, seatId])`) is the only blocker against double-booking. `BookingSeat` stays a historical price snapshot and gets **no** new unique constraint (so cancelling never corrupts availability, while history keeps its seats).
-- **Two-phase reserve.** Soft phase = seat hold with TTL (powers the 6-minute countdown). Hard phase = booking creation converts holds into committed reservations inside one transaction.
+- **Two-phase reserve, with Redis only as a fast rejection layer.** Soft phase = seat hold in Redis with a 600 s TTL (powers the 10-minute countdown). Hard phase = `POST /bookings` inserts committed `SeatReservation` rows in one transaction; that unique constraint — not Redis — is the arbiter. Redis is read *before* the transaction to fail fast with a friendly `409` and released *after* it, so a Redis outage never aborts a booking PostgreSQL already authorised (§5.3).
 - **Envelope/conventions unchanged.** Success → `{ data }` (or `{ data, meta }`); error → `{ error: { code, message, details? } }` with HTTP status. Validation via class-validator DTOs. Swagger tags per module.
 
 ---
@@ -53,7 +53,7 @@ Notes:
 
 ## 3. Data model changes
 
-### 3.1 New model: `SeatReservation`
+### 3.1 Model: `SeatReservation`
 
 ```prisma
 model SeatReservation {
@@ -61,8 +61,8 @@ model SeatReservation {
   showtimeId String
   seatId     String
   userId     String
-  bookingId  String?   // null = soft hold; set = committed under a booking
-  expiresAt  DateTime? // set while holding (TTL); null once committed
+  bookingId  String?   // set on every row this app writes (committed booking)
+  expiresAt  DateTime? // kept for schema compatibility; soft holds moved to Redis
   createdAt  DateTime  @default(now())
 
   showtime Showtime @relation(...)
@@ -76,15 +76,42 @@ model SeatReservation {
 }
 ```
 
+> **Design change vs the original draft of this contract.** The draft stored
+> soft holds as rows here (`bookingId = null`, `expiresAt = now + 600`). They
+> now live in **Redis** (§4.6), so every row this app writes is a committed
+> reservation with `bookingId` set, and `expiresAt` is always `null`.
+> `expiresAt` and the `bookingId`-null branch are retained rather than dropped
+> so no migration with zero behaviour change is needed.
+
 Lifecycle of a row:
 
 | State | Predicate | Meaning |
 |---|---|---|
-| soft hold | `bookingId = null AND expiresAt > now` | blocks everyone else, owned by `userId`, auto-released at TTL |
 | committed | `bookingId ≠ null` | seats locked to that booking until cancelled/expired |
-| stale | `expiresAt ≤ now AND bookingId = null` | treated as free by every query; physically deleted by cron / lazily on the next acquire |
+| released | row **deleted** | seat becomes free again immediately |
 
-Released states (cancel, payment-window expiry) → **row deleted** (seat becomes free again immediately).
+There is no "soft hold" or "stale" row state any more: holds are Redis keys
+that expire on their own TTL.
+
+### 3.2 Redis key model (holds)
+
+```
+key      seat:{showtimeId}:{seatId}
+value    userId of the holder
+TTL      600 s (SEAT_HOLD_TTL_SECONDS) — refreshed on every PUT /seat-holds
+SCAN     seat:{showtimeId}:*     → every live hold of one showtime
+```
+
+One key per seat makes "a seat has at most one holder" a property Redis
+enforces with `SET … NX`. Because the value is the owner id, `GET /seats` can
+distinguish *your* hold (shown as `idle` so you can keep it) from someone
+else's (`occupied`), and `POST /bookings` can ignore its own seats when it
+scans for blockers.
+
+Implementation: `src/modules/seats/seat-holds.service.ts`. Cross-instance
+atomicity comes from `SET NX` + rollback; callers inside one instance are
+additionally serialised by `src/modules/seats/keyed-mutex.ts`.
+`SCAN` is used everywhere — `KEYS` never is.
 
 ### 3.2 `Booking` + `Payment` additions
 
@@ -126,7 +153,7 @@ Rows `I` and `J` gain two more segments so the map matches the frontend mock (4 
 
 | Constant | Value | Notes |
 |---|---|---|
-| `SEAT_HOLD_TTL_SECONDS` | `360` | returned as `holdTtlSeconds`; frontend renders 5:59 |
+| `SEAT_HOLD_TTL_SECONDS` | `600` | returned as `holdTtlSeconds`; frontend shows a static 10:00 until the hold is created, then counts down to `expiresAt` |
 | `BOOKING_PAYMENT_WINDOW_SECONDS` | `600` | `Booking.expiresAt = now + 10 min` |
 | `MAX_SEATS_PER_BOOKING` | `8` | counted in **individual seats** (a sweetbox pair = 2) |
 | `PAYMENT_METHODS` | `["vnpay", "momo"]` | static catalog, see §4.5 |
@@ -170,7 +197,7 @@ interface SeatMapResponse {
   rows: SeatMapRow[];
   seatPrices: { standard: number; vip: number; sweetbox: number }; // 90000 | 140000 | 280000
   maxSeatsPerBooking: number;  // 8, individual seats
-  holdTtlSeconds: number;      // 360
+  holdTtlSeconds: number;      // 600
 }
 ```
 
@@ -181,7 +208,7 @@ Assembly rules (service layer):
 3. **Label algorithm** — must equal FE `features/booking/utils.ts::getSeatLabel`:
    - sweetbox: find the segment containing `seatNumber` → `` `${rowLabel}(${segmentStart}-${segmentEnd})` ``
    - otherwise: `` `${rowLabel}${seatNumber}` ``
-4. **`occupied`** = seat has a `SeatReservation` that blocks it: `bookingId ≠ null`, or (`bookingId = null AND expiresAt > now`) — **excluding holds of the authenticated caller**, and ignoring already-stale rows.
+4. **`occupied`** = blocked by a committed `SeatReservation` row, or by a **live Redis hold belonging to someone else** (`seat:{showtimeId}:{seatId}` — holds of the authenticated caller are excluded so a hard refresh can restore the selection). Redis being unreachable skips only the hold layer: the map still renders from committed rows (§5.3).
 5. Prices from `SeatType.basePrice`; cell price = sum of member seats.
 
 ---
@@ -239,7 +266,7 @@ interface PaymentMethodOption {
 
 ### 4.6 `PUT /seat-holds`
 
-Create/refresh the caller's soft hold for a showtime (called by the FE on every seat toggle, debounced).
+Create the caller's soft hold for a showtime (called by the FE once, when the user commits at the seats-step CTA; re-clicking that CTA re-holds the current selection).
 
 - **Auth:** required JWT.
 - **Request:**
@@ -251,22 +278,24 @@ interface UpsertSeatHoldsDto {
 }
 ```
 
-- **Semantics (one transaction):**
-  1. Delete stale rows for this showtime (`bookingId = null AND expiresAt ≤ now`) — lazy cleanup.
-  2. Delete the caller's previous holds for this showtime that are no longer selected (set-replacement semantics).
-  3. Conflict check against every blocking row **owned by someone else** (`409 SEAT_TAKEN`).
-  4. Upsert the requested seats for the caller with `expiresAt = now + 360s` (refresh also resets TTL of seats already held — the countdown restarts on activity by design).
+- **Semantics (Redis, set-replacement, serialised per showtime):**
+  1. Validate the showtime and that every seat belongs to its room (`404`).
+  2. Reject any seat that already has a committed `SeatReservation` row (`409 SEAT_TAKEN`) — the DB is authoritative here.
+  3. Snapshot the showtime's live holds (`SCAN seat:{showtimeId}:*` + `MGET`); a seat owned by **someone else** → `409 SEAT_TAKEN`.
+  4. Release the caller's own holds that are no longer selected (set-replacement).
+  5. Claim every selected seat with `SET … EX 600 NX`. A `nil` reply means another instance raced between the snapshot and the claim: the owner is re-read, and if it really is someone else the seats this call already claimed are rolled back before answering `409 SEAT_TAKEN`.
+  6. Seats the caller already owned are re-written without `NX`, which restarts their TTL at 600 s — re-clicking the seats CTA restarts the countdown by design.
 - **Response `200`:**
 
 ```ts
 interface SeatHoldResponse {
   seatIds: string[];
   expiresAt: string;   // ISO-8601 — FE derives the countdown from this
-  ttlSeconds: number;  // 360
+  ttlSeconds: number;  // 600
 }
 ```
 
-- **Errors:** `409 SEAT_TAKEN` (another user holds/owns at least one seat; `details` optionally lists `` [{ code: "SEAT", message: "<label>" }] `` — the FE recovers by re-fetching `GET /seats`), `404 NOT_FOUND` (showtime), `401 UNAUTHORIZED`.
+- **Errors:** `409 SEAT_TAKEN` (another user holds/owns at least one seat; `details` optionally lists `` [{ code: "SEAT", message: "<label>" }] `` — the FE recovers by re-fetching `GET /seats`), `404 NOT_FOUND` (showtime / seats), `401 UNAUTHORIZED`, `503 SERVICE_UNAVAILABLE` (Redis offline — no DB fallback, see §5.3).
 
 ### 4.7 `GET /seat-holds?showtimeId=`
 
@@ -275,17 +304,19 @@ interface SeatHoldResponse {
 
 ```ts
 interface CurrentSeatHoldResponse {
-  seatIds: string[];        // [] when none / stale
+  seatIds: string[];        // [] when none / expired
   expiresAt: string | null; // null when none
 }
 ```
 
 Purpose: hard-refresh restore at the seats step (in combination with `GET /seats`, which marks the caller's own hold cells as `idle`).
+- **Errors:** `401 UNAUTHORIZED`, `503 SERVICE_UNAVAILABLE` (Redis offline).
 
 ### 4.8 `DELETE /seat-holds?showtimeId=`
 
 - **Auth:** required JWT. Deletes the caller's holds for that showtime (user backs out of the flow).
 - **Response `200`:** `{ released: boolean }`.
+- **Errors:** `401 UNAUTHORIZED`, `503 SERVICE_UNAVAILABLE` (Redis offline).
 
 ---
 
@@ -311,13 +342,14 @@ interface CreateBookingDto {
 }
 ```
 
+- **Preflight (outside the transaction):** read the showtime's live Redis holds and reject seats held by **another user** (`409 SEAT_TAKEN`). Fast-fail only — when Redis is unreachable this step is logged and skipped, because the `SeatReservation` unique constraint inside the transaction is what actually guarantees correctness.
 - **Transaction (single `prisma.$transaction`):**
-  1. Delete stale holds for the showtime (lazy cleanup).
-  2. Release the caller's **own pending booking for the same showtime** if present (status → `expired`, delete its reservations) — makes retried POSTs idempotent-by-replacement (last write wins).
-  3. Validate: showtime exists (`404`); showtime start is still in the future (`409 INVALID_STATE`); every seat belongs to the showtime's room (`404 NOT_FOUND` / `400`); `seatIds.length ≤ 8` (`400 VALIDATION_ERROR`); no blocking reservation owned by **anyone else** (`409 SEAT_TAKEN`).
-  4. Resolve prices: seats from `SeatType.basePrice`, snacks from catalog — **ignore any client total**.
-  5. Insert `Booking { status: "pending", totalPrice, expiresAt: now + 600s, contact* }`, `BookingSeat` rows (with resolved price), `BookingCombo`/`BookingFood` rows, `Payment { status: "pending", method, amount: totalPrice }`.
-  6. Upgrade reservations: caller's holds for those seats → `bookingId = <new id>, expiresAt = null`.
+  1. Release the caller's **own pending booking for the same showtime** if present (status → `expired`, delete its reservations) — makes retried POSTs idempotent-by-replacement (last write wins).
+  2. Validate: showtime exists (`404`); showtime start is still in the future (`409 INVALID_STATE`); every seat belongs to the showtime's room (`404`); `seatIds.length ≤ 8` (`400 VALIDATION_ERROR`); no blocking committed reservation owned by **anyone else** (`409 SEAT_TAKEN`).
+  3. Resolve prices: seats from `SeatType.basePrice`, snacks from catalog — **ignore any client total**.
+  4. Insert `Booking { status: "pending", totalPrice, expiresAt: now + 600s, contact* }`, `BookingSeat` rows (with resolved price), `BookingCombo`/`BookingFood` rows, `Payment { status: "pending", method, amount: totalPrice }`.
+  5. Insert `SeatReservation { bookingId, ... }` for the seats — the arbiter. Two concurrent bookings for one seat both reach here and the loser gets `P2002` → `409 SEAT_TAKEN`.
+- **After commit (outside the transaction):** release the caller's Redis holds for the booked seats. Best-effort and logged on failure — a key left behind simply expires, and the seats stay blocked by the rows either way. Keeping Redis out of the transaction means an outage can neither abort nor roll back a booking PostgreSQL already authorised.
 - **Response `201`:** full `BookingDetail` (§4.11) — the FE immediately has the authoritative breakdown.
 - **Errors:** `409 SEAT_TAKEN`, `409 INVALID_STATE` (showtime past), `404 NOT_FOUND` (showtime/seat/combo/food), `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`.
 
@@ -409,29 +441,41 @@ interface BookingDetail {
                  PUT /seat-holds                 POST /bookings
   (none) ───────────────────────► soft hold ─────────────────────► booking pending ──pay ok──► paid
                                      │                                  │  ▲
-                    TTL 360s elapsed │                                  │  └──pay fail (retry, window open)
+                    TTL 600s elapsed │                                  │  └──pay fail (retry, window open)
                     or DELETE        │                                  │
                                      ▼                                  ▼ expiresAt (10 min) elapsed
                                    (deleted) ◄────── released ──── booking expired
                                                           (reservations deleted)
 ```
 
-### 5.3 Cleanup jobs (reuse `ScheduleModule`, pattern of the auth purge cron)
+### 5.3 Redis dependency, cleanup, and availability
 
-Cron `* * * * *` (every minute) in the bookings module:
+**Soft holds need Redis, full stop.** There is no database fallback, so when Redis is down:
 
-1. `DELETE` reservations where `bookingId = null AND expiresAt < now`.
-2. Pending bookings where `expiresAt < now` → `status = "expired"`, their `Payment` → `status = "failed"`, delete reservations with that `bookingId` (seats free again).
+| Route | Behaviour |
+|---|---|
+| `PUT`/`GET`/`DELETE /seat-holds` | **`503 SERVICE_UNAVAILABLE`** (`error.code = "SERVICE_UNAVAILABLE"`), immediately — commands are issued with `enableOfflineQueue: false`, so nothing queues behind a dead socket |
+| `GET /seats` | still **200**; falls back to committed `SeatReservation` rows only (a held seat can look `idle`). Nobody can exploit that, because claiming it would require `PUT /seat-holds`, which answers 503 |
+| `POST /bookings` | still works: the Redis preflight is skipped with a warning and the unique constraint carries the guarantee |
+| catalog / cache routes | still work; the response cache degrades to plain PostgreSQL reads |
 
-Lazy cleanup inside `PUT /seat-holds` / `POST /bookings` (step 1) remains as a safety net so behaviour is correct even if the cron lags.
+The app **boots** without Redis (`retryStrategy` keeps reconnecting in the background); only the hold endpoints refuse. Start it with:
+
+```bash
+docker compose up -d     # redis:7-alpine on :6379
+```
+
+**Cleanup.** Redis keys expire on their own TTL — there is no soft-hold row to sweep. The only cron left is `BookingsService.cleanupExpired` (`* * * * *`): pending bookings past `expiresAt` → `expired`, their `pending` payments → `failed`, and their `SeatReservation` rows deleted (seats free again). Lazy replacement of the caller's own pending booking inside `POST /bookings` remains as a safety net when the cron lags.
 
 ### 5.4 Concurrency outcomes
 
 | Scenario | Result |
 |---|---|
-| Two users hold the same seat | first `PUT /seat-holds` wins; second → `409 SEAT_TAKEN` |
-| Hold expires, user still on payment step | cron/lazy delete frees seat; user's `POST /bookings` may still succeed if seats are free — otherwise `409 SEAT_TAKEN`; `POST /payments` after window → `409 BOOKING_EXPIRED` |
-| User A holds, user B tries to book directly | `POST /bookings` conflict check sees A's unexpired hold → `409 SEAT_TAKEN` |
+| Two users hold the same seat | first `PUT /seat-holds` wins (`SET NX`); second → `409 SEAT_TAKEN` |
+| Two instances claim the same seat in the same millisecond | one `SET NX` returns `nil`; the loser re-reads the owner, rolls back its own claims → `409 SEAT_TAKEN` |
+| Hold expires, user still on payment step | the Redis key vanishes with its TTL; user's `POST /bookings` may still succeed if seats are free — otherwise `409 SEAT_TAKEN`; `POST /payments` after window → `409 BOOKING_EXPIRED` |
+| User A holds, user B tries to book directly | `POST /bookings` preflight sees A's unexpired hold → `409 SEAT_TAKEN`; if the preflight is skipped (Redis down), the unique constraint returns `409 SEAT_TAKEN` |
+| Two users book the same seat concurrently | both pass the checks; one `SeatReservation` insert hits `@@unique([showtimeId, seatId])` → `P2002` → `409 SEAT_TAKEN` |
 | Same user double-submits `POST /bookings` | own pending booking for the showtime is expired/released first → replacement, never a stuck double state |
 | Hard refresh mid-flow | `GET /seat-holds` + `GET /seats` restore selection & countdown; `GET /bookings/:id` restores the payment/status steps |
 
@@ -450,8 +494,9 @@ Additions to `src/common/constants/error-codes.ts`:
 | `NOT_FOUND` | 404 | unknown resource **or** foreign booking on ownership checks |
 | `UNAUTHORIZED` | 401 | missing/invalid credentials (exists) |
 | `FORBIDDEN` | 403 | reserved for future role checks (exists) |
+| `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — seat-hold endpoints only (§5.3); no DB fallback by design |
 
-**Prerequisite fixes in existing code (do these first):**
+**Prerequisite fixes in existing code (all three applied):**
 
 1. `http-exception.filter.ts` maps **every 409 → `EMAIL_EXISTS`** — replace with `AppException` carrying an explicit code (the class already exists in `src/common/response/error.response.ts` but is never thrown); keep `EMAIL_EXISTS` only where auth register throws it.
 2. Map Prisma errors that currently escape the filter: `P2002 → 409`, `P2025 → 404` (booking writes hit unique constraints by design).
@@ -459,7 +504,7 @@ Additions to `src/common/constants/error-codes.ts`:
 
 ---
 
-## 7. Backend implementation checklist (order)
+## 7. Backend implementation checklist (order) — all done ✅
 
 1. **Migrations + regenerate** — `SeatReservation` model, `Booking` contact/`expiresAt`, `Payment.reason`, room-seat-config segments for rows I/J → `pnpm prisma migrate dev --name booking_flow` → `pnpm prisma generate`.
 2. **Prerequisite fixes** — §6 filter/error-code work (`AppException`, 409 codes, P2002/P2025).
@@ -479,11 +524,11 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 1. **`features/booking/api.ts`** — replace mocks with `apiFetch` queries: `getSeatRows`→`GET /seats`, `getCombos`, `getFoodItems`, `getFoodCategories`; **new** `getPaymentMethods()` (stop importing `PAYMENT_METHODS` from `mock.ts` in the 3 current sites); `getCountdownSeconds`/`getMaxSeatsPerBooking`/`getSeatPrices` collapse into the seat-map response.
 2. **Adapter at the page boundary** — API `kind: standard|vip|sweetbox` → FE legacy `Seat.kind` (`standard → "available"`), `seatPrices` keys, and regroup sweetbox segments if pixel parity with the old mock is wanted.
 3. **`SelectedSeat`** gains `seatIds: string[]` (pair = 2 ids); cell `price` is already the pair total; **`maxSeats` is validated in individual seats** — `SeatSelectionContext.handleToggle` must count `seatIds.length` per cell (pair = 2), not cells.
-4. **Hold wiring** — debounced `PUT /seat-holds` from the existing `rows`→`setSeats` effect; countdown driven by `expiresAt` from the response (drop `Date.now()`-based start); **on expiry (or `409 SEAT_TAKEN`) clear local selection, re-fetch the seat map, and block the CTA** — today expiry does nothing.
+4. **Hold wiring** — the hold is created **once**, at the seats-step CTA: `PUT /seat-holds` → adopt `expiresAt` as the countdown deadline → advance to the snack step (picking seats writes nothing to the server). On expiry the local selection clears and the map re-syncs; on `409 SEAT_TAKEN` the FE refetches `GET /seats`, keeps the still-idle cells selected and stays on the step.
 5. **Restore** — on seats-step mount: `GET /seat-holds` + mark returned labels selected (own cells arrive as `idle`).
 6. **`features/booking/action.ts` (new, `"use server"`)** — `createBooking(prevState, data)` → `POST /bookings`; `payBooking(prevState, {bookingId, method, token})` → `POST /payments/:bookingId/pay`; result-driven routing replaces the `sleep(2000)+random` simulation in `payment/BottomBar.tsx`.
 7. **Status pages** — URL param `transactionId` → `bookingId` (UUID); server-side `GET /bookings/:id` with `await getRequestCookie()` (read auth, §2) + `redirectIfUnauthorized`; renders full detail after hard refresh; `payment.method` id → display name/image via the payment-methods catalog; QR/footer use `transactionRef`.
-8. **Movie resolver unification** — credentials/payment/status pages switch from mock `getMovieBySlug` to live `getMovieDetail` (the existing `TODO(api)` in `movies/api.ts`).
+8. **Movie resolver unification** — credentials/payment read the `BookingMovie` snapshot adopted at the cinema step (the booking flow's only `GET /movies/:slug`, guarded by `RequireDraft`); status pages fetch it only when `?bookingId=` is absent.
 9. **Snack zeroing bug** — `SnackSelectionContext` early-returns when all quantities hit 0 and never clears parent snacks; must clear before live orders (stale snacks would be sent to `POST /bookings`).
 
 ---
@@ -491,6 +536,7 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 ## 9. Demo / operational notes
 
 - **Data is managed via SQL** — full pg_dump backup at `prisma/sql/backup.sql`; seed scripts were removed (2026-10-05).
+- **Redis must be running** for the seats step — `docker compose up -d` (see §5.3). Verify with `GET /health`, which reports a separate `redis` indicator alongside `database`.
 - **Showtimes are date-frozen** — `GET /showtimes/dates` filters `date >= today`, so before a demo either restore `backup.sql` or shift showtime dates forward, otherwise the cinema step shows no dates and every showtime reads `isAvailable: false`.
 - After schema changes: `pnpm prisma migrate dev` **and** `pnpm prisma generate` (client output lives in `src/generated/prisma`).
 - `GET /formats` / `GET /age-ratings` are still empty (lookup tables have no rows) — irrelevant to booking, but `/showtimes` returns `format` as a plain string.

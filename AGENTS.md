@@ -28,26 +28,30 @@ pnpm prisma studio    # open Prisma Studio GUI
 
 ```
 src/
-├── main.ts                    # Bootstrap, global prefix, CORS, ValidationPipe
-├── app.module.ts              # Root module (ConfigModule, PrismaModule)
+├── main.ts                    # Bootstrap: prefix, CORS, helmet, body limit, guards/filters, Swagger
+├── app.module.ts              # Root module — throttler, global guards, Prisma, Redis, domain modules
 ├── common/
-│   ├── constants/             # App constants
-│   ├── decorators/            # @CurrentUser(), @Roles()
-│   ├── filters/               # HttpExceptionFilter
-│   ├── guards/                # JwtAuthGuard, RolesGuard
-│   ├── interceptors/          # TransformInterceptor
-│   ├── middlewares/           # Custom middlewares
+│   ├── cache/                 # CacheModule + CacheInvalidationService (delete-by-prefix)
+│   ├── constants/             # App constants (booking TTLs, error codes, payment methods)
+│   ├── decorators/            # @CurrentUser(), @Roles(), @Public(), @Cache(ttl, prefix)
+│   ├── filters/               # HttpExceptionFilter, PrismaExceptionFilter, UnknownExceptionFilter
+│   ├── guards/                # GlobalAuthGuard, RolesGuard
+│   ├── interceptors/          # TransformInterceptor, CacheInterceptor
+│   ├── middlewares/           # RequestIdMiddleware
 │   ├── pipes/                 # Validation pipes
-│   ├── response/              # SuccessResponse wrapper
-│   └── utils/                 # (empty)
+│   ├── response/              # SuccessResponse wrapper, AppException
+│   └── utils/                 # duration, seat-label, token-hash (+ specs)
 ├── config/
-│   └── configuration.ts       # Environment variable config
+│   └── env.validation.ts      # zod schema — boot fails fast on an invalid env
 ├── database/
 │   └── prisma/                # PrismaModule (@Global), PrismaService
 │       ├── prisma.module.ts
 │       └── prisma.service.ts
-├── integrations/              # Third-party service integrations — all empty (planned)
-│   ├── email/  momo/  qr/  vnpay/
+├── generated/
+│   └── prisma/                # Prisma client (generated, committed)
+├── integrations/
+│   ├── redis/                 # ✅ RedisService + RedisModule — seat holds + response cache
+│   └── email/  momo/  qr/  vnpay/   # planned (empty)
 └── modules/
     ├── auth/                  # ✅ register, login, logout, refresh (cookie flow)
     ├── users/                 # ✅ get/update current user profile
@@ -58,27 +62,31 @@ src/
     ├── cinemas/               # ✅ list + detail
     ├── showtimes/             # ✅ list by movie/date, dates, detail
     ├── reviews/               # ✅ CRUD + filter options
-    ├── bookings/              # ⬜ planned (empty)
+    ├── bookings/              # ✅ create + detail + expiry cron
+    ├── combo/                 # ✅ list
+    ├── food/                  # ✅ items + categories
+    ├── payments/              # ✅ methods catalog + simulated pay
+    ├── seats/                 # ✅ seat map + seat holds
+    ├── health/                # ✅ GET /health (Terminus: database + redis)
     ├── cast/                  # ⬜ planned (empty)
-    ├── combo/                 # ⬜ planned (empty)
     ├── notifications/         # ⬜ planned (empty)
-    ├── payments/              # ⬜ planned (empty)
     ├── refunds/               # ⬜ planned (empty)
-    ├── seats/                 # ⬜ planned (empty)
     └── tickets/               # ⬜ planned (empty)
 ```
 
-> `checkin/` and `food/` do not exist yet; `bookings`, `cast`, `combo`, `notifications`, `payments`, `refunds`, `seats`, `tickets` are empty placeholder directories.
+> `cast/`, `notifications/`, `refunds/` and `tickets/` are empty placeholders. In `integrations/`, only `redis/` is implemented — `email/`, `momo/`, `qr/` and `vnpay/` are planned.
 
 ## Tech Stack
 
 - Framework: NestJS 11
 - Database: PostgreSQL
 - ORM: Prisma 7 (`prisma-client` provider)
+- Cache / holds store: Redis 7 (`ioredis`) via `RedisService` — local instance from `docker-compose.yml`
+- Health: `@nestjs/terminus` 12 (`GET /health` → `database` + `redis`)
 - Auth: JWT (`@nestjs/jwt` + `passport` + `passport-jwt`)
 - Password hashing: bcrypt
 - Validation: `class-validator` + `class-transformer`
-- Config: `@nestjs/config` (loads `.env.local`)
+- Config: `@nestjs/config` (loads `.env.local`, validated by zod in `env.validation.ts`)
 - API docs: `@nestjs/swagger`
 
 ## Environment Variables (.env.local)
@@ -90,9 +98,18 @@ JWT_SECRET="your-secret-key"
 JWT_EXPIRES_IN="7d"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret"
 REFRESH_TOKEN_EXPIRES_IN="30d"
+CORS_ORIGINS="http://localhost:3000"
+TRUST_PROXY="false"
+COOKIE_SECURE="true"
+ENABLE_SWAGGER="true"
+DB_POOL_MAX=10
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_PASSWORD=
+REDIS_DB=0
 ```
 
-Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values).
+Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values). Every variable is validated at boot by `env.validation.ts` — a missing/invalid one fails startup instead of surfacing later.
 
 ## Prisma
 
@@ -163,6 +180,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 | Food | `GET /api/v1/food-items`, `GET /api/v1/food-categories` |
 | Bookings | `POST /api/v1/bookings`, `GET /api/v1/bookings/:id` (Bearer **or** refresh cookie) |
 | Payments | `GET /api/v1/payment-methods`, `POST /api/v1/payments/:bookingId/pay` |
+| Health | `GET /api/v1/health` (public Terminus probe: `database` + `redis`) |
 
 > `GET /formats` and `GET /age-ratings` return empty arrays — the `format`/`age_rating` lookup tables have no rows yet.
 
@@ -200,7 +218,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 - **Restore**: drop schema first (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`), then `psql -U postgres -d <db> -f prisma\sql\backup.sql` — full steps + expected counts: [`docs/demo-runbook.md`](docs/demo-runbook.md) §3 (plain-SQL dump contains `\restrict` meta-commands, so pgAdmin Query Tool fails)
 - **Demo data edits**: one-off SQL scripts live in `prisma/sql/` and are run manually in pgAdmin Query Tool
 
-## Step 3: Code Modules — IN PROGRESS (9/17 module dirs implemented)
+## Step 3: Code Modules — IN PROGRESS (15/19 module dirs implemented)
 
 ### Module Dependency Order
 
@@ -219,21 +237,28 @@ Payments (9) → Tickets (10) → Check-in (11)
 
 ```
 src/common/
+├── cache/                     # CacheModule, CacheInvalidationService
 ├── constants/                 # App constants
 ├── decorators/
 │   ├── current-user.ts          # @CurrentUser() param decorator — extract user from JWT
-│   └── roles.ts                 # @Roles('ADMIN') — role check decorator
-├── guards/
-│   ├── jwt-auth.guard.ts        # Global JWT validation
-│   └── roles.guard.ts           # Check user role from @Roles metadata
+│   ├── roles.ts                 # @Roles('ADMIN') — role check decorator
+│   ├── public.ts                # @Public() — opt a route out of the global auth guard
+│   └── cache.decorator.ts       # @Cache(ttl, prefix) — marks a route as cacheable
 ├── filters/
-│   └── http-exception.filter.ts # Uniform error response: { statusCode, message, error }
+│   ├── http-exception.filter.ts # Uniform error envelope + status → code map
+│   ├── prisma-exception.filter.ts # P2002 → 409, P2025 → 404
+│   └── unknown-exception.filter.ts # Catch-all 500 + logging
+├── guards/
+│   ├── global-auth.guard.ts     # Deny-by-default JWT validation (APP_GUARD)
+│   └── roles.guard.ts           # Checks @Roles() metadata (APP_GUARD)
 ├── interceptors/
-│   └── transform.interceptor.ts # Wrap response: { data: ... }
-├── middlewares/                 # Custom middlewares
+│   ├── transform.interceptor.ts # Wrap response: { data: ... }
+│   └── cache.interceptor.ts     # Read-through response cache for @Cache routes
+├── middlewares/
+│   └── request-id.middleware.ts  # Correlation id on every request
 ├── pipes/                       # Validation pipes
-├── response/                    # SuccessResponse wrapper
-└── utils/                       # (empty)
+├── response/                    # SuccessResponse wrapper, AppException
+└── utils/                       # duration, seat-label, token-hash
 ```
 
 ### 3.2 Auth Module ✅
@@ -331,8 +356,16 @@ src/modules/showtimes/
 src/modules/seats/
 ├── seats.module.ts
 ├── seats.controller.ts          # GET / (seat map for showtime)
-├── seats.service.ts             # findByShowtime (rows → segments → cells, idle/occupied incl. own-hold exclusion)
+├── seats.service.ts             # findByShowtime (rows → segments → cells, own-hold exclusion)
+├── seat-holds.controller.ts     # PUT / GET / DELETE /seat-holds
+├── seat-holds.service.ts        # Redis-backed soft hold (SET NX + KeyedMutex, 600 s TTL)
+├── keyed-mutex.ts               # Per-key async mutex (SeatHoldsService only)
+├── keyed-mutex.spec.ts
+└── dto/
+    └── seat-holds.dto.ts        # showtimeId, seatIds
 ```
+
+> Seat **holds** live in Redis (`seat:{showtimeId}:{seatId}` → `userId`, TTL 600 s) — see [`docs/booking-api-contract.md`](docs/booking-api-contract.md) §3.2. Redis down ⇒ every `/seat-holds*` call fails fast with 503 `SERVICE_UNAVAILABLE` (no DB fallback); the seat **map** (`GET /seats`) degrades gracefully.
 
 **Endpoints:**
 | Method | Path | Auth | Description |
@@ -531,7 +564,7 @@ src/modules/users/
 
 ## Step 4: Production Readiness — PENDING
 
-> **Audit: 2026-10-02, re-checked 2026-10-06** — ticks reflect actual code state (17/56).
+> **Audit: 2026-10-02, re-checked 2026-10-10** — ticks reflect actual code state (34/61).
 > Tags: `[now]` = do now, low effort · `[blocked]` = waiting on modules not yet written · `[before deploy]` = before deploy/demo · `[prod only]` = real production only
 
 ### Level 1 — Foundation
@@ -539,7 +572,7 @@ src/modules/users/
 - [x] NestJS modular architecture
 - [ ] TypeScript strict — *missing `"strict": true`; `noImplicitAny: false` and `strictBindCallApply: false` are explicitly disabled* `[now]`
 - [x] pnpm
-- [ ] Environment configuration — *`@nestjs/config` + `.env.example` present; env not validated (Joi/zod); `DATABASE_URL` read directly from `process.env` in PrismaService* `[now]`
+- [x] Environment configuration — *`@nestjs/config` loads `.env.local`; every variable validated by zod in `env.validation.ts` (bad env fails boot); `.env.example` committed*
 - [x] Prisma
 - [x] PostgreSQL
 - [x] DTO validation — *global `ValidationPipe({ whitelist, transform })`*
@@ -551,23 +584,23 @@ src/modules/users/
 ### Level 2 — Security
 
 - [x] Authentication — *JWT access + refresh rotation (DB table, revoked flag, daily cleanup cron)*
-- [ ] Authorization — *guards applied per route, no global `APP_GUARD` → new routes are easy to leave open* `[now]`
-- [ ] RBAC — *`role` is already in the JWT payload but no `@Roles()`/RolesGuard check exists* `[now]`
+- [x] Authorization — *`GlobalAuthGuard` registered as `APP_GUARD`: deny-by-default JWT; `@Public()` opts a route out*
+- [ ] RBAC — *`RolesGuard` + `@Roles()` are wired as `APP_GUARD`, but no route declares `@Roles()` yet — there are no admin-only endpoints to protect* `[now]`
 - [x] Resource ownership — *reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`, bookings ownership enforced (foreign id → 404); tickets ownership `[blocked]`*
 - [x] Password hashing — *bcrypt, 10 rounds*
 - [x] JWT security — *secret/expiry from env, httpOnly+secure+sameSite cookie, rotation + revoke; refresh token still stored plaintext in DB*
-- [ ] CORS — *hardcoded `['http://localhost:3000']` in `main.ts` → blocks any real deploy* `[now]`
-- [ ] Helmet — *not installed* `[now]`
-- [ ] Rate limiting — *login/register/refresh have no throttler* `[now]`
-- [ ] Input validation — *missing `forbidNonWhitelisted` → unknown fields silently stripped instead of returning 400* `[now]`
+- [x] CORS — *allowlist from `CORS_ORIGINS` (comma-separated env), `credentials: true`*
+- [x] Helmet — *enabled in `main.ts` (CSP relaxed only so Swagger UI renders)*
+- [x] Rate limiting — *global `ThrottlerGuard` (`APP_GUARD`, 100 req/60 s/IP) plus `@Throttle` on `login`/`register`/`refresh`*
+- [x] Input validation — *global `ValidationPipe({ whitelist, forbidNonWhitelisted, transform })` → unknown fields are a 400*
 - [ ] Secret management — *demo creds `admin@primseat.com`/`password123` live in DB + `prisma/sql/backup.sql`; `REFRESH_TOKEN_SECRET` is dead config* `[now]`
 - [ ] Swagger env-gate — *`/docs` enabled in every environment; must be disabled or protected in production* `[now]`
 - [ ] Real payment gateway — *`POST /payments/:bookingId/pay` is a 50/50 simulation; production needs VNPay/Momo redirect + callback + signature verification + an append-only payment-attempt log (the current `Payment` row is overwritten on retry)* `[blocked]`
 - [ ] Auth completeness — *no forgot-password / change-password endpoints (`PATCH /user` covers fullname/phone/dob only); a forgotten password means a permanently locked account* `[now]`
 - [ ] Admin bootstrap — *register only creates `USER` (`role` defaults to `"USER"`, no API path to `ADMIN`); seeds are removed, so a fresh prod DB has no admin and no content-management path — decide: admin CRUD phase or a documented SQL bootstrap* `[now]`
 - [ ] Refresh-token reuse detection — *rotation + revoked-check exist, but presenting an already-revoked token only throws instead of revoking the token family/session* `[now]`
-- [ ] Trust proxy — *`app.set('trust proxy')` is missing; behind Nginx/Docker the client IP is the proxy's (breaks throttling/logging) and secure cookies depend on it* `[before deploy]`
-- [ ] HTTPS required in production — *refresh cookie is hardcoded `secure: true` + `sameSite: strict`; login breaks over plain HTTP (browsers exempt localhost, not prod)* `[before deploy]`
+- [x] Trust proxy — *`TRUST_PROXY=true` sets `express trust proxy`; default off*
+- [ ] HTTPS required in production — *`COOKIE_SECURE` is env-driven (default `true`) so login breaks over plain HTTP: prod must terminate TLS, and `COOKIE_SECURE=false` is only for LAN/HTTP testing* `[before deploy]`
 
 ### Level 3 — Reliability
 
@@ -575,22 +608,22 @@ src/modules/users/
 - [x] Unique constraints — *email, slug, seat, payment, review, refresh token — comprehensive*
 - [x] Concurrency control — *`SeatReservation` with `@@unique([showtimeId, seatId])` is the live-availability arbiter; `BookingSeat` stays history with no extra unique. Race on insert → P2002 → 409 `SEAT_TAKEN` — see `docs/booking-api-contract.md` §3/§5*
 - [ ] Idempotency — *momo/vnpay webhooks + booking creation when the client retries* `[blocked]`
-- [ ] Payment webhook verification — *`src/integrations/*` still empty* `[blocked]`
+- [ ] Payment webhook verification — *`src/integrations/` has only `redis/`; momo/vnpay/qr/email are still empty* `[blocked]`
 - [ ] Retry strategy — `[blocked]`
-- [x] Background jobs — *`ScheduleModule` enabled; refresh token purge (daily) + booking cleanup cron (every minute: stale holds, expired pending bookings)*
-- [ ] Graceful shutdown — *`$disconnect` exists but `app.enableShutdownHooks()` is missing → pg pool leaks on SIGTERM* `[now]`
-- [ ] Health checks — *no endpoint* `[before deploy]`
+- [x] Background jobs — *`ScheduleModule` enabled; refresh-token purge (daily 02:00) + booking sweep (every minute: stale `pending` bookings → `expired`, their payments → `failed`, seats freed). Seat holds are **not** swept — each is a Redis key that expires on its own after 600 s*
+- [x] Graceful shutdown — *`app.enableShutdownHooks()` plus `PrismaService`/`RedisService` `onModuleDestroy`*
+- [x] Health checks — *`GET /api/v1/health` (Terminus): `database` + `redis` separately, 503 on failure — api-contract §7*
 - [ ] Hot-path indexes — *verified: `seat_reservation` and `refresh_token` are indexed, but `showtime(movieId,date)`, `review(movieId)` and `booking(userId)` have no `@@index` → seq scans on the busiest reads* `[now]`
-- [ ] Request timeout + body limit — *neither is set explicitly; Express defaults apply silently — configure both* `[now]`
+- [x] Request timeout + body limit — *`httpServer.requestTimeout = 15000`, `json({ limit: '1mb' })`, `urlencoded({ limit: '1mb' })`*
 - [ ] Money-type convention — *booking/seat/combo responses `Number()` every Prisma `Decimal` today (verified); keep the rule — every new money field must convert before leaving the service, otherwise JSON carries strings* `[now]`
 
 ### Level 4 — Operations
 
-- [ ] Structured logging — *no Logger anywhere in the app; the filter does not log 5xx either; when added, redact password/token/cookie fields* `[now]`
-- [ ] Request ID `[before deploy]`
+- [ ] Structured logging — *`Logger` is now used in 10 files with `requestId` correlation, and the filters log 5xx/429; output is still console text (not JSON), and there is no metrics/tracing or body-redaction pass* `[now]`
+- [x] Request ID — *`RequestIdMiddleware` on every request; exception filters include it in the log line*
 - [ ] Metrics `[prod only]`
 - [ ] Tracing `[prod only]`
-- [ ] Docker — *no Dockerfile/compose* `[before deploy]`
+- [ ] Docker — *`docker-compose.yml` runs local Redis only; the app itself still has no Dockerfile/image* `[before deploy]`
 - [ ] CI/CD — *no workflow* `[before deploy]`
 - [ ] Database backup — *include a restore drill: an untested backup is not a backup* `[before deploy]`
 - [ ] Migration strategy — *5 migrations committed; deploys must use `migrate deploy` — add a `db:deploy` script (`db:migrate` still runs `migrate dev`)* `[before deploy]`
@@ -601,6 +634,6 @@ src/modules/users/
 
 ### Tests
 
-- [ ] Unit tests — *0 `*.spec.ts` files; `pnpm test` fails ("no tests found")* `[now]`
+- [x] Unit tests — *5 `*.spec.ts` files / 21 tests, all passing (`pnpm test`)*
 - [ ] E2E tests — *`test/app.e2e-spec.ts` is still the Hello World template* `[before deploy]`
 - [ ] Tests pass in CI `[before deploy]`

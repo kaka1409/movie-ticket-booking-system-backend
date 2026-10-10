@@ -4,8 +4,8 @@ Get the full stack running with demo data, and walk a reviewer through the syste
 
 ## 1. Prerequisites
 
-- **Node 20+** with **pnpm**; **PostgreSQL 16+** running locally (dev was done on 18.6) with a `psql` client of the **same major version** as pg_dump (18) for data restore.
-- Free ports: **5432** (PostgreSQL), **8080** (backend), **3000** (frontend).
+- **Node 20+** with **pnpm**; **PostgreSQL 16+** running locally (dev was done on 18.6) with a `psql` client of the **same major version** as pg_dump (18) for data restore; **Docker** for the local Redis (or point `REDIS_HOST` at any Redis 7).
+- Free ports: **5432** (PostgreSQL), **6379** (Redis), **8080** (backend), **3000** (frontend).
 - Two sibling repos: `Development/movie-ticket-booking-system-backend` (this repo) and `Development/movie-ticket-booking-system-frontend`.
 
 ## 2. First-time setup
@@ -14,6 +14,9 @@ Get the full stack running with demo data, and walk a reviewer through the syste
 # backend (this repo)
 pnpm install
 
+# local Redis — seat holds and the response cache need it (fail-fast 503 without it)
+docker compose up -d
+
 # create .env.local from .env.example — values actually used in dev:
 #   DATABASE_URL="postgresql://postgres:<password>@localhost:5432/primeseat?schema=public"
 #   JWT_SECRET=<any random string>
@@ -21,6 +24,7 @@ pnpm install
 #   JWT_EXPIRES_IN=7d
 #   REFRESH_TOKEN_EXPIRES_IN=30d
 #   PORT=8080
+#   REDIS_HOST=localhost  REDIS_PORT=6379  REDIS_PASSWORD=  REDIS_DB=0
 
 pnpm prisma generate
 ```
@@ -70,7 +74,7 @@ pnpm install
 pnpm dev                           # http://localhost:3000
 ```
 
-Health check: `curl.exe http://localhost:8080/api/v1/genres` → `{"data":[…]}`.
+Health check: `curl.exe http://localhost:8080/api/v1/genres` → `{"data":[…]}`, then `curl.exe http://localhost:8080/api/v1/health` → `200` with `database` + `redis` both `up`.
 
 ## 5. Demo accounts
 
@@ -99,7 +103,7 @@ Health check: `curl.exe http://localhost:8080/api/v1/genres` → `{"data":[…]}
 2. `GET /movies?skip=0&limit=1` → take `data[0].slug`.
 3. `GET /showtimes/dates?movieSlug=<slug>` → pick a `date`, then `GET /showtimes?movieSlug=<slug>&date=YYYY-MM-DD` → take a showtime `id`.
 4. `GET /seats?showtimeId=<id>` → pick free `seatId`s (max **8** per booking).
-5. `PUT /seat-holds` `{ "showtimeId": "...", "seatIds": ["...", "..."] }` → `200` with `ttlSeconds: 360` (soft hold, refreshed on every toggle).
+5. `PUT /seat-holds` `{ "showtimeId": "...", "seatIds": ["...", "..."] }` → `200` with `ttlSeconds: 600` (soft hold; the FE sends it once, when you press the seats-step CTA — picking seats makes no request).
 6. `POST /bookings` `{ showtimeId, seatIds, contact: { name, email, phone }, paymentMethod: "vnpay" }` → `201` full `BookingDetail`: `status: "pending"`, `expiresAt` = now + 600 s, **server-priced** `totalPrice`.
 7. `POST /payments/:bookingId/pay` `{ "method": "vnpay" }` → simulation is **~50 % success**: a `failed` result (with `reason`) is expected — retry while the booking is still `pending` → eventually `status: "success"`, `transactionRef: "PS-…"`.
 8. `GET /bookings/:id` → `status: "paid"` (read auth: Bearer **or** `refreshToken` cookie) — this is what the FE status pages call.
@@ -119,8 +123,8 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
   UPDATE showtime SET date = date + 7;
   ```
 - `format` and `age_rating` tables are empty → `GET /formats` / `GET /age-ratings` return `[]`; movie `format` / `ageRating` fields are blank.
-- Timers: seat hold **360 s**, payment window **600 s**, max **8 seats**. If a demo runs slow, the hold/booking expires — re-hold and re-book (creation is last-write-wins by design).
-- A background sweep runs **every minute**: expired holds are deleted, stale `pending` bookings → `expired`, their payments → `failed`, seats freed. Expect it, don't fight it.
+- Timers: seat hold **600 s**, payment window **600 s**, max **8 seats**. If a demo runs slow, the hold/booking expires — re-hold and re-book (creation is last-write-wins by design).
+- A background sweep runs **every minute**: stale `pending` bookings → `expired`, their payments → `failed`, their seats freed. Seat **holds** are not part of it — each hold is a Redis key that expires on its own after 600 s. Expect it, don't fight it.
 - Payment simulation is random **50/50** — demo the failure path first, then the success path.
 
 ## 8. Troubleshooting
@@ -128,6 +132,7 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
 | Symptom | Cause / fix |
 |---|---|
 | `P1001` / connection refused | PostgreSQL not running, or `DATABASE_URL` points at the wrong db (must be `primeseat`) |
+| `503 SERVICE_UNAVAILABLE` on `/seat-holds`, or `/health` reports `redis: down` | Redis not running → `docker compose up -d` in this repo |
 | `401 UNAUTHORIZED` after long idle | access token (7 d) expired and refresh cookie gone → re-login |
 | Empty showtimes picker / dates | window passed → shift SQL in §7 |
 | `EADDRINUSE` | port 8080/3000 already in use |

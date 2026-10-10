@@ -4,7 +4,7 @@ Technical overview of the backend — companion material for the project report;
 
 ## 1. Stack & layering
 
-- **NestJS 11** modular monolith, TypeScript, **PostgreSQL + Prisma 7** (`prisma-client` generator, `PrismaPg` driver adapter), JWT auth (`@nestjs/jwt` + `passport`), Swagger, `@nestjs/schedule`.
+- **NestJS 11** modular monolith, TypeScript, **PostgreSQL + Prisma 7** (`prisma-client` generator, `PrismaPg` driver adapter), **Redis 7** (ioredis — seat holds + response cache, §7), JWT auth (`@nestjs/jwt` + `passport`), Swagger, `@nestjs/schedule`, Terminus health checks.
 - Runs on port **8080**, global prefix `/api/v1`.
 
 ```
@@ -37,7 +37,7 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 └── dto/                    # class-validator request DTOs
 ```
 
-**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `ScheduleModule`. Empty placeholders exist for `tickets`, `checkin`, `cast`, `notifications`, `refunds`, `wishlist` (see `AGENTS.md` Step 3 for the plan).
+**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `RedisModule` (global — connection only, §7), `ScheduleModule`, `HealthModule`, `ThrottlerModule`. Empty placeholders exist for `tickets`, `checkin`, `cast`, `notifications`, `refunds`, `wishlist` (see `AGENTS.md` Step 3 for the plan).
 
 ---
 
@@ -46,25 +46,36 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 ```
 request
   │  cookie-parser middleware                      (main.ts)
-  │  global ValidationPipe { whitelist, transform } (main.ts)
+  │  global ValidationPipe { whitelist, transform, forbidNonWhitelisted }
   │     └─ per-param DTO validation → 400 VALIDATION_ERROR
   │  guards — applied per route, NOT globally       (@UseGuards)
   │     ├─ JwtAuthGuard        Bearer JWT
   │     ├─ ReadAuthGuard       Bearer OR refreshToken cookie
   │     └─ OptionalReadAuthGuard  Bearer OR cookie, no failure if absent
   ▼
-interceptor (outbound)  TransformInterceptor
-  │     SuccessResponse → { data, meta? }  ·  raw value → { data }
+interceptor (inbound, per route)  CacheInterceptor          ← only where @Cache is set
+  │     Redis hit  → cached payload, handler never runs
+  │     Redis miss/error → handler; result written through with a TTL
   ▼
 controller → service → repository / PrismaService
+  ▼
+interceptor (outbound)  TransformInterceptor                ← global, therefore OUTSIDE
+  │     SuccessResponse → { data, meta? }  ·  raw value → { data }
+  ▼
+response
 ```
+
+> `CacheInterceptor` must restore a real `SuccessResponse` on a hit, otherwise
+> `TransformInterceptor` (which runs after it, because global interceptors are
+> registered outside route ones) would wrap the plain object a second time.
+> See `src/common/interceptors/cache.interceptor.ts`.
 
 **Errors** — any throw flows through the global filters (registered in `main.ts:25`), each covering its own family:
 
 | Filter | Catches | Behaviour |
 |---|---|---|
 | `PrismaExceptionFilter` | Prisma known errors | `P2002` → `409 CONFLICT`, `P2025` → `404 NOT_FOUND` |
-| `HttpExceptionFilter` | `HttpException` (incl. `AppException`) | `AppException` passes through with its explicit `error.code`; everything else maps status → code (`400→VALIDATION_ERROR`, `401→UNAUTHORIZED`, `403→FORBIDDEN`, `404→NOT_FOUND`, `409→CONFLICT`, `500→INTERNAL_SERVER_ERROR`) |
+| `HttpExceptionFilter` | `HttpException` (incl. `AppException`) | `AppException` passes through with its explicit `error.code`; everything else maps status → code (`400→VALIDATION_ERROR`, `401→UNAUTHORIZED`, `403→FORBIDDEN`, `404→NOT_FOUND`, `409→CONFLICT`, `429→RATE_LIMITED`, `500→INTERNAL_SERVER_ERROR`, `503→SERVICE_UNAVAILABLE`) |
 
 Response shapes: see [`api-contract.md`](api-contract.md) §0 (success/error envelopes).
 
@@ -117,7 +128,9 @@ Known gaps (audit): refresh tokens stored **plaintext** in DB; `REFRESH_TOKEN_SE
 ## 4. Module dependency order
 
 ```
-common/ (decorators, guards, filters, interceptors, response, constants)
+common/ (decorators, guards, filters, interceptors, cache,
+         response, constants, utils)
+   └─ integrations/redis       (RedisService — global, §7)
    └─ auth ─ users ─ reviews          (identity & profile)
    └─ movies ─ genres / formats / age-ratings   (catalog)
    └─ cinemas ─ showtimes             (venue & schedule)
@@ -134,10 +147,10 @@ Read the booking flow's concurrency/transaction design in [`booking-api-contract
 
 | Job | Schedule | What it does |
 |---|---|---|
-| `BookingsService.cleanupExpired` | every minute | 1) delete stale soft holds (`seat_reservation` with `booking_id IS NULL` and `expires_at <= now`) 2) flip `pending` bookings past `expires_at` → `expired` and their `pending` payments → `failed` (batched `$transaction`) 3) free their seat reservations |
+| `BookingsService.cleanupExpired` | every minute | flip `pending` bookings past `expires_at` → `expired`, their `pending` payments → `failed`, and delete their seat reservations (batched `$transaction`) — frees the seats |
 | `AuthService.cleanupExpiredRefreshTokens` | daily 02:00 | delete expired `refresh_token` rows |
 
-Both flows have lazy in-request cleanup as a safety net when the cron lags (booking contract §5.3).
+There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL that remove themselves. `POST /bookings` still lazily replaces the caller's own pending booking as a safety net when the cron lags (booking contract §5.3).
 
 ---
 
@@ -154,7 +167,29 @@ Both flows have lazy in-request cleanup as a safety net when the cron lags (book
 | `JWT_EXPIRES_IN` | access-token TTL | `7d` |
 | `REFRESH_TOKEN_SECRET` | *dead config* (see §3) | — |
 | `REFRESH_TOKEN_EXPIRES_IN` | refresh-cookie/DB TTL | `30d` |
+| `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` | Redis connection (seat holds + response cache) | `localhost` / `6379` / `0` |
+| `REDIS_PASSWORD` | optional, sent only when set | — |
 
-- **CORS**: `origin: ['http://localhost:3000']`, `credentials: true` (frontend dev server).
-- **Swagger**: UI at `http://localhost:8080/docs` (bearer scheme `JWT-auth`; response shapes documented in [`api-contract.md`](api-contract.md), not in Swagger).
-- Env values are **not validated** at boot and Swagger is always on — both flagged `[now]` in the Production Readiness audit.
+- **Env is validated at boot** by `src/config/env.validation.ts` (zod) via `ConfigModule.validate` — a missing/malformed `DATABASE_URL`, short `JWT_SECRET`, or a bad duration fails startup with the offending key named.
+- **CORS**: origin comes from `CORS_ORIGINS` (comma-separated allowlist, default `http://localhost:3000`), `credentials: true`.
+- **Swagger**: gated by `ENABLE_SWAGGER` (unset → on unless `NODE_ENV=production`); UI at `http://localhost:8080/docs` (bearer scheme `JWT-auth`; response shapes documented in [`api-contract.md`](api-contract.md), not in Swagger).
+- **`GET /health`**: Terminus probe — `database` (`PrismaHealthIndicator.pingCheck`) plus a `redis` `PING` with a 3 s timeout; either failing → 503.
+
+---
+
+## 7. Redis
+
+Two very different relationships to the same server:
+
+| Consumer | Contract when Redis is down |
+|---|---|
+| **Seat holds** (`seat:{showtimeId}:{seatId}` → `userId`, TTL 600 s) | **hard dependency** — `PUT/GET/DELETE /seat-holds` answer `503 SERVICE_UNAVAILABLE` immediately (`enableOfflineQueue: false`, `maxRetriesPerRequest: 1`). No DB fallback by design: a hold without its TTL would leak blocked seats. |
+| **Response cache** (`CacheInterceptor`) | **soft dependency** — read/write failures are swallowed and the query falls through to PostgreSQL. |
+
+Other properties worth knowing:
+
+- **Boot never depends on Redis.** The client connects in the background and keeps retrying (`retryStrategy` capped at 5 s), so a developer without Redis still gets the whole API except the hold routes.
+- **No `KEYS`.** Enumeration is cursor `SCAN` (`RedisService.getKeys`), so a live server is never blocked.
+- **Ordering.** `SET … NX` gives cross-instance atomicity for a single claim; callers inside one instance are additionally serialised by `src/modules/seats/keyed-mutex.ts` (per-showtime, non-reentrant). `POST /bookings` deliberately keeps Redis **outside** its `$transaction` (read before, release after) — see the booking contract §4.9/§5.3.
+- **Invalidation.** `CacheInvalidationService` deletes by namespace (`cache:{namespace}:*`) and is wired to review writes; a failed pass only defers an update until the entry's TTL (≤ 30 min) lapses.
+- **Compose file.** `docker-compose.yml` at the repo root (`redis:7-alpine`, named volume, healthcheck) — `docker compose up -d`.

@@ -54,7 +54,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 |---|---|---|
 | `booking` | `Booking` | Order header: `user`, `showtime`, contact fields, `total_price`, `status`, `expires_at` (payment window) |
 | `booking_seat` | `BookingSeat` | Historical seat line items (`price` per seat) |
-| `seat_reservation` | `SeatReservation` | **Live availability arbiter** — one row per held/booked seat per showtime (see §4) |
+| `seat_reservation` | `SeatReservation` | **Live availability arbiter** — only committed rows today (`booking_id` set); soft holds moved to Redis (§6), so `expires_at` is unused |
 | `payment` | `Payment` | One per booking (`booking_id` unique), `amount`, `status`, `transaction_ref` unique, `reason` |
 | `ticket_transfer` | `TicketTransfer` | Transfer records (`sender`, `recipient`, optional `payment`) |
 | `refund` | `Refund` | One per refunded payment (`payment_id` unique) |
@@ -125,7 +125,7 @@ movie ─┬─< movie_genre >─ genre
 | `genre` / `format` / `age_rating` | `name` | lookup dedupe |
 | `seat` | `(room_id, row_label, seat_number)` | physical seat identity |
 | `room_seat_config` | `(room_id, row_label, segment_start)` | segment layout identity |
-| `seat_reservation` | `(showtime_id, seat_id)` | **concurrency arbiter** — double-hold insert → `P2002` → `409 SEAT_TAKEN` |
+| `seat_reservation` | `(showtime_id, seat_id)` | **concurrency arbiter** — double-book insert → `P2002` → `409 SEAT_TAKEN` (this, not Redis, is what prevents a double sale) |
 | `booking_seat` | `(booking_id, seat_id)` | no duplicate lines per booking |
 | `booking_combo` | `(booking_id, combo_id)` | dedupe |
 | `booking_food` | `(booking_id, food_item_id)` | dedupe |
@@ -155,6 +155,35 @@ Constants live in `src/common/constants/booking.ts` (booking/payment vocabularie
 - **VND amounts** are `Decimal` columns without scale: `seat_type.base_price`, `combo.price`, `food_item.price`, `booking.total_price`, `booking_seat.price`, `payment.amount`, `refund.amount`. Prices are integers in practice; the booking flow prices **server-side** (contract §4.9).
 - `movie.rating` is `Decimal(2, 1)` (0–10 scale) — the API converts it with `Number()`.
 - Seat prices are derived from `seat_type.base_price` per room/row via `room_seat_config` segments; SweetBox pair price = 2 × 280 000 VND.
+
+---
+
+## 6. Redis — soft seat holds (not a table)
+
+Live seat holds are deliberately **not** rows. They are Redis keys:
+
+| | |
+|---|---|
+| key | `seat:{showtimeId}:{seatId}` |
+| value | `userId` of the holder |
+| TTL | 600 s (`SEAT_HOLD_TTL_SECONDS`), restarted on every `PUT /seat-holds` |
+| enumeration | `SCAN seat:{showtimeId}:*` — `KEYS` is never used |
+| owner | `src/modules/seats/seat-holds.service.ts` |
+
+What that means for the schema:
+
+- `seat_reservation` only ever holds **committed** rows — `booking_id` is set on
+  every insert and `expires_at` stays `NULL`. Both columns are retained so no
+  migration with zero behaviour change is required.
+- Expiry needs no sweep: the key disappears with its TTL. The every-minute
+  `cleanupExpired` cron only expires pending bookings and deletes *their*
+  reservations.
+- The value being the holder id is what lets `GET /seats` mark your own hold as
+  `idle` while everyone else's is `occupied`, and lets `POST /bookings` ignore
+  its own seats when scanning for blockers.
+- Redis down ⇒ `/seat-holds` answers `503`, PostgreSQL is untouched, and the
+  `(showtime_id, seat_id)` unique still guarantees no double booking.
+  See [`booking-api-contract.md`](booking-api-contract.md) §5.3.
 
 ---
 

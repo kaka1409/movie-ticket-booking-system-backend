@@ -33,7 +33,7 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 
 | Mode | Endpoints | Credentials |
 |---|---|---|
-| **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints | none |
+| **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§7) | none |
 | **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§5) | `Authorization: Bearer <accessToken>` |
 | **Read auth** | `GET /bookings/:id` (§5) | Bearer **or** `refreshToken` cookie |
 
@@ -401,7 +401,7 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 | Endpoint | Auth | Contract section |
 |---|---|---|
 | `GET /api/v1/seats?showtimeId=` | public | §4.1 seat map |
-| `PUT /api/v1/seat-holds` | Bearer JWT | §4.6 upsert hold (TTL 360 s) |
+| `PUT /api/v1/seat-holds` | Bearer JWT | §4.6 upsert hold (TTL 600 s) |
 | `GET /api/v1/seat-holds?showtimeId=` | Bearer JWT | §4.7 restore own hold |
 | `DELETE /api/v1/seat-holds?showtimeId=` | Bearer JWT | §4.8 release hold |
 | `GET /api/v1/combos` | public | §4.2 |
@@ -431,8 +431,29 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `BOOKING_EXPIRED` | 409 | pay attempt after the 10-minute payment window |
 | `INVALID_STATE` | 409 | paying a non-`pending` booking; other illegal state transitions (§5) |
 | `INTERNAL_SERVER_ERROR` | 500 | unexpected errors (status → code map) |
+| `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§7) |
 | `UNKNOWN_ERROR` | other | any status not in the map |
 | `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | — | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead) |
+
+---
+
+## 7. Operations
+
+### `GET /api/v1/health`
+
+Public liveness/readiness probe (Terminus). `@Public()` by design so a load balancer can reach it without a token.
+
+| Check | Probe |
+|---|---|
+| `database` | `PrismaHealthIndicator.pingCheck` (`SELECT 1`) |
+| `redis` | `RedisService.ping()` (`PING`, 3 s timeout) |
+
+The two dependencies are reported separately on purpose: the API stays up when Redis is down — only `/seat-holds*` and the response cache stop working — so a consumer that depends on those routes can watch `redis` on its own.
+
+- **200** — every check passing. Body is the Terminus report (`{ status, info, error }`) inside the usual `{ data }` envelope.
+- **503** `SERVICE_UNAVAILABLE` — one or more checks failing. Terminus throws `ServiceUnavailableException`, so the body is the normal error envelope; the failing indicator's details are logged server-side (`Health Check has failed!`) rather than returned.
+
+Downstream semantics of `redis: down`: [`booking-api-contract.md`](booking-api-contract.md) §5.3 — seat holds fail fast with 503, the response cache degrades to a plain PostgreSQL query.
 
 ---
 

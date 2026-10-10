@@ -8,10 +8,12 @@ Backend API server for PrimeSeat movie ticket booking system. Built with NestJS,
 - **TypeScript**
 - **PostgreSQL** (database)
 - **Prisma 7** (ORM — `prisma-client` provider with driver adapter)
+- **Redis 7** (ioredis — soft seat holds + response cache)
 - **JWT** (`@nestjs/jwt` + `passport` + `passport-jwt`) (authentication)
 - **bcrypt** (password hashing)
 - **class-validator + class-transformer** (DTO validation)
 - **@nestjs/swagger** (API documentation)
+- **@nestjs/terminus** (`GET /health` — DB + Redis probe)
 
 ## Getting Started
 
@@ -20,17 +22,21 @@ Backend API server for PrimeSeat movie ticket booking system. Built with NestJS,
 - Node.js 18+
 - pnpm
 - PostgreSQL running locally
+- Docker (for Redis)
 
 ### Install & Run
 
 ```bash
 pnpm install
+docker compose up -d                # Redis on :6379 — required for /seat-holds
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL
 pnpm prisma generate                # generate Prisma Client
 pnpm prisma migrate dev           # apply all migrations (creates 28 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
+
+> Without Redis the API still boots and every route works except `PUT/GET/DELETE /seat-holds`, which answers `503 SERVICE_UNAVAILABLE` — there is no database fallback by design. `GET /health` reports `redis` and `database` separately.
 
 > Demo setup with data restore and walkthrough: [`docs/demo-runbook.md`](docs/demo-runbook.md).
 
@@ -43,7 +49,14 @@ JWT_SECRET="your-secret-key-here"
 JWT_EXPIRES_IN="7d"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret-here"
 REFRESH_TOKEN_EXPIRES_IN="30d"
+
+# Redis (seat holds + response cache) — docker compose up -d
+REDIS_HOST=localhost
+REDIS_PORT=6379
+REDIS_DB=0
 ```
+
+Env is validated at boot (`src/config/env.validation.ts`, zod) — a missing key fails startup with the key named.
 
 Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values).
 
@@ -54,7 +67,7 @@ pnpm build            # production build
 pnpm start:dev        # development server
 pnpm start:prod       # production server
 pnpm lint             # ESLint
-pnpm test             # Jest unit tests (no tests yet — currently fails)
+pnpm test             # Jest unit tests
 pnpm test:e2e         # End-to-end tests
 pnpm prisma studio    # open Prisma Studio GUI
 ```
@@ -151,6 +164,7 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Bookings | GET | `/api/v1/bookings/:id` | JWT or refresh cookie | Get booking detail (contract §4.11) |
 | Payments | GET | `/api/v1/payment-methods` | No | Static payment-method catalog |
 | Payments | POST | `/api/v1/payments/:bookingId/pay` | JWT | Process payment (simulate, contract §4.10) |
+| Health | GET | `/api/v1/health` | No | Readiness probe — `database` + `redis` checks; any failure → 503 |
 
 ### Planned (not implemented yet)
 
