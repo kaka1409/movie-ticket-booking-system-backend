@@ -1,6 +1,15 @@
-import { Controller, Get, Param, ParseUUIDPipe, Query } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Query,
+  UseInterceptors,
+} from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
+import { Cache } from 'src/common/decorators/cache.decorator';
+import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GetShowtimesDto } from './dto/get-showtimes.dto';
 import { GetShowtimeDatesDto } from './dto/get-showtime-dates.dto';
@@ -8,11 +17,13 @@ import { ShowtimesService } from './showtimes.service';
 
 @ApiTags('Showtimes')
 @Public()
+@UseInterceptors(CacheInterceptor)
 @Controller('showtimes')
 export class ShowtimesController {
   constructor(private readonly showtimesService: ShowtimesService) {}
 
   @Get()
+  @Cache(120, 'showtimes:list')
   @ApiOperation({
     summary: 'Get showtimes by movie slug and date (grouped by cinema)',
   })
@@ -27,7 +38,10 @@ export class ShowtimesController {
   }
 
   @Get('dates')
-  @ApiOperation({ summary: 'Get available showtime dates for a movie' })
+  @Cache(300, 'showtimes:dates')
+  @ApiOperation({
+    summary: 'Get available showtime dates for a movie',
+  })
   @ApiResponse({
     status: 200,
     description: 'Returns list of upcoming dates that have showtimes',
@@ -39,7 +53,10 @@ export class ShowtimesController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get single showtime detail by ID' })
+  @Cache(120, 'showtimes:detail')
+  @ApiOperation({
+    summary: 'Get single showtime detail by ID',
+  })
   @ApiResponse({
     status: 200,
     description: 'Returns detailed information of a showtime',

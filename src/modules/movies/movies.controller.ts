@@ -1,17 +1,21 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Controller, Get, Param, Query, UseInterceptors } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiParam, ApiResponse } from '@nestjs/swagger';
 import { MoviesService } from './movies.service';
 import { GetMoviesDto } from './dto/get-movies.dto';
 import { Public } from 'src/common/decorators/public';
+import { Cache } from 'src/common/decorators/cache.decorator';
+import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
 
 @ApiTags('Movies')
 @Public()
+@UseInterceptors(CacheInterceptor)
 @Controller('movies')
 export class MoviesController {
   constructor(private readonly moviesService: MoviesService) {}
 
   @Get('')
+  @Cache(300, 'movies:list')
   @ApiOperation({ summary: 'Get movies with pagination and filters' })
   @ApiResponse({
     status: 200,
@@ -23,6 +27,7 @@ export class MoviesController {
   }
 
   @Get(':slug')
+  @Cache(600, 'movies:detail')
   @ApiOperation({ summary: 'Get movie details by slug' })
   @ApiParam({
     name: 'slug',

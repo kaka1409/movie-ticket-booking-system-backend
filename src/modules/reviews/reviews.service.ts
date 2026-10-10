@@ -11,6 +11,7 @@ import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsRepository } from './reviews.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 const REVIEW_FILTERS = [
   { key: 'recent', label: 'Recent' },
@@ -20,7 +21,10 @@ const REVIEW_FILTERS = [
 
 @Injectable()
 export class ReviewsService {
-  constructor(private readonly reviewsRepository: ReviewsRepository) {}
+  constructor(
+    private readonly reviewsRepository: ReviewsRepository,
+    private readonly cacheInvalidation: CacheInvalidationService,
+  ) {}
 
   getFilters() {
     return REVIEW_FILTERS;
@@ -71,14 +75,14 @@ export class ReviewsService {
       );
     }
 
+    let review: Awaited<ReturnType<ReviewsRepository['create']>>;
     try {
-      const review = await this.reviewsRepository.create({
+      review = await this.reviewsRepository.create({
         userId,
         movieId: movie.id,
         rating: input.rating,
         comment: input.comment,
       });
-      return this.toReviewResponse(review);
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
         throw new AppException({
@@ -89,6 +93,9 @@ export class ReviewsService {
       }
       throw error;
     }
+
+    await this.invalidateMovieCache();
+    return this.toReviewResponse(review);
   }
 
   async updateReview(userId: string, reviewId: string, input: UpdateReviewDto) {
@@ -98,13 +105,29 @@ export class ReviewsService {
 
     await this.getOwnedReview(userId, reviewId);
     const review = await this.reviewsRepository.update(reviewId, input);
+    await this.invalidateMovieCache();
     return this.toReviewResponse(review);
   }
 
   async deleteReview(userId: string, reviewId: string) {
     await this.getOwnedReview(userId, reviewId);
     await this.reviewsRepository.delete(reviewId);
+    await this.invalidateMovieCache();
     return { id: reviewId, deleted: true };
+  }
+
+  /**
+   * Reviews change the aggregates a visitor sees next to a movie, so every
+   * cached movie response is dropped.
+   *
+   * Honest caveat: `movie.rating` is still a stored column that no code
+   * recomputes from reviews, so today this is a no-op in practice — it keeps
+   * the cache correct the moment rating aggregation is added, and it is the
+   * pattern to copy for any future write that touches cached reads
+   * (e.g. admin movie/showtime editing).
+   */
+  private async invalidateMovieCache(): Promise<void> {
+    await this.cacheInvalidation.invalidate('movies');
   }
 
   private async getOwnedReview(userId: string, reviewId: string) {

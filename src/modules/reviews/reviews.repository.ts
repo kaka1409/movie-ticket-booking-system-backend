@@ -20,7 +20,12 @@ export class ReviewsRepository {
     });
   }
 
-  getReviewsByMovie(movieId: string, skip: number, limit: number, sort: ReviewSort) {
+  getReviewsByMovie(
+    movieId: string,
+    skip: number,
+    limit: number,
+    sort: ReviewSort,
+  ) {
     const orderBy: Prisma.ReviewOrderByWithRelationInput[] =
       sort === 'highest'
         ? [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
