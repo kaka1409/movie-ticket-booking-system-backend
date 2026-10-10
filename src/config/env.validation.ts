@@ -46,6 +46,16 @@ const envSchema = z.object({
     .optional()
     .default(5000),
   DB_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).optional().default(30000),
+  REDIS_HOST: z.string().optional().default('localhost'),
+  REDIS_PORT: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(65535)
+    .optional()
+    .default(6379),
+  REDIS_PASSWORD: z.string().optional(),
+  REDIS_DB: z.coerce.number().int().min(0).max(15).optional().default(0),
 });
 
 /**

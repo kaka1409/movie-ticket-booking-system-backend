@@ -68,6 +68,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       409: ERROR_CODES.CONFLICT,
       429: ERROR_CODES.RATE_LIMITED,
       500: ERROR_CODES.INTERNAL_SERVER_ERROR,
+      503: ERROR_CODES.SERVICE_UNAVAILABLE,
     };
     return map[status] || 'UNKNOWN_ERROR';
   }
