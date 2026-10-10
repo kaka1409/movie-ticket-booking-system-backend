@@ -317,9 +317,15 @@ model BookingSeat {
 }
 
 // ─── Seat Reservation (live availability arbiter) ───
-// Holds (bookingId = null, expiresAt set) block other users until TTL;
-// committed rows (bookingId set) lock seats to a booking. Deleted on release,
-// so the unique on (showtimeId, seatId) always reflects live availability.
+// Committed rows (bookingId set) lock seats to a booking and are deleted on
+// release, so the unique on (showtimeId, seatId) always reflects live
+// availability — and it, not Redis, is what actually prevents a double sale.
+//
+// Soft holds no longer live here: they are Redis keys with a TTL
+// (seat:<showtimeId>:<seatId> → userId, 600s — see
+// src/modules/seats/seat-holds.service.ts). No code inserts a row with
+// bookingId = null any more; `expiresAt` below is kept only so the column
+// survives (removing it would need a migration with no behaviour change).
 
 model SeatReservation {
   id         String    @id @default(uuid()) @db.Uuid
@@ -327,6 +333,8 @@ model SeatReservation {
   seatId     String    @map("seat_id") @db.Uuid
   userId     String    @map("user_id") @db.Uuid
   bookingId  String?   @map("booking_id") @db.Uuid
+  /// Reserved/unused: soft holds were moved to Redis, so only committed
+  /// bookings insert rows and this stays null. See the block above.
   expiresAt  DateTime? @map("expires_at") @db.Timestamptz
   createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz
 

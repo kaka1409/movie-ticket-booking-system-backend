@@ -6,7 +6,7 @@ import {
   IsNotEmpty,
   IsUUID,
 } from 'class-validator';
-import { MAX_SEATS_PER_BOOKING } from 'src/common/constants/booking';
+import { MAX_SEATS_PER_BOOKING } from '../../../common/constants/booking';
 
 export class UpsertSeatHoldsDto {
   @ApiProperty({ format: 'uuid', description: 'Showtime id' })

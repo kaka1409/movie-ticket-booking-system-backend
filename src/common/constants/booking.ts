@@ -3,7 +3,7 @@
  * Shared by the seats module (map response) and the bookings module
  * (hold TTL, payment window, create validation).
  */
-export const SEAT_HOLD_TTL_SECONDS = 360;
+export const SEAT_HOLD_TTL_SECONDS = 600;
 export const BOOKING_PAYMENT_WINDOW_SECONDS = 600;
 export const MAX_SEATS_PER_BOOKING = 8;
 

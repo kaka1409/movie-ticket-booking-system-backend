@@ -14,8 +14,8 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser } from 'src/common/decorators/current-user';
-import { SuccessResponse } from 'src/common/response/success.response';
+import { CurrentUser } from '../../common/decorators/current-user';
+import { SuccessResponse } from '../../common/response/success.response';
 import { GetSeatHoldDto, UpsertSeatHoldsDto } from './dto/seat-holds.dto';
 import { SeatHoldsService } from './seat-holds.service';
 
@@ -28,7 +28,7 @@ export class SeatHoldsController {
   @Put()
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: 'Create/refresh the caller seat holds (set-replacement, TTL 360s)',
+    summary: 'Create/refresh the caller seat holds (set-replacement, TTL 600s)',
   })
   @ApiResponse({ status: 200, description: 'Returns seatIds + expiresAt' })
   @ApiResponse({

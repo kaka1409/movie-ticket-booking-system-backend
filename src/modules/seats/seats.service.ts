@@ -1,10 +1,11 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { buildSeatLabel } from 'src/common/utils/seat-label';
 import {
   MAX_SEATS_PER_BOOKING,
   SEAT_HOLD_TTL_SECONDS,
 } from 'src/common/constants/booking';
+import { SeatHoldsService } from './seat-holds.service';
 
 export type SeatMapCellKind = 'standard' | 'vip' | 'sweetbox';
 export type SeatMapCellStatus = 'idle' | 'occupied';
@@ -35,7 +36,12 @@ export interface SeatMapResponse {
 
 @Injectable()
 export class SeatsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(SeatsService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly seatHolds: SeatHoldsService,
+  ) {}
 
   /**
    * Seat map for one showtime (contract §4.1).
@@ -72,18 +78,33 @@ export class SeatsService {
       this.prisma.seatReservation.findMany({
         where: {
           showtimeId,
-          OR: [{ bookingId: { not: null } }, { expiresAt: { gt: new Date() } }],
+          bookingId: { not: null },
         },
-        select: { seatId: true, userId: true, bookingId: true },
+        select: { seatId: true },
       }),
     ]);
 
-    // Own soft holds are NOT blocking for the caller (restore = still selectable)
-    const blocked = new Set(
-      reservations
-        .filter((r) => !(r.bookingId === null && userId && r.userId === userId))
-        .map((r) => r.seatId),
-    );
+    // Live soft holds. Redis being down is not fatal for the map: committed
+    // DB reservations still block seats, and nobody can claim a seat that
+    // looks free here, because PUT /seat-holds answers 503 in that state.
+    const holdOwners = await this.seatHolds.getOwners(showtimeId).catch(() => {
+      this.logger.debug(
+        `Redis unavailable — seat map for ${showtimeId} reflects committed bookings only`,
+      );
+      return new Map<string, string>();
+    });
+
+    const heldByOthers = new Set<string>();
+    for (const [seatId, owner] of holdOwners) {
+      if (userId && owner === userId) continue; // own hold stays selectable
+      heldByOthers.add(seatId);
+    }
+
+    // DB reservations (committed bookings only) + Redis holds from other users
+    const blocked = new Set([
+      ...heldByOthers,
+      ...reservations.map((r) => r.seatId),
+    ]);
 
     const seatByKey = new Map(
       seats.map((seat) => [`${seat.rowLabel}-${seat.seatNumber}`, seat]),

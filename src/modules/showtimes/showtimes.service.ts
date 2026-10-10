@@ -1,4 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
+import { formatTime } from 'src/common/utils/format-time';
 import { GetShowtimesDto } from './dto/get-showtimes.dto';
 import { GetShowtimeDatesDto } from './dto/get-showtime-dates.dto';
 import { ShowtimesRepository } from './showtimes.repository';
@@ -44,8 +45,8 @@ export class ShowtimesService {
 
     for (const showtime of showtimes) {
       const cinema = showtime.room.cinema;
-      const formattedStartTime = this.formatTime(showtime.startTime);
-      const formattedEndTime = this.formatTime(showtime.endTime);
+      const formattedStartTime = formatTime(showtime.startTime);
+      const formattedEndTime = formatTime(showtime.endTime);
 
       const isAvailable = this.checkAvailability(
         query.date,
@@ -130,8 +131,8 @@ export class ShowtimesService {
       throw new NotFoundException(`Showtime with id ${id} not found`);
     }
 
-    const formattedStartTime = this.formatTime(showtime.startTime);
-    const formattedEndTime = this.formatTime(showtime.endTime);
+    const formattedStartTime = formatTime(showtime.startTime);
+    const formattedEndTime = formatTime(showtime.endTime);
     const dateStr = showtime.date.toISOString().slice(0, 10);
 
     return {
@@ -160,14 +161,6 @@ export class ShowtimesService {
         name: showtime.room.name,
       },
     };
-  }
-
-  private formatTime(value: Date | string): string {
-    if (typeof value === 'string') return value.slice(0, 5);
-
-    const hours = String(value.getHours()).padStart(2, '0');
-    const minutes = String(value.getMinutes()).padStart(2, '0');
-    return `${hours}:${minutes}`;
   }
 
   private checkAvailability(dateStr: string, timeStr: string): boolean {

@@ -1,0 +1,184 @@
+import type { Prisma } from '../../generated/prisma/client';
+import { BookingWithDetail, toBookingDetail } from './booking-detail.mapper';
+
+/**
+ * Stand-in for Prisma's `Decimal`. The mapper only ever does `Number(money)`,
+ * which needs nothing but `valueOf` — importing the real client would pull the
+ * whole generator runtime into a test that is meant to stay pure.
+ */
+const decimal = (value: string) =>
+  ({ valueOf: () => Number(value) }) as unknown as Prisma.Decimal;
+
+/** A booking row as loaded by `BOOKING_DETAIL_INCLUDE`. */
+function booking(
+  overrides: Partial<BookingWithDetail> = {},
+): BookingWithDetail {
+  const base = {
+    id: 'booking-1',
+    userId: 'user-1',
+    status: 'paid',
+    totalPrice: decimal('150000'),
+    createdAt: new Date('2026-10-10T10:00:00.000Z'),
+    expiresAt: new Date('2026-10-10T10:10:00.000Z'),
+    contactName: 'Nguyen Van A',
+    contactEmail: 'a@example.com',
+    contactPhone: '0900000000',
+    payment: {
+      method: 'vnpay',
+      status: 'success',
+      reason: null,
+      transactionRef: 'PS-123',
+    },
+    seats: [
+      {
+        price: decimal('100000'),
+        seat: {
+          id: 'seat-1',
+          rowLabel: 'A',
+          seatNumber: 1,
+          seatType: { name: 'Standard' },
+        },
+      },
+      {
+        price: decimal('50000'),
+        seat: {
+          id: 'seat-2',
+          rowLabel: 'I',
+          seatNumber: 2,
+          seatType: { name: 'SweetBox' },
+        },
+      },
+    ],
+    combos: [
+      {
+        quantity: 2,
+        combo: { id: 'combo-1', name: 'Combo 1', price: decimal('60000') },
+      },
+    ],
+    foods: [
+      {
+        quantity: 1,
+        foodItem: { id: 'food-1', name: 'Popcorn', price: decimal('40000') },
+      },
+    ],
+    showtime: {
+      id: 'showtime-1',
+      roomId: 'room-1',
+      date: new Date('2026-10-11T00:00:00.000Z'),
+      startTime: new Date('2026-10-11T19:30:00'),
+      endTime: new Date('2026-10-11T21:45:00'),
+      format: '2D',
+      movie: {
+        id: 'movie-1',
+        title: 'Galactic Dawn',
+        slug: 'galactic-dawn',
+        posterUrl: null,
+        duration: 128,
+        ageRating: null,
+      },
+      room: {
+        id: 'room-1',
+        name: 'Room 1',
+        cinema: { id: 'cinema-1', name: 'Cinema 1', address: 'Hanoi' },
+      },
+    },
+  };
+
+  return { ...base, ...overrides } as BookingWithDetail;
+}
+
+describe('toBookingDetail', () => {
+  it('maps the full booking shape', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.id).toBe('booking-1');
+    expect(result.status).toBe('paid');
+    expect(result.totalPrice).toBe(150000);
+    expect(result.createdAt).toBe('2026-10-10T10:00:00.000Z');
+    expect(result.expiresAt).toBe('2026-10-10T10:10:00.000Z');
+    expect(result.transactionRef).toBe('PS-123');
+    expect(result.payment).toEqual({
+      method: 'vnpay',
+      status: 'success',
+      reason: null,
+    });
+  });
+
+  it('formats showtime date and local times (contract §4.11)', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.showtime.date).toBe('2026-10-11');
+    expect(result.showtime.startTime).toBe('19:30');
+    expect(result.showtime.endTime).toBe('21:45');
+    expect(result.showtime.format).toBe('2D');
+    expect(result.showtime.movie.title).toBe('Galactic Dawn');
+    expect(result.showtime.cinema.name).toBe('Cinema 1');
+    expect(result.showtime.room.name).toBe('Room 1');
+  });
+
+  it('maps every seat with a Decimal price → number', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.seats).toEqual([
+      { id: 'seat-1', label: 'A1', type: 'Standard', price: 100000 },
+      { id: 'seat-2', label: 'I2', type: 'SweetBox', price: 50000 },
+    ]);
+  });
+
+  it('uses the SweetBox segment index to build a pair label', () => {
+    const segments = new Map([['I-2', { segmentStart: 1, segmentEnd: 2 }]]);
+
+    const result = toBookingDetail(booking(), segments);
+
+    expect(result.seats[1].label).toBe('I(1-2)');
+    // outside the segment, the plain label survives
+    expect(result.seats[0].label).toBe('A1');
+  });
+
+  it('maps combos and foods with quantity and money conversion', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.combos).toEqual([
+      { id: 'combo-1', name: 'Combo 1', quantity: 2, price: 60000 },
+    ]);
+    expect(result.foods).toEqual([
+      { id: 'food-1', name: 'Popcorn', quantity: 1, price: 40000 },
+    ]);
+  });
+
+  it('maps the contact block when present', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.contact).toEqual({
+      name: 'Nguyen Van A',
+      email: 'a@example.com',
+      phone: '0900000000',
+    });
+  });
+
+  it('falls back to null for an absent payment, expiry and contact', () => {
+    const result = toBookingDetail(
+      booking({
+        expiresAt: null,
+        payment: null,
+        contactName: null,
+        contactEmail: null,
+        contactPhone: null,
+      }),
+      new Map(),
+    );
+
+    expect(result.expiresAt).toBeNull();
+    expect(result.payment).toBeNull();
+    expect(result.transactionRef).toBeNull();
+    expect(result.contact).toBeNull();
+  });
+
+  it('defaults blank optional movie fields to null', () => {
+    const result = toBookingDetail(booking(), new Map());
+
+    expect(result.showtime.movie.posterUrl).toBeNull();
+    expect(result.showtime.movie.ageRating).toBeNull();
+    expect(result.showtime.movie.duration).toBe(128);
+  });
+});
