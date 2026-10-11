@@ -9,7 +9,14 @@ import { formatTime } from 'src/common/utils/format-time';
  * silently read a field the query no longer selects.
  */
 export const BOOKING_DETAIL_INCLUDE = {
-  payment: true,
+  // `kind` + latest-first: a booking can collect extra payments from a later
+  // modification, and the status pages must keep showing the payment that
+  // actually paid for the booking, not the newest top-up.
+  payments: {
+    where: { kind: 'booking' },
+    orderBy: { createdAt: 'desc' },
+    take: 1,
+  },
   seats: { include: { seat: { include: { seatType: true } } } },
   combos: { include: { combo: true } },
   foods: { include: { foodItem: true } },
@@ -72,18 +79,22 @@ export function toBookingDetail(
   booking: BookingWithDetail,
   segments: Map<string, SeatSegmentRange>,
 ): BookingDetail {
+  // `payments` is filtered + limited to 1 by BOOKING_DETAIL_INCLUDE, so index 0
+  // is the payment that paid for this booking (never a later modification top-up).
+  const payment = booking.payments[0];
+
   return {
     id: booking.id,
     status: booking.status,
     totalPrice: Number(booking.totalPrice),
     createdAt: booking.createdAt.toISOString(),
     expiresAt: booking.expiresAt ? booking.expiresAt.toISOString() : null,
-    transactionRef: booking.payment?.transactionRef ?? null,
-    payment: booking.payment
+    transactionRef: payment?.transactionRef ?? null,
+    payment: payment
       ? {
-          method: booking.payment.method,
-          status: booking.payment.status,
-          reason: booking.payment.reason ?? null,
+          method: payment.method,
+          status: payment.status,
+          reason: payment.reason ?? null,
         }
       : null,
     showtime: {

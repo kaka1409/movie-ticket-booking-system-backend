@@ -421,6 +421,7 @@ export const ModelName = {
   BookingFood: 'BookingFood',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
+  Ticket: 'Ticket',
   Refund: 'Refund',
   Review: 'Review',
   Wishlist: 'Wishlist',
@@ -440,7 +441,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "refund" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticket" | "refund" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2220,6 +2221,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    Ticket: {
+      payload: Prisma.$TicketPayload<ExtArgs>
+      fields: Prisma.TicketFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TicketFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TicketFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        findFirst: {
+          args: Prisma.TicketFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TicketFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        findMany: {
+          args: Prisma.TicketFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>[]
+        }
+        create: {
+          args: Prisma.TicketCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        createMany: {
+          args: Prisma.TicketCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TicketCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>[]
+        }
+        delete: {
+          args: Prisma.TicketDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        update: {
+          args: Prisma.TicketUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        deleteMany: {
+          args: Prisma.TicketDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TicketUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TicketUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>[]
+        }
+        upsert: {
+          args: Prisma.TicketUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketPayload>
+        }
+        aggregate: {
+          args: Prisma.TicketAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTicket>
+        }
+        groupBy: {
+          args: Prisma.TicketGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TicketCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketCountAggregateOutputType> | number
+        }
+      }
+    }
     Refund: {
       payload: Prisma.$RefundPayload<ExtArgs>
       fields: Prisma.RefundFieldRefs
@@ -2745,7 +2820,6 @@ export const BookingScalarFieldEnum = {
   contactPhone: 'contactPhone',
   contactEmail: 'contactEmail',
   expiresAt: 'expiresAt',
-  checkedInAt: 'checkedInAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -2829,6 +2903,7 @@ export const PaymentScalarFieldEnum = {
   status: 'status',
   reason: 'reason',
   transactionRef: 'transactionRef',
+  kind: 'kind',
   createdAt: 'createdAt'
 } as const
 
@@ -2837,7 +2912,7 @@ export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeo
 
 export const TicketTransferScalarFieldEnum = {
   id: 'id',
-  bookingId: 'bookingId',
+  ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
   transferredSeats: 'transferredSeats',
@@ -2849,11 +2924,26 @@ export const TicketTransferScalarFieldEnum = {
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
 
 
+export const TicketScalarFieldEnum = {
+  id: 'id',
+  bookingId: 'bookingId',
+  ownerId: 'ownerId',
+  qrToken: 'qrToken',
+  status: 'status',
+  issuedAt: 'issuedAt',
+  usedAt: 'usedAt',
+  revokedAt: 'revokedAt'
+} as const
+
+export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
+
+
 export const RefundScalarFieldEnum = {
   id: 'id',
   paymentId: 'paymentId',
   amount: 'amount',
   status: 'status',
+  reason: 'reason',
   createdAt: 'createdAt'
 } as const
 
@@ -3178,6 +3268,7 @@ export type GlobalOmitConfig = {
   bookingFood?: Prisma.BookingFoodOmit
   payment?: Prisma.PaymentOmit
   ticketTransfer?: Prisma.TicketTransferOmit
+  ticket?: Prisma.TicketOmit
   refund?: Prisma.RefundOmit
   review?: Prisma.ReviewOmit
   wishlist?: Prisma.WishlistOmit

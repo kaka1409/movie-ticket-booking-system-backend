@@ -75,6 +75,7 @@ export const ModelName = {
   BookingFood: 'BookingFood',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
+  Ticket: 'Ticket',
   Refund: 'Refund',
   Review: 'Review',
   Wishlist: 'Wishlist',
@@ -287,7 +288,6 @@ export const BookingScalarFieldEnum = {
   contactPhone: 'contactPhone',
   contactEmail: 'contactEmail',
   expiresAt: 'expiresAt',
-  checkedInAt: 'checkedInAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -371,6 +371,7 @@ export const PaymentScalarFieldEnum = {
   status: 'status',
   reason: 'reason',
   transactionRef: 'transactionRef',
+  kind: 'kind',
   createdAt: 'createdAt'
 } as const
 
@@ -379,7 +380,7 @@ export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeo
 
 export const TicketTransferScalarFieldEnum = {
   id: 'id',
-  bookingId: 'bookingId',
+  ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
   transferredSeats: 'transferredSeats',
@@ -391,11 +392,26 @@ export const TicketTransferScalarFieldEnum = {
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
 
 
+export const TicketScalarFieldEnum = {
+  id: 'id',
+  bookingId: 'bookingId',
+  ownerId: 'ownerId',
+  qrToken: 'qrToken',
+  status: 'status',
+  issuedAt: 'issuedAt',
+  usedAt: 'usedAt',
+  revokedAt: 'revokedAt'
+} as const
+
+export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
+
+
 export const RefundScalarFieldEnum = {
   id: 'id',
   paymentId: 'paymentId',
   amount: 'amount',
   status: 'status',
+  reason: 'reason',
   createdAt: 'createdAt'
 } as const
 

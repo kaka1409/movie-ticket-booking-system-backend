@@ -962,6 +962,10 @@ export type $SeatReservationPayload<ExtArgs extends runtime.Types.Extensions.Int
     seatId: string
     userId: string
     bookingId: string | null
+    /**
+     * Reserved/unused: soft holds were moved to Redis, so only committed
+     * bookings insert rows and this stays null. See the block above.
+     */
     expiresAt: Date | null
     createdAt: Date
   }, ExtArgs["result"]["seatReservation"]>

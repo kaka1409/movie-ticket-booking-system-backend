@@ -23,12 +23,14 @@ function booking(
     contactName: 'Nguyen Van A',
     contactEmail: 'a@example.com',
     contactPhone: '0900000000',
-    payment: {
-      method: 'vnpay',
-      status: 'success',
-      reason: null,
-      transactionRef: 'PS-123',
-    },
+    payments: [
+      {
+        method: 'vnpay',
+        status: 'success',
+        reason: null,
+        transactionRef: 'PS-123',
+      },
+    ],
     seats: [
       {
         price: decimal('100000'),
@@ -160,7 +162,7 @@ describe('toBookingDetail', () => {
     const result = toBookingDetail(
       booking({
         expiresAt: null,
-        payment: null,
+        payments: [],
         contactName: null,
         contactEmail: null,
         contactPhone: null,

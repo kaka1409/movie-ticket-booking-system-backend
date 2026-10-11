@@ -27,6 +27,7 @@ import { FoodModule } from './modules/food/food.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SeatsModule } from './modules/seats/seats.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
+import { TicketsModule } from './modules/tickets/tickets.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { BookingsModule } from './modules/bookings/bookings.module';
     PaymentsModule,
     SeatsModule,
     BookingsModule,
+    TicketsModule,
     HealthModule,
   ],
   providers: [

@@ -56,6 +56,17 @@ const envSchema = z.object({
     .default(6379),
   REDIS_PASSWORD: z.string().optional(),
   REDIS_DB: z.coerce.number().int().min(0).max(15).optional().default(0),
+  /**
+   * Source of randomness for ticket QR tokens. Deliberately separate from
+   * `JWT_SECRET`: rotating the session secret must not invalidate the QR codes
+   * already printed on tickets people are carrying.
+   */
+  TICKET_QR_SECRET: z
+    .string()
+    .min(
+      32,
+      'TICKET_QR_SECRET must be at least 32 characters (use a random 64-hex string)',
+    ),
 });
 
 /**

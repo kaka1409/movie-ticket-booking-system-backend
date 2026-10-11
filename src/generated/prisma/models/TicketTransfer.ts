@@ -26,7 +26,7 @@ export type AggregateTicketTransfer = {
 
 export type TicketTransferMinAggregateOutputType = {
   id: string | null
-  bookingId: string | null
+  ticketId: string | null
   senderId: string | null
   recipientId: string | null
   transferSnacks: boolean | null
@@ -36,7 +36,7 @@ export type TicketTransferMinAggregateOutputType = {
 
 export type TicketTransferMaxAggregateOutputType = {
   id: string | null
-  bookingId: string | null
+  ticketId: string | null
   senderId: string | null
   recipientId: string | null
   transferSnacks: boolean | null
@@ -46,7 +46,7 @@ export type TicketTransferMaxAggregateOutputType = {
 
 export type TicketTransferCountAggregateOutputType = {
   id: number
-  bookingId: number
+  ticketId: number
   senderId: number
   recipientId: number
   transferredSeats: number
@@ -59,7 +59,7 @@ export type TicketTransferCountAggregateOutputType = {
 
 export type TicketTransferMinAggregateInputType = {
   id?: true
-  bookingId?: true
+  ticketId?: true
   senderId?: true
   recipientId?: true
   transferSnacks?: true
@@ -69,7 +69,7 @@ export type TicketTransferMinAggregateInputType = {
 
 export type TicketTransferMaxAggregateInputType = {
   id?: true
-  bookingId?: true
+  ticketId?: true
   senderId?: true
   recipientId?: true
   transferSnacks?: true
@@ -79,7 +79,7 @@ export type TicketTransferMaxAggregateInputType = {
 
 export type TicketTransferCountAggregateInputType = {
   id?: true
-  bookingId?: true
+  ticketId?: true
   senderId?: true
   recipientId?: true
   transferredSeats?: true
@@ -163,7 +163,7 @@ export type TicketTransferGroupByArgs<ExtArgs extends runtime.Types.Extensions.I
 
 export type TicketTransferGroupByOutputType = {
   id: string
-  bookingId: string
+  ticketId: string
   senderId: string
   recipientId: string
   transferredSeats: string[]
@@ -195,28 +195,28 @@ export type TicketTransferWhereInput = {
   OR?: Prisma.TicketTransferWhereInput[]
   NOT?: Prisma.TicketTransferWhereInput | Prisma.TicketTransferWhereInput[]
   id?: Prisma.UuidFilter<"TicketTransfer"> | string
-  bookingId?: Prisma.UuidFilter<"TicketTransfer"> | string
+  ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
   transferredSeats?: Prisma.StringNullableListFilter<"TicketTransfer">
   transferSnacks?: Prisma.BoolFilter<"TicketTransfer"> | boolean
   status?: Prisma.StringFilter<"TicketTransfer"> | string
   createdAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
-  booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
+  ticket?: Prisma.XOR<Prisma.TicketScalarRelationFilter, Prisma.TicketWhereInput>
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   recipient?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }
 
 export type TicketTransferOrderByWithRelationInput = {
   id?: Prisma.SortOrder
-  bookingId?: Prisma.SortOrder
+  ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
   transferredSeats?: Prisma.SortOrder
   transferSnacks?: Prisma.SortOrder
   status?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
-  booking?: Prisma.BookingOrderByWithRelationInput
+  ticket?: Prisma.TicketOrderByWithRelationInput
   sender?: Prisma.UserOrderByWithRelationInput
   recipient?: Prisma.UserOrderByWithRelationInput
 }
@@ -226,21 +226,21 @@ export type TicketTransferWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.TicketTransferWhereInput | Prisma.TicketTransferWhereInput[]
   OR?: Prisma.TicketTransferWhereInput[]
   NOT?: Prisma.TicketTransferWhereInput | Prisma.TicketTransferWhereInput[]
-  bookingId?: Prisma.UuidFilter<"TicketTransfer"> | string
+  ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
   transferredSeats?: Prisma.StringNullableListFilter<"TicketTransfer">
   transferSnacks?: Prisma.BoolFilter<"TicketTransfer"> | boolean
   status?: Prisma.StringFilter<"TicketTransfer"> | string
   createdAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
-  booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
+  ticket?: Prisma.XOR<Prisma.TicketScalarRelationFilter, Prisma.TicketWhereInput>
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   recipient?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
 }, "id">
 
 export type TicketTransferOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
-  bookingId?: Prisma.SortOrder
+  ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
   transferredSeats?: Prisma.SortOrder
@@ -257,7 +257,7 @@ export type TicketTransferScalarWhereWithAggregatesInput = {
   OR?: Prisma.TicketTransferScalarWhereWithAggregatesInput[]
   NOT?: Prisma.TicketTransferScalarWhereWithAggregatesInput | Prisma.TicketTransferScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
-  bookingId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
+  ticketId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
   transferredSeats?: Prisma.StringNullableListFilter<"TicketTransfer">
@@ -272,14 +272,14 @@ export type TicketTransferCreateInput = {
   transferSnacks?: boolean
   status?: string
   createdAt?: Date | string
-  booking: Prisma.BookingCreateNestedOneWithoutTransfersInput
+  ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   sender: Prisma.UserCreateNestedOneWithoutSentTransfersInput
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
 }
 
 export type TicketTransferUncheckedCreateInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   senderId: string
   recipientId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
@@ -294,14 +294,14 @@ export type TicketTransferUpdateInput = {
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  booking?: Prisma.BookingUpdateOneRequiredWithoutTransfersNestedInput
+  ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentTransfersNestedInput
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
 }
 
 export type TicketTransferUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
@@ -312,7 +312,7 @@ export type TicketTransferUncheckedUpdateInput = {
 
 export type TicketTransferCreateManyInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   senderId: string
   recipientId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
@@ -331,7 +331,7 @@ export type TicketTransferUpdateManyMutationInput = {
 
 export type TicketTransferUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
@@ -360,7 +360,7 @@ export type StringNullableListFilter<$PrismaModel = never> = {
 
 export type TicketTransferCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  bookingId?: Prisma.SortOrder
+  ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
   transferredSeats?: Prisma.SortOrder
@@ -371,7 +371,7 @@ export type TicketTransferCountOrderByAggregateInput = {
 
 export type TicketTransferMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  bookingId?: Prisma.SortOrder
+  ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
   transferSnacks?: Prisma.SortOrder
@@ -381,7 +381,7 @@ export type TicketTransferMaxOrderByAggregateInput = {
 
 export type TicketTransferMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
-  bookingId?: Prisma.SortOrder
+  ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
   transferSnacks?: Prisma.SortOrder
@@ -473,48 +473,6 @@ export type TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput = {
   deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
 }
 
-export type TicketTransferCreateNestedManyWithoutBookingInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput> | Prisma.TicketTransferCreateWithoutBookingInput[] | Prisma.TicketTransferUncheckedCreateWithoutBookingInput[]
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutBookingInput | Prisma.TicketTransferCreateOrConnectWithoutBookingInput[]
-  createMany?: Prisma.TicketTransferCreateManyBookingInputEnvelope
-  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-}
-
-export type TicketTransferUncheckedCreateNestedManyWithoutBookingInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput> | Prisma.TicketTransferCreateWithoutBookingInput[] | Prisma.TicketTransferUncheckedCreateWithoutBookingInput[]
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutBookingInput | Prisma.TicketTransferCreateOrConnectWithoutBookingInput[]
-  createMany?: Prisma.TicketTransferCreateManyBookingInputEnvelope
-  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-}
-
-export type TicketTransferUpdateManyWithoutBookingNestedInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput> | Prisma.TicketTransferCreateWithoutBookingInput[] | Prisma.TicketTransferUncheckedCreateWithoutBookingInput[]
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutBookingInput | Prisma.TicketTransferCreateOrConnectWithoutBookingInput[]
-  upsert?: Prisma.TicketTransferUpsertWithWhereUniqueWithoutBookingInput | Prisma.TicketTransferUpsertWithWhereUniqueWithoutBookingInput[]
-  createMany?: Prisma.TicketTransferCreateManyBookingInputEnvelope
-  set?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  disconnect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  delete?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  update?: Prisma.TicketTransferUpdateWithWhereUniqueWithoutBookingInput | Prisma.TicketTransferUpdateWithWhereUniqueWithoutBookingInput[]
-  updateMany?: Prisma.TicketTransferUpdateManyWithWhereWithoutBookingInput | Prisma.TicketTransferUpdateManyWithWhereWithoutBookingInput[]
-  deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
-}
-
-export type TicketTransferUncheckedUpdateManyWithoutBookingNestedInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput> | Prisma.TicketTransferCreateWithoutBookingInput[] | Prisma.TicketTransferUncheckedCreateWithoutBookingInput[]
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutBookingInput | Prisma.TicketTransferCreateOrConnectWithoutBookingInput[]
-  upsert?: Prisma.TicketTransferUpsertWithWhereUniqueWithoutBookingInput | Prisma.TicketTransferUpsertWithWhereUniqueWithoutBookingInput[]
-  createMany?: Prisma.TicketTransferCreateManyBookingInputEnvelope
-  set?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  disconnect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  delete?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
-  update?: Prisma.TicketTransferUpdateWithWhereUniqueWithoutBookingInput | Prisma.TicketTransferUpdateWithWhereUniqueWithoutBookingInput[]
-  updateMany?: Prisma.TicketTransferUpdateManyWithWhereWithoutBookingInput | Prisma.TicketTransferUpdateManyWithWhereWithoutBookingInput[]
-  deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
-}
-
 export type TicketTransferCreatetransferredSeatsInput = {
   set: string[]
 }
@@ -524,19 +482,61 @@ export type TicketTransferUpdatetransferredSeatsInput = {
   push?: string | string[]
 }
 
+export type TicketTransferCreateNestedManyWithoutTicketInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput> | Prisma.TicketTransferCreateWithoutTicketInput[] | Prisma.TicketTransferUncheckedCreateWithoutTicketInput[]
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutTicketInput | Prisma.TicketTransferCreateOrConnectWithoutTicketInput[]
+  createMany?: Prisma.TicketTransferCreateManyTicketInputEnvelope
+  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+}
+
+export type TicketTransferUncheckedCreateNestedManyWithoutTicketInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput> | Prisma.TicketTransferCreateWithoutTicketInput[] | Prisma.TicketTransferUncheckedCreateWithoutTicketInput[]
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutTicketInput | Prisma.TicketTransferCreateOrConnectWithoutTicketInput[]
+  createMany?: Prisma.TicketTransferCreateManyTicketInputEnvelope
+  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+}
+
+export type TicketTransferUpdateManyWithoutTicketNestedInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput> | Prisma.TicketTransferCreateWithoutTicketInput[] | Prisma.TicketTransferUncheckedCreateWithoutTicketInput[]
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutTicketInput | Prisma.TicketTransferCreateOrConnectWithoutTicketInput[]
+  upsert?: Prisma.TicketTransferUpsertWithWhereUniqueWithoutTicketInput | Prisma.TicketTransferUpsertWithWhereUniqueWithoutTicketInput[]
+  createMany?: Prisma.TicketTransferCreateManyTicketInputEnvelope
+  set?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  disconnect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  delete?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  update?: Prisma.TicketTransferUpdateWithWhereUniqueWithoutTicketInput | Prisma.TicketTransferUpdateWithWhereUniqueWithoutTicketInput[]
+  updateMany?: Prisma.TicketTransferUpdateManyWithWhereWithoutTicketInput | Prisma.TicketTransferUpdateManyWithWhereWithoutTicketInput[]
+  deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
+}
+
+export type TicketTransferUncheckedUpdateManyWithoutTicketNestedInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput> | Prisma.TicketTransferCreateWithoutTicketInput[] | Prisma.TicketTransferUncheckedCreateWithoutTicketInput[]
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutTicketInput | Prisma.TicketTransferCreateOrConnectWithoutTicketInput[]
+  upsert?: Prisma.TicketTransferUpsertWithWhereUniqueWithoutTicketInput | Prisma.TicketTransferUpsertWithWhereUniqueWithoutTicketInput[]
+  createMany?: Prisma.TicketTransferCreateManyTicketInputEnvelope
+  set?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  disconnect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  delete?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  connect?: Prisma.TicketTransferWhereUniqueInput | Prisma.TicketTransferWhereUniqueInput[]
+  update?: Prisma.TicketTransferUpdateWithWhereUniqueWithoutTicketInput | Prisma.TicketTransferUpdateWithWhereUniqueWithoutTicketInput[]
+  updateMany?: Prisma.TicketTransferUpdateManyWithWhereWithoutTicketInput | Prisma.TicketTransferUpdateManyWithWhereWithoutTicketInput[]
+  deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
+}
+
 export type TicketTransferCreateWithoutSenderInput = {
   id?: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
   status?: string
   createdAt?: Date | string
-  booking: Prisma.BookingCreateNestedOneWithoutTransfersInput
+  ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
 }
 
 export type TicketTransferUncheckedCreateWithoutSenderInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   recipientId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
@@ -560,13 +560,13 @@ export type TicketTransferCreateWithoutRecipientInput = {
   transferSnacks?: boolean
   status?: string
   createdAt?: Date | string
-  booking: Prisma.BookingCreateNestedOneWithoutTransfersInput
+  ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   sender: Prisma.UserCreateNestedOneWithoutSentTransfersInput
 }
 
 export type TicketTransferUncheckedCreateWithoutRecipientInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   senderId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
@@ -605,7 +605,7 @@ export type TicketTransferScalarWhereInput = {
   OR?: Prisma.TicketTransferScalarWhereInput[]
   NOT?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
   id?: Prisma.UuidFilter<"TicketTransfer"> | string
-  bookingId?: Prisma.UuidFilter<"TicketTransfer"> | string
+  ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
   transferredSeats?: Prisma.StringNullableListFilter<"TicketTransfer">
@@ -630,7 +630,7 @@ export type TicketTransferUpdateManyWithWhereWithoutRecipientInput = {
   data: Prisma.XOR<Prisma.TicketTransferUpdateManyMutationInput, Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientInput>
 }
 
-export type TicketTransferCreateWithoutBookingInput = {
+export type TicketTransferCreateWithoutTicketInput = {
   id?: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
@@ -640,7 +640,7 @@ export type TicketTransferCreateWithoutBookingInput = {
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
 }
 
-export type TicketTransferUncheckedCreateWithoutBookingInput = {
+export type TicketTransferUncheckedCreateWithoutTicketInput = {
   id?: string
   senderId: string
   recipientId: string
@@ -650,35 +650,35 @@ export type TicketTransferUncheckedCreateWithoutBookingInput = {
   createdAt?: Date | string
 }
 
-export type TicketTransferCreateOrConnectWithoutBookingInput = {
+export type TicketTransferCreateOrConnectWithoutTicketInput = {
   where: Prisma.TicketTransferWhereUniqueInput
-  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput>
+  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput>
 }
 
-export type TicketTransferCreateManyBookingInputEnvelope = {
-  data: Prisma.TicketTransferCreateManyBookingInput | Prisma.TicketTransferCreateManyBookingInput[]
+export type TicketTransferCreateManyTicketInputEnvelope = {
+  data: Prisma.TicketTransferCreateManyTicketInput | Prisma.TicketTransferCreateManyTicketInput[]
   skipDuplicates?: boolean
 }
 
-export type TicketTransferUpsertWithWhereUniqueWithoutBookingInput = {
+export type TicketTransferUpsertWithWhereUniqueWithoutTicketInput = {
   where: Prisma.TicketTransferWhereUniqueInput
-  update: Prisma.XOR<Prisma.TicketTransferUpdateWithoutBookingInput, Prisma.TicketTransferUncheckedUpdateWithoutBookingInput>
-  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutBookingInput, Prisma.TicketTransferUncheckedCreateWithoutBookingInput>
+  update: Prisma.XOR<Prisma.TicketTransferUpdateWithoutTicketInput, Prisma.TicketTransferUncheckedUpdateWithoutTicketInput>
+  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutTicketInput, Prisma.TicketTransferUncheckedCreateWithoutTicketInput>
 }
 
-export type TicketTransferUpdateWithWhereUniqueWithoutBookingInput = {
+export type TicketTransferUpdateWithWhereUniqueWithoutTicketInput = {
   where: Prisma.TicketTransferWhereUniqueInput
-  data: Prisma.XOR<Prisma.TicketTransferUpdateWithoutBookingInput, Prisma.TicketTransferUncheckedUpdateWithoutBookingInput>
+  data: Prisma.XOR<Prisma.TicketTransferUpdateWithoutTicketInput, Prisma.TicketTransferUncheckedUpdateWithoutTicketInput>
 }
 
-export type TicketTransferUpdateManyWithWhereWithoutBookingInput = {
+export type TicketTransferUpdateManyWithWhereWithoutTicketInput = {
   where: Prisma.TicketTransferScalarWhereInput
-  data: Prisma.XOR<Prisma.TicketTransferUpdateManyMutationInput, Prisma.TicketTransferUncheckedUpdateManyWithoutBookingInput>
+  data: Prisma.XOR<Prisma.TicketTransferUpdateManyMutationInput, Prisma.TicketTransferUncheckedUpdateManyWithoutTicketInput>
 }
 
 export type TicketTransferCreateManySenderInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   recipientId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
@@ -688,7 +688,7 @@ export type TicketTransferCreateManySenderInput = {
 
 export type TicketTransferCreateManyRecipientInput = {
   id?: string
-  bookingId: string
+  ticketId: string
   senderId: string
   transferredSeats?: Prisma.TicketTransferCreatetransferredSeatsInput | string[]
   transferSnacks?: boolean
@@ -702,13 +702,13 @@ export type TicketTransferUpdateWithoutSenderInput = {
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  booking?: Prisma.BookingUpdateOneRequiredWithoutTransfersNestedInput
+  ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
 }
 
 export type TicketTransferUncheckedUpdateWithoutSenderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -718,7 +718,7 @@ export type TicketTransferUncheckedUpdateWithoutSenderInput = {
 
 export type TicketTransferUncheckedUpdateManyWithoutSenderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -732,13 +732,13 @@ export type TicketTransferUpdateWithoutRecipientInput = {
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
   status?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  booking?: Prisma.BookingUpdateOneRequiredWithoutTransfersNestedInput
+  ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentTransfersNestedInput
 }
 
 export type TicketTransferUncheckedUpdateWithoutRecipientInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -748,7 +748,7 @@ export type TicketTransferUncheckedUpdateWithoutRecipientInput = {
 
 export type TicketTransferUncheckedUpdateManyWithoutRecipientInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  bookingId?: Prisma.StringFieldUpdateOperationsInput | string
+  ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -756,7 +756,7 @@ export type TicketTransferUncheckedUpdateManyWithoutRecipientInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
-export type TicketTransferCreateManyBookingInput = {
+export type TicketTransferCreateManyTicketInput = {
   id?: string
   senderId: string
   recipientId: string
@@ -766,7 +766,7 @@ export type TicketTransferCreateManyBookingInput = {
   createdAt?: Date | string
 }
 
-export type TicketTransferUpdateWithoutBookingInput = {
+export type TicketTransferUpdateWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   transferredSeats?: Prisma.TicketTransferUpdatetransferredSeatsInput | string[]
   transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -776,7 +776,7 @@ export type TicketTransferUpdateWithoutBookingInput = {
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
 }
 
-export type TicketTransferUncheckedUpdateWithoutBookingInput = {
+export type TicketTransferUncheckedUpdateWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -786,7 +786,7 @@ export type TicketTransferUncheckedUpdateWithoutBookingInput = {
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
-export type TicketTransferUncheckedUpdateManyWithoutBookingInput = {
+export type TicketTransferUncheckedUpdateManyWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
@@ -800,49 +800,49 @@ export type TicketTransferUncheckedUpdateManyWithoutBookingInput = {
 
 export type TicketTransferSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  bookingId?: boolean
+  ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
   transferredSeats?: boolean
   transferSnacks?: boolean
   status?: boolean
   createdAt?: boolean
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticketTransfer"]>
 
 export type TicketTransferSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  bookingId?: boolean
+  ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
   transferredSeats?: boolean
   transferSnacks?: boolean
   status?: boolean
   createdAt?: boolean
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticketTransfer"]>
 
 export type TicketTransferSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
-  bookingId?: boolean
+  ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
   transferredSeats?: boolean
   transferSnacks?: boolean
   status?: boolean
   createdAt?: boolean
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticketTransfer"]>
 
 export type TicketTransferSelectScalar = {
   id?: boolean
-  bookingId?: boolean
+  ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
   transferredSeats?: boolean
@@ -851,19 +851,19 @@ export type TicketTransferSelectScalar = {
   createdAt?: boolean
 }
 
-export type TicketTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "senderId" | "recipientId" | "transferredSeats" | "transferSnacks" | "status" | "createdAt", ExtArgs["result"]["ticketTransfer"]>
+export type TicketTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ticketId" | "senderId" | "recipientId" | "transferredSeats" | "transferSnacks" | "status" | "createdAt", ExtArgs["result"]["ticketTransfer"]>
 export type TicketTransferInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
 export type TicketTransferIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
 export type TicketTransferIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
+  ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -871,13 +871,13 @@ export type TicketTransferIncludeUpdateManyAndReturn<ExtArgs extends runtime.Typ
 export type $TicketTransferPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "TicketTransfer"
   objects: {
-    booking: Prisma.$BookingPayload<ExtArgs>
+    ticket: Prisma.$TicketPayload<ExtArgs>
     sender: Prisma.$UserPayload<ExtArgs>
     recipient: Prisma.$UserPayload<ExtArgs>
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
-    bookingId: string
+    ticketId: string
     senderId: string
     recipientId: string
     transferredSeats: string[]
@@ -1278,7 +1278,7 @@ readonly fields: TicketTransferFieldRefs;
  */
 export interface Prisma__TicketTransferClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
-  booking<T extends Prisma.BookingDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.BookingDefaultArgs<ExtArgs>>): Prisma.Prisma__BookingClient<runtime.Types.Result.GetResult<Prisma.$BookingPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  ticket<T extends Prisma.TicketDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.TicketDefaultArgs<ExtArgs>>): Prisma.Prisma__TicketClient<runtime.Types.Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   sender<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   recipient<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   /**
@@ -1311,7 +1311,7 @@ export interface Prisma__TicketTransferClient<T, Null = never, ExtArgs extends r
  */
 export interface TicketTransferFieldRefs {
   readonly id: Prisma.FieldRef<"TicketTransfer", 'String'>
-  readonly bookingId: Prisma.FieldRef<"TicketTransfer", 'String'>
+  readonly ticketId: Prisma.FieldRef<"TicketTransfer", 'String'>
   readonly senderId: Prisma.FieldRef<"TicketTransfer", 'String'>
   readonly recipientId: Prisma.FieldRef<"TicketTransfer", 'String'>
   readonly transferredSeats: Prisma.FieldRef<"TicketTransfer", 'String[]'>

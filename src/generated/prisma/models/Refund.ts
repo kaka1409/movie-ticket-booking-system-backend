@@ -39,6 +39,7 @@ export type RefundMinAggregateOutputType = {
   paymentId: string | null
   amount: runtime.Decimal | null
   status: string | null
+  reason: string | null
   createdAt: Date | null
 }
 
@@ -47,6 +48,7 @@ export type RefundMaxAggregateOutputType = {
   paymentId: string | null
   amount: runtime.Decimal | null
   status: string | null
+  reason: string | null
   createdAt: Date | null
 }
 
@@ -55,6 +57,7 @@ export type RefundCountAggregateOutputType = {
   paymentId: number
   amount: number
   status: number
+  reason: number
   createdAt: number
   _all: number
 }
@@ -73,6 +76,7 @@ export type RefundMinAggregateInputType = {
   paymentId?: true
   amount?: true
   status?: true
+  reason?: true
   createdAt?: true
 }
 
@@ -81,6 +85,7 @@ export type RefundMaxAggregateInputType = {
   paymentId?: true
   amount?: true
   status?: true
+  reason?: true
   createdAt?: true
 }
 
@@ -89,6 +94,7 @@ export type RefundCountAggregateInputType = {
   paymentId?: true
   amount?: true
   status?: true
+  reason?: true
   createdAt?: true
   _all?: true
 }
@@ -184,6 +190,7 @@ export type RefundGroupByOutputType = {
   paymentId: string
   amount: runtime.Decimal
   status: string
+  reason: string | null
   createdAt: Date
   _count: RefundCountAggregateOutputType | null
   _avg: RefundAvgAggregateOutputType | null
@@ -215,6 +222,7 @@ export type RefundWhereInput = {
   paymentId?: Prisma.UuidFilter<"Refund"> | string
   amount?: Prisma.DecimalFilter<"Refund"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFilter<"Refund"> | string
+  reason?: Prisma.StringNullableFilter<"Refund"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Refund"> | Date | string
   payment?: Prisma.XOR<Prisma.PaymentScalarRelationFilter, Prisma.PaymentWhereInput>
 }
@@ -224,6 +232,7 @@ export type RefundOrderByWithRelationInput = {
   paymentId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   payment?: Prisma.PaymentOrderByWithRelationInput
 }
@@ -236,6 +245,7 @@ export type RefundWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.RefundWhereInput | Prisma.RefundWhereInput[]
   amount?: Prisma.DecimalFilter<"Refund"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFilter<"Refund"> | string
+  reason?: Prisma.StringNullableFilter<"Refund"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Refund"> | Date | string
   payment?: Prisma.XOR<Prisma.PaymentScalarRelationFilter, Prisma.PaymentWhereInput>
 }, "id" | "paymentId">
@@ -245,6 +255,7 @@ export type RefundOrderByWithAggregationInput = {
   paymentId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.RefundCountOrderByAggregateInput
   _avg?: Prisma.RefundAvgOrderByAggregateInput
@@ -261,6 +272,7 @@ export type RefundScalarWhereWithAggregatesInput = {
   paymentId?: Prisma.UuidWithAggregatesFilter<"Refund"> | string
   amount?: Prisma.DecimalWithAggregatesFilter<"Refund"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringWithAggregatesFilter<"Refund"> | string
+  reason?: Prisma.StringNullableWithAggregatesFilter<"Refund"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Refund"> | Date | string
 }
 
@@ -268,6 +280,7 @@ export type RefundCreateInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   createdAt?: Date | string
   payment: Prisma.PaymentCreateNestedOneWithoutRefundInput
 }
@@ -277,6 +290,7 @@ export type RefundUncheckedCreateInput = {
   paymentId: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   createdAt?: Date | string
 }
 
@@ -284,6 +298,7 @@ export type RefundUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   payment?: Prisma.PaymentUpdateOneRequiredWithoutRefundNestedInput
 }
@@ -293,6 +308,7 @@ export type RefundUncheckedUpdateInput = {
   paymentId?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -301,6 +317,7 @@ export type RefundCreateManyInput = {
   paymentId: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   createdAt?: Date | string
 }
 
@@ -308,6 +325,7 @@ export type RefundUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -316,6 +334,7 @@ export type RefundUncheckedUpdateManyInput = {
   paymentId?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -329,6 +348,7 @@ export type RefundCountOrderByAggregateInput = {
   paymentId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -341,6 +361,7 @@ export type RefundMaxOrderByAggregateInput = {
   paymentId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -349,6 +370,7 @@ export type RefundMinOrderByAggregateInput = {
   paymentId?: Prisma.SortOrder
   amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  reason?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -392,6 +414,7 @@ export type RefundCreateWithoutPaymentInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   createdAt?: Date | string
 }
 
@@ -399,6 +422,7 @@ export type RefundUncheckedCreateWithoutPaymentInput = {
   id?: string
   amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: string
+  reason?: string | null
   createdAt?: Date | string
 }
 
@@ -422,6 +446,7 @@ export type RefundUpdateWithoutPaymentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -429,6 +454,7 @@ export type RefundUncheckedUpdateWithoutPaymentInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.StringFieldUpdateOperationsInput | string
+  reason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -439,6 +465,7 @@ export type RefundSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   paymentId?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   createdAt?: boolean
   payment?: boolean | Prisma.PaymentDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["refund"]>
@@ -448,6 +475,7 @@ export type RefundSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   paymentId?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   createdAt?: boolean
   payment?: boolean | Prisma.PaymentDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["refund"]>
@@ -457,6 +485,7 @@ export type RefundSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   paymentId?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   createdAt?: boolean
   payment?: boolean | Prisma.PaymentDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["refund"]>
@@ -466,10 +495,11 @@ export type RefundSelectScalar = {
   paymentId?: boolean
   amount?: boolean
   status?: boolean
+  reason?: boolean
   createdAt?: boolean
 }
 
-export type RefundOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "paymentId" | "amount" | "status" | "createdAt", ExtArgs["result"]["refund"]>
+export type RefundOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "paymentId" | "amount" | "status" | "reason" | "createdAt", ExtArgs["result"]["refund"]>
 export type RefundInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   payment?: boolean | Prisma.PaymentDefaultArgs<ExtArgs>
 }
@@ -490,6 +520,7 @@ export type $RefundPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     paymentId: string
     amount: runtime.Decimal
     status: string
+    reason: string | null
     createdAt: Date
   }, ExtArgs["result"]["refund"]>
   composites: {}
@@ -919,6 +950,7 @@ export interface RefundFieldRefs {
   readonly paymentId: Prisma.FieldRef<"Refund", 'String'>
   readonly amount: Prisma.FieldRef<"Refund", 'Decimal'>
   readonly status: Prisma.FieldRef<"Refund", 'String'>
+  readonly reason: Prisma.FieldRef<"Refund", 'String'>
   readonly createdAt: Prisma.FieldRef<"Refund", 'DateTime'>
 }
     
