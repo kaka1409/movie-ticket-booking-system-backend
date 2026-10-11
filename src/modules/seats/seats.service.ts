@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import { buildSeatLabel } from 'src/common/utils/seat-label';
+import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import {
   MAX_SEATS_PER_BOOKING,
   SEAT_HOLD_TTL_SECONDS,
@@ -42,6 +42,37 @@ export class SeatsService {
     private readonly prisma: PrismaService,
     private readonly seatHolds: SeatHoldsService,
   ) {}
+
+  /**
+   * Sweetbox seat → its config segment, for label building (parity §4.1).
+   *
+   * Lives here rather than in BookingsService because the ticket mapper needs
+   * the exact same mapping — two copies of this loop would drift the moment a
+   * room config changed. Exposed on SeatsService (already exported by
+   * SeatsModule) so both bookings and tickets reach one implementation.
+   */
+  async loadSweetboxSegments(
+    roomId: string,
+    rowLabels: string[],
+  ): Promise<Map<string, SeatSegmentRange>> {
+    const labels = [...new Set(rowLabels)];
+    const configs = await this.prisma.roomSeatConfig.findMany({
+      where: { roomId, rowLabel: { in: labels } },
+      include: { seatType: true },
+    });
+
+    const segments = new Map<string, SeatSegmentRange>();
+    for (const config of configs) {
+      if (config.seatType.name !== 'SweetBox') continue;
+      for (let n = config.segmentStart; n <= config.segmentEnd; n++) {
+        segments.set(`${config.rowLabel}-${n}`, {
+          segmentStart: config.segmentStart,
+          segmentEnd: config.segmentEnd,
+        });
+      }
+    }
+    return segments;
+  }
 
   /**
    * Seat map for one showtime (contract §4.1).

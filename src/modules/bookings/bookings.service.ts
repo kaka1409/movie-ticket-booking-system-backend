@@ -9,11 +9,11 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { BOOKING_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
-import { SeatSegmentRange } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import { Prisma } from 'src/generated/prisma/client';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { SeatHoldsService } from '../seats/seat-holds.service';
+import { SeatsService } from '../seats/seats.service';
 import {
   BookingDetail,
   BOOKING_DETAIL_INCLUDE,
@@ -27,6 +27,7 @@ export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly seatHoldsService: SeatHoldsService,
+    private readonly seatsService: SeatsService,
   ) {}
 
   /**
@@ -264,7 +265,7 @@ export class BookingsService {
       throw new NotFoundException('Booking not found');
     }
 
-    const segments = await this.loadSweetboxSegments(
+    const segments = await this.seatsService.loadSweetboxSegments(
       booking.showtime.roomId,
       booking.seats.map((row) => row.seat.rowLabel),
     );
@@ -353,26 +354,6 @@ export class BookingsService {
   }
 
   /** Sweetbox seat → its config segment, for label building (parity §4.1). */
-  private async loadSweetboxSegments(roomId: string, rowLabels: string[]) {
-    const labels = [...new Set(rowLabels)];
-    const configs = await this.prisma.roomSeatConfig.findMany({
-      where: { roomId, rowLabel: { in: labels } },
-      include: { seatType: true },
-    });
-
-    const segments = new Map<string, SeatSegmentRange>();
-    for (const config of configs) {
-      if (config.seatType.name !== 'SweetBox') continue;
-      for (let n = config.segmentStart; n <= config.segmentEnd; n++) {
-        segments.set(`${config.rowLabel}-${n}`, {
-          segmentStart: config.segmentStart,
-          segmentEnd: config.segmentEnd,
-        });
-      }
-    }
-    return segments;
-  }
-
   private isShowtimeFuture(showtime: { date: Date; startTime: Date }): boolean {
     const [hours, minutes] = formatTime(showtime.startTime)
       .split(':')
