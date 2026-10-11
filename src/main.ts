@@ -1,5 +1,5 @@
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe, Logger } from '@nestjs/common';
+import { ValidationPipe, Logger, type LogLevel } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
   json,
@@ -14,18 +14,45 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { UnknownExceptionFilter } from './common/filters/unknown-exception.filter';
 import { RequestIdMiddleware } from './common/middlewares/request-id.middleware';
+import { AccessLogMiddleware } from './common/middlewares/access-log.middleware';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+
+/** Everything below `log` is per-request chatter — never wanted in production. */
+const PRODUCTION_LOG_LEVELS: LogLevel[] = ['fatal', 'error', 'warn', 'log'];
+const DEVELOPMENT_LOG_LEVELS: LogLevel[] = [
+  'fatal',
+  'log',
+  'error',
+  'warn',
+  'debug',
+  'verbose',
+];
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, { bodyParser: false });
   const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
+  const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
 
   // Graceful shutdown: flush onModuleDestroy (pg pool end) on SIGTERM/SIGINT
   app.enableShutdownHooks();
 
+  // Log levels first: without this, every public GET emits "Cache hit/set"
+  // (CacheInterceptor at `debug`) — one line per request at traffic. `log`
+  // stays on because only bootstrap, "Redis connected", the cron counts and
+  // the access log use it.
+  app.useLogger(
+    nodeEnv === 'production' ? PRODUCTION_LOG_LEVELS : DEVELOPMENT_LOG_LEVELS,
+  );
+
   // Api prefix
   app.setGlobalPrefix('api/v1');
+
+  // First middleware on purpose: registered before CORS/helmet so unmatched
+  // routes, CORS rejections and body-parser failures are logged too. An
+  // interceptor would only see routed handlers — that is not an access log.
+  const accessLogMiddleware = new AccessLogMiddleware();
+  app.use(accessLogMiddleware.use.bind(accessLogMiddleware));
 
   // Behind Nginx/Docker the real client IP lives in X-Forwarded-For
   if (config.get<string>('TRUST_PROXY') === 'true') {
@@ -83,7 +110,6 @@ async function bootstrap() {
   );
 
   // Swagger — disabled by default in production (ENABLE_SWAGGER=true to force)
-  const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
   const swaggerFlag = config.get<string | undefined>('ENABLE_SWAGGER');
   const enableSwagger =
     swaggerFlag === 'true' ||

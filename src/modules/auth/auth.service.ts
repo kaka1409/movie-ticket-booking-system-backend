@@ -1,4 +1,9 @@
-import { Injectable, HttpStatus, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  HttpStatus,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -15,6 +20,13 @@ import { sha256Hex } from 'src/common/utils/token-hash';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
+  /**
+   * Logging rule for this class: **never** log `refreshToken`, its
+   * `sha256Hex` hash, `password`, or a JWT. Those are credentials; an id or an
+   * email is enough to correlate a session.
+   */
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
@@ -37,7 +49,7 @@ export class AuthService {
     // Hashing password for security
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    await this.prisma.user.create({
+    const created = await this.prisma.user.create({
       data: {
         fullname: dto.fullname,
         email: dto.email,
@@ -45,6 +57,7 @@ export class AuthService {
       },
     });
 
+    this.logger.log(`register success: user=${created.id} email=${dto.email}`);
     return { message: 'User registered successfully' };
   }
 
@@ -54,12 +67,18 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    if (!user) throw new UnauthorizedException('Invalid email or password');
+    if (!user) {
+      this.logger.warn(`login failed: email=${dto.email} reason=unknown_email`);
+      throw new UnauthorizedException('Invalid email or password');
+    }
 
     // Password Hash comparison
     const isValid = await bcrypt.compare(dto.password, user.passwordHash);
 
-    if (!isValid) throw new UnauthorizedException('Invalid email or password');
+    if (!isValid) {
+      this.logger.warn(`login failed: email=${dto.email} reason=bad_password`);
+      throw new UnauthorizedException('Invalid email or password');
+    }
 
     const payload = {
       sub: user.id,
@@ -80,6 +99,7 @@ export class AuthService {
       },
     });
 
+    this.logger.log(`login success: user=${user.id} email=${user.email}`);
     return {
       accessToken,
       refreshToken,
@@ -89,12 +109,18 @@ export class AuthService {
 
   async logout(refreshToken: string) {
     // Logout revokes the refresh token (hashed lookup; missing → noop)
+    let revoked = false;
+
     if (refreshToken) {
-      await this.prisma.refreshToken.updateMany({
+      const result = await this.prisma.refreshToken.updateMany({
         where: { token: sha256Hex(refreshToken) },
         data: { revoked: true },
       });
+      revoked = result.count > 0;
     }
+
+    // A false here means the cookie was absent, expired or already rotated
+    this.logger.log(`logout: revoked=${revoked}`);
     return { message: 'Logged out successfully' };
   }
 
@@ -119,6 +145,12 @@ export class AuthService {
         where: { userId: token.userId, revoked: false },
         data: { revoked: true },
       });
+      // Loud on purpose: someone presented an already-revoked token, so every
+      // live session of this user was just killed. Without this line the only
+      // witness is the 401 handed back to whoever asked.
+      this.logger.error(
+        `refresh token reuse detected: user=${token.userId} — every live session of that user was revoked`,
+      );
       throw new UnauthorizedException(
         'Refresh token reuse detected — all sessions revoked',
       );
@@ -154,6 +186,7 @@ export class AuthService {
       role: user.role,
     });
 
+    this.logger.log(`refresh rotation: user=${token.userId}`);
     return {
       accessToken: accessToken,
       refreshToken: newRefreshToken,
@@ -163,11 +196,13 @@ export class AuthService {
 
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async cleanupExpiredRefreshTokens() {
-    await this.prisma.refreshToken.deleteMany({
+    const { count } = await this.prisma.refreshToken.deleteMany({
       where: {
         expiresAt: { lt: new Date() },
       },
     });
+
+    this.logger.log(`cleanup: ${count} expired refresh tokens`);
   }
 
   private generateRefreshToken(): string {

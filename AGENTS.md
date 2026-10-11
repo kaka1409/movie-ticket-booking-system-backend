@@ -28,7 +28,7 @@ pnpm prisma studio    # open Prisma Studio GUI
 
 ```
 src/
-├── main.ts                    # Bootstrap: prefix, CORS, helmet, body limit, guards/filters, Swagger
+├── main.ts                    # Bootstrap: prefix, CORS, helmet, body limit, guards/filters, Swagger, log levels
 ├── app.module.ts              # Root module — throttler, global guards, Prisma, Redis, domain modules
 ├── common/
 │   ├── cache/                 # CacheModule + CacheInvalidationService (delete-by-prefix)
@@ -37,7 +37,7 @@ src/
 │   ├── filters/               # HttpExceptionFilter, PrismaExceptionFilter, UnknownExceptionFilter
 │   ├── guards/                # GlobalAuthGuard, RolesGuard
 │   ├── interceptors/          # TransformInterceptor, CacheInterceptor
-│   ├── middlewares/           # RequestIdMiddleware
+│   ├── middlewares/           # RequestIdMiddleware, AccessLogMiddleware
 │   ├── pipes/                 # Validation pipes
 │   ├── response/              # SuccessResponse wrapper, AppException
 │   └── utils/                 # duration, seat-label, token-hash (+ specs)
@@ -255,7 +255,8 @@ src/common/
 │   ├── transform.interceptor.ts # Wrap response: { data: ... }
 │   └── cache.interceptor.ts     # Read-through response cache for @Cache routes
 ├── middlewares/
-│   └── request-id.middleware.ts  # Correlation id on every request
+│   ├── request-id.middleware.ts  # Correlation id on every request
+│   └── access-log.middleware.ts  # One line per request (registered first in main.ts)
 ├── pipes/                       # Validation pipes
 ├── response/                    # SuccessResponse wrapper, AppException
 └── utils/                       # duration, seat-label, token-hash
@@ -619,8 +620,8 @@ src/modules/users/
 
 ### Level 4 — Operations
 
-- [ ] Structured logging — *`Logger` is now used in 10 files with `requestId` correlation, and the filters log 5xx/429; output is still console text (not JSON), and there is no metrics/tracing or body-redaction pass* `[now]`
-- [x] Request ID — *`RequestIdMiddleware` on every request; exception filters include it in the log line*
+- [ ] Structured logging — *`Logger` in 13 files: exception filters (5xx/429/Prisma), `AccessLogMiddleware` (one line per request: requestId, user id, method, URL, status, duration — never body/headers/cookies), payments outcome, the full auth lifecycle (register/login/logout/refresh rotation/refresh-token reuse/cron count), plus the Redis and cache paths. Levels gated by `NODE_ENV` (`production → fatal/error/warn/log`, so cache `debug` stays off). Output is still console text (not JSON), and there is no metrics/tracing* `[now]`
+- [x] Request ID + access log — *`RequestIdMiddleware` on every request (echoed as `X-Request-Id`); `AccessLogMiddleware` is registered **first** in `main.ts` — before CORS/helmet — so unmatched routes, CORS rejections and body-parser failures are logged too. One `log` line per request with requestId, user id, method, URL, status and duration*
 - [ ] Metrics `[prod only]`
 - [ ] Tracing `[prod only]`
 - [ ] Docker — *`docker-compose.yml` runs local Redis only; the app itself still has no Dockerfile/image* `[before deploy]`

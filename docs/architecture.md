@@ -45,6 +45,9 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 
 ```
 request
+  │  access-log middleware                        (main.ts — registered FIRST,
+  │  │  stamps hrtime, emits the line on res 'finish'; before CORS/helmet so
+  │  │  unmatched routes and rejected requests are logged too)
   │  cookie-parser middleware                      (main.ts)
   │  global ValidationPipe { whitelist, transform, forbidNonWhitelisted }
   │     └─ per-param DTO validation → 400 VALIDATION_ERROR
