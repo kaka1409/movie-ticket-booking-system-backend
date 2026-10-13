@@ -50,6 +50,14 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 - Responses: dates as ISO-8601 strings; showtime `date` as `YYYY-MM-DD`; times as `HH:MM` (24h, local).
 - Requests: date query params are `YYYY-MM-DD`.
 
+### Localization (`?lang=`)
+
+- Catalog endpoints accept `?lang=en|vn` (optional, default `en`); unknown codes → `400 VALIDATION_ERROR`. Locale codes match the frontend (`en|vn` — note `vn`, not ISO `vi`).
+- Translatable content lives in nullable `*_vi` columns; canonical columns are English. Reads fall back `requested → the other locale → canonical`, so untranslated content degrades to English instead of vanishing (`src/common/utils/locale.ts` `pickLocaleText`).
+- Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`.
+- NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §6), proper nouns (titles, people, cinemas, rooms), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
+- `?lang=` is part of the URL, so the response cache partitions per language with no extra work.
+
 ---
 
 ## 1. Auth & User (6 endpoints)
@@ -141,10 +149,11 @@ Query parameters (all optional):
 
 | Param | Type | Notes |
 |---|---|---|
+| `lang` | `en` \| `vn`, default `en` | response language for localizable content (§0 Localization) |
 | `featured` | boolean-ish | only the exact string `"true"` enables it; returns the featured list with `meta: {}` |
 | `status` | `now_showing` \| `coming_soon` \| `ended` | |
-| `search` | string | matches title or director (case-insensitive) |
-| `genres` | string | comma-separated names, e.g. `Action,Sci-Fi` |
+| `search` | string | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive |
+| `genres` | string | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match |
 | `rating` | string/number | minimum rating (e.g. `4.5`) |
 | `ageRating` | string | e.g. `PG-13` |
 | `durationMin` / `durationMax` | int ≥ 0 | inclusive minutes |
@@ -188,6 +197,7 @@ Query parameters (all optional):
 |---|---|
 | Auth | public |
 | Path | `slug` — unique movie slug |
+| Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":<movie item>}` with `synopsis`/`director`/`language`/`cast` populated
 - `404` → `NOT_FOUND` · `400` → `VALIDATION_ERROR`
@@ -197,9 +207,9 @@ Query parameters (all optional):
 | | |
 |---|---|
 | Auth | public |
-| Query | none |
+| Query | `lang` (optional, §0 Localization) |
 
-- `200` → `{"data":[{"id":"uuid","name":"Action"}, …]}` — active rows, ordered by `sortOrder` then `name`.
+- `200` → `{"data":[{"id":"uuid","name":"Action"}, …]}` — active rows, ordered by `sortOrder` then `name`; `name` resolves per `lang`.
 - `format` and `age_rating` tables are currently **empty** → `{"data":[]}`.
 
 ---
@@ -279,9 +289,9 @@ Query parameters (all optional):
 | | |
 |---|---|
 | Auth | public |
-| Params | `movieSlug` (required) |
+| Params | `movieSlug` (required), `lang` (optional, §0 Localization) |
 
-- `200` → `{"data":[{"date":"2026-10-07","dayOfWeek":"Wed","day":7,"month":10,"hasShowtimes":true}, …]}` — only dates **≥ today** that have showtimes.
+- `200` → `{"data":[{"date":"2026-10-07","dayOfWeek":"Wed","day":7,"month":10,"hasShowtimes":true}, …]}` — only dates **≥ today** that have showtimes. `dayOfWeek` is the locale short token, uppercased by the client (`FRI` / `TH 6`).
 - `404` → `NOT_FOUND` (movie)
 
 ### `GET /api/v1/showtimes/:id`
@@ -316,8 +326,9 @@ Query parameters (all optional):
 | | |
 |---|---|
 | Auth | public |
+| Query | `lang` (optional, §0 Localization) |
 
-- `200` → `{"data":[{"key":"recent","label":"Recent"},{"key":"highest","label":"Highest Rated"},{"key":"lowest","label":"Lowest Rated"}]}`
+- `200` → `{"data":[{"key":"recent","label":"Recent"},{"key":"highest","label":"Highest Rated"},{"key":"lowest","label":"Lowest Rated"}]}` (labels resolve per `lang`)
 
 ### `GET /api/v1/reviews`
 
@@ -431,6 +442,14 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `BOOKING_EXPIRED` | 409 | pay attempt after the 10-minute payment window |
 | `INVALID_STATE` | 409 | paying a non-`pending` booking; other illegal state transitions (§5) |
 | `INTERNAL_SERVER_ERROR` | 500 | unexpected errors (status → code map) |
+| `RATE_LIMITED` | 429 | throttler rejection (global 100 req/60 s/IP; stricter on `login`/`register`/`refresh`) |
+| `TICKET_NOT_ACTIVE` | 409 | transfer/modify/cancel on a non-`active` or QR-revoked ticket |
+| `TRANSFER_NOT_PENDING` | 409/404 | no pending transfer (cancel/accept/decline on settled or missing transfer) |
+| `NOT_TRANSFER_RECIPIENT` | 403 | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family) |
+| `MODIFICATION_NOT_ALLOWED` | 409 | transfer/modify/cancel inside 1 h of showtime; cross-movie modify |
+| `RECIPIENT_NOT_FOUND` | 422 | transfer to a nonexistent user (ticket exists, recipient does not) |
+| `REFUND_NOT_ALLOWED` | 409 | cancel/modify-downgrade with no original booking payment to refund against |
+| `TICKET_NOT_ISSUED` | — | defined in constants but **not currently thrown** (issuance shares the pay transaction, so the state cannot occur) |
 | `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§7) |
 | `UNKNOWN_ERROR` | other | any status not in the map |
 | `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | — | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead) |
