@@ -57,6 +57,9 @@ export type MovieMinAggregateOutputType = {
   featuredFrom: Date | null
   featuredTo: Date | null
   featuredOrder: number | null
+  synopsisVi: string | null
+  featuredLabelVi: string | null
+  featuredDescriptionVi: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -80,6 +83,9 @@ export type MovieMaxAggregateOutputType = {
   featuredFrom: Date | null
   featuredTo: Date | null
   featuredOrder: number | null
+  synopsisVi: string | null
+  featuredLabelVi: string | null
+  featuredDescriptionVi: string | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -103,6 +109,9 @@ export type MovieCountAggregateOutputType = {
   featuredFrom: number
   featuredTo: number
   featuredOrder: number
+  synopsisVi: number
+  featuredLabelVi: number
+  featuredDescriptionVi: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -140,6 +149,9 @@ export type MovieMinAggregateInputType = {
   featuredFrom?: true
   featuredTo?: true
   featuredOrder?: true
+  synopsisVi?: true
+  featuredLabelVi?: true
+  featuredDescriptionVi?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -163,6 +175,9 @@ export type MovieMaxAggregateInputType = {
   featuredFrom?: true
   featuredTo?: true
   featuredOrder?: true
+  synopsisVi?: true
+  featuredLabelVi?: true
+  featuredDescriptionVi?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -186,6 +201,9 @@ export type MovieCountAggregateInputType = {
   featuredFrom?: true
   featuredTo?: true
   featuredOrder?: true
+  synopsisVi?: true
+  featuredLabelVi?: true
+  featuredDescriptionVi?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -296,6 +314,9 @@ export type MovieGroupByOutputType = {
   featuredFrom: Date | null
   featuredTo: Date | null
   featuredOrder: number | null
+  synopsisVi: string | null
+  featuredLabelVi: string | null
+  featuredDescriptionVi: string | null
   createdAt: Date
   updatedAt: Date
   _count: MovieCountAggregateOutputType | null
@@ -342,6 +363,9 @@ export type MovieWhereInput = {
   featuredFrom?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   featuredTo?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   featuredOrder?: Prisma.IntNullableFilter<"Movie"> | number | null
+  synopsisVi?: Prisma.StringNullableFilter<"Movie"> | string | null
+  featuredLabelVi?: Prisma.StringNullableFilter<"Movie"> | string | null
+  featuredDescriptionVi?: Prisma.StringNullableFilter<"Movie"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Movie"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Movie"> | Date | string
   genres?: Prisma.MovieGenreListRelationFilter
@@ -370,6 +394,9 @@ export type MovieOrderByWithRelationInput = {
   featuredFrom?: Prisma.SortOrderInput | Prisma.SortOrder
   featuredTo?: Prisma.SortOrderInput | Prisma.SortOrder
   featuredOrder?: Prisma.SortOrderInput | Prisma.SortOrder
+  synopsisVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  featuredLabelVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  featuredDescriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   genres?: Prisma.MovieGenreOrderByRelationAggregateInput
@@ -401,6 +428,9 @@ export type MovieWhereUniqueInput = Prisma.AtLeast<{
   featuredFrom?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   featuredTo?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   featuredOrder?: Prisma.IntNullableFilter<"Movie"> | number | null
+  synopsisVi?: Prisma.StringNullableFilter<"Movie"> | string | null
+  featuredLabelVi?: Prisma.StringNullableFilter<"Movie"> | string | null
+  featuredDescriptionVi?: Prisma.StringNullableFilter<"Movie"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Movie"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Movie"> | Date | string
   genres?: Prisma.MovieGenreListRelationFilter
@@ -429,6 +459,9 @@ export type MovieOrderByWithAggregationInput = {
   featuredFrom?: Prisma.SortOrderInput | Prisma.SortOrder
   featuredTo?: Prisma.SortOrderInput | Prisma.SortOrder
   featuredOrder?: Prisma.SortOrderInput | Prisma.SortOrder
+  synopsisVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  featuredLabelVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  featuredDescriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.MovieCountOrderByAggregateInput
@@ -460,6 +493,9 @@ export type MovieScalarWhereWithAggregatesInput = {
   featuredFrom?: Prisma.DateTimeNullableWithAggregatesFilter<"Movie"> | Date | string | null
   featuredTo?: Prisma.DateTimeNullableWithAggregatesFilter<"Movie"> | Date | string | null
   featuredOrder?: Prisma.IntNullableWithAggregatesFilter<"Movie"> | number | null
+  synopsisVi?: Prisma.StringNullableWithAggregatesFilter<"Movie"> | string | null
+  featuredLabelVi?: Prisma.StringNullableWithAggregatesFilter<"Movie"> | string | null
+  featuredDescriptionVi?: Prisma.StringNullableWithAggregatesFilter<"Movie"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Movie"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Movie"> | Date | string
 }
@@ -483,6 +519,9 @@ export type MovieCreateInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreCreateNestedManyWithoutMovieInput
@@ -511,6 +550,9 @@ export type MovieUncheckedCreateInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreUncheckedCreateNestedManyWithoutMovieInput
@@ -539,6 +581,9 @@ export type MovieUpdateInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUpdateManyWithoutMovieNestedInput
@@ -567,6 +612,9 @@ export type MovieUncheckedUpdateInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUncheckedUpdateManyWithoutMovieNestedInput
@@ -595,6 +643,9 @@ export type MovieCreateManyInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -618,6 +669,9 @@ export type MovieUpdateManyMutationInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -641,6 +695,9 @@ export type MovieUncheckedUpdateManyInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -664,6 +721,9 @@ export type MovieCountOrderByAggregateInput = {
   featuredFrom?: Prisma.SortOrder
   featuredTo?: Prisma.SortOrder
   featuredOrder?: Prisma.SortOrder
+  synopsisVi?: Prisma.SortOrder
+  featuredLabelVi?: Prisma.SortOrder
+  featuredDescriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -693,6 +753,9 @@ export type MovieMaxOrderByAggregateInput = {
   featuredFrom?: Prisma.SortOrder
   featuredTo?: Prisma.SortOrder
   featuredOrder?: Prisma.SortOrder
+  synopsisVi?: Prisma.SortOrder
+  featuredLabelVi?: Prisma.SortOrder
+  featuredDescriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -716,6 +779,9 @@ export type MovieMinOrderByAggregateInput = {
   featuredFrom?: Prisma.SortOrder
   featuredTo?: Prisma.SortOrder
   featuredOrder?: Prisma.SortOrder
+  synopsisVi?: Prisma.SortOrder
+  featuredLabelVi?: Prisma.SortOrder
+  featuredDescriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -836,6 +902,9 @@ export type MovieCreateWithoutGenresInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   castMembers?: Prisma.MovieCastCreateNestedManyWithoutMovieInput
@@ -863,6 +932,9 @@ export type MovieUncheckedCreateWithoutGenresInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   castMembers?: Prisma.MovieCastUncheckedCreateNestedManyWithoutMovieInput
@@ -906,6 +978,9 @@ export type MovieUpdateWithoutGenresInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   castMembers?: Prisma.MovieCastUpdateManyWithoutMovieNestedInput
@@ -933,6 +1008,9 @@ export type MovieUncheckedUpdateWithoutGenresInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   castMembers?: Prisma.MovieCastUncheckedUpdateManyWithoutMovieNestedInput
@@ -960,6 +1038,9 @@ export type MovieCreateWithoutCastMembersInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreCreateNestedManyWithoutMovieInput
@@ -987,6 +1068,9 @@ export type MovieUncheckedCreateWithoutCastMembersInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreUncheckedCreateNestedManyWithoutMovieInput
@@ -1030,6 +1114,9 @@ export type MovieUpdateWithoutCastMembersInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUpdateManyWithoutMovieNestedInput
@@ -1057,6 +1144,9 @@ export type MovieUncheckedUpdateWithoutCastMembersInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUncheckedUpdateManyWithoutMovieNestedInput
@@ -1084,6 +1174,9 @@ export type MovieCreateWithoutShowtimesInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreCreateNestedManyWithoutMovieInput
@@ -1111,6 +1204,9 @@ export type MovieUncheckedCreateWithoutShowtimesInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreUncheckedCreateNestedManyWithoutMovieInput
@@ -1154,6 +1250,9 @@ export type MovieUpdateWithoutShowtimesInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUpdateManyWithoutMovieNestedInput
@@ -1181,6 +1280,9 @@ export type MovieUncheckedUpdateWithoutShowtimesInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUncheckedUpdateManyWithoutMovieNestedInput
@@ -1208,6 +1310,9 @@ export type MovieCreateWithoutReviewsInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreCreateNestedManyWithoutMovieInput
@@ -1235,6 +1340,9 @@ export type MovieUncheckedCreateWithoutReviewsInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreUncheckedCreateNestedManyWithoutMovieInput
@@ -1278,6 +1386,9 @@ export type MovieUpdateWithoutReviewsInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUpdateManyWithoutMovieNestedInput
@@ -1305,6 +1416,9 @@ export type MovieUncheckedUpdateWithoutReviewsInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUncheckedUpdateManyWithoutMovieNestedInput
@@ -1332,6 +1446,9 @@ export type MovieCreateWithoutWishlistsInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreCreateNestedManyWithoutMovieInput
@@ -1359,6 +1476,9 @@ export type MovieUncheckedCreateWithoutWishlistsInput = {
   featuredFrom?: Date | string | null
   featuredTo?: Date | string | null
   featuredOrder?: number | null
+  synopsisVi?: string | null
+  featuredLabelVi?: string | null
+  featuredDescriptionVi?: string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   genres?: Prisma.MovieGenreUncheckedCreateNestedManyWithoutMovieInput
@@ -1402,6 +1522,9 @@ export type MovieUpdateWithoutWishlistsInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUpdateManyWithoutMovieNestedInput
@@ -1429,6 +1552,9 @@ export type MovieUncheckedUpdateWithoutWishlistsInput = {
   featuredFrom?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredTo?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   featuredOrder?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  synopsisVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredLabelVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  featuredDescriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   genres?: Prisma.MovieGenreUncheckedUpdateManyWithoutMovieNestedInput
@@ -1523,6 +1649,9 @@ export type MovieSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   featuredFrom?: boolean
   featuredTo?: boolean
   featuredOrder?: boolean
+  synopsisVi?: boolean
+  featuredLabelVi?: boolean
+  featuredDescriptionVi?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   genres?: boolean | Prisma.Movie$genresArgs<ExtArgs>
@@ -1552,6 +1681,9 @@ export type MovieSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   featuredFrom?: boolean
   featuredTo?: boolean
   featuredOrder?: boolean
+  synopsisVi?: boolean
+  featuredLabelVi?: boolean
+  featuredDescriptionVi?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["movie"]>
@@ -1575,6 +1707,9 @@ export type MovieSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   featuredFrom?: boolean
   featuredTo?: boolean
   featuredOrder?: boolean
+  synopsisVi?: boolean
+  featuredLabelVi?: boolean
+  featuredDescriptionVi?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["movie"]>
@@ -1598,11 +1733,14 @@ export type MovieSelectScalar = {
   featuredFrom?: boolean
   featuredTo?: boolean
   featuredOrder?: boolean
+  synopsisVi?: boolean
+  featuredLabelVi?: boolean
+  featuredDescriptionVi?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type MovieOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "synopsis" | "director" | "language" | "duration" | "releaseDate" | "ageRating" | "posterUrl" | "rating" | "status" | "isFeatured" | "featuredLabel" | "featuredDescription" | "featuredFrom" | "featuredTo" | "featuredOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["movie"]>
+export type MovieOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "synopsis" | "director" | "language" | "duration" | "releaseDate" | "ageRating" | "posterUrl" | "rating" | "status" | "isFeatured" | "featuredLabel" | "featuredDescription" | "featuredFrom" | "featuredTo" | "featuredOrder" | "synopsisVi" | "featuredLabelVi" | "featuredDescriptionVi" | "createdAt" | "updatedAt", ExtArgs["result"]["movie"]>
 export type MovieInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   genres?: boolean | Prisma.Movie$genresArgs<ExtArgs>
   castMembers?: boolean | Prisma.Movie$castMembersArgs<ExtArgs>
@@ -1642,6 +1780,9 @@ export type $MoviePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     featuredFrom: Date | null
     featuredTo: Date | null
     featuredOrder: number | null
+    synopsisVi: string | null
+    featuredLabelVi: string | null
+    featuredDescriptionVi: string | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["movie"]>
@@ -2090,6 +2231,9 @@ export interface MovieFieldRefs {
   readonly featuredFrom: Prisma.FieldRef<"Movie", 'DateTime'>
   readonly featuredTo: Prisma.FieldRef<"Movie", 'DateTime'>
   readonly featuredOrder: Prisma.FieldRef<"Movie", 'Int'>
+  readonly synopsisVi: Prisma.FieldRef<"Movie", 'String'>
+  readonly featuredLabelVi: Prisma.FieldRef<"Movie", 'String'>
+  readonly featuredDescriptionVi: Prisma.FieldRef<"Movie", 'String'>
   readonly createdAt: Prisma.FieldRef<"Movie", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Movie", 'DateTime'>
 }

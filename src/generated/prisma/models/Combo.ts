@@ -41,6 +41,8 @@ export type ComboMinAggregateOutputType = {
   price: runtime.Decimal | null
   image: string | null
   tag: string | null
+  nameVi: string | null
+  descriptionVi: string | null
   createdAt: Date | null
 }
 
@@ -51,6 +53,8 @@ export type ComboMaxAggregateOutputType = {
   price: runtime.Decimal | null
   image: string | null
   tag: string | null
+  nameVi: string | null
+  descriptionVi: string | null
   createdAt: Date | null
 }
 
@@ -61,6 +65,8 @@ export type ComboCountAggregateOutputType = {
   price: number
   image: number
   tag: number
+  nameVi: number
+  descriptionVi: number
   createdAt: number
   _all: number
 }
@@ -81,6 +87,8 @@ export type ComboMinAggregateInputType = {
   price?: true
   image?: true
   tag?: true
+  nameVi?: true
+  descriptionVi?: true
   createdAt?: true
 }
 
@@ -91,6 +99,8 @@ export type ComboMaxAggregateInputType = {
   price?: true
   image?: true
   tag?: true
+  nameVi?: true
+  descriptionVi?: true
   createdAt?: true
 }
 
@@ -101,6 +111,8 @@ export type ComboCountAggregateInputType = {
   price?: true
   image?: true
   tag?: true
+  nameVi?: true
+  descriptionVi?: true
   createdAt?: true
   _all?: true
 }
@@ -198,6 +210,8 @@ export type ComboGroupByOutputType = {
   price: runtime.Decimal
   image: string | null
   tag: string | null
+  nameVi: string | null
+  descriptionVi: string | null
   createdAt: Date
   _count: ComboCountAggregateOutputType | null
   _avg: ComboAvgAggregateOutputType | null
@@ -231,6 +245,8 @@ export type ComboWhereInput = {
   price?: Prisma.DecimalFilter<"Combo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableFilter<"Combo"> | string | null
   tag?: Prisma.StringNullableFilter<"Combo"> | string | null
+  nameVi?: Prisma.StringNullableFilter<"Combo"> | string | null
+  descriptionVi?: Prisma.StringNullableFilter<"Combo"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   bookings?: Prisma.BookingComboListRelationFilter
 }
@@ -242,6 +258,8 @@ export type ComboOrderByWithRelationInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   tag?: Prisma.SortOrderInput | Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  descriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   bookings?: Prisma.BookingComboOrderByRelationAggregateInput
 }
@@ -256,6 +274,8 @@ export type ComboWhereUniqueInput = Prisma.AtLeast<{
   price?: Prisma.DecimalFilter<"Combo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableFilter<"Combo"> | string | null
   tag?: Prisma.StringNullableFilter<"Combo"> | string | null
+  nameVi?: Prisma.StringNullableFilter<"Combo"> | string | null
+  descriptionVi?: Prisma.StringNullableFilter<"Combo"> | string | null
   createdAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   bookings?: Prisma.BookingComboListRelationFilter
 }, "id">
@@ -267,6 +287,8 @@ export type ComboOrderByWithAggregationInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   tag?: Prisma.SortOrderInput | Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  descriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.ComboCountOrderByAggregateInput
   _avg?: Prisma.ComboAvgOrderByAggregateInput
@@ -285,6 +307,8 @@ export type ComboScalarWhereWithAggregatesInput = {
   price?: Prisma.DecimalWithAggregatesFilter<"Combo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
   tag?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
+  nameVi?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
+  descriptionVi?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Combo"> | Date | string
 }
 
@@ -295,6 +319,8 @@ export type ComboCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   tag?: string | null
+  nameVi?: string | null
+  descriptionVi?: string | null
   createdAt?: Date | string
   bookings?: Prisma.BookingComboCreateNestedManyWithoutComboInput
 }
@@ -306,6 +332,8 @@ export type ComboUncheckedCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   tag?: string | null
+  nameVi?: string | null
+  descriptionVi?: string | null
   createdAt?: Date | string
   bookings?: Prisma.BookingComboUncheckedCreateNestedManyWithoutComboInput
 }
@@ -317,6 +345,8 @@ export type ComboUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingComboUpdateManyWithoutComboNestedInput
 }
@@ -328,6 +358,8 @@ export type ComboUncheckedUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingComboUncheckedUpdateManyWithoutComboNestedInput
 }
@@ -339,6 +371,8 @@ export type ComboCreateManyInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   tag?: string | null
+  nameVi?: string | null
+  descriptionVi?: string | null
   createdAt?: Date | string
 }
 
@@ -349,6 +383,8 @@ export type ComboUpdateManyMutationInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -359,6 +395,8 @@ export type ComboUncheckedUpdateManyInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -369,6 +407,8 @@ export type ComboCountOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   tag?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
+  descriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -383,6 +423,8 @@ export type ComboMaxOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   tag?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
+  descriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -393,6 +435,8 @@ export type ComboMinOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   tag?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
+  descriptionVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
 
@@ -426,6 +470,8 @@ export type ComboCreateWithoutBookingsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   tag?: string | null
+  nameVi?: string | null
+  descriptionVi?: string | null
   createdAt?: Date | string
 }
 
@@ -436,6 +482,8 @@ export type ComboUncheckedCreateWithoutBookingsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   tag?: string | null
+  nameVi?: string | null
+  descriptionVi?: string | null
   createdAt?: Date | string
 }
 
@@ -462,6 +510,8 @@ export type ComboUpdateWithoutBookingsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -472,6 +522,8 @@ export type ComboUncheckedUpdateWithoutBookingsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -513,6 +565,8 @@ export type ComboSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   price?: boolean
   image?: boolean
   tag?: boolean
+  nameVi?: boolean
+  descriptionVi?: boolean
   createdAt?: boolean
   bookings?: boolean | Prisma.Combo$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.ComboCountOutputTypeDefaultArgs<ExtArgs>
@@ -525,6 +579,8 @@ export type ComboSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   price?: boolean
   image?: boolean
   tag?: boolean
+  nameVi?: boolean
+  descriptionVi?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["combo"]>
 
@@ -535,6 +591,8 @@ export type ComboSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   price?: boolean
   image?: boolean
   tag?: boolean
+  nameVi?: boolean
+  descriptionVi?: boolean
   createdAt?: boolean
 }, ExtArgs["result"]["combo"]>
 
@@ -545,10 +603,12 @@ export type ComboSelectScalar = {
   price?: boolean
   image?: boolean
   tag?: boolean
+  nameVi?: boolean
+  descriptionVi?: boolean
   createdAt?: boolean
 }
 
-export type ComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "image" | "tag" | "createdAt", ExtArgs["result"]["combo"]>
+export type ComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "image" | "tag" | "nameVi" | "descriptionVi" | "createdAt", ExtArgs["result"]["combo"]>
 export type ComboInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | Prisma.Combo$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.ComboCountOutputTypeDefaultArgs<ExtArgs>
@@ -568,6 +628,8 @@ export type $ComboPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     price: runtime.Decimal
     image: string | null
     tag: string | null
+    nameVi: string | null
+    descriptionVi: string | null
     createdAt: Date
   }, ExtArgs["result"]["combo"]>
   composites: {}
@@ -999,6 +1061,8 @@ export interface ComboFieldRefs {
   readonly price: Prisma.FieldRef<"Combo", 'Decimal'>
   readonly image: Prisma.FieldRef<"Combo", 'String'>
   readonly tag: Prisma.FieldRef<"Combo", 'String'>
+  readonly nameVi: Prisma.FieldRef<"Combo", 'String'>
+  readonly descriptionVi: Prisma.FieldRef<"Combo", 'String'>
   readonly createdAt: Prisma.FieldRef<"Combo", 'DateTime'>
 }
     

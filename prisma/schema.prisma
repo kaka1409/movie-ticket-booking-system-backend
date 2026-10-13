@@ -78,6 +78,12 @@ model Movie {
   featuredTo          DateTime? @map("featured_to") @db.Date
   featuredOrder       Int?      @map("featured_order")
 
+  // Vietnamese content. Canonical columns are English; `*_vi` is null until
+  // translated — reads fall back to the canonical column (see pickLocaleText).
+  synopsisVi            String? @map("synopsis_vi") @db.Text
+  featuredLabelVi       String? @map("featured_label_vi")
+  featuredDescriptionVi String? @map("featured_description_vi") @db.Text
+
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz
 
@@ -95,6 +101,8 @@ model Movie {
 model Genre {
   id   String @id @default(uuid()) @db.Uuid
   name String @unique
+  // Vietnamese label; null until translated (reads fall back to `name`).
+  nameVi String? @map("name_vi")
 
   isActive  Boolean @default(true) @map("is_active")
   sortOrder Int     @default(0) @map("sort_order")
@@ -124,6 +132,8 @@ model MovieGenre {
 model Format {
   id        String  @id @default(uuid()) @db.Uuid
   name      String  @unique
+  // Vietnamese label; null until translated (reads fall back to `name`).
+  nameVi    String? @map("name_vi")
   isActive  Boolean @default(true) @map("is_active")
   sortOrder Int     @default(0) @map("sort_order")
 
@@ -139,6 +149,8 @@ model Format {
 model AgeRating {
   id        String  @id @default(uuid()) @db.Uuid
   name      String  @unique
+  // Vietnamese label; null until translated (reads fall back to `name`).
+  nameVi    String? @map("name_vi")
   isActive  Boolean @default(true) @map("is_active")
   sortOrder Int     @default(0) @map("sort_order")
 
@@ -359,6 +371,9 @@ model Combo {
   price       Decimal  @db.Decimal
   image       String?
   tag         String?
+  // Vietnamese copy; null until translated (reads fall back to `name`/`description`).
+  nameVi        String? @map("name_vi")
+  descriptionVi String? @map("description_vi")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   bookings BookingCombo[]
@@ -389,6 +404,8 @@ model FoodItem {
   category  String
   price     Decimal  @db.Decimal
   image     String?
+  // Vietnamese copy; null until translated (reads fall back to `name`).
+  nameVi    String?  @map("name_vi")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   bookings BookingFood[]

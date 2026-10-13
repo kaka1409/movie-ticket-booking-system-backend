@@ -145,6 +145,9 @@ export const MovieScalarFieldEnum = {
   featuredFrom: 'featuredFrom',
   featuredTo: 'featuredTo',
   featuredOrder: 'featuredOrder',
+  synopsisVi: 'synopsisVi',
+  featuredLabelVi: 'featuredLabelVi',
+  featuredDescriptionVi: 'featuredDescriptionVi',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -155,6 +158,7 @@ export type MovieScalarFieldEnum = (typeof MovieScalarFieldEnum)[keyof typeof Mo
 export const GenreScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  nameVi: 'nameVi',
   isActive: 'isActive',
   sortOrder: 'sortOrder'
 } as const
@@ -173,6 +177,7 @@ export type MovieGenreScalarFieldEnum = (typeof MovieGenreScalarFieldEnum)[keyof
 export const FormatScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  nameVi: 'nameVi',
   isActive: 'isActive',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt',
@@ -185,6 +190,7 @@ export type FormatScalarFieldEnum = (typeof FormatScalarFieldEnum)[keyof typeof 
 export const AgeRatingScalarFieldEnum = {
   id: 'id',
   name: 'name',
+  nameVi: 'nameVi',
   isActive: 'isActive',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt',
@@ -325,6 +331,8 @@ export const ComboScalarFieldEnum = {
   price: 'price',
   image: 'image',
   tag: 'tag',
+  nameVi: 'nameVi',
+  descriptionVi: 'descriptionVi',
   createdAt: 'createdAt'
 } as const
 
@@ -347,6 +355,7 @@ export const FoodItemScalarFieldEnum = {
   category: 'category',
   price: 'price',
   image: 'image',
+  nameVi: 'nameVi',
   createdAt: 'createdAt'
 } as const
 

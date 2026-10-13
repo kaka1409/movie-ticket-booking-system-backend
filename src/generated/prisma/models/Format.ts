@@ -37,6 +37,7 @@ export type FormatSumAggregateOutputType = {
 export type FormatMinAggregateOutputType = {
   id: string | null
   name: string | null
+  nameVi: string | null
   isActive: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -46,6 +47,7 @@ export type FormatMinAggregateOutputType = {
 export type FormatMaxAggregateOutputType = {
   id: string | null
   name: string | null
+  nameVi: string | null
   isActive: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -55,6 +57,7 @@ export type FormatMaxAggregateOutputType = {
 export type FormatCountAggregateOutputType = {
   id: number
   name: number
+  nameVi: number
   isActive: number
   sortOrder: number
   createdAt: number
@@ -74,6 +77,7 @@ export type FormatSumAggregateInputType = {
 export type FormatMinAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -83,6 +87,7 @@ export type FormatMinAggregateInputType = {
 export type FormatMaxAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -92,6 +97,7 @@ export type FormatMaxAggregateInputType = {
 export type FormatCountAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -188,6 +194,7 @@ export type FormatGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
 export type FormatGroupByOutputType = {
   id: string
   name: string
+  nameVi: string | null
   isActive: boolean
   sortOrder: number
   createdAt: Date
@@ -220,6 +227,7 @@ export type FormatWhereInput = {
   NOT?: Prisma.FormatWhereInput | Prisma.FormatWhereInput[]
   id?: Prisma.UuidFilter<"Format"> | string
   name?: Prisma.StringFilter<"Format"> | string
+  nameVi?: Prisma.StringNullableFilter<"Format"> | string | null
   isActive?: Prisma.BoolFilter<"Format"> | boolean
   sortOrder?: Prisma.IntFilter<"Format"> | number
   createdAt?: Prisma.DateTimeFilter<"Format"> | Date | string
@@ -229,6 +237,7 @@ export type FormatWhereInput = {
 export type FormatOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -241,6 +250,7 @@ export type FormatWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.FormatWhereInput | Prisma.FormatWhereInput[]
   OR?: Prisma.FormatWhereInput[]
   NOT?: Prisma.FormatWhereInput | Prisma.FormatWhereInput[]
+  nameVi?: Prisma.StringNullableFilter<"Format"> | string | null
   isActive?: Prisma.BoolFilter<"Format"> | boolean
   sortOrder?: Prisma.IntFilter<"Format"> | number
   createdAt?: Prisma.DateTimeFilter<"Format"> | Date | string
@@ -250,6 +260,7 @@ export type FormatWhereUniqueInput = Prisma.AtLeast<{
 export type FormatOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -267,6 +278,7 @@ export type FormatScalarWhereWithAggregatesInput = {
   NOT?: Prisma.FormatScalarWhereWithAggregatesInput | Prisma.FormatScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"Format"> | string
   name?: Prisma.StringWithAggregatesFilter<"Format"> | string
+  nameVi?: Prisma.StringNullableWithAggregatesFilter<"Format"> | string | null
   isActive?: Prisma.BoolWithAggregatesFilter<"Format"> | boolean
   sortOrder?: Prisma.IntWithAggregatesFilter<"Format"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Format"> | Date | string
@@ -276,6 +288,7 @@ export type FormatScalarWhereWithAggregatesInput = {
 export type FormatCreateInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -285,6 +298,7 @@ export type FormatCreateInput = {
 export type FormatUncheckedCreateInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -294,6 +308,7 @@ export type FormatUncheckedCreateInput = {
 export type FormatUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -303,6 +318,7 @@ export type FormatUpdateInput = {
 export type FormatUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -312,6 +328,7 @@ export type FormatUncheckedUpdateInput = {
 export type FormatCreateManyInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -321,6 +338,7 @@ export type FormatCreateManyInput = {
 export type FormatUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -330,6 +348,7 @@ export type FormatUpdateManyMutationInput = {
 export type FormatUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -339,6 +358,7 @@ export type FormatUncheckedUpdateManyInput = {
 export type FormatCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -352,6 +372,7 @@ export type FormatAvgOrderByAggregateInput = {
 export type FormatMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -361,6 +382,7 @@ export type FormatMaxOrderByAggregateInput = {
 export type FormatMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -376,6 +398,7 @@ export type FormatSumOrderByAggregateInput = {
 export type FormatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -385,6 +408,7 @@ export type FormatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
 export type FormatSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -394,6 +418,7 @@ export type FormatSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
 export type FormatSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -403,13 +428,14 @@ export type FormatSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
 export type FormatSelectScalar = {
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type FormatOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["format"]>
+export type FormatOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "nameVi" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["format"]>
 
 export type $FormatPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Format"
@@ -417,6 +443,7 @@ export type $FormatPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string
+    nameVi: string | null
     isActive: boolean
     sortOrder: number
     createdAt: Date
@@ -846,6 +873,7 @@ export interface Prisma__FormatClient<T, Null = never, ExtArgs extends runtime.T
 export interface FormatFieldRefs {
   readonly id: Prisma.FieldRef<"Format", 'String'>
   readonly name: Prisma.FieldRef<"Format", 'String'>
+  readonly nameVi: Prisma.FieldRef<"Format", 'String'>
   readonly isActive: Prisma.FieldRef<"Format", 'Boolean'>
   readonly sortOrder: Prisma.FieldRef<"Format", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Format", 'DateTime'>

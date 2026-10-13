@@ -37,6 +37,7 @@ export type AgeRatingSumAggregateOutputType = {
 export type AgeRatingMinAggregateOutputType = {
   id: string | null
   name: string | null
+  nameVi: string | null
   isActive: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -46,6 +47,7 @@ export type AgeRatingMinAggregateOutputType = {
 export type AgeRatingMaxAggregateOutputType = {
   id: string | null
   name: string | null
+  nameVi: string | null
   isActive: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -55,6 +57,7 @@ export type AgeRatingMaxAggregateOutputType = {
 export type AgeRatingCountAggregateOutputType = {
   id: number
   name: number
+  nameVi: number
   isActive: number
   sortOrder: number
   createdAt: number
@@ -74,6 +77,7 @@ export type AgeRatingSumAggregateInputType = {
 export type AgeRatingMinAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -83,6 +87,7 @@ export type AgeRatingMinAggregateInputType = {
 export type AgeRatingMaxAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -92,6 +97,7 @@ export type AgeRatingMaxAggregateInputType = {
 export type AgeRatingCountAggregateInputType = {
   id?: true
   name?: true
+  nameVi?: true
   isActive?: true
   sortOrder?: true
   createdAt?: true
@@ -188,6 +194,7 @@ export type AgeRatingGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
 export type AgeRatingGroupByOutputType = {
   id: string
   name: string
+  nameVi: string | null
   isActive: boolean
   sortOrder: number
   createdAt: Date
@@ -220,6 +227,7 @@ export type AgeRatingWhereInput = {
   NOT?: Prisma.AgeRatingWhereInput | Prisma.AgeRatingWhereInput[]
   id?: Prisma.UuidFilter<"AgeRating"> | string
   name?: Prisma.StringFilter<"AgeRating"> | string
+  nameVi?: Prisma.StringNullableFilter<"AgeRating"> | string | null
   isActive?: Prisma.BoolFilter<"AgeRating"> | boolean
   sortOrder?: Prisma.IntFilter<"AgeRating"> | number
   createdAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
@@ -229,6 +237,7 @@ export type AgeRatingWhereInput = {
 export type AgeRatingOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -241,6 +250,7 @@ export type AgeRatingWhereUniqueInput = Prisma.AtLeast<{
   AND?: Prisma.AgeRatingWhereInput | Prisma.AgeRatingWhereInput[]
   OR?: Prisma.AgeRatingWhereInput[]
   NOT?: Prisma.AgeRatingWhereInput | Prisma.AgeRatingWhereInput[]
+  nameVi?: Prisma.StringNullableFilter<"AgeRating"> | string | null
   isActive?: Prisma.BoolFilter<"AgeRating"> | boolean
   sortOrder?: Prisma.IntFilter<"AgeRating"> | number
   createdAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
@@ -250,6 +260,7 @@ export type AgeRatingWhereUniqueInput = Prisma.AtLeast<{
 export type AgeRatingOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -267,6 +278,7 @@ export type AgeRatingScalarWhereWithAggregatesInput = {
   NOT?: Prisma.AgeRatingScalarWhereWithAggregatesInput | Prisma.AgeRatingScalarWhereWithAggregatesInput[]
   id?: Prisma.UuidWithAggregatesFilter<"AgeRating"> | string
   name?: Prisma.StringWithAggregatesFilter<"AgeRating"> | string
+  nameVi?: Prisma.StringNullableWithAggregatesFilter<"AgeRating"> | string | null
   isActive?: Prisma.BoolWithAggregatesFilter<"AgeRating"> | boolean
   sortOrder?: Prisma.IntWithAggregatesFilter<"AgeRating"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"AgeRating"> | Date | string
@@ -276,6 +288,7 @@ export type AgeRatingScalarWhereWithAggregatesInput = {
 export type AgeRatingCreateInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -285,6 +298,7 @@ export type AgeRatingCreateInput = {
 export type AgeRatingUncheckedCreateInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -294,6 +308,7 @@ export type AgeRatingUncheckedCreateInput = {
 export type AgeRatingUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -303,6 +318,7 @@ export type AgeRatingUpdateInput = {
 export type AgeRatingUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -312,6 +328,7 @@ export type AgeRatingUncheckedUpdateInput = {
 export type AgeRatingCreateManyInput = {
   id?: string
   name: string
+  nameVi?: string | null
   isActive?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -321,6 +338,7 @@ export type AgeRatingCreateManyInput = {
 export type AgeRatingUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -330,6 +348,7 @@ export type AgeRatingUpdateManyMutationInput = {
 export type AgeRatingUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -339,6 +358,7 @@ export type AgeRatingUncheckedUpdateManyInput = {
 export type AgeRatingCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -352,6 +372,7 @@ export type AgeRatingAvgOrderByAggregateInput = {
 export type AgeRatingMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -361,6 +382,7 @@ export type AgeRatingMaxOrderByAggregateInput = {
 export type AgeRatingMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  nameVi?: Prisma.SortOrder
   isActive?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -376,6 +398,7 @@ export type AgeRatingSumOrderByAggregateInput = {
 export type AgeRatingSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -385,6 +408,7 @@ export type AgeRatingSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
 export type AgeRatingSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -394,6 +418,7 @@ export type AgeRatingSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
 export type AgeRatingSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -403,13 +428,14 @@ export type AgeRatingSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
 export type AgeRatingSelectScalar = {
   id?: boolean
   name?: boolean
+  nameVi?: boolean
   isActive?: boolean
   sortOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type AgeRatingOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["ageRating"]>
+export type AgeRatingOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "nameVi" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["ageRating"]>
 
 export type $AgeRatingPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AgeRating"
@@ -417,6 +443,7 @@ export type $AgeRatingPayload<ExtArgs extends runtime.Types.Extensions.InternalA
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string
+    nameVi: string | null
     isActive: boolean
     sortOrder: number
     createdAt: Date
@@ -846,6 +873,7 @@ export interface Prisma__AgeRatingClient<T, Null = never, ExtArgs extends runtim
 export interface AgeRatingFieldRefs {
   readonly id: Prisma.FieldRef<"AgeRating", 'String'>
   readonly name: Prisma.FieldRef<"AgeRating", 'String'>
+  readonly nameVi: Prisma.FieldRef<"AgeRating", 'String'>
   readonly isActive: Prisma.FieldRef<"AgeRating", 'Boolean'>
   readonly sortOrder: Prisma.FieldRef<"AgeRating", 'Int'>
   readonly createdAt: Prisma.FieldRef<"AgeRating", 'DateTime'>
