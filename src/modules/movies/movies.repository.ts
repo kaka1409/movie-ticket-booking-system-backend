@@ -15,7 +15,9 @@ export class MoviesRepository {
     rating: true,
     duration: true,
     ageRating: true,
-    genres: { select: { genre: { select: { name: true } } } },
+    genres: {
+      select: { genre: { select: { name: true, nameVi: true } } },
+    },
   } as const satisfies Prisma.MovieSelect;
 
   private readonly FEATURED_MOVIE_FIELDS = {
@@ -26,7 +28,9 @@ export class MoviesRepository {
     rating: true,
     duration: true,
     featuredLabel: true,
+    featuredLabelVi: true,
     featuredDescription: true,
+    featuredDescriptionVi: true,
     genres: { select: { genre: { select: { name: true } } } },
   } as const satisfies Prisma.MovieSelect;
 
@@ -35,10 +39,9 @@ export class MoviesRepository {
     castMembers: { include: { castMember: true } },
   } satisfies Prisma.MovieInclude;
 
-  private buildFilterConditions(params: GetMoviesDto): Prisma.MovieWhereInput {
+  private buildMovieWhereInput(params: GetMoviesDto): Prisma.MovieWhereInput {
     const filterConditions: Prisma.MovieWhereInput = {};
 
-    // Filter by featured status
     if (params.featured) {
       const now = new Date();
       filterConditions.isFeatured = true;
@@ -48,21 +51,26 @@ export class MoviesRepository {
       ];
     }
 
-    // Filter by status
     if (params.status) {
       filterConditions.status = params.status;
     }
 
-    // Filter by search across title, director, or genre name (case-insensitive)
+    // Filter by search across title, director, synopsis (both locales) or
+    // genre name (both locales), case-insensitive
     if (params.search) {
       filterConditions.OR = [
         { title: { contains: params.search, mode: 'insensitive' } },
         { director: { contains: params.search, mode: 'insensitive' } },
+        { synopsis: { contains: params.search, mode: 'insensitive' } },
+        { synopsisVi: { contains: params.search, mode: 'insensitive' } },
         {
           genres: {
             some: {
               genre: {
-                name: { contains: params.search, mode: 'insensitive' },
+                OR: [
+                  { name: { contains: params.search, mode: 'insensitive' } },
+                  { nameVi: { contains: params.search, mode: 'insensitive' } },
+                ],
               },
             },
           },
@@ -70,7 +78,6 @@ export class MoviesRepository {
       ];
     }
 
-    // Filter by duration range (minutes, inclusive)
     if (params.durationMin !== undefined || params.durationMax !== undefined) {
       const duration: { gte?: number; lte?: number } = {};
       if (params.durationMin !== undefined) duration.gte = params.durationMin;
@@ -87,7 +94,6 @@ export class MoviesRepository {
       };
     }
 
-    // Filter by release date window (inclusive, YYYY-MM-DD)
     if (params.releaseFrom !== undefined || params.releaseTo !== undefined) {
       const releaseDate: { gte?: Date; lte?: Date } = {};
       if (params.releaseFrom !== undefined)
@@ -97,26 +103,27 @@ export class MoviesRepository {
       filterConditions.releaseDate = releaseDate;
     }
 
-    // Filter by genres (split by commas and trim whitespace)
     if (params.genres) {
       const genreList = params.genres
         .split(',')
         .map((genre) => genre.trim())
         .filter(Boolean);
 
+      // Match canonical and Vietnamese names: with `?lang=vn` the FE filter
+      // panel sends localized names (e.g. "Hành Động"), which only exist in
+      // `nameVi` — matching both keeps the filter working in either locale.
       filterConditions.genres = {
         some: {
           genre: {
-            name: {
-              in: genreList,
-              mode: 'insensitive',
-            },
+            OR: [
+              { name: { in: genreList, mode: 'insensitive' } },
+              { nameVi: { in: genreList, mode: 'insensitive' } },
+            ],
           },
         },
       };
     }
 
-    // Filter by age rating (case-insensitive)
     if (params.ageRating) {
       filterConditions.ageRating = {
         equals: params.ageRating,
@@ -124,7 +131,6 @@ export class MoviesRepository {
       };
     }
 
-    // Filter by rating (greater than or equal to)
     if (params.rating) {
       const minRating = Number(params.rating);
       if (!isNaN(minRating)) {
@@ -137,11 +143,11 @@ export class MoviesRepository {
     return filterConditions;
   }
 
-  async getMovies(params: GetMoviesDto) {
+  async getMoviesByFilter(params: GetMoviesDto) {
     const page = Number(params.page) || 1;
     const limit = Number(params.limit) || 12;
 
-    const filterConditions = this.buildFilterConditions(params);
+    const filterConditions = this.buildMovieWhereInput(params);
 
     if (params.featured) {
       return this.prisma.movie.findMany({
@@ -153,39 +159,26 @@ export class MoviesRepository {
 
     return this.prisma.movie.findMany({
       where: filterConditions,
-
-      // Select fields slug, title, posterUrl, rating, and genres for return data
       select: this.REGULAR_MOVIE_FIELDS,
-
-      // Skip and take for pagination
       skip: (page - 1) * limit,
       take: limit,
-
-      // Descending order by release date
       orderBy: {
         releaseDate: 'desc',
       },
     });
   }
 
-  async countMovies(params: GetMoviesDto) {
-    const filterConditions = this.buildFilterConditions(params);
+  async countMoviesByFilter(params: GetMoviesDto) {
+    const filterConditions = this.buildMovieWhereInput(params);
 
     return this.prisma.movie.count({
       where: filterConditions,
     });
   }
 
-  async getMoviesBySlug(slug: string) {
+  async getMovieBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
-      include: this.FULL_MOVIE_FIELDS,
-    });
-  }
-
-  async getMovieById(id: string) {
-    return this.prisma.movie.findUnique({
-      where: { id },
       include: this.FULL_MOVIE_FIELDS,
     });
   }

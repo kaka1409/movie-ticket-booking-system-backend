@@ -1,7 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
+import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { resolveLocale } from 'src/common/utils/locale';
 import { GenresService } from './genres.service';
 
 @ApiTags('Genres')
@@ -16,8 +18,10 @@ export class GenresController {
     status: 200,
     description: 'Returns active genres ordered by sortOrder then name',
   })
-  async getAllGenres() {
-    const genres = await this.genresService.getAllGenres();
+  async getActiveGenres(@Query() query: LangQueryDto) {
+    const genres = await this.genresService.getActiveGenres(
+      resolveLocale(query.lang),
+    );
     return new SuccessResponse(genres);
   }
 }

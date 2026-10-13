@@ -11,8 +11,19 @@ import {
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieStatus } from '../enum/movie-status.enum';
+import { SUPPORTED_LOCALES } from 'src/common/utils/locale';
+import type { SupportedLocale } from 'src/common/utils/locale';
 
 export class GetMoviesDto {
+  @ApiPropertyOptional({
+    description: 'Response language for localizable content (default en)',
+    enum: SUPPORTED_LOCALES,
+    example: 'en',
+  })
+  @IsOptional()
+  @IsEnum(SUPPORTED_LOCALES)
+  lang?: SupportedLocale;
+
   @ApiPropertyOptional({
     description: 'Filter only featured movies',
     example: true,
@@ -32,7 +43,8 @@ export class GetMoviesDto {
   status?: MovieStatus;
 
   @ApiPropertyOptional({
-    description: 'Genres (comma-separated when specifying multiple genres)',
+    description:
+      'Genres (comma-separated when specifying multiple genres). Accepts canonical or Vietnamese names — e.g. `Action` or `Hành Động` with `?lang=vn`.',
     example: 'Action,Sci-Fi',
   })
   @IsOptional()
@@ -40,7 +52,8 @@ export class GetMoviesDto {
   genres?: string;
 
   @ApiPropertyOptional({
-    description: 'Search movies by title',
+    description:
+      'Search across title, director, synopsis and genre (both locales, case-insensitive)',
     example: 'Interstellar',
   })
   @IsOptional()

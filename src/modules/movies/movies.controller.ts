@@ -6,6 +6,8 @@ import { Public } from 'src/common/decorators/public';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
+import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { resolveLocale } from 'src/common/utils/locale';
 
 @ApiTags('Movies')
 @Public()
@@ -21,8 +23,9 @@ export class MoviesController {
     status: 200,
     description: 'Returns the list of movies with pagination metadata',
   })
-  async getMovies(@Query() query: GetMoviesDto) {
-    const { movies, pagination } = await this.moviesService.getMovies(query);
+  async getMoviesByFilter(@Query() query: GetMoviesDto) {
+    const { movies, pagination } =
+      await this.moviesService.getMoviesByFilter(query);
     return new SuccessResponse(movies, pagination);
   }
 
@@ -39,8 +42,14 @@ export class MoviesController {
     status: 404,
     description: 'Movie not found for the given slug',
   })
-  async getMoviesBySlug(@Param('slug') slug: string) {
-    const movie = await this.moviesService.getMoviesBySlug(slug);
+  async getMovieBySlug(
+    @Param('slug') slug: string,
+    @Query() query: LangQueryDto,
+  ) {
+    const movie = await this.moviesService.getMovieBySlug(
+      slug,
+      resolveLocale(query.lang),
+    );
     return new SuccessResponse(movie);
   }
 }

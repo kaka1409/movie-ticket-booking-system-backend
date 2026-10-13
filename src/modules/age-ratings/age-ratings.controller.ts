@@ -1,7 +1,9 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
+import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { resolveLocale } from 'src/common/utils/locale';
 import { AgeRatingsService } from './age-ratings.service';
 
 @ApiTags('Age Ratings')
@@ -16,8 +18,10 @@ export class AgeRatingsController {
     status: 200,
     description: 'Returns active age ratings ordered by sortOrder then name',
   })
-  async getAllAgeRatings() {
-    const ageRatings = await this.ageRatingsService.getAllAgeRatings();
+  async getActiveAgeRatings(@Query() query: LangQueryDto) {
+    const ageRatings = await this.ageRatingsService.getActiveAgeRatings(
+      resolveLocale(query.lang),
+    );
     return new SuccessResponse(ageRatings);
   }
 }
