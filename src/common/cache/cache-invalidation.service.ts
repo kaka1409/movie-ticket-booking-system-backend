@@ -24,11 +24,11 @@ export class CacheInvalidationService {
 
   constructor(private readonly redis: RedisService) {}
 
-  async invalidate(...namespaces: string[]): Promise<void> {
+  async invalidateNamespaces(...namespaces: string[]): Promise<void> {
     for (const namespace of namespaces) {
       const pattern = `cache:${namespace}:*`;
       try {
-        const keys = await this.redis.getKeys(pattern);
+        const keys = await this.redis.scanKeys(pattern);
         if (keys.length === 0) continue;
         const deleted = await this.redis.deleteMultiple(...keys);
         this.logger.debug(

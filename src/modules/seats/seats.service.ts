@@ -118,12 +118,14 @@ export class SeatsService {
     // Live soft holds. Redis being down is not fatal for the map: committed
     // DB reservations still block seats, and nobody can claim a seat that
     // looks free here, because PUT /seat-holds answers 503 in that state.
-    const holdOwners = await this.seatHolds.getOwners(showtimeId).catch(() => {
-      this.logger.debug(
-        `Redis unavailable — seat map for ${showtimeId} reflects committed bookings only`,
-      );
-      return new Map<string, string>();
-    });
+    const holdOwners = await this.seatHolds
+      .getSeatHoldOwners(showtimeId)
+      .catch(() => {
+        this.logger.debug(
+          `Redis unavailable — seat map for ${showtimeId} reflects committed bookings only`,
+        );
+        return new Map<string, string>();
+      });
 
     const heldByOthers = new Set<string>();
     for (const [seatId, owner] of holdOwners) {
@@ -131,7 +133,8 @@ export class SeatsService {
       heldByOthers.add(seatId);
     }
 
-    // DB reservations (committed bookings only) + Redis holds from other users
+    // A seat is blocked by a committed reservation OR someone else's hold —
+    // both sources merge here so the map has a single blocked set.
     const blocked = new Set([
       ...heldByOthers,
       ...reservations.map((r) => r.seatId),

@@ -64,22 +64,22 @@ export class SeatHoldsService {
     showtimeId: string,
     seatIds: string[],
   ): Promise<SeatHoldResponse> {
-    return this.mutex.run(showtimeId, () =>
-      this.upsertHoldsUnsafe(userId, showtimeId, seatIds),
+    return this.mutex.runExclusiveByKey(showtimeId, () =>
+      this.upsertHoldsWithoutLock(userId, showtimeId, seatIds),
     );
   }
 
-  /** Release the caller's holds for a showtime (contract §4.8). */
-  async releaseHolds(
+  /** Release all of the caller's holds for a showtime (contract §4.8). */
+  async releaseAllHoldsForShowtime(
     userId: string,
     showtimeId: string,
   ): Promise<{ released: boolean }> {
-    return this.mutex.run(showtimeId, async () => {
-      const owners = await this.getOwners(showtimeId);
+    return this.mutex.runExclusiveByKey(showtimeId, async () => {
+      const owners = await this.getSeatHoldOwners(showtimeId);
       const own = [...owners].filter(([, owner]) => owner === userId);
       if (own.length === 0) return { released: false };
 
-      await this.deleteOwnSeats(
+      await this.releaseOwnHeldSeats(
         userId,
         showtimeId,
         own.map(([seatId]) => seatId),
@@ -94,7 +94,7 @@ export class SeatHoldsService {
    * inside that transaction: PostgreSQL is the arbiter, and a hold left behind
    * here would only expire harmlessly on its own.
    */
-  async releaseSeats(
+  async releaseBookedSeatsFromHold(
     userId: string,
     showtimeId: string,
     seatIds: string[],
@@ -102,8 +102,8 @@ export class SeatHoldsService {
     const uniqueSeatIds = [...new Set(seatIds)];
     if (uniqueSeatIds.length === 0) return;
 
-    await this.mutex.run(showtimeId, () =>
-      this.deleteOwnSeats(userId, showtimeId, uniqueSeatIds),
+    await this.mutex.runExclusiveByKey(showtimeId, () =>
+      this.releaseOwnHeldSeats(userId, showtimeId, uniqueSeatIds),
     );
   }
 
@@ -114,11 +114,11 @@ export class SeatHoldsService {
    * §4.7). Empty result instead of 404 — the frontend treats "no hold" as a
    * normal state.
    */
-  async getHold(
+  async getMyHoldForShowtime(
     userId: string,
     showtimeId: string,
   ): Promise<{ seatIds: string[]; expiresAt: string | null }> {
-    const owners = await this.getOwners(showtimeId);
+    const owners = await this.getSeatHoldOwners(showtimeId);
     const own = [...owners]
       .filter(([, owner]) => owner === userId)
       .map(([seatId]) => seatId);
@@ -147,11 +147,11 @@ export class SeatHoldsService {
    * Throws `503 SERVICE_UNAVAILABLE` when Redis is down — read callers decide
    * whether to degrade (both do: they fall back to PostgreSQL only).
    */
-  async getOwners(showtimeId: string): Promise<Map<string, string>> {
-    const keys = await this.redis.getKeys(this.holdPattern(showtimeId));
+  async getSeatHoldOwners(showtimeId: string): Promise<Map<string, string>> {
+    const keys = await this.redis.scanKeys(this.holdPattern(showtimeId));
     if (keys.length === 0) return new Map();
 
-    const values = await this.redis.multiGet(keys);
+    const values = await this.redis.getMany(keys);
     const owners = new Map<string, string>();
     keys.forEach((key, index) => {
       const seatId = this.seatIdFromKey(key);
@@ -163,7 +163,7 @@ export class SeatHoldsService {
 
   // ------------------------------------------------------------- internals
 
-  private async upsertHoldsUnsafe(
+  private async upsertHoldsWithoutLock(
     userId: string,
     showtimeId: string,
     seatIds: string[],
@@ -197,13 +197,13 @@ export class SeatHoldsService {
       },
       select: { seatId: true },
     });
-    if (committed.length > 0) throw this.seatTaken();
+    if (committed.length > 0) throw this.buildSeatTakenError();
 
     // 3. Snapshot live holds → another user in the way is a conflict
-    const owners = await this.getOwners(showtimeId);
+    const owners = await this.getSeatHoldOwners(showtimeId);
     for (const seatId of uniqueSeatIds) {
       const owner = owners.get(seatId);
-      if (owner && owner !== userId) throw this.seatTaken();
+      if (owner && owner !== userId) throw this.buildSeatTakenError();
     }
 
     // 4. Set-replacement: release our own seats that were deselected
@@ -212,7 +212,7 @@ export class SeatHoldsService {
       .filter(([seatId, owner]) => owner === userId && !selected.has(seatId))
       .map(([seatId]) => seatId);
     if (staleOwn.length > 0) {
-      await this.deleteOwnSeats(userId, showtimeId, staleOwn);
+      await this.releaseOwnHeldSeats(userId, showtimeId, staleOwn);
     }
 
     // 5. Claim. `SET NX` is what makes this safe against other instances —
@@ -239,12 +239,14 @@ export class SeatHoldsService {
           await this.redis.set(key, userId, ttl);
           continue;
         }
-        throw this.seatTaken();
+        throw this.buildSeatTakenError();
       }
     } catch (error) {
       // Never leave a half-claimed selection behind
       if (acquired.length > 0) {
-        await this.deleteOwnSeats(userId, showtimeId, acquired).catch(() => 0);
+        await this.releaseOwnHeldSeats(userId, showtimeId, acquired).catch(
+          () => 0,
+        );
       }
       throw error;
     }
@@ -262,7 +264,7 @@ export class SeatHoldsService {
    *
    * Returns the number of deleted keys. Never throws for a zero result.
    */
-  private async deleteOwnSeats(
+  private async releaseOwnHeldSeats(
     userId: string,
     showtimeId: string,
     seatIds: string[],
@@ -298,7 +300,7 @@ export class SeatHoldsService {
       : null;
   }
 
-  private seatTaken(): AppException {
+  private buildSeatTakenError(): AppException {
     return new AppException({
       code: ERROR_CODES.SEAT_TAKEN,
       message: 'Some selected seats are no longer available',

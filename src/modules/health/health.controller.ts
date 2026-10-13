@@ -38,7 +38,7 @@ export class HealthController {
   })
   @ApiResponse({ status: 200, description: 'All checks passing' })
   @ApiResponse({ status: 503, description: 'One or more checks failing' })
-  check() {
+  checkDatabaseAndRedis() {
     return this.healthCheckService.check([
       () => this.prismaHealth.pingCheck('database', this.prisma),
       () =>
@@ -46,7 +46,7 @@ export class HealthController {
           .check('redis')
           .attempt(async () => {
             await this.redis.ping();
-            return { target: this.redis.describe() };
+            return { target: this.redis.describeConnection() };
           })
           .withTimeout(3_000),
     ]);

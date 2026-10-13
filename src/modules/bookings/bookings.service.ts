@@ -59,7 +59,7 @@ export class BookingsService {
     // cannot double-sell (unique constraint), so we log and carry on.
     const heldByOthers = new Set<string>();
     const owners = await this.seatHoldsService
-      .getOwners(dto.showtimeId)
+      .getSeatHoldOwners(dto.showtimeId)
       .catch((error: unknown) => {
         this.logger.warn(
           `Redis hold check skipped for showtime ${dto.showtimeId}: ${
@@ -95,7 +95,7 @@ export class BookingsService {
           });
         }
 
-        // 3. Validate showtime
+        // 2. Validate showtime
         const showtime = await tx.showtime.findUnique({
           where: { id: dto.showtimeId },
           select: { id: true, roomId: true, date: true, startTime: true },
@@ -103,7 +103,7 @@ export class BookingsService {
         if (!showtime) {
           throw new NotFoundException('Showtime not found');
         }
-        if (!this.isShowtimeFuture(showtime)) {
+        if (!this.isShowtimeInFuture(showtime)) {
           throw new AppException({
             code: ERROR_CODES.INVALID_STATE,
             message: 'Showtime has already started',
@@ -147,16 +147,16 @@ export class BookingsService {
           });
         }
 
-        // 4. Server-side pricing (client totals are ignored)
+        // 3. Server-side pricing (client totals are ignored)
         const seatTotal = seats.reduce(
           (sum, seat) => sum + Number(seat.seatType.basePrice),
           0,
         );
-        const comboTotal = await this.priceCombos(tx, dto.combos);
-        const foodTotal = await this.priceFoods(tx, dto.foods);
+        const comboTotal = await this.calculateComboTotal(tx, dto.combos);
+        const foodTotal = await this.calculateFoodTotal(tx, dto.foods);
         const totalPrice = seatTotal + comboTotal + foodTotal;
 
-        // 5. Insert booking + snapshots + payment
+        // 4. Insert booking + snapshots + payment
         const booking = await tx.booking.create({
           data: {
             userId,
@@ -206,7 +206,7 @@ export class BookingsService {
           },
         });
 
-        // 6. Create seat reservations — `@@unique([showtimeId, seatId])` is
+        // 5. Create seat reservations — `@@unique([showtimeId, seatId])` is
         //    what makes a lost race land as P2002 → 409 (handled below).
         await tx.seatReservation.createMany({
           data: seatIds.map((seatId) => ({
@@ -224,7 +224,7 @@ export class BookingsService {
       // that survives this would simply expire, and the seats remain blocked
       // by the reservation rows either way.
       await this.seatHoldsService
-        .releaseSeats(userId, dto.showtimeId, seatIds)
+        .releaseBookedSeatsFromHold(userId, dto.showtimeId, seatIds)
         .catch((error: unknown) => {
           this.logger.warn(
             `Seat holds not released for booking ${bookingId}: ${
@@ -279,7 +279,7 @@ export class BookingsService {
    * Note: stale soft holds are automatically cleaned by Redis TTL
    */
   @Cron(CronExpression.EVERY_MINUTE)
-  async cleanupExpired() {
+  async expireOverduePendingBookings() {
     const now = new Date();
 
     const expiredBookings = await this.prisma.booking.findMany({
@@ -309,7 +309,7 @@ export class BookingsService {
     }
   }
 
-  private async priceCombos(
+  private async calculateComboTotal(
     tx: Prisma.TransactionClient,
     combos?: { comboId: string; quantity: number }[],
   ): Promise<number> {
@@ -331,7 +331,7 @@ export class BookingsService {
     );
   }
 
-  private async priceFoods(
+  private async calculateFoodTotal(
     tx: Prisma.TransactionClient,
     foods?: { foodItemId: string; quantity: number }[],
   ): Promise<number> {
@@ -353,8 +353,11 @@ export class BookingsService {
     );
   }
 
-  /** Sweetbox seat → its config segment, for label building (parity §4.1). */
-  private isShowtimeFuture(showtime: { date: Date; startTime: Date }): boolean {
+  /** True when the showtime starts in the future (booking only sells forward). */
+  private isShowtimeInFuture(showtime: {
+    date: Date;
+    startTime: Date;
+  }): boolean {
     const [hours, minutes] = formatTime(showtime.startTime)
       .split(':')
       .map(Number);

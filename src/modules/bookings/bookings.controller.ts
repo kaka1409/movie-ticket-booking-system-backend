@@ -66,7 +66,7 @@ export class BookingsController {
     status: 404,
     description: 'Booking not found or owned by someone else',
   })
-  async getBooking(
+  async getBookingDetail(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: { id: string },
   ) {

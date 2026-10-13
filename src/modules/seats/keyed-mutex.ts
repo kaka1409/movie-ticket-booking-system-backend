@@ -14,9 +14,10 @@ import { Injectable } from '@nestjs/common';
  *   callers queue.
  * - **In-process only**: it is not a distributed lock. Correctness against
  *   other instances rests on `SET NX` + rollback, never on this class.
- * - **Non-reentrant**: calling `run(sameKey)` from inside a running
- *   `run(sameKey)` deadlocks (the inner call queues behind itself). Split the
- *   body into an `…Unsafe` helper instead of nesting.
+ * - **Non-reentrant**: calling `runExclusiveByKey(sameKey)` from inside a
+ *   running `runExclusiveByKey(sameKey)` deadlocks (the inner call queues
+ *   behind itself). Split the body into an `…WithoutLock` helper instead of
+ *   nesting.
  * - **Failure releases**: a rejected task releases the lock; the next waiter
  *   runs normally (a rejection never poisons the queue).
  */
@@ -25,7 +26,7 @@ export class KeyedMutex {
   /** Tail of the promise chain per key; removed as soon as it drains. */
   private readonly tails = new Map<string, Promise<void>>();
 
-  run<T>(key: string, operation: () => Promise<T>): Promise<T> {
+  runExclusiveByKey<T>(key: string, operation: () => Promise<T>): Promise<T> {
     const previous = this.tails.get(key) ?? Promise.resolve();
     const result = previous.then(operation);
 

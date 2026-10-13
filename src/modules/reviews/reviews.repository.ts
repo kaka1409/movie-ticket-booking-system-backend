@@ -13,14 +13,14 @@ const REVIEW_USER_SELECT = {
 export class ReviewsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  getMovieBySlug(slug: string) {
+  getMovieIdBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
       select: { id: true },
     });
   }
 
-  getReviewsByMovie(
+  getReviewsByMovieId(
     movieId: string,
     skip: number,
     limit: number,
@@ -42,11 +42,11 @@ export class ReviewsRepository {
     });
   }
 
-  countByMovie(movieId: string) {
+  countReviewsByMovieId(movieId: string) {
     return this.prisma.review.count({ where: { movieId } });
   }
 
-  getRatingSummary(movieId: string) {
+  getReviewRatingSummaryByMovieId(movieId: string) {
     return Promise.all([
       this.prisma.review.aggregate({
         where: { movieId },
@@ -61,7 +61,7 @@ export class ReviewsRepository {
     ]);
   }
 
-  create(data: {
+  createReview(data: {
     userId: string;
     movieId: string;
     rating: number;
@@ -80,7 +80,7 @@ export class ReviewsRepository {
     });
   }
 
-  update(id: string, data: { rating?: number; comment?: string }) {
+  updateReviewById(id: string, data: { rating?: number; comment?: string }) {
     return this.prisma.review.update({
       where: { id },
       data,
@@ -88,7 +88,7 @@ export class ReviewsRepository {
     });
   }
 
-  delete(id: string) {
+  deleteReviewById(id: string) {
     return this.prisma.review.delete({ where: { id } });
   }
 }

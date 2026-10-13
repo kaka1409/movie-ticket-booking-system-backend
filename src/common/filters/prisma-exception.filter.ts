@@ -30,7 +30,7 @@ export class PrismaExceptionFilter implements ExceptionFilter {
 
     switch (exception.code) {
       case 'P2002': {
-        const target = this.extractTarget(exception);
+        const target = this.extractConstraintTarget(exception);
         const isEmail = target.includes('email');
         response.status(HttpStatus.CONFLICT).json({
           error: {
@@ -67,7 +67,7 @@ export class PrismaExceptionFilter implements ExceptionFilter {
     }
   }
 
-  private extractTarget(
+  private extractConstraintTarget(
     exception: Prisma.PrismaClientKnownRequestError,
   ): string {
     const target = exception.meta?.target;

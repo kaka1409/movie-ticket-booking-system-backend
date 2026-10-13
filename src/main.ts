@@ -45,7 +45,7 @@ async function bootstrap() {
     nodeEnv === 'production' ? PRODUCTION_LOG_LEVELS : DEVELOPMENT_LOG_LEVELS,
   );
 
-  // Api prefix
+  // Every route lives under /api/v1 (frontend BACKEND_URL + contract)
   app.setGlobalPrefix('api/v1');
 
   // First middleware on purpose: registered before CORS/helmet so unmatched

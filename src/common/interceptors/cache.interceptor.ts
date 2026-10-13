@@ -73,10 +73,11 @@ export class CacheInterceptor implements NestInterceptor {
       // Redis read failed → behave as if nothing was cached
       catchError(() => of(null)),
       switchMap((cached) => {
-        const payload = cached === null ? null : this.readEnvelope(cached);
+        const payload =
+          cached === null ? null : this.parseCacheEnvelope(cached);
         if (payload !== null) {
           this.logger.debug(`Cache hit: ${cacheKey}`);
-          return of(this.restore(payload));
+          return of(this.restoreCachedResponse(payload));
         }
 
         return next
@@ -113,7 +114,7 @@ export class CacheInterceptor implements NestInterceptor {
   }
 
   /** Corrupt/foreign entry → `null` so the caller falls back to the query. */
-  private readEnvelope(raw: string): CacheEnvelope | null {
+  private parseCacheEnvelope(raw: string): CacheEnvelope | null {
     try {
       const parsed = JSON.parse(raw) as CacheEnvelope;
       if (typeof parsed !== 'object' || parsed === null) return null;
@@ -125,7 +126,7 @@ export class CacheInterceptor implements NestInterceptor {
   }
 
   /** Put back the value the handler originally produced. */
-  private restore(envelope: CacheEnvelope): unknown {
+  private restoreCachedResponse(envelope: CacheEnvelope): unknown {
     if (!envelope.wrapped) return envelope.value;
 
     const { data, meta } = envelope.value as { data: unknown; meta?: unknown };

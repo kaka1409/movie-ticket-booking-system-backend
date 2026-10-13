@@ -12,11 +12,14 @@ import { ReviewsRepository } from './reviews.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
+import { ReviewResponseSchema } from './dto/review.response.schema';
+import { resolveLocale } from 'src/common/utils/locale';
+import type { SupportedLocale } from 'src/common/utils/locale';
 
 const REVIEW_FILTERS = [
-  { key: 'recent', label: 'Recent' },
-  { key: 'highest', label: 'Highest Rated' },
-  { key: 'lowest', label: 'Lowest Rated' },
+  { key: 'recent', label: { en: 'Recent', vn: 'Gần đây' } },
+  { key: 'highest', label: { en: 'Highest Rated', vn: 'Đánh giá cao nhất' } },
+  { key: 'lowest', label: { en: 'Lowest Rated', vn: 'Đánh giá thấp nhất' } },
 ] as const;
 
 @Injectable()
@@ -26,12 +29,18 @@ export class ReviewsService {
     private readonly cacheInvalidation: CacheInvalidationService,
   ) {}
 
-  getFilters() {
-    return REVIEW_FILTERS;
+  getReviewSortOptions(lang: SupportedLocale = 'en') {
+    const locale = resolveLocale(lang);
+    return REVIEW_FILTERS.map((filter) => ({
+      key: filter.key,
+      label: filter.label[locale],
+    }));
   }
 
   async getReviewsByMovieSlug(query: GetReviewsDto) {
-    const movie = await this.reviewsRepository.getMovieBySlug(query.movieSlug);
+    const movie = await this.reviewsRepository.getMovieIdBySlug(
+      query.movieSlug,
+    );
     if (!movie) {
       throw new NotFoundException(
         `Movie with slug ${query.movieSlug} not found`,
@@ -39,14 +48,14 @@ export class ReviewsService {
     }
 
     const [reviews, total, [aggregate, groupedRatings]] = await Promise.all([
-      this.reviewsRepository.getReviewsByMovie(
+      this.reviewsRepository.getReviewsByMovieId(
         movie.id,
         query.skip,
         query.limit,
         query.sort,
       ),
-      this.reviewsRepository.countByMovie(movie.id),
-      this.reviewsRepository.getRatingSummary(movie.id),
+      this.reviewsRepository.countReviewsByMovieId(movie.id),
+      this.reviewsRepository.getReviewRatingSummaryByMovieId(movie.id),
     ]);
 
     const countByRating = new Map(
@@ -54,7 +63,7 @@ export class ReviewsService {
     );
 
     return {
-      reviews: reviews.map((review) => this.toReviewResponse(review)),
+      reviews: reviews.map((review) => ReviewResponseSchema.parse(review)),
       total,
       ratingSummary: {
         average: Number(aggregate._avg.rating ?? 0),
@@ -68,23 +77,25 @@ export class ReviewsService {
   }
 
   async createReview(userId: string, input: CreateReviewDto) {
-    const movie = await this.reviewsRepository.getMovieBySlug(input.movieSlug);
+    const movie = await this.reviewsRepository.getMovieIdBySlug(
+      input.movieSlug,
+    );
     if (!movie) {
       throw new NotFoundException(
         `Movie with slug ${input.movieSlug} not found`,
       );
     }
 
-    let review: Awaited<ReturnType<ReviewsRepository['create']>>;
+    let review: Awaited<ReturnType<ReviewsRepository['createReview']>>;
     try {
-      review = await this.reviewsRepository.create({
+      review = await this.reviewsRepository.createReview({
         userId,
         movieId: movie.id,
         rating: input.rating,
         comment: input.comment,
       });
     } catch (error) {
-      if (this.isUniqueConstraintError(error)) {
+      if (this.isDuplicateReviewError(error)) {
         throw new AppException({
           code: ERROR_CODES.ALREADY_REVIEWED,
           message: 'You have already reviewed this movie',
@@ -95,7 +106,7 @@ export class ReviewsService {
     }
 
     await this.invalidateMovieCache();
-    return this.toReviewResponse(review);
+    return ReviewResponseSchema.parse(review);
   }
 
   async updateReview(userId: string, reviewId: string, input: UpdateReviewDto) {
@@ -104,14 +115,17 @@ export class ReviewsService {
     }
 
     await this.getOwnedReview(userId, reviewId);
-    const review = await this.reviewsRepository.update(reviewId, input);
+    const review = await this.reviewsRepository.updateReviewById(
+      reviewId,
+      input,
+    );
     await this.invalidateMovieCache();
-    return this.toReviewResponse(review);
+    return ReviewResponseSchema.parse(review);
   }
 
   async deleteReview(userId: string, reviewId: string) {
     await this.getOwnedReview(userId, reviewId);
-    await this.reviewsRepository.delete(reviewId);
+    await this.reviewsRepository.deleteReviewById(reviewId);
     await this.invalidateMovieCache();
     return { id: reviewId, deleted: true };
   }
@@ -127,7 +141,7 @@ export class ReviewsService {
    * (e.g. admin movie/showtime editing).
    */
   private async invalidateMovieCache(): Promise<void> {
-    await this.cacheInvalidation.invalidate('movies');
+    await this.cacheInvalidation.invalidateNamespaces('movies');
   }
 
   private async getOwnedReview(userId: string, reviewId: string) {
@@ -139,29 +153,7 @@ export class ReviewsService {
     return review;
   }
 
-  private toReviewResponse(review: {
-    id: string;
-    userId: string;
-    rating: number;
-    comment: string | null;
-    createdAt: Date;
-    user: { id: string; fullname: string; avatarUrl: string | null };
-  }) {
-    return {
-      id: review.id,
-      userId: review.userId,
-      rating: review.rating,
-      comment: review.comment ?? '',
-      createdAt: review.createdAt.toISOString(),
-      user: {
-        id: review.user.id,
-        name: review.user.fullname,
-        avatarUrl: review.user.avatarUrl ?? '',
-      },
-    };
-  }
-
-  private isUniqueConstraintError(error: unknown): boolean {
+  private isDuplicateReviewError(error: unknown): boolean {
     return (
       typeof error === 'object' &&
       error !== null &&

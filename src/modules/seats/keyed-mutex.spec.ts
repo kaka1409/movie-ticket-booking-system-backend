@@ -11,7 +11,7 @@ describe('KeyedMutex', () => {
     const order: string[] = [];
 
     const task = (name: string, delay: number) =>
-      mutex.run('showtime-1', async () => {
+      mutex.runExclusiveByKey('showtime-1', async () => {
         order.push(`${name}:start`);
         await sleep(delay);
         order.push(`${name}:end`);
@@ -35,12 +35,12 @@ describe('KeyedMutex', () => {
     const mutex = new KeyedMutex();
     let fastDone = false;
 
-    const slow = mutex.run('slow', async () => {
+    const slow = mutex.runExclusiveByKey('slow', async () => {
       await sleep(50);
       // 'fast' finished while this one was still running → no shared lock
       expect(fastDone).toBe(true);
     });
-    const fast = mutex.run('fast', async () => {
+    const fast = mutex.runExclusiveByKey('fast', async () => {
       await sleep(1);
       fastDone = true;
     });
@@ -54,7 +54,7 @@ describe('KeyedMutex', () => {
     const mutex = new KeyedMutex();
 
     await expect(
-      mutex.run('boom', () => Promise.reject(new Error('boom'))),
+      mutex.runExclusiveByKey('boom', () => Promise.reject(new Error('boom'))),
     ).rejects.toThrow('boom');
   });
 
@@ -62,18 +62,22 @@ describe('KeyedMutex', () => {
     const mutex = new KeyedMutex();
 
     await expect(
-      mutex.run('x', () => Promise.reject(new Error('first fails'))),
+      mutex.runExclusiveByKey('x', () =>
+        Promise.reject(new Error('first fails')),
+      ),
     ).rejects.toThrow('first fails');
 
-    await expect(mutex.run('x', () => Promise.resolve('second'))).resolves.toBe(
-      'second',
-    );
+    await expect(
+      mutex.runExclusiveByKey('x', () => Promise.resolve('second')),
+    ).resolves.toBe('second');
     await flush();
     expect(mutex.pendingKeys).toBe(0);
   });
 
   it('returns the operation result', async () => {
     const mutex = new KeyedMutex();
-    await expect(mutex.run('k', () => Promise.resolve(42))).resolves.toBe(42);
+    await expect(
+      mutex.runExclusiveByKey('k', () => Promise.resolve(42)),
+    ).resolves.toBe(42);
   });
 });

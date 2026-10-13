@@ -57,7 +57,10 @@ export class SeatHoldsController {
     @Query() query: GetSeatHoldDto,
     @CurrentUser() user: { id: string },
   ) {
-    const hold = await this.seatHoldsService.getHold(user.id, query.showtimeId);
+    const hold = await this.seatHoldsService.getMyHoldForShowtime(
+      user.id,
+      query.showtimeId,
+    );
     return new SuccessResponse(hold);
   }
 
@@ -69,7 +72,7 @@ export class SeatHoldsController {
     @Query() query: GetSeatHoldDto,
     @CurrentUser() user: { id: string },
   ) {
-    const result = await this.seatHoldsService.releaseHolds(
+    const result = await this.seatHoldsService.releaseAllHoldsForShowtime(
       user.id,
       query.showtimeId,
     );

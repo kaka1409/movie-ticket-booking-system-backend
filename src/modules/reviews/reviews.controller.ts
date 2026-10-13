@@ -19,6 +19,8 @@ import {
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
+import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { resolveLocale } from 'src/common/utils/locale';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
@@ -40,8 +42,10 @@ export class ReviewsController {
     status: 200,
     description: 'Returns available filter options for sorting reviews',
   })
-  getFilters() {
-    return new SuccessResponse(this.reviewsService.getFilters());
+  getReviewSortOptions(@Query() query: LangQueryDto) {
+    return new SuccessResponse(
+      this.reviewsService.getReviewSortOptions(resolveLocale(query.lang)),
+    );
   }
 
   @Get()

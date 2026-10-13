@@ -68,15 +68,15 @@ export class RedisService implements OnModuleDestroy {
   // ---------------------------------------------------------------- reads
 
   async get(key: string): Promise<string | null> {
-    return this.run(() => this.client.get(key));
+    return this.runRedisCommand(() => this.client.get(key));
   }
 
   /**
    * Keys matching a glob, via cursor `SCAN` (safe to run on a live server).
    * May repeat a key under concurrent writes — callers treat it as a set.
    */
-  async getKeys(pattern: string): Promise<string[]> {
-    return this.run(async () => {
+  async scanKeys(pattern: string): Promise<string[]> {
+    return this.runRedisCommand(async () => {
       const keys: string[] = [];
       let cursor = '0';
       do {
@@ -94,24 +94,24 @@ export class RedisService implements OnModuleDestroy {
     });
   }
 
-  async multiGet(keys: string[]): Promise<(string | null)[]> {
+  async getMany(keys: string[]): Promise<(string | null)[]> {
     if (keys.length === 0) return [];
-    return this.run(() => this.client.mget(keys));
+    return this.runRedisCommand(() => this.client.mget(keys));
   }
 
   /** Remaining TTL in seconds: `-2` when the key is missing, `-1` when no TTL. */
   async getTimeToLive(key: string): Promise<number> {
-    return this.run(() => this.client.ttl(key));
+    return this.runRedisCommand(() => this.client.ttl(key));
   }
 
   async exists(key: string): Promise<number> {
-    return this.run(() => this.client.exists(key));
+    return this.runRedisCommand(() => this.client.exists(key));
   }
 
   // --------------------------------------------------------------- writes
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
-    await this.run(() =>
+    await this.runRedisCommand(() =>
       ttlSeconds
         ? this.client.setex(key, ttlSeconds, value)
         : this.client.set(key, value),
@@ -124,40 +124,40 @@ export class RedisService implements OnModuleDestroy {
     value: string,
     ttlSeconds: number,
   ): Promise<boolean> {
-    const result = await this.run(() =>
+    const result = await this.runRedisCommand(() =>
       this.client.set(key, value, 'EX', ttlSeconds, 'NX'),
     );
     return result === 'OK';
   }
 
-  async multiSet(keyValuePairs: Record<string, string>): Promise<void> {
+  async setMany(keyValuePairs: Record<string, string>): Promise<void> {
     const entries = Object.entries(keyValuePairs);
     if (entries.length === 0) return;
-    await this.run(() => this.client.mset(keyValuePairs));
+    await this.runRedisCommand(() => this.client.mset(keyValuePairs));
   }
 
   async expire(key: string, ttlSeconds: number): Promise<number> {
-    return this.run(() => this.client.expire(key, ttlSeconds));
+    return this.runRedisCommand(() => this.client.expire(key, ttlSeconds));
   }
 
   async delete(key: string): Promise<number> {
-    return this.run(() => this.client.del(key));
+    return this.runRedisCommand(() => this.client.del(key));
   }
 
   async deleteMultiple(...keys: string[]): Promise<number> {
     if (keys.length === 0) return 0;
-    return this.run(() => this.client.del(...keys));
+    return this.runRedisCommand(() => this.client.del(...keys));
   }
 
   // ------------------------------------------------------------ liveness
 
   /** For `/health` — rejects (→ 503 probe) when Redis is unreachable. */
   async ping(): Promise<string> {
-    return this.run(() => this.client.ping());
+    return this.runRedisCommand(() => this.client.ping());
   }
 
   /** `config.get('REDIS_HOST')` etc. are normalised by `env.validation`. */
-  describe(): string {
+  describeConnection(): string {
     const options = this.client.options;
     return `${options.host}:${options.port}/${options.db ?? 0}`;
   }
@@ -166,7 +166,7 @@ export class RedisService implements OnModuleDestroy {
    * Escape hatch for ioredis-specific commands the wrapper does not expose.
    * Bypasses the 503 translation — prefer the typed methods above.
    */
-  getClient(): Redis {
+  getRawRedisClient(): Redis {
     return this.client;
   }
 
@@ -184,22 +184,22 @@ export class RedisService implements OnModuleDestroy {
    * Guard every command: refuse early while the socket is not ready, and turn
    * a mid-flight disconnect into the same 503 instead of leaking ENOTFOUND.
    */
-  private async run<T>(operation: () => Promise<T>): Promise<T> {
+  private async runRedisCommand<T>(operation: () => Promise<T>): Promise<T> {
     if (this.client.status !== 'ready') {
-      throw this.unavailable();
+      throw this.buildServiceUnavailableError();
     }
     try {
       return await operation();
     } catch (error) {
       if (error instanceof AppException) throw error;
       if (error instanceof Error && CONNECTION_ERROR.test(error.message)) {
-        throw this.unavailable();
+        throw this.buildServiceUnavailableError();
       }
       throw error;
     }
   }
 
-  private unavailable(): AppException {
+  private buildServiceUnavailableError(): AppException {
     return new AppException({
       code: ERROR_CODES.SERVICE_UNAVAILABLE,
       message: 'Seat holds are temporarily unavailable — please retry shortly',

@@ -3,7 +3,7 @@ import { z } from 'zod';
 /** Compact duration strings: "7d", "12h", "30m", "45s" */
 const DURATION_REGEX = /^\d+[dhms]$/;
 
-const durationMessage = (name: string) =>
+const invalidDurationMessage = (name: string) =>
   `${name} must be a compact duration like "7d", "12h", "30m" or "45s"`;
 
 /**
@@ -25,12 +25,12 @@ const envSchema = z.object({
     ),
   JWT_EXPIRES_IN: z
     .string()
-    .regex(DURATION_REGEX, durationMessage('JWT_EXPIRES_IN'))
+    .regex(DURATION_REGEX, invalidDurationMessage('JWT_EXPIRES_IN'))
     .optional()
     .default('7d'),
   REFRESH_TOKEN_EXPIRES_IN: z
     .string()
-    .regex(DURATION_REGEX, durationMessage('REFRESH_TOKEN_EXPIRES_IN'))
+    .regex(DURATION_REGEX, invalidDurationMessage('REFRESH_TOKEN_EXPIRES_IN'))
     .optional()
     .default('30d'),
   CORS_ORIGINS: z.string().optional().default('http://localhost:3000'),

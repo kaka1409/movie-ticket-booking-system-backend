@@ -32,11 +32,7 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
 
-    const authorization = request.headers.authorization;
-    if (
-      typeof authorization === 'string' &&
-      authorization.startsWith('Bearer ')
-    ) {
+    if (this.hasBearerToken(request)) {
       try {
         return (await super.canActivate(context)) as boolean;
       } catch {
@@ -44,27 +40,45 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
       }
     }
 
-    const token = request.cookies?.refreshToken;
-    if (token) {
-      const refreshToken = await this.prisma.refreshToken.findUnique({
-        // DB stores hashes only (see AuthService)
-        where: { token: sha256Hex(token) },
-        include: { user: true },
-      });
-      if (
-        refreshToken &&
-        !refreshToken.revoked &&
-        refreshToken.expiresAt > new Date()
-      ) {
-        request.user = {
-          id: refreshToken.user.id,
-          role: refreshToken.user.role,
-          fullname: refreshToken.user.fullname,
-          email: refreshToken.user.email,
-        };
-      }
-    }
+    const user = await this.userFromRefreshCookie(
+      request.cookies?.refreshToken,
+    );
+    if (user) request.user = user;
 
     return true;
+  }
+
+  private hasBearerToken(request: {
+    headers: Record<string, unknown>;
+  }): boolean {
+    const authorization = request.headers.authorization;
+    return (
+      typeof authorization === 'string' && authorization.startsWith('Bearer ')
+    );
+  }
+
+  private async userFromRefreshCookie(token?: string) {
+    if (!token) return null;
+
+    const refreshToken = await this.prisma.refreshToken.findUnique({
+      // DB stores hashes only (see AuthService)
+      where: { token: sha256Hex(token) },
+      include: { user: true },
+    });
+
+    if (
+      !refreshToken ||
+      refreshToken.revoked ||
+      refreshToken.expiresAt <= new Date()
+    ) {
+      return null;
+    }
+
+    return {
+      id: refreshToken.user.id,
+      role: refreshToken.user.role,
+      fullname: refreshToken.user.fullname,
+      email: refreshToken.user.email,
+    };
   }
 }

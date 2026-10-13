@@ -48,7 +48,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     response.status(status).json({
       error: {
-        code: this.mapStatusToCode(status),
+        code: this.mapHttpStatusToErrorCode(status),
         message:
           status === 429
             ? 'Too many requests — please slow down and retry later'
@@ -59,7 +59,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     });
   }
 
-  private mapStatusToCode(status: number): string {
+  private mapHttpStatusToErrorCode(status: number): string {
     const map: Record<number, string> = {
       400: ERROR_CODES.VALIDATION_ERROR,
       401: ERROR_CODES.UNAUTHORIZED,
