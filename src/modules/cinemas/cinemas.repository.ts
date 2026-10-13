@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class CinemasRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  getCinemas() {
+  getAllCinemasWithRooms() {
     return this.prisma.cinema.findMany({
       orderBy: { name: 'asc' },
       select: {

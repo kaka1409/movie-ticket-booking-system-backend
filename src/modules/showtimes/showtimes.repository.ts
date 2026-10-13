@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class ShowtimesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  getMovieBySlug(slug: string) {
+  getMovieDetailBySlug(slug: string) {
     return this.prisma.movie.findUnique({
       where: { slug },
       select: {

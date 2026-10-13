@@ -1,8 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { formatTime } from 'src/common/utils/format-time';
 import { GetShowtimesDto } from './dto/get-showtimes.dto';
 import { GetShowtimeDatesDto } from './dto/get-showtime-dates.dto';
 import { ShowtimesRepository } from './showtimes.repository';
+import {
+  ShowtimeDetailResponseSchema,
+  ShowtimeSlotResponseSchema,
+} from './dto/showtime.response.schema';
+import { toShowtimeDateOption } from './showtimes.mapper';
+import { resolveLocale } from 'src/common/utils/locale';
 
 export interface GroupedShowtimeCinema {
   id: string;
@@ -24,8 +29,8 @@ export interface GroupedShowtimeCinema {
 export class ShowtimesService {
   constructor(private readonly showtimesRepository: ShowtimesRepository) {}
 
-  async getShowtimes(query: GetShowtimesDto) {
-    const movie = await this.showtimesRepository.getMovieBySlug(
+  async getShowtimesGroupedByCinema(query: GetShowtimesDto) {
+    const movie = await this.showtimesRepository.getMovieDetailBySlug(
       query.movieSlug,
     );
 
@@ -45,13 +50,9 @@ export class ShowtimesService {
 
     for (const showtime of showtimes) {
       const cinema = showtime.room.cinema;
-      const formattedStartTime = formatTime(showtime.startTime);
-      const formattedEndTime = formatTime(showtime.endTime);
+      const slot = ShowtimeSlotResponseSchema.parse(showtime);
 
-      const isAvailable = this.checkAvailability(
-        query.date,
-        formattedStartTime,
-      );
+      const isAvailable = this.isShowtimeInFuture(query.date, slot.startTime);
 
       let cinemaGroup = cinemaMap.get(cinema.id);
       if (!cinemaGroup) {
@@ -65,15 +66,7 @@ export class ShowtimesService {
         cinemaMap.set(cinema.id, cinemaGroup);
       }
 
-      cinemaGroup.showtimes.push({
-        id: showtime.id,
-        startTime: formattedStartTime,
-        endTime: formattedEndTime,
-        format: showtime.format,
-        roomId: showtime.room.id,
-        roomName: showtime.room.name,
-        isAvailable,
-      });
+      cinemaGroup.showtimes.push({ ...slot, isAvailable });
     }
 
     return {
@@ -90,8 +83,8 @@ export class ShowtimesService {
     };
   }
 
-  async getShowtimeDates(query: GetShowtimeDatesDto) {
-    const movie = await this.showtimesRepository.getMovieBySlug(
+  async getAvailableDatesByMovieSlug(query: GetShowtimeDatesDto) {
+    const movie = await this.showtimesRepository.getMovieDetailBySlug(
       query.movieSlug,
     );
 
@@ -109,19 +102,9 @@ export class ShowtimesService {
       today,
     );
 
-    const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-    return records.map((record) => {
-      const d = new Date(record.date);
-      const dateStr = d.toISOString().slice(0, 10);
-      return {
-        date: dateStr,
-        dayOfWeek: weekdayNames[d.getUTCDay()],
-        day: d.getUTCDate(),
-        month: d.getUTCMonth() + 1,
-        hasShowtimes: true,
-      };
-    });
+    return records.map((record) =>
+      toShowtimeDateOption(record, resolveLocale(query.lang)),
+    );
   }
 
   async getShowtimeById(id: string) {
@@ -131,39 +114,17 @@ export class ShowtimesService {
       throw new NotFoundException(`Showtime with id ${id} not found`);
     }
 
-    const formattedStartTime = formatTime(showtime.startTime);
-    const formattedEndTime = formatTime(showtime.endTime);
-    const dateStr = showtime.date.toISOString().slice(0, 10);
+    const detail = ShowtimeDetailResponseSchema.parse(showtime);
+    const dateStr = detail.date;
 
+    // Computed, not row data: attached after the schema parse.
     return {
-      id: showtime.id,
-      date: dateStr,
-      startTime: formattedStartTime,
-      endTime: formattedEndTime,
-      format: showtime.format,
-      isAvailable: this.checkAvailability(dateStr, formattedStartTime),
-      movie: {
-        id: showtime.movie.id,
-        title: showtime.movie.title,
-        slug: showtime.movie.slug,
-        posterUrl: showtime.movie.posterUrl ?? undefined,
-        duration: showtime.movie.duration ?? 0,
-        ageRating: showtime.movie.ageRating ?? '',
-      },
-      cinema: {
-        id: showtime.room.cinema.id,
-        name: showtime.room.cinema.name,
-        address: showtime.room.cinema.address,
-        badge: showtime.room.cinema.badge ?? '',
-      },
-      room: {
-        id: showtime.room.id,
-        name: showtime.room.name,
-      },
+      ...detail,
+      isAvailable: this.isShowtimeInFuture(dateStr, detail.startTime),
     };
   }
 
-  private checkAvailability(dateStr: string, timeStr: string): boolean {
+  private isShowtimeInFuture(dateStr: string, timeStr: string): boolean {
     const [year, month, day] = dateStr.split('-').map(Number);
     const [hours, minutes] = timeStr.split(':').map(Number);
 

@@ -32,8 +32,8 @@ export class ShowtimesController {
     description: 'Returns available showtimes grouped by cinema',
   })
   @ApiResponse({ status: 404, description: 'Movie not found' })
-  async getShowtimes(@Query() query: GetShowtimesDto) {
-    const data = await this.showtimesService.getShowtimes(query);
+  async getShowtimesGroupedByCinema(@Query() query: GetShowtimesDto) {
+    const data = await this.showtimesService.getShowtimesGroupedByCinema(query);
     return new SuccessResponse(data);
   }
 
@@ -47,8 +47,9 @@ export class ShowtimesController {
     description: 'Returns list of upcoming dates that have showtimes',
   })
   @ApiResponse({ status: 404, description: 'Movie not found' })
-  async getShowtimeDates(@Query() query: GetShowtimeDatesDto) {
-    const dates = await this.showtimesService.getShowtimeDates(query);
+  async getAvailableDatesByMovieSlug(@Query() query: GetShowtimeDatesDto) {
+    const dates =
+      await this.showtimesService.getAvailableDatesByMovieSlug(query);
     return new SuccessResponse(dates);
   }
 
