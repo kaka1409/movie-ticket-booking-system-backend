@@ -22,7 +22,7 @@ export class TicketsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** All of one owner's tickets with enough shape for summary mapping. */
-  findByOwner(ownerId: string) {
+  getTicketsByOwnerId(ownerId: string) {
     return this.prisma.ticket.findMany({
       where: { ownerId },
       include: TICKET_SUMMARY_INCLUDE,
@@ -31,7 +31,7 @@ export class TicketsRepository {
   }
 
   /** Full detail tree for one ticket (booking + pending transfer). */
-  findDetail(ticketId: string) {
+  getTicketDetail(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },
       include: TICKET_DETAIL_INCLUDE,
@@ -39,7 +39,7 @@ export class TicketsRepository {
   }
 
   /** Mutation guard shape: ticket + booking totals + showtime clock. */
-  findForMutation(ticketId: string) {
+  getTicketForMutation(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },
       include: {

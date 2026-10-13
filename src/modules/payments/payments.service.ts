@@ -12,6 +12,8 @@ import { randomPaymentFailReason } from 'src/common/constants/booking';
 import { PAYMENT_METHODS } from 'src/common/constants/payment-methods';
 import type { Prisma } from 'src/generated/prisma/client';
 import { TicketsService } from '../tickets/services/tickets.service';
+import { resolveLocale } from 'src/common/utils/locale';
+import type { SupportedLocale } from 'src/common/utils/locale';
 
 export interface PayResult {
   status: 'success' | 'failed';
@@ -29,8 +31,13 @@ export class PaymentsService {
   ) {}
 
   /** Static payment-method catalog (contract §4.5). */
-  getPaymentMethods() {
-    return PAYMENT_METHODS;
+  getAllPaymentMethods(lang: SupportedLocale = 'en') {
+    const locale = resolveLocale(lang);
+    return PAYMENT_METHODS.map((method) => ({
+      id: method.id,
+      name: method.name[locale],
+      description: method.description[locale],
+    }));
   }
 
   /**
@@ -72,9 +79,9 @@ export class PaymentsService {
     const isSuccess = Math.random() < 0.5;
 
     if (isSuccess) {
-      const transactionRef = this.generateTransactionRef();
+      const transactionRef = this.generatePaymentTransactionRef();
       await this.prisma.$transaction(async (tx) => {
-        await this.settlePayment(tx, bookingId, {
+        await this.recordPaymentAttempt(tx, bookingId, {
           method,
           amount: Number(booking.totalPrice),
           status: 'success',
@@ -87,7 +94,11 @@ export class PaymentsService {
         });
         // The ticket shares this transaction's atomicity — a paid booking
         // without an entitlement (or vice versa) must never exist.
-        await this.ticketsService.issue(bookingId, userId, tx);
+        await this.ticketsService.issueTicketForPaidBooking(
+          bookingId,
+          userId,
+          tx,
+        );
       });
       // Money moved: keep the transaction ref next to the actor, because a
       // later retry settles a *new* row and this ref would otherwise vanish
@@ -99,7 +110,7 @@ export class PaymentsService {
     }
 
     const reason = randomPaymentFailReason();
-    await this.settlePayment(this.prisma, bookingId, {
+    await this.recordPaymentAttempt(this.prisma, bookingId, {
       method,
       amount: Number(booking.totalPrice),
       status: 'failed',
@@ -115,12 +126,12 @@ export class PaymentsService {
   }
 
   /**
-   * Settle one attempt. `bookingId` is no longer unique on Payment (a booking
+   * Record one attempt. `bookingId` is no longer unique on Payment (a booking
    * collects one row per attempt plus modification top-ups), so `upsert` is
    * impossible — the rule is: reuse the latest still-`pending` booking-kind
    * row, otherwise append. Failed rows are history and are never touched.
    */
-  private async settlePayment(
+  private async recordPaymentAttempt(
     db: Prisma.TransactionClient | PrismaService,
     bookingId: string,
     attempt: {
@@ -163,7 +174,7 @@ export class PaymentsService {
   }
 
   /** "PS-" + 8 base64url chars (payment.transaction_ref unique, collision negligible). */
-  private generateTransactionRef(): string {
+  private generatePaymentTransactionRef(): string {
     return `PS-${crypto.randomBytes(6).toString('base64url').toUpperCase().slice(0, 8)}`;
   }
 }

@@ -46,7 +46,7 @@ export class TicketsService {
    * exist, so issuance shares the payment's atomicity instead of running
    * after the commit.
    */
-  async issue(
+  async issueTicketForPaidBooking(
     bookingId: string,
     ownerId: string,
     tx: Prisma.TransactionClient,
@@ -55,7 +55,7 @@ export class TicketsService {
       data: {
         bookingId,
         ownerId,
-        qrToken: this.qrService.mint(),
+        qrToken: this.qrService.mintQrToken(),
         status: 'active',
       },
     });
@@ -67,12 +67,12 @@ export class TicketsService {
    * pay success, but the filter keeps the endpoint honest if that invariant
    * is ever broken by a manual DB edit.
    */
-  async getUpcoming(
+  async getUpcomingTickets(
     ownerId: string,
     page: number,
     limit: number,
   ): Promise<TicketPage<TicketSummary>> {
-    const rows = await this.repository.findByOwner(ownerId);
+    const rows = await this.repository.getTicketsByOwnerId(ownerId);
     const now = new Date();
     const upcoming = rows.filter(
       (ticket) =>
@@ -80,28 +80,35 @@ export class TicketsService {
         ticket.booking.status === 'paid' &&
         getShowtimeEnd(ticket.booking.showtime).getTime() > now.getTime(),
     );
-    return this.paginate(await this.toSummaries(upcoming), page, limit);
+    return this.paginateTicketPage(
+      await this.toSummaries(upcoming),
+      page,
+      limit,
+    );
   }
 
   /** Past = revoked by me, consumed, or the show already ended. */
-  async getPast(
+  async getPastTickets(
     ownerId: string,
     page: number,
     limit: number,
   ): Promise<TicketPage<TicketSummary>> {
-    const rows = await this.repository.findByOwner(ownerId);
+    const rows = await this.repository.getTicketsByOwnerId(ownerId);
     const now = new Date();
     const past = rows.filter(
       (ticket) =>
         ticket.status !== 'active' ||
         getShowtimeEnd(ticket.booking.showtime).getTime() <= now.getTime(),
     );
-    return this.paginate(await this.toSummaries(past), page, limit);
+    return this.paginateTicketPage(await this.toSummaries(past), page, limit);
   }
 
   /** Detail — ownership enforced, missing/foreign → 404 (never leaked). */
-  async getDetail(ticketId: string, ownerId: string): Promise<TicketDetail> {
-    const ticket = await this.repository.findDetail(ticketId);
+  async getTicketDetail(
+    ticketId: string,
+    ownerId: string,
+  ): Promise<TicketDetail> {
+    const ticket = await this.repository.getTicketDetail(ticketId);
 
     if (!ticket || ticket.ownerId !== ownerId) {
       throw new NotFoundException('Ticket not found');
@@ -116,7 +123,10 @@ export class TicketsService {
     const detail = toTicketDetail(ticket, segments);
     // The signed scan payload needs the secret, so the pure mapper cannot
     // build it — attached here, where Nest has resolved the config.
-    detail.qrCode = this.qrService.buildPayload(ticket.id, ticket.qrToken);
+    detail.qrCode = this.qrService.buildQrScanPayload(
+      ticket.id,
+      ticket.qrToken,
+    );
     return detail;
   }
 
@@ -124,8 +134,8 @@ export class TicketsService {
    * Mutation preamble shared by transfer/modify/cancel: the ticket exists,
    * I hold it, it is usable. Returns the guard row for further checks.
    */
-  async requireActiveOwned(ticketId: string, ownerId: string) {
-    const ticket = await this.repository.findForMutation(ticketId);
+  async requireActiveOwnedTicket(ticketId: string, ownerId: string) {
+    const ticket = await this.repository.getTicketForMutation(ticketId);
 
     if (!ticket || ticket.ownerId !== ownerId) {
       throw new NotFoundException('Ticket not found');
@@ -141,7 +151,7 @@ export class TicketsService {
   }
 
   private async toSummaries(
-    rows: Awaited<ReturnType<TicketsRepository['findByOwner']>>,
+    rows: Awaited<ReturnType<TicketsRepository['getTicketsByOwnerId']>>,
   ): Promise<TicketSummary[]> {
     // One segments lookup per room, not per ticket — rooms repeat across rows.
     const byRoom = new Map<string, string[]>();
@@ -168,7 +178,11 @@ export class TicketsService {
     );
   }
 
-  private paginate<T>(items: T[], page: number, limit: number): TicketPage<T> {
+  private paginateTicketPage<T>(
+    items: T[],
+    page: number,
+    limit: number,
+  ): TicketPage<T> {
     // In-memory: the repository returns one owner's tickets (tiny), already
     // partitioned by the caller — see the repository note on why SQL cannot
     // express "showtime end > now".

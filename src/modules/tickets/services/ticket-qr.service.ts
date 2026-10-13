@@ -29,13 +29,13 @@ export class TicketQrService {
   }
 
   /** Fresh credential for a newly issued ticket (43 base64url chars). */
-  mint(): string {
+  mintQrToken(): string {
     return crypto.randomBytes(32).toString('base64url');
   }
 
   /** What the frontend renders as the QR code. */
-  buildPayload(ticketId: string, qrToken: string): string {
-    return `${ticketId}.${qrToken}.${this.sign(ticketId, qrToken)}`;
+  buildQrScanPayload(ticketId: string, qrToken: string): string {
+    return `${ticketId}.${qrToken}.${this.signQrScanPayload(ticketId, qrToken)}`;
   }
 
   /**
@@ -43,13 +43,13 @@ export class TicketQrService {
    * `null` on any tampering — the caller still checks the DB row
    * (`status`, `revokedAt`), because revocation lives there, not here.
    */
-  verify(payload: string): QrPayload | null {
+  verifyQrScanPayload(payload: string): QrPayload | null {
     const parts = payload.split('.');
     if (parts.length !== 3) return null;
     const [ticketId, qrToken, signature] = parts;
     if (!ticketId || !qrToken || !signature) return null;
 
-    const expected = this.sign(ticketId, qrToken);
+    const expected = this.signQrScanPayload(ticketId, qrToken);
     if (signature.length !== expected.length) return null;
     const valid = crypto.timingSafeEqual(
       Buffer.from(signature),
@@ -58,7 +58,7 @@ export class TicketQrService {
     return valid ? { ticketId, qrToken } : null;
   }
 
-  private sign(ticketId: string, qrToken: string): string {
+  private signQrScanPayload(ticketId: string, qrToken: string): string {
     return crypto
       .createHmac('sha256', this.secret)
       .update(`${ticketId}.${qrToken}`)

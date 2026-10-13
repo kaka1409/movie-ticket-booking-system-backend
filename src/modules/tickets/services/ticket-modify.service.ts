@@ -8,6 +8,8 @@ import { Prisma } from 'src/generated/prisma/client';
 import { ModifyTicketDto } from '../dto/modify-ticket.dto';
 import { TicketsService } from './tickets.service';
 import { getShowtimeStart } from '../mappers/ticket.mapper';
+import { requireModificationWindow } from '../ticket-mutation-window';
+import { EligibleShowtimeResponseSchema } from '../dto/eligible-showtime.response.schema';
 
 export interface ModifyResult {
   ticketId: string;
@@ -41,7 +43,7 @@ export class TicketModifyService {
    * more than an hour out (so every returned option passes the modify guard).
    */
   async getEligibleShowtimes(ticketId: string, ownerId: string) {
-    const ticket = await this.ticketsService.requireActiveOwned(
+    const ticket = await this.ticketsService.requireActiveOwnedTicket(
       ticketId,
       ownerId,
     );
@@ -60,34 +62,28 @@ export class TicketModifyService {
 
     // "Starts > 1h out" needs date+time math Prisma cannot express — filter
     // in memory over one movie's showtimes (small set, indexed by movieId).
-    return rows
-      .filter((row) => getShowtimeStart(row).getTime() > earliest.getTime())
-      .map((row) => ({
-        showtimeId: row.id,
-        date: row.date.toISOString().slice(0, 10),
-        startTime: row.startTime,
-        endTime: row.endTime,
-        format: row.format,
-        cinema: { id: row.room.cinema.id, name: row.room.cinema.name },
-        room: { id: row.room.id, name: row.room.name },
-      }));
+    return EligibleShowtimeResponseSchema.array().parse(
+      rows.filter(
+        (row) => getShowtimeStart(row).getTime() > earliest.getTime(),
+      ),
+    );
   }
 
-  async modify(
+  async modifyTicketShowtimeAndSeats(
     ticketId: string,
     ownerId: string,
     dto: ModifyTicketDto,
   ): Promise<ModifyResult> {
-    const ticket = await this.ticketsService.requireActiveOwned(
+    const ticket = await this.ticketsService.requireActiveOwnedTicket(
       ticketId,
       ownerId,
     );
-    this.requireMutationWindow(ticket.booking.showtime);
+    requireModificationWindow(ticket.booking.showtime, 'modify');
 
     const targetShowtimeId =
       dto.modificationType === 'seats'
         ? ticket.booking.showtimeId
-        : this.requireShowtimeId(dto);
+        : this.requireTargetShowtimeId(dto);
 
     const targetShowtime = await this.prisma.showtime.findUnique({
       where: { id: targetShowtimeId },
@@ -117,9 +113,8 @@ export class TicketModifyService {
         status: HttpStatus.BAD_REQUEST,
       });
     }
-    this.requireMutationWindow(targetShowtime);
+    requireModificationWindow(targetShowtime, 'modify');
 
-    // Resolve the final seat set.
     const sameRoom = targetShowtime.roomId === ticket.booking.showtime.roomId;
     let newSeatIds: string[];
     if (dto.modificationType === 'showtime' && sameRoom && !dto.newSeats) {
@@ -173,7 +168,9 @@ export class TicketModifyService {
       0,
     );
     // Snacks stay untouched — only the seat half is re-priced.
-    const seatSnapshot = await this.seatSnapshotTotal(ticket.bookingId);
+    const seatSnapshot = await this.getBookedSeatSnapshotTotal(
+      ticket.bookingId,
+    );
     const snacksTotal = oldTotal - seatSnapshot;
     const newTotal = newSeatTotal + Math.max(0, snacksTotal);
     const delta = newTotal - oldTotal;
@@ -213,9 +210,9 @@ export class TicketModifyService {
         //    module note on why TicketsModule never imports PaymentsModule).
         let refundStatus: 'none' | 'pending' = 'none';
         if (delta > 0) {
-          await this.chargeTopUp(tx, ticket.bookingId, delta);
+          await this.chargeSeatUpgradeTopUp(tx, ticket.bookingId, delta);
         } else if (delta < 0) {
-          await this.openRefund(tx, ticket.bookingId, -delta);
+          await this.openDowngradeRefund(tx, ticket.bookingId, -delta);
           refundStatus = 'pending';
         }
         return refundStatus;
@@ -245,7 +242,7 @@ export class TicketModifyService {
     }
   }
 
-  private requireShowtimeId(dto: ModifyTicketDto): string {
+  private requireTargetShowtimeId(dto: ModifyTicketDto): string {
     if (!dto.newShowtime?.showtimeId) {
       throw new AppException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -256,24 +253,12 @@ export class TicketModifyService {
     return dto.newShowtime.showtimeId;
   }
 
-  private requireMutationWindow(showtime: { date: Date; startTime: Date }) {
-    const cutoff =
-      getShowtimeStart(showtime).getTime() - CANCELLATION_WINDOW_SECONDS * 1000;
-    if (Date.now() >= cutoff) {
-      throw new AppException({
-        code: ERROR_CODES.MODIFICATION_NOT_ALLOWED,
-        message: 'Ticket can no longer be modified (inside 1 hour of showtime)',
-        status: HttpStatus.CONFLICT,
-      });
-    }
-  }
-
   /**
    * The seat half of the current total, re-read from the snapshot (not
    * re-priced — a later price change must not rewrite history mid-modify).
    * Snacks = total − seats; carried over untouched.
    */
-  private async seatSnapshotTotal(bookingId: string): Promise<number> {
+  private async getBookedSeatSnapshotTotal(bookingId: string): Promise<number> {
     const rows = await this.prisma.bookingSeat.findMany({
       where: { bookingId },
       select: { price: true },
@@ -287,7 +272,7 @@ export class TicketModifyService {
    * simulation the top-up lands as `success` immediately (same 50/50 gateway
    * honesty would need a real redirect flow, out of scope).
    */
-  private async chargeTopUp(
+  private async chargeSeatUpgradeTopUp(
     tx: Prisma.TransactionClient,
     bookingId: string,
     amount: number,
@@ -304,13 +289,13 @@ export class TicketModifyService {
         amount,
         status: 'success',
         kind: 'modification_topup',
-        transactionRef: this.generateTransactionRef(),
+        transactionRef: this.generatePaymentTransactionRef(),
       },
     });
   }
 
   /** Cheaper seats — the difference comes back as a pending refund. */
-  private async openRefund(
+  private async openDowngradeRefund(
     tx: Prisma.TransactionClient,
     bookingId: string,
     amount: number,
@@ -341,7 +326,7 @@ export class TicketModifyService {
   }
 
   /** "PS-" + 8 base64url chars (payment.transaction_ref unique). */
-  private generateTransactionRef(): string {
+  private generatePaymentTransactionRef(): string {
     return `PS-${crypto.randomBytes(6).toString('base64url').toUpperCase().slice(0, 8)}`;
   }
 }

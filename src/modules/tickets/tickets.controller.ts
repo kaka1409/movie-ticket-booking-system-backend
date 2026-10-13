@@ -53,11 +53,11 @@ export class TicketsController {
     summary: 'My usable tickets (active + paid + show not ended)',
   })
   @ApiResponse({ status: 200, description: 'Paginated TicketSummary list' })
-  async getUpcoming(
+  async getUpcomingTickets(
     @Query() query: GetTicketsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const { items, pagination } = await this.ticketsService.getUpcoming(
+    const { items, pagination } = await this.ticketsService.getUpcomingTickets(
       user.id,
       query.page ?? 1,
       query.limit ?? 12,
@@ -70,11 +70,11 @@ export class TicketsController {
   @UseGuards(ReadAuthGuard)
   @ApiOperation({ summary: 'My past tickets (used/cancelled/refunded/ended)' })
   @ApiResponse({ status: 200, description: 'Paginated TicketSummary list' })
-  async getPast(
+  async getPastTickets(
     @Query() query: GetTicketsDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const { items, pagination } = await this.ticketsService.getPast(
+    const { items, pagination } = await this.ticketsService.getPastTickets(
       user.id,
       query.page ?? 1,
       query.limit ?? 12,
@@ -88,11 +88,11 @@ export class TicketsController {
   @ApiOperation({ summary: 'Ticket detail + signed QR payload' })
   @ApiResponse({ status: 200, description: 'Returns TicketDetail' })
   @ApiResponse({ status: 404, description: 'Ticket not found or not mine' })
-  async getDetail(
+  async getTicketDetail(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const ticket = await this.ticketsService.getDetail(id, user.id);
+    const ticket = await this.ticketsService.getTicketDetail(id, user.id);
     return new SuccessResponse(ticket);
   }
 
@@ -120,7 +120,11 @@ export class TicketsController {
     @Body() dto: CreateTransferDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const transfer = await this.transferService.create(id, user.id, dto);
+    const transfer = await this.transferService.createTicketTransfer(
+      id,
+      user.id,
+      dto,
+    );
     return new SuccessResponse(transfer);
   }
 
@@ -133,7 +137,7 @@ export class TicketsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.transferService.cancel(id, user.id);
+    const result = await this.transferService.cancelTicketTransfer(id, user.id);
     return new SuccessResponse(result);
   }
 
@@ -146,7 +150,10 @@ export class TicketsController {
     @Param('transferId', ParseUUIDPipe) transferId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.transferService.accept(transferId, user.id);
+    const result = await this.transferService.acceptTicketTransfer(
+      transferId,
+      user.id,
+    );
     return new SuccessResponse(result);
   }
 
@@ -159,7 +166,10 @@ export class TicketsController {
     @Param('transferId', ParseUUIDPipe) transferId: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.transferService.decline(transferId, user.id);
+    const result = await this.transferService.declineTicketTransfer(
+      transferId,
+      user.id,
+    );
     return new SuccessResponse(result);
   }
 
@@ -177,7 +187,11 @@ export class TicketsController {
     @Body() dto: ModifyTicketDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.modifyService.modify(id, user.id, dto);
+    const result = await this.modifyService.modifyTicketShowtimeAndSeats(
+      id,
+      user.id,
+      dto,
+    );
     return new SuccessResponse(result);
   }
 
@@ -199,7 +213,7 @@ export class TicketsController {
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.refundService.cancel(id, user.id);
+    const result = await this.refundService.cancelTicketWithRefund(id, user.id);
     return new SuccessResponse(result);
   }
 }

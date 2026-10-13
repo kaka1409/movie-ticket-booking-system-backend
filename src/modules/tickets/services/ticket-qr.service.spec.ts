@@ -15,8 +15,8 @@ function service() {
 describe('TicketQrService', () => {
   it('mints unique 43-char base64url tokens', () => {
     const qr = service();
-    const a = qr.mint();
-    const b = qr.mint();
+    const a = qr.mintQrToken();
+    const b = qr.mintQrToken();
 
     expect(a).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(b).toMatch(/^[A-Za-z0-9_-]{43}$/);
@@ -25,10 +25,10 @@ describe('TicketQrService', () => {
 
   it('round-trips a payload it built', () => {
     const qr = service();
-    const token = qr.mint();
-    const payload = qr.buildPayload('ticket-1', token);
+    const token = qr.mintQrToken();
+    const payload = qr.buildQrScanPayload('ticket-1', token);
 
-    expect(qr.verify(payload)).toEqual({
+    expect(qr.verifyQrScanPayload(payload)).toEqual({
       ticketId: 'ticket-1',
       qrToken: token,
     });
@@ -36,19 +36,19 @@ describe('TicketQrService', () => {
 
   it('rejects a transplanted token (signature binds token to ticket id)', () => {
     const qr = service();
-    const payload = qr.buildPayload('ticket-1', qr.mint());
+    const payload = qr.buildQrScanPayload('ticket-1', qr.mintQrToken());
     const [, token, signature] = payload.split('.');
 
     // Attacker keeps a valid token+signature but swaps the ticket id.
-    expect(qr.verify(`ticket-2.${token}.${signature}`)).toBeNull();
+    expect(qr.verifyQrScanPayload(`ticket-2.${token}.${signature}`)).toBeNull();
   });
 
   it('rejects malformed payloads without throwing', () => {
     const qr = service();
 
-    expect(qr.verify('not-a-payload')).toBeNull();
-    expect(qr.verify('a.b')).toBeNull();
-    expect(qr.verify('a.b.c.d')).toBeNull();
-    expect(qr.verify('..')).toBeNull();
+    expect(qr.verifyQrScanPayload('not-a-payload')).toBeNull();
+    expect(qr.verifyQrScanPayload('a.b')).toBeNull();
+    expect(qr.verifyQrScanPayload('a.b.c.d')).toBeNull();
+    expect(qr.verifyQrScanPayload('..')).toBeNull();
   });
 });

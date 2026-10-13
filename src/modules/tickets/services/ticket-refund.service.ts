@@ -2,12 +2,9 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import {
-  CANCELLATION_FEE,
-  CANCELLATION_WINDOW_SECONDS,
-} from 'src/common/constants/booking';
+import { CANCELLATION_FEE } from 'src/common/constants/booking';
 import { TicketsService } from './tickets.service';
-import { getShowtimeStart } from '../mappers/ticket.mapper';
+import { requireModificationWindow } from '../ticket-mutation-window';
 
 export interface CancelResult {
   success: boolean;
@@ -30,23 +27,16 @@ export class TicketRefundService {
     private readonly ticketsService: TicketsService,
   ) {}
 
-  async cancel(ticketId: string, ownerId: string): Promise<CancelResult> {
-    const ticket = await this.ticketsService.requireActiveOwned(
+  async cancelTicketWithRefund(
+    ticketId: string,
+    ownerId: string,
+  ): Promise<CancelResult> {
+    const ticket = await this.ticketsService.requireActiveOwnedTicket(
       ticketId,
       ownerId,
     );
 
-    // Until 1 hour before showtime start — past it the room is committed.
-    const cutoff =
-      getShowtimeStart(ticket.booking.showtime).getTime() -
-      CANCELLATION_WINDOW_SECONDS * 1000;
-    if (Date.now() >= cutoff) {
-      throw new AppException({
-        code: ERROR_CODES.MODIFICATION_NOT_ALLOWED,
-        message: 'Cancellation is available until 1 hour before showtime',
-        status: HttpStatus.CONFLICT,
-      });
-    }
+    requireModificationWindow(ticket.booking.showtime, 'cancel');
 
     const totalPrice = Number(ticket.booking.totalPrice);
     // The fee never eats more than the ticket cost — a ticket cheaper than

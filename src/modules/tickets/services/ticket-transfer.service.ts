@@ -2,10 +2,13 @@ import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { TicketsService } from './tickets.service';
-import { getShowtimeStart } from '../mappers/ticket.mapper';
+import { requireModificationWindow } from '../ticket-mutation-window';
+import {
+  TransferDecisionResponseSchema,
+  TransferDetailResponseSchema,
+} from '../dto/transfer.response.schema';
 
 /**
  * Ticket transfer — moving the entitlement without rewriting who paid.
@@ -23,12 +26,16 @@ export class TicketTransferService {
   ) {}
 
   /** Open a transfer — kills the QR until the recipient decides. */
-  async create(ticketId: string, senderId: string, dto: CreateTransferDto) {
-    const ticket = await this.ticketsService.requireActiveOwned(
+  async createTicketTransfer(
+    ticketId: string,
+    senderId: string,
+    dto: CreateTransferDto,
+  ) {
+    const ticket = await this.ticketsService.requireActiveOwnedTicket(
       ticketId,
       senderId,
     );
-    this.requireMutationWindow(ticket.booking.showtime);
+    requireModificationWindow(ticket.booking.showtime, 'transfer');
 
     const seatIds = [...new Set(dto.seatIds)];
     const ownedSeatIds = new Set(ticket.booking.seats.map((row) => row.seatId));
@@ -57,7 +64,7 @@ export class TicketTransferService {
       });
     }
 
-    const recipient = await this.resolveRecipient(dto);
+    const recipient = await this.resolveTransferRecipient(dto);
     if (recipient.id === senderId) {
       throw new AppException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -86,21 +93,14 @@ export class TicketTransferService {
       return created;
     });
 
-    return {
-      id: transfer.id,
-      status: transfer.status,
-      recipientId: transfer.recipientId,
-      seatIds: [...transfer.transferredSeats],
-      transferSnacks: transfer.transferSnacks,
-      createdAt: transfer.createdAt.toISOString(),
-    };
+    return TransferDetailResponseSchema.parse(transfer);
   }
 
   /** Sender takes it back — QR re-arms under the sender. */
-  async cancel(ticketId: string, senderId: string) {
+  async cancelTicketTransfer(ticketId: string, senderId: string) {
     // Guard only — the return row is unused, the throw is the point.
-    await this.ticketsService.requireActiveOwned(ticketId, senderId);
-    const transfer = await this.requirePending(ticketId);
+    await this.ticketsService.requireActiveOwnedTicket(ticketId, senderId);
+    const transfer = await this.requirePendingTransfer(ticketId);
 
     if (transfer.senderId !== senderId) {
       throw new AppException({
@@ -121,12 +121,15 @@ export class TicketTransferService {
       }),
     ]);
 
-    return { id: transfer.id, status: 'cancelled' };
+    return TransferDecisionResponseSchema.parse({
+      id: transfer.id,
+      status: 'cancelled',
+    });
   }
 
   /** Recipient accepts — ownership moves, QR re-arms under the new holder. */
-  async accept(transferId: string, recipientId: string) {
-    const transfer = await this.requirePendingById(transferId);
+  async acceptTicketTransfer(transferId: string, recipientId: string) {
+    const transfer = await this.requirePendingTransferById(transferId);
 
     if (transfer.recipientId !== recipientId) {
       throw new AppException({
@@ -147,12 +150,15 @@ export class TicketTransferService {
       }),
     ]);
 
-    return { id: transfer.id, status: 'accepted' };
+    return TransferDecisionResponseSchema.parse({
+      id: transfer.id,
+      status: 'accepted',
+    });
   }
 
   /** Recipient declines — ticket stays with the sender, QR re-arms. */
-  async decline(transferId: string, recipientId: string) {
-    const transfer = await this.requirePendingById(transferId);
+  async declineTicketTransfer(transferId: string, recipientId: string) {
+    const transfer = await this.requirePendingTransferById(transferId);
 
     if (transfer.recipientId !== recipientId) {
       throw new AppException({
@@ -173,29 +179,14 @@ export class TicketTransferService {
       }),
     ]);
 
-    return { id: transfer.id, status: 'declined' };
-  }
-
-  /**
-   * Same 1-hour rule as cancel/modify: past it the cinema is committed to
-   * the room and the entitlement is no longer movable. Measured from showtime
-   * *start* — an end-based cutoff would allow transfers mid-screening.
-   */
-  private requireMutationWindow(showtime: { date: Date; startTime: Date }) {
-    const cutoff =
-      getShowtimeStart(showtime).getTime() - CANCELLATION_WINDOW_SECONDS * 1000;
-    if (Date.now() >= cutoff) {
-      throw new AppException({
-        code: ERROR_CODES.MODIFICATION_NOT_ALLOWED,
-        message:
-          'Ticket can no longer be transferred (inside 1 hour of showtime)',
-        status: HttpStatus.CONFLICT,
-      });
-    }
+    return TransferDecisionResponseSchema.parse({
+      id: transfer.id,
+      status: 'declined',
+    });
   }
 
   /** Recipient must be a real user — a ticket cannot be sent into the void. */
-  private async resolveRecipient(dto: CreateTransferDto) {
+  private async resolveTransferRecipient(dto: CreateTransferDto) {
     if (!dto.recipientId && !dto.recipientEmail) {
       throw new AppException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -221,7 +212,7 @@ export class TicketTransferService {
     return recipient;
   }
 
-  private async requirePending(ticketId: string) {
+  private async requirePendingTransfer(ticketId: string) {
     const transfer = await this.prisma.ticketTransfer.findFirst({
       where: { ticketId, status: 'pending' },
       orderBy: { createdAt: 'desc' },
@@ -236,7 +227,7 @@ export class TicketTransferService {
     return transfer;
   }
 
-  private async requirePendingById(transferId: string) {
+  private async requirePendingTransferById(transferId: string) {
     const transfer = await this.prisma.ticketTransfer.findUnique({
       where: { id: transferId },
     });

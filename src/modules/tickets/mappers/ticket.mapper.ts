@@ -80,6 +80,9 @@ export interface TicketSummary {
   showtimeDate: string;
   showtimeStart: string;
   showtimeEnd: string;
+  /** Screening format (2D/IMAX/4DX) — lives on the showtime, not the movie:
+   * one film plays in several formats across its showtimes. */
+  format: string;
   seatLabels: string[];
   seatCount: number;
   totalPrice: number;
@@ -133,6 +136,7 @@ export function toTicketSummary(
     showtimeDate: booking.showtime.date.toISOString().slice(0, 10),
     showtimeStart: formatTime(booking.showtime.startTime),
     showtimeEnd: formatTime(booking.showtime.endTime),
+    format: booking.showtime.format,
     seatLabels: booking.seats.map((row) =>
       // Labels need the SweetBox segment index — same parity rule as §4.1.
       buildSeatLabel(

@@ -161,6 +161,7 @@ describe('ticket.mapper', () => {
       showtimeDate: '2026-10-20',
       showtimeStart: '19:00',
       showtimeEnd: '21:00',
+      format: '2D',
       seatLabels: ['A1', 'A2'],
       seatCount: 2,
       totalPrice: 150000,

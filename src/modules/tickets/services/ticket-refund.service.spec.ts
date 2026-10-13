@@ -70,7 +70,7 @@ function harness(totalPrice: number, hoursOut = 5) {
       Promise.resolve(cb(tx)),
   };
   const tickets = {
-    requireActiveOwned: (): Promise<{
+    requireActiveOwnedTicket: (): Promise<{
       id: string;
       bookingId: string;
       booking: {
@@ -100,7 +100,7 @@ function harness(totalPrice: number, hoursOut = 5) {
   };
 }
 
-describe('TicketRefundService.cancel', () => {
+describe('TicketRefundService.cancelTicketWithRefund', () => {
   it('refunds total minus the flat fee and frees the seats', async () => {
     const {
       service,
@@ -110,7 +110,7 @@ describe('TicketRefundService.cancel', () => {
       refundCreates,
     } = harness(150_000);
 
-    const result = await service.cancel('t-1', 'u-1');
+    const result = await service.cancelTicketWithRefund('t-1', 'u-1');
 
     expect(result).toEqual({
       success: true,
@@ -141,7 +141,7 @@ describe('TicketRefundService.cancel', () => {
     const { service, ticketUpdates, reservationDeletes, refundCreates } =
       harness(15_000);
 
-    const result = await service.cancel('t-1', 'u-1');
+    const result = await service.cancelTicketWithRefund('t-1', 'u-1');
 
     expect(result).toEqual({
       success: true,
@@ -160,7 +160,7 @@ describe('TicketRefundService.cancel', () => {
 
     let caught: unknown;
     try {
-      await service.cancel('t-1', 'u-1');
+      await service.cancelTicketWithRefund('t-1', 'u-1');
     } catch (error: unknown) {
       caught = error;
     }
