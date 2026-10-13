@@ -53,7 +53,7 @@ export class AuthController {
     res.cookie(
       'refreshToken',
       result.refreshToken,
-      this.authService.getRefreshCookieOptions(),
+      this.authService.buildRefreshTokenCookieOptions(),
     );
 
     return new SuccessResponse({
@@ -73,8 +73,10 @@ export class AuthController {
     const refreshToken = req.cookies?.refreshToken as string;
     const result = await this.authService.logout(refreshToken);
 
-    // Clear refreshToken cookie
-    res.clearCookie('refreshToken', this.authService.getClearCookieOptions());
+    res.clearCookie(
+      'refreshToken',
+      this.authService.buildClearRefreshCookieOptions(),
+    );
 
     return new SuccessResponse(result);
   }
@@ -93,12 +95,12 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     const refreshToken = req.cookies?.refreshToken as string;
-    const result = await this.authService.refresh(refreshToken);
+    const result = await this.authService.rotateRefreshToken(refreshToken);
 
     res.cookie(
       'refreshToken',
       result.refreshToken,
-      this.authService.getRefreshCookieOptions(),
+      this.authService.buildRefreshTokenCookieOptions(),
     );
 
     return new SuccessResponse({

@@ -9,7 +9,6 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import type { CookieOptions } from 'express';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import { User } from 'src/generated/prisma/client';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ConfigService } from '@nestjs/config';
@@ -17,6 +16,7 @@ import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { parseDuration } from 'src/common/utils/duration';
 import { sha256Hex } from 'src/common/utils/token-hash';
+import { UserResponseSchema } from 'src/modules/users/dto/user.response.schema';
 
 @Injectable()
 export class AuthService {
@@ -34,7 +34,6 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    // Check if email already existed or not
     const existingEmail = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -46,7 +45,6 @@ export class AuthService {
         status: HttpStatus.CONFLICT,
       });
 
-    // Hashing password for security
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
     const created = await this.prisma.user.create({
@@ -62,7 +60,6 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    // Find user by email
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
@@ -72,7 +69,6 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
-    // Password Hash comparison
     const isValid = await bcrypt.compare(dto.password, user.passwordHash);
 
     if (!isValid) {
@@ -90,12 +86,11 @@ export class AuthService {
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.generateRefreshToken();
 
-    // Save refresh token to database
     await this.prisma.refreshToken.create({
       data: {
         token: sha256Hex(refreshToken),
         userId: user.id,
-        expiresAt: this.getRefreshTokenExpiry(),
+        expiresAt: this.computeRefreshTokenExpiry(),
       },
     });
 
@@ -103,7 +98,7 @@ export class AuthService {
     return {
       accessToken,
       refreshToken,
-      user: this.mapUser(user),
+      user: UserResponseSchema.parse(user),
     };
   }
 
@@ -124,8 +119,7 @@ export class AuthService {
     return { message: 'Logged out successfully' };
   }
 
-  async refresh(refreshToken: string) {
-    // Check if refresh token is provided before db query
+  async rotateRefreshToken(refreshToken: string) {
     if (!refreshToken) throw new UnauthorizedException('Invalid refresh token');
 
     // DB holds SHA-256 hashes only; hash the presented cookie first
@@ -134,7 +128,6 @@ export class AuthService {
       where: { token: hashedToken },
     });
 
-    // Validate existed token
     if (!token) throw new UnauthorizedException('Invalid refresh token');
 
     if (token.revoked) {
@@ -169,7 +162,7 @@ export class AuthService {
         data: {
           token: sha256Hex(newRefreshToken),
           userId: token.userId,
-          expiresAt: this.getRefreshTokenExpiry(),
+          expiresAt: this.computeRefreshTokenExpiry(),
         },
       }),
     ]);
@@ -180,7 +173,6 @@ export class AuthService {
 
     if (!user) throw new UnauthorizedException('User not found');
 
-    // New access token
     const accessToken = this.jwtService.sign({
       sub: user.id,
       role: user.role,
@@ -190,7 +182,7 @@ export class AuthService {
     return {
       accessToken: accessToken,
       refreshToken: newRefreshToken,
-      user: this.mapUser(user),
+      user: UserResponseSchema.parse(user),
     };
   }
 
@@ -214,8 +206,7 @@ export class AuthService {
     );
   }
 
-  private getRefreshTokenExpiry(): Date {
-    // Calculate refresh token expiry
+  private computeRefreshTokenExpiry(): Date {
     const expiresIn = this.configService.get<string>(
       'REFRESH_TOKEN_EXPIRES_IN',
       '30d',
@@ -229,10 +220,10 @@ export class AuthService {
    * configured refresh-token TTL (previously hardcoded 30 days), and
    * `secure` is forced on unless explicitly disabled.
    */
-  getRefreshCookieOptions(): CookieOptions {
+  buildRefreshTokenCookieOptions(): CookieOptions {
     return {
       httpOnly: true,
-      secure: this.cookieSecure(),
+      secure: this.isCookieSecure(),
       sameSite: 'strict',
       path: '/',
       maxAge: parseDuration(
@@ -241,28 +232,16 @@ export class AuthService {
     };
   }
 
-  getClearCookieOptions(): CookieOptions {
+  buildClearRefreshCookieOptions(): CookieOptions {
     return {
       httpOnly: true,
-      secure: this.cookieSecure(),
+      secure: this.isCookieSecure(),
       sameSite: 'strict',
       path: '/',
     };
   }
 
-  private cookieSecure(): boolean {
+  private isCookieSecure(): boolean {
     return this.configService.get<string>('COOKIE_SECURE', 'true') !== 'false';
-  }
-
-  private mapUser(user: User) {
-    return {
-      id: user.id,
-      name: user.fullname,
-      email: user.email,
-      phone: user.phone,
-      dob: user.dob,
-      avatarUrl: user.avatarUrl,
-      role: user.role,
-    };
   }
 }

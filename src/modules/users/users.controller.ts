@@ -27,7 +27,7 @@ export class UsersController {
     status: 401,
     description: 'Not authenticated or invalid token',
   })
-  getUserById(@CurrentUser() user: AuthenticatedUser) {
+  getCurrentUserProfile(@CurrentUser() user: AuthenticatedUser) {
     return this.usersService.getUserById(user.id);
   }
 
@@ -38,7 +38,7 @@ export class UsersController {
     status: 401,
     description: 'Not authenticated or invalid token',
   })
-  updateUser(
+  updateCurrentUserProfile(
     @CurrentUser() user: AuthenticatedUser,
     @Body() updateUserDto: UpdateUserDto,
   ) {

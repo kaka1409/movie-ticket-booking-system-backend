@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import { User } from 'src/generated/prisma/client';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { UserResponseSchema } from './dto/user.response.schema';
 
 @Injectable()
 export class UsersService {
@@ -13,7 +13,7 @@ export class UsersService {
     });
 
     if (!user) throw new NotFoundException('User not found');
-    return this.mapUser(user);
+    return UserResponseSchema.parse(user);
   }
 
   async updateUserById(id: string, updateUserDto: UpdateUserDto) {
@@ -36,18 +36,6 @@ export class UsersService {
       },
     });
 
-    return this.mapUser(updatedUser);
-  }
-
-  private mapUser(user: User) {
-    return {
-      id: user.id,
-      name: user.fullname,
-      email: user.email,
-      phone: user.phone,
-      dob: user.dob,
-      avatarUrl: user.avatarUrl,
-      role: user.role,
-    };
+    return UserResponseSchema.parse(updatedUser);
   }
 }
