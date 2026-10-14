@@ -21,16 +21,16 @@ Backend API server for PrimeSeat movie ticket booking system. Built with NestJS,
 
 - Node.js 18+
 - pnpm
-- PostgreSQL running locally
-- Docker (for Redis)
+- Docker (PostgreSQL + Redis via `pnpm infra:start`)
 
 ### Install & Run
 
 ```bash
 pnpm install
-docker compose up -d                # Redis on :6379 — required for /seat-holds
+# Fill POSTGRES_USER/PASSWORD/DB in `.env.local` (placeholders in .env.example)
+pnpm infra:start                  # Postgres on :9000 + Redis on :9001 (coexists with native services)
 cp .env.example .env.local          # configure database URL + JWT secret
-# Edit .env.local with your actual DATABASE_URL
+# Edit .env.local with your actual DATABASE_URL (user/db must match POSTGRES_*)
 pnpm prisma generate                # generate Prisma Client
 pnpm prisma migrate dev           # apply all migrations (creates 28 tables)
 pnpm run start:dev                  # start dev server on port 8080
@@ -44,21 +44,50 @@ pnpm run start:dev                  # start dev server on port 8080
 
 ```bash
 PORT=8080
-DATABASE_URL="postgresql://postgres:password@localhost:5432/movie_booking?schema=public"
+DATABASE_URL="postgresql://postgres:password@localhost:9000/movie_booking?schema=public"
 JWT_SECRET="your-secret-key-here"
 JWT_EXPIRES_IN="7d"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret-here"
 REFRESH_TOKEN_EXPIRES_IN="30d"
 
-# Redis (seat holds + response cache) — docker compose up -d
+# Redis (seat holds + response cache) — pnpm infra:start
 REDIS_HOST=localhost
-REDIS_PORT=6379
+REDIS_PORT=9001
 REDIS_DB=0
 ```
+
+> Dev infra uses non-standard host ports (`127.0.0.1:9000` PG, `127.0.0.1:9001` Redis) so containers coexist with native Windows services — keep `DATABASE_URL`/`REDIS_PORT` in sync with `docker-compose.dev.yml`. `pnpm infra:stop` stops both; single-service stop = `docker-compose -f docker-compose.dev.yml --env-file .env.local stop postgres|redis`. Data persists in the `pg-data` / `redis-data` volumes. Refresh-cookie `sameSite` follows `COOKIE_SAMESITE` (`strict` default; `none` for cross-site frontends, requires secure).
 
 Env is validated at boot (`src/config/env.validation.ts`, zod) — a missing key fails startup with the key named.
 
 Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values).
+
+### Production deploy (VPS single-host + Vercel frontend)
+
+`Dockerfile` + `docker-compose.prod.yml` (api + postgres + redis + nginx, self-contained — dev file is not used) + `nginx/nginx.conf`. Secrets live in `.env.production` on the server (template: `.env.production.example`, never committed, you fill it in).
+
+```bash
+# On the VPS, in the repo dir:
+cp .env.production.example .env.production   # then fill every value yourself
+# nginx/nginx.conf: replace YOUR-DOMAIN (both server blocks + cert paths)
+
+# 1. TLS bootstrap (nginx can't boot nginx.conf before certs exist):
+#    point the nginx volume at nginx.conf.init, up nginx, then on the host:
+certbot certonly --webroot -w <repo>/nginx/html -d YOUR-DOMAIN
+#    point the volume back at nginx.conf
+
+# 2. Data (first deploy): pg_dump the dev container DB, pg_restore into the
+#    VPS postgres (`exec postgres …` — no published ports by design).
+#    _prisma_migrations restores along, so boot-time `migrate deploy` is a no-op.
+
+# 3. Every prod command carries --env-file (compose interpolation reads it):
+docker-compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+docker-compose --env-file .env.production -f docker-compose.prod.yml ps
+```
+
+Verify: `GET https://YOUR-DOMAIN/api/v1/health` → 200; login + refresh from the Vercel frontend (cross-site cookie needs `COOKIE_SAMESITE=none` + `COOKIE_SECURE=true`); one hold→booking→pay loop; `/docs` → 404 (`ENABLE_SWAGGER=false`); access log shows the real client IP (`TRUST_PROXY=true`).
+
+Renewals: host cron `certbot renew` + `docker-compose --env-file .env.production -f docker-compose.prod.yml exec nginx nginx -s reload`. Rollback: rebuild the previous image tag (`primseat-api:<date>`) or restore the pre-deploy dump.
 
 ### Other Commands
 

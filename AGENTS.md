@@ -79,7 +79,7 @@ src/
 ## Tech Stack
 
 - Framework: NestJS 11
-- Database: PostgreSQL
+- Database: PostgreSQL 18 (`postgres:18-alpine` container from `docker-compose.dev.yml` (host ports 9000 PG / 9001 Redis so native services can stay on, volumes `pg-data`/`redis-data`); prod = `docker-compose.prod.yml` (api + nginx, no published DB ports) the native Windows PG service stays off — container binds `127.0.0.1:5432`, so dev `DATABASE_URL` uses `localhost:9000`)
 - ORM: Prisma 7 (`prisma-client` provider)
 - Cache / holds store: Redis 7 (`ioredis`) via `RedisService` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â local instance from `docker-compose.yml`
 - Health: `@nestjs/terminus` 12 (`GET /health` ÃƒÂ¢Ã¢â‚¬Â Ã¢â‚¬â„¢ `database` + `redis`)
@@ -109,7 +109,7 @@ REDIS_PASSWORD=
 REDIS_DB=0
 ```
 
-Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values). Every variable is validated at boot by `env.validation.ts` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â a missing/invalid one fails startup instead of surfacing later.
+Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values). Postgres container credentials live in `.env.local` (gitignored, filled in by hand — placeholders only in `.env.example`) and must match the user/database in `DATABASE_URL`; compose fails fast when they are missing. Never commit real secrets. Every variable is validated at boot by `env.validation.ts` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â a missing/invalid one fails startup instead of surfacing later.
 
 ## Prisma
 
@@ -144,7 +144,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 
 - Global prefix: All API routes use `/api/v1/` prefix
 - DTO validation: All request bodies validated with class-validator decorators
-- Auth: access token returned by login/refresh and sent as `Authorization: Bearer <token>`; refresh token in httpOnly cookie `refreshToken` (secure, sameSite=strict), rotated on refresh, cleared on logout
+- Auth: access token returned by login/refresh and sent as `Authorization: Bearer <token>`; refresh token in httpOnly cookie `refreshToken` (secure + env-driven sameSite: `strict` same-site dev, `none` for cross-site prod), rotated on refresh, cleared on logout
 - Roles: role field on User model ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â `USER` or `ADMIN`
 - Module pattern: Each feature has `*.module.ts`, `*.controller.ts`, `*.service.ts`, `dto/`
 - Response shaping: flat Prisma rows map through zod `*.response.schema.ts` in `<domain>/dto/` (`.parse`, never hand literals in services); aggregate/derived shapes (booking/ticket detail, seat map, grouped lists) stay pure functions in `*.mapper.ts`
@@ -626,7 +626,7 @@ src/modules/users/
 - [x] Request ID + access log ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *`RequestIdMiddleware` on every request (echoed as `X-Request-Id`); `AccessLogMiddleware` is registered **first** in `main.ts` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â before CORS/helmet ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â so unmatched routes, CORS rejections and body-parser failures are logged too. One `log` line per request with requestId, user id, method, URL, status and duration*
 - [ ] Metrics `[prod only]`
 - [ ] Tracing `[prod only]`
-- [ ] Docker ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *`docker-compose.yml` runs local Redis only; the app itself still has no Dockerfile/image* `[before deploy]`
+- [ ] Docker ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *`docker-compose.dev.yml` runs local Postgres 18 + Redis (`pnpm infra:start/stop`); `Dockerfile` + `docker-compose.prod.yml` (api + postgres + redis + nginx, `migrate deploy` at boot, TLS via host certbot) cover VPS single-host deploy; no CI yet* `[before deploy]`
 - [ ] CI/CD ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *no workflow* `[before deploy]`
 - [ ] Database backup ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *include a restore drill: an untested backup is not a backup* `[before deploy]`
 - [ ] Migration strategy ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â *5 migrations committed; deploys must use `migrate deploy` ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â add a `db:deploy` script (`db:migrate` still runs `migrate dev`)* `[before deploy]`
