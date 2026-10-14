@@ -1,0 +1,85 @@
+# PROD compose: self-contained VPS single-host deploy (api + postgres + redis + nginx).
+# Dev lives in docker-compose.dev.yml — this file is prod-only, do NOT use locally.
+#
+# Postgres/redis expose NO host ports: only the internal network reaches them.
+# Admin access = `docker-compose -f docker-compose.prod.yml exec postgres …`
+# or an SSH tunnel. The api port is internal too — only nginx talks to it.
+#
+# Interpolation (${…:?}) resolves from --env-file, NOT from env_file:. Every
+# command MUST carry the flag (the .env.production file itself is created by
+# hand on the server, never committed):
+#
+#   docker-compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+#   docker-compose --env-file .env.production -f docker-compose.prod.yml ps
+#
+# First deploy needs TLS certs before nginx boots (see nginx/nginx.conf.init
+# + README "Production deploy"); renewals = host cron `certbot renew` + reload.
+services:
+  api:
+    build: .
+    image: primseat-api:latest
+    container_name: primseat-api
+    env_file:
+      - .env.production
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: always
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: primseat-postgres-prod
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.production}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env.production}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - pg-prod-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: always
+
+  redis:
+    image: redis:7-alpine
+    container_name: primseat-redis-prod
+    volumes:
+      - redis-prod-data:/data
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: always
+
+  nginx:
+    image: nginx:alpine
+    container_name: primseat-nginx
+    ports:
+      - '80:80'
+      - '443:443'
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/html:/usr/share/nginx/html:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    depends_on:
+      - api
+    restart: always
+
+volumes:
+  pg-prod-data:
+  redis-prod-data:

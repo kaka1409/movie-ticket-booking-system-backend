@@ -81,8 +81,6 @@ export class AuthService {
       role: user.role,
     };
 
-    // Generate access token and refresh token. Only the SHA-256 hash of the
-    // refresh token is stored — a DB leak cannot be replayed as a session.
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.generateRefreshToken();
 
@@ -103,7 +101,6 @@ export class AuthService {
   }
 
   async logout(refreshToken: string) {
-    // Logout revokes the refresh token (hashed lookup; missing → noop)
     let revoked = false;
 
     if (refreshToken) {
@@ -114,7 +111,6 @@ export class AuthService {
       revoked = result.count > 0;
     }
 
-    // A false here means the cookie was absent, expired or already rotated
     this.logger.log(`logout: revoked=${revoked}`);
     return { message: 'Logged out successfully' };
   }
@@ -151,7 +147,6 @@ export class AuthService {
     if (token.expiresAt < new Date())
       throw new UnauthorizedException('Refresh token expired');
 
-    // Rotation in one transaction so revoke + reissue never half-apply
     const newRefreshToken = this.generateRefreshToken();
     await this.prisma.$transaction([
       this.prisma.refreshToken.update({
@@ -198,7 +193,6 @@ export class AuthService {
   }
 
   private generateRefreshToken(): string {
-    // Random string 64 hex chars = 256 bits entropy
     const array = new Uint8Array(32);
     crypto.getRandomValues(array);
     return Array.from(array, (byte) => byte.toString(16).padStart(2, '0')).join(
@@ -216,15 +210,15 @@ export class AuthService {
   }
 
   /**
-   * Refresh-cookie options derived from env: `maxAge` always matches the
-   * configured refresh-token TTL (previously hardcoded 30 days), and
-   * `secure` is forced on unless explicitly disabled.
+   * Cookie opts from env: maxAge = refresh TTL (not hardcoded); secure
+   * unless disabled; sameSite default strict, none for cross-site
+   * (Vercel→VPS) where Strict silently kills refresh.
    */
   buildRefreshTokenCookieOptions(): CookieOptions {
     return {
       httpOnly: true,
       secure: this.isCookieSecure(),
-      sameSite: 'strict',
+      sameSite: this.getCookieSameSite(),
       path: '/',
       maxAge: parseDuration(
         this.configService.get<string>('REFRESH_TOKEN_EXPIRES_IN', '30d'),
@@ -236,9 +230,16 @@ export class AuthService {
     return {
       httpOnly: true,
       secure: this.isCookieSecure(),
-      sameSite: 'strict',
+      sameSite: this.getCookieSameSite(),
       path: '/',
     };
+  }
+
+  private getCookieSameSite(): 'strict' | 'lax' | 'none' {
+    const raw = this.configService
+      .get<string>('COOKIE_SAMESITE', 'strict')
+      .toLowerCase();
+    return raw === 'none' || raw === 'lax' ? raw : 'strict';
   }
 
   private isCookieSecure(): boolean {

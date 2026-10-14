@@ -1,0 +1,63 @@
+# DEV infra: PostgreSQL + Redis (seat holds + response cache) for local work.
+# Production lives in docker-compose.prod.yml — this file is dev-only.
+#
+#   pnpm infra:start    # start (docker-compose -f docker-compose.dev.yml --env-file .env.local up -d)
+#   pnpm infra:stop     # stop (both services)
+#
+# Postgres credentials come ONLY from `.env.local` (gitignored, never
+# committed) via ${POSTGRES_USER:?} / ${POSTGRES_PASSWORD:?} / ${POSTGRES_DB:?}
+# interpolation — compose fails fast with a clear message when they are
+# missing. Fill them in yourself; they must match the user/database in your
+# DATABASE_URL. No real secret lives in this file.
+#
+# Port rule: non-standard host ports (9000 PG / 9001 Redis) so the containers
+# coexist with native Windows services. DATABASE_URL must use port 9000 and
+# REDIS_PORT must be 9001 — keep them in sync when editing either file.
+#
+# Seat holds FAIL WITH 503 when Redis is down (no DB fallback).
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: primseat-postgres
+    ports:
+      - '127.0.0.1:9000:5432'
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env.local}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.local}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env.local}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: primseat-redis
+    ports:
+      - '127.0.0.1:9001:6379'
+    volumes:
+      - redis-data:/data
+    command:
+      [
+        'redis-server',
+        '--appendonly',
+        'yes',
+        '--maxmemory-policy',
+        'noeviction',
+      ]
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+  redis-data:

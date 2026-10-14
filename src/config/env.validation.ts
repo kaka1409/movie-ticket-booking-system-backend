@@ -1,6 +1,5 @@
 import { z } from 'zod';
 
-/** Compact duration strings: "7d", "12h", "30m", "45s" */
 const DURATION_REGEX = /^\d+[dhms]$/;
 
 const invalidDurationMessage = (name: string) =>
@@ -36,7 +35,10 @@ const envSchema = z.object({
   CORS_ORIGINS: z.string().optional().default('http://localhost:3000'),
   TRUST_PROXY: z.enum(['true', 'false']).optional().default('false'),
   COOKIE_SECURE: z.enum(['true', 'false']).optional().default('true'),
-  /** unset → enabled unless NODE_ENV=production; "true"/"false" forces it */
+  COOKIE_SAMESITE: z
+    .enum(['strict', 'lax', 'none'])
+    .optional()
+    .default('strict'),
   ENABLE_SWAGGER: z.enum(['true', 'false']).optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(100).optional().default(10),
   DB_CONNECT_TIMEOUT_MS: z.coerce
@@ -56,11 +58,6 @@ const envSchema = z.object({
     .default(6379),
   REDIS_PASSWORD: z.string().optional(),
   REDIS_DB: z.coerce.number().int().min(0).max(15).optional().default(0),
-  /**
-   * Source of randomness for ticket QR tokens. Deliberately separate from
-   * `JWT_SECRET`: rotating the session secret must not invalidate the QR codes
-   * already printed on tickets people are carrying.
-   */
   TICKET_QR_SECRET: z
     .string()
     .min(

@@ -1,0 +1,25 @@
+node_modules
+dist
+.git
+coverage
+.nyc_output
+.opencode
+.vscode
+.idea
+.env*
+*.log
+.temp
+.tmp
+pids
+*.pid
+# Local DB dumps — heavy, never belong in the image (backup.sql is full dump).
+prisma/sql/
+*.sql
+*.backup
+*.dump
+# Not needed at runtime.
+test/
+docs/
+nginx/
+docker-compose*
+Dockerfile*

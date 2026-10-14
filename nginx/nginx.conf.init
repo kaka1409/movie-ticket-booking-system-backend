@@ -1,0 +1,22 @@
+# BOOTSTRAP-ONLY conf for first TLS issuance. Nginx cannot boot the real
+# nginx.conf before cert files exist, so:
+#   1. Temporarily point the compose nginx volume at THIS file
+#      (./nginx/nginx.conf.init:/etc/nginx/conf.d/default.conf:ro),
+#      `up -d nginx`, replace YOUR-DOMAIN below first.
+#   2. On the host: certbot certonly --webroot -w <repo>/nginx/html -d YOUR-DOMAIN
+#   3. Point the volume back at nginx.conf, `up -d nginx` again — done.
+# Afterwards this file is never used; renewals only need `certbot renew` +
+# `docker compose -f docker-compose.prod.yml exec nginx nginx -s reload`.
+server {
+  listen 80;
+  server_name YOUR-DOMAIN;
+
+  location /.well-known/acme-challenge/ {
+    root /usr/share/nginx/html;
+  }
+
+  location / {
+    return 200 'issuance bootstrap — replace with nginx.conf after certbot';
+    add_header Content-Type text/plain;
+  }
+}
