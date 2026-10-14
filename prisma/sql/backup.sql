@@ -2,12 +2,12 @@
 -- PostgreSQL database dump
 --
 
-\restrict Ps1LKH8Ccp27ulc7scxCIPbseNgchNKgB3yZa3ghJVc88BQy0iqFSQfDM4E0qGN
+\restrict UmvOxPNDKATsp8a9hfbXXtsL0fyy6elfOE1ppW3TCqMjJo9pcaOhPPEVZTxRs9F
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
 
--- Started on 2026-10-13 12:34:02
+-- Started on 2026-10-14 11:48:52
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -74,7 +74,8 @@ CREATE TABLE public.age_rating (
     is_active boolean DEFAULT true NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    name_vi text
 );
 
 
@@ -189,7 +190,9 @@ CREATE TABLE public.combo (
     price numeric NOT NULL,
     image text,
     tag text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    name_vi text,
+    description_vi text
 );
 
 
@@ -206,7 +209,8 @@ CREATE TABLE public.food_item (
     category text NOT NULL,
     price numeric NOT NULL,
     image text,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    name_vi text
 );
 
 
@@ -223,7 +227,8 @@ CREATE TABLE public.format (
     is_active boolean DEFAULT true NOT NULL,
     sort_order integer DEFAULT 0 NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    name_vi text
 );
 
 
@@ -238,7 +243,8 @@ CREATE TABLE public.genre (
     id uuid NOT NULL,
     name text NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
-    sort_order integer DEFAULT 0 NOT NULL
+    sort_order integer DEFAULT 0 NOT NULL,
+    name_vi text
 );
 
 
@@ -269,7 +275,10 @@ CREATE TABLE public.movie (
     featured_label text,
     featured_order integer,
     featured_to date,
-    is_featured boolean DEFAULT false NOT NULL
+    is_featured boolean DEFAULT false NOT NULL,
+    synopsis_vi text,
+    featured_label_vi text,
+    featured_description_vi text
 );
 
 
@@ -579,6 +588,7 @@ d4d9ecd9-164a-4a22-94c1-ef5157c30dea	d6efefdf7c02e593f2f1613111bfbd7f217f8083e96
 2b23ddcc-de7d-4a1e-bf5b-17e21d8c5e41	8a6a6ee50e9bc444a8ec393de9538888012237c3c1803885d1d48603d3393983	2026-10-05 10:28:51.682169+07	20261005032851_booking_flow	\N	\N	2026-10-05 10:28:51.610197+07	1
 b3425e04-9f7a-43f2-bc46-e5d11cdf02a6	f1a186eac9483fa82d26d7b0240e340e7670514776376c10dadcf9970a33eb99	2026-10-06 22:30:43.561845+07	20261006153043_add_hot_path_indexes	\N	\N	2026-10-06 22:30:43.499465+07	1
 cf61182e-3ac6-4a5a-aa7c-6b53a35f9b3e	985acdcb8457a65f78dbc189ca72329202869e18c3b18f8d3f43439ceee4345f	2026-10-11 22:37:57.600474+07	20261011153757_ticket_module	\N	\N	2026-10-11 22:37:57.440326+07	1
+27ddc2b4-6859-40cc-b526-789defa71d47	7d18d602de2b32c721255d1abb45d191ec30ca5d77284459c55593b67af796a4	2026-10-13 15:20:45.273496+07	20261013125059_add_vi_content_columns	\N	\N	2026-10-13 15:20:45.251631+07	1
 \.
 
 
@@ -588,11 +598,11 @@ cf61182e-3ac6-4a5a-aa7c-6b53a35f9b3e	985acdcb8457a65f78dbc189ca72329202869e18c3b
 -- Data for Name: age_rating; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.age_rating (id, name, is_active, sort_order, created_at, updated_at) FROM stdin;
-56a2aad6-2439-4877-9b84-a0d49ef04a05	P	t	0	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07
-f8793254-e63d-4729-87fc-d312fcdd26f1	PG-13	t	1	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07
-5d8baacf-aa68-4db3-9bcd-ae733d2088d3	R	t	2	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07
-ea9604e9-3ef2-4ec1-a5c2-f1cab7332459	NC-17	t	3	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07
+COPY public.age_rating (id, name, is_active, sort_order, created_at, updated_at, name_vi) FROM stdin;
+56a2aad6-2439-4877-9b84-a0d49ef04a05	P	t	0	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07	\N
+f8793254-e63d-4729-87fc-d312fcdd26f1	PG-13	t	1	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07	\N
+5d8baacf-aa68-4db3-9bcd-ae733d2088d3	R	t	2	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07	\N
+ea9604e9-3ef2-4ec1-a5c2-f1cab7332459	NC-17	t	3	2026-10-02 20:13:08.389941+07	2026-10-02 20:13:08.389941+07	\N
 \.
 
 
@@ -825,11 +835,11 @@ b87c2c53-1843-43c8-bbab-99b9a60eff4a	PrimeSeat Cinema Ha Noi	282 Dao Tan, Q. Ba 
 -- Data for Name: combo; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.combo (id, name, description, price, image, tag, created_at) FROM stdin;
-640b5a96-c825-4c99-ac7f-f7c72fa914b3	Solo Snack	1 Regular Popcorn, 1 Regular Soda	35000	/images/snack/solo.png	Solo	2026-09-04 13:19:32.604+07
-c1bed4e0-19eb-487b-875d-874d58b2945e	Kid's Box	1 Small Popcorn	25000	/images/snack/kids.png	Kids	2026-09-04 13:19:32.609+07
-dbd5af08-23be-49bc-afcf-ade076a88008	Couple's Combo	1 Large Popcorn, 2 Regular Sodas	65000	/images/snack/couples.png	Couple	2026-09-04 13:19:32.594+07
-af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	Family Pack	2 Large Popcorns, 4 Regular Sodas, 2 Candy items	10000	/images/snack/family.png	Family	2026-09-04 13:19:32.599+07
+COPY public.combo (id, name, description, price, image, tag, created_at, name_vi, description_vi) FROM stdin;
+640b5a96-c825-4c99-ac7f-f7c72fa914b3	Solo Snack	1 Regular Popcorn, 1 Regular Soda	35000	/images/snack/solo.png	Solo	2026-09-04 13:19:32.604+07	Combo Solo	1 Bắp Rang Thường, 1 Nước Ngọt Thường
+c1bed4e0-19eb-487b-875d-874d58b2945e	Kid's Box	1 Small Popcorn	25000	/images/snack/kids.png	Kids	2026-09-04 13:19:32.609+07	Combo Trẻ Em	1 Bắp Rang Nhỏ
+dbd5af08-23be-49bc-afcf-ade076a88008	Couple's Combo	1 Large Popcorn, 2 Regular Sodas	65000	/images/snack/couples.png	Couple	2026-09-04 13:19:32.594+07	Combo Đôi	1 Bắp Rang Lớn, 2 Nước Ngọt Thường
+af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	Family Pack	2 Large Popcorns, 4 Regular Sodas, 2 Candy items	100000	/images/snack/family.png	Family	2026-09-04 13:19:32.599+07	Combo Gia Đình	2 Bắp Rang Lớn, 4 Nước Ngọt Thường, 2 Kẹo
 \.
 
 
@@ -839,15 +849,15 @@ af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	Family Pack	2 Large Popcorns, 4 Regular Sod
 -- Data for Name: food_item; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.food_item (id, name, category, price, image, created_at) FROM stdin;
-260b764f-3cae-4d16-9fbf-0ef390322b54	Cola	drinks	15000	/images/snack/drink-cola.jpeg	2026-09-04 13:19:32.633+07
-53d75ae2-b45a-4ad0-bed2-f3cf455f5d8f	Gummy Bears	candy	10000	/images/snack/candy-gummy.jpg	2026-09-04 13:19:32.642+07
-999f7d3a-a951-4b2b-85e7-c760f93fecd9	Chocolate	candy	15000	/images/snack/candy-choco.jpg	2026-09-04 13:19:32.646+07
-c01e600b-8e9e-444b-9f97-5f98ffa11339	Caramel Popcorn	popcorn	25000	/images/snack/pop-caramel.jpg	2026-09-04 13:19:32.629+07
-c2eff642-9ec6-4e76-9eab-6ce156251cdb	Orange Juice	drinks	15000	/images/snack/drink-juice.jpg	2026-09-04 13:19:32.639+07
-cf38c9fd-f177-45ea-b999-dd381df1cb3a	Large Popcorn	popcorn	35000	/images/snack/pop-large.jpg	2026-09-04 13:19:32.625+07
-e36738e3-39b5-4002-81e9-e18d21c19a03	Mineral Water	drinks	10000	/images/snack/drink-water.png	2026-09-04 13:19:32.636+07
-fb5357a1-2a24-4670-8676-a4fcdda6ffb1	Regular Popcorn	popcorn	20000	/images/snack/pop-regular.jpg	2026-09-04 13:19:32.619+07
+COPY public.food_item (id, name, category, price, image, created_at, name_vi) FROM stdin;
+260b764f-3cae-4d16-9fbf-0ef390322b54	Cola	drinks	15000	/images/snack/drink-cola.jpeg	2026-09-04 13:19:32.633+07	Nước Cola
+53d75ae2-b45a-4ad0-bed2-f3cf455f5d8f	Gummy Bears	candy	10000	/images/snack/candy-gummy.jpg	2026-09-04 13:19:32.642+07	Kẹo Dẻo Gấu
+999f7d3a-a951-4b2b-85e7-c760f93fecd9	Chocolate	candy	15000	/images/snack/candy-choco.jpg	2026-09-04 13:19:32.646+07	Sô-cô-la
+c01e600b-8e9e-444b-9f97-5f98ffa11339	Caramel Popcorn	popcorn	25000	/images/snack/pop-caramel.jpg	2026-09-04 13:19:32.629+07	Bắp Rang Caramel
+c2eff642-9ec6-4e76-9eab-6ce156251cdb	Orange Juice	drinks	15000	/images/snack/drink-juice.jpg	2026-09-04 13:19:32.639+07	Nước Cam
+cf38c9fd-f177-45ea-b999-dd381df1cb3a	Large Popcorn	popcorn	35000	/images/snack/pop-large.jpg	2026-09-04 13:19:32.625+07	Bắp Rang Lớn
+e36738e3-39b5-4002-81e9-e18d21c19a03	Mineral Water	drinks	10000	/images/snack/drink-water.png	2026-09-04 13:19:32.636+07	Nước Suối
+fb5357a1-2a24-4670-8676-a4fcdda6ffb1	Regular Popcorn	popcorn	20000	/images/snack/pop-regular.jpg	2026-09-04 13:19:32.619+07	Bắp Rang Thường
 \.
 
 
@@ -857,10 +867,10 @@ fb5357a1-2a24-4670-8676-a4fcdda6ffb1	Regular Popcorn	popcorn	20000	/images/snack
 -- Data for Name: format; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.format (id, name, is_active, sort_order, created_at, updated_at) FROM stdin;
-332db49c-419c-48d1-8b35-d76709bac4cb	2D	t	0	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07
-60c7cb69-1e66-424d-8ec0-f70c835e8eb0	IMAX	t	1	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07
-d27e580f-92dd-45ee-af0e-44a9200bc976	4DX	t	2	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07
+COPY public.format (id, name, is_active, sort_order, created_at, updated_at, name_vi) FROM stdin;
+332db49c-419c-48d1-8b35-d76709bac4cb	2D	t	0	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07	\N
+60c7cb69-1e66-424d-8ec0-f70c835e8eb0	IMAX	t	1	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07	\N
+d27e580f-92dd-45ee-af0e-44a9200bc976	4DX	t	2	2026-10-02 20:13:08.387876+07	2026-10-02 20:13:08.387876+07	\N
 \.
 
 
@@ -870,15 +880,15 @@ d27e580f-92dd-45ee-af0e-44a9200bc976	4DX	t	2	2026-10-02 20:13:08.387876+07	2026-
 -- Data for Name: genre; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.genre (id, name, is_active, sort_order) FROM stdin;
-07775679-c3bf-4238-86e3-1f31267c648d	Action	t	0
-d9d44126-3811-4166-9343-796056374966	Adventure	t	0
-d1a44d76-7cd7-40f5-bfe5-ab8d445a62ea	Comedy	t	0
-4a7fa928-fd13-4977-a427-47400f43b591	Drama	t	0
-9adc830e-43fc-4dbb-b5d4-81fd46f573af	Horror	t	0
-e5424b39-6656-429b-98e5-2aadab3bff74	Romance	t	0
-c39844ec-485c-41fe-a985-4491f04a0b6f	Sci-Fi	t	0
-94644350-6cef-4f80-8776-2b9beb6d2973	Thriller	t	0
+COPY public.genre (id, name, is_active, sort_order, name_vi) FROM stdin;
+07775679-c3bf-4238-86e3-1f31267c648d	Action	t	0	Hành Động
+d9d44126-3811-4166-9343-796056374966	Adventure	t	0	Phiêu Lưu
+d1a44d76-7cd7-40f5-bfe5-ab8d445a62ea	Comedy	t	0	Hài
+4a7fa928-fd13-4977-a427-47400f43b591	Drama	t	0	Tâm Lý
+9adc830e-43fc-4dbb-b5d4-81fd46f573af	Horror	t	0	Kinh Dị
+e5424b39-6656-429b-98e5-2aadab3bff74	Romance	t	0	Tình Cảm
+c39844ec-485c-41fe-a985-4491f04a0b6f	Sci-Fi	t	0	Khoa Học Viễn Tưởng
+94644350-6cef-4f80-8776-2b9beb6d2973	Thriller	t	0	Giật Gân
 \.
 
 
@@ -888,43 +898,43 @@ c39844ec-485c-41fe-a985-4491f04a0b6f	Sci-Fi	t	0
 -- Data for Name: movie; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.movie (id, title, slug, synopsis, director, language, duration, release_date, age_rating, poster_url, rating, status, created_at, updated_at, featured_description, featured_from, featured_label, featured_order, featured_to, is_featured) FROM stdin;
-fb6daf10-29ff-421f-a7e9-6170757f0298	Interstellar	interstellar	When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot is tasked with piloting a spacecraft along with a team of researchers to find a new planet for humanity.	Christopher Nolan	English	169	2014-11-07	PG-13	/images/hero-interstellar.jpg	8.7	now_showing	2026-09-04 13:19:23.398+07	2026-09-04 13:19:23.398+07	Journey through the unknown reaches of the galaxy in this award-winning cinematic masterpiece that redefines the science fiction genre.	2026-01-01	Featured Today	1	\N	t
-eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	Avengers	avengers	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	Joss Whedon	English	143	2012-05-04	PG-13	https://i.ebayimg.com/images/g/wy8AAOSwGMFcv5s2/s-l1200.jpg	8.5	now_showing	2026-09-04 13:19:23.433+07	2026-09-04 13:19:23.433+07	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	2026-01-01	Now Playing	2	\N	t
-f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	The Deep	the-deep	A deep-sea expedition uncovers terrifying secrets lurking in the ocean's depths.	James Cameron	English	0	2025-12-20	PG-13	https://m.media-amazon.com/images/I/51zbb0xr4GL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.595+07	2026-09-04 13:19:23.595+07	\N	\N	\N	\N	\N	f
-183bb1cb-3d11-455d-87c6-133bfceba823	Wonder Woman 1984	wonder-woman-1984	Wonder Woman squares off against the Cheetah, a villainess who possesses superhuman strength and agility.	Patty Jenkins	English	0	2025-12-25	PG-13	https://m.media-amazon.com/images/I/51D-7LjfJiL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.627+07	2026-09-04 13:19:23.627+07	\N	\N	\N	\N	\N	f
-fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	Shang-Chi and the Legend of the Ten Rings	shang-chi-and-the-legend-of-the-ten-rings	Shang-Chi must confront the past he thought he left behind when he is drawn into the web of the mysterious Ten Rings organization.	Destin Daniel Cretton	English	0	2025-11-05	PG-13	https://m.media-amazon.com/images/I/71M9kkXbmSL._AC_SY679_.jpg	0.0	coming_soon	2026-09-04 13:19:23.647+07	2026-09-04 13:19:23.647+07	\N	\N	\N	\N	\N	f
-d48306ec-ab59-468e-8ac2-014a7bdba0a3	Divided	divided	In the near future, a group of strangers find themselves trapped in a mysterious and deadly building.	James DeMonaco	English	108	2024-03-15	R	https://cdn.dribbble.com/userupload/35223132/file/original-ef853765fc767c6f1d0648662220c2a3.jpg?resize=752x&vertical=center	7.8	now_showing	2026-09-04 13:19:23.487+07	2026-09-04 13:19:23.487+07	\N	\N	\N	\N	\N	f
-3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	Oppenheimer	oppenheimer	The story of American physicist J. Robert Oppenheimer and his role in the development of the atomic bomb.	Christopher Nolan	English	180	2023-07-21	R	https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg	8.4	now_showing	2026-09-04 13:19:23.557+07	2026-09-04 13:19:23.557+07	\N	\N	\N	\N	\N	f
-92fdc560-a622-4815-b002-49b3edfb445e	Joker	joker	A mentally troubled stand-up comedian embarks on a downward spiral that leads to the creation of an iconic villain.	Todd Phillips	English	122	2019-10-04	R	https://cdn11.bigcommerce.com/s-ydriczk/images/stencil/1280w/products/89058/93685/Joker-2019-Final-Style-steps-Poster-buy-original-movie-posters-at-starstills__62518.1669120603.jpg?c=2	8.2	now_showing	2026-09-04 13:19:23.463+07	2026-09-04 13:19:23.463+07	\N	\N	\N	\N	\N	f
-79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	Final Destination	final-destination	A young man has a premonition of a deadly accident and saves several of his classmates, only for Death to come for them one by one.	Zack Lipovsky	English	0	2025-05-16	R	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYW-jtF1yrYxp4mqeCvrMGNYwIvEIDCAPUCYQWJ1WyKvbCKBvyMkbJX69I&s=10	0.0	coming_soon	2026-09-04 13:19:23.579+07	2026-09-04 13:19:23.579+07	\N	\N	\N	\N	\N	f
-3bd56754-102a-400e-a452-0b67c34f747c	Hercules	hercules	The son of Zeus must fight to live up to his divine heritage and become the hero he was destined to be.	Brett Ratner	English	0	2025-07-25	PG-13	https://upload.wikimedia.org/wikipedia/en/6/65/Hercules_%281997_film%29_poster.jpg	0.0	coming_soon	2026-09-04 13:19:23.61+07	2026-09-04 13:19:23.61+07	\N	\N	\N	\N	\N	f
-33413b36-db50-439e-ba5e-712f2cdcff2c	Inception	inception	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	Christopher Nolan	English	148	2010-07-16	PG-13	https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg	8.8	now_showing	2026-09-04 13:19:23.5+07	2026-09-04 13:19:23.5+07	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	2026-01-01	Critic's Choice	3	\N	t
-816462de-aa8e-41ad-b09f-9f40e5447c45	The Dark Knight	the-dark-knight	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological tests of his ability to fight injustice.	Christopher Nolan	English	152	2008-07-18	PG-13	https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_.jpg	9.0	now_showing	2026-09-04 13:19:23.524+07	2026-09-04 13:19:23.524+07	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.	2026-01-01	Popular Pick	4	\N	t
-a3a98f0d-362c-46ae-a190-e6e105d18bc0	Jurassic World Rebirth	jurassic-world-rebirth	A team races to extract genetic material from the most dangerous dinosaurs on the island.	Gareth Edwards	English	133	2025-07-02	PG-13	https://m.media-amazon.com/images/M/MV5BNjg2NTcwYWQtYzk4NS00MTJhLWEzZjItMzIxNjk3YzlkYzU0XkEyXkFqcGc@._V1_.jpg	7.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-32cecd54-f6ce-4281-b441-0a2a1e1ad697	F1	f1	A former driver comes out of retirement to mentor a rookie and lead an underdog racing team.	Joseph Kosinski	English	155	2025-06-27	P	https://m.media-amazon.com/images/M/MV5BNGI0MDI4NjEtOWU3ZS00ODQyLWFhYTgtNGYxM2ZkM2Q2YjE3XkEyXkFqcGc@._V1_.jpg	8.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-ac224dfe-548f-4915-8d91-1daa4d9b8aed	Star Wars: Starfighter	star-wars-starfighter	A lone pilot and his nephew are drawn into a conflict at the edge of the galaxy.	Shawn Levy	English	140	2027-05-28	PG-13	https://m.media-amazon.com/images/M/MV5BZWFkM2JmMDktNWEyNS00NGRkLTk3NDMtMzA5YjQyMTM0NWI5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-5b4927d9-c68b-4df4-9c83-500379d4a0d8	Spider-Man: Beyond the Spider-Verse	beyond-the-spider-verse	Miles Morales is launched across the multiverse into a final battle for every world.	Joaquim Dos Santos	English	140	2027-03-31	P	https://m.media-amazon.com/images/M/MV5BYjkwOWViYzYtMDQzNi00N2U0LWIxYTktNWE2ZDYyM2FhN2M5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-fa1072d9-659c-4d98-b570-298723fce909	The Legend of Zelda	the-legend-of-zelda	A young hero and the princess of Hyrule fight to stop a rising darkness.	Wes Ball	English	130	2027-03-26	PG-13	https://m.media-amazon.com/images/M/MV5BMmZkMjMwYWYtYWU0YS00MjEyLWJhZGMtNDgzZThkN2M1NDdiXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	Dune: Messiah	dune-messiah	Paul Atreides must reckon with the political and personal consequences of his reign.	Denis Villeneuve	English	165	2026-12-18	PG-13	https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	Avengers: Doomsday	avengers-doomsday	The Avengers unite against a catastrophe that threatens every world in the multiverse.	Anthony & Joe Russo	English	190	2026-12-18	PG-13	https://m.media-amazon.com/images/M/MV5BNGEwYWZkN2UtOTQ5Mi00MGQzLWEzNjYtMWMyNDBkMTkzMWNkXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-5a4b9bd2-191f-4e23-bd2e-044aab22c28d	Five Nights at Freddy's 2	five-nights-at-freddys-2	A new security guard faces the haunted legacy of Freddy Fazbears over five nights.	Emma Tammi	English	100	2026-12-05	PG-13	https://m.media-amazon.com/images/M/MV5BZmQ3NmIxNTgtYjFiNS00NzliLWI0YzAtZDkxY2E0YWIxZDEwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-43c04808-8973-4ffe-8ed3-24835d6c7248	The Hunger Games: Sunrise on the Reaping	sunrise-on-the-reaping	A young Haymitch Abernathy is selected for the 50th Hunger Games.	Francis Lawrence	English	145	2026-11-20	PG-13	https://m.media-amazon.com/images/M/MV5BNjEzYTE2ODEtNzY5Zi00ZmVmLWEyYzEtYjdlZWU2NjcyYzMzXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-6baa3d88-00d7-4723-9291-c7b8b4c17f58	Predator: Badlands	predator-badlands	A young Predator outcast forms an unlikely bond with a human on a colonized planet.	Dan Trachtenberg	English	105	2026-11-13	R	https://m.media-amazon.com/images/M/MV5BNTdjZGUxMTItNjRkNS00N2VhLWE4MjMtMjVhODMwMGIxNjUwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-349868fa-641c-4fc1-874a-37f9b0186b07	Mortal Kombat 2	mortal-kombat-2	Earthrealm champions return to the tournament to face Shang Tsung deadliest warriors.	Simon McQuoid	English	110	2026-10-24	R	https://m.media-amazon.com/images/M/MV5BNTg2YWNkN2EtMzc1Ny00ZTBhLWFmYTItMmMyNzhjNjhhNmVhXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-37e32304-ecb9-40a6-9483-086757e98f82	The Batman Part II	the-batman-part-ii	Batman faces a new wave of terror as a mysterious killer targets the elite of Gotham.	Matt Reeves	English	180	2026-10-02	PG-13	https://m.media-amazon.com/images/M/MV5BMDlkYmJlNmEtMjg5NC00MTk2LThiOGYtYTAyZGI5ZGRjMDA2XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-2868e707-bd8e-46d0-82b1-5e6c76974350	Avatar: Fire and Ash	avatar-fire-and-ash	The Sully family meets a new volcanic tribe on Pandora as the Ash People rise.	James Cameron	English	195	2025-12-19	PG-13	https://m.media-amazon.com/images/M/MV5BZDYxY2I1OGMtN2Y4MS00ZmU1LTgyNDAtODA0MzAyYjI0N2Y2XkEyXkFqcGc@._V1_.jpg	8.2	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	James Cameron returns to Pandora with the Sully family.	2026-09-01	Now Playing	1	2026-10-31	t
-e470de61-1c17-4195-88ee-a708a1b53bcf	Zootopia 2	zootopia-2	Judy and Nick take on a case that leads them deep into the city underbelly.	Jared Bush	English	108	2025-11-26	P	https://m.media-amazon.com/images/M/MV5BYjg1Mjc3MjQtMTZjNy00YWVlLWFhMWEtMWI3ZTgxYjJmNmRlXkEyXkFqcGc@._V1_.jpg	7.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-2b78b473-e498-4100-b278-4c3abcf75200	Lilo & Stitch	lilo-and-stitch	A lonely Hawaiian girl adopts a strange blue creature who may not be a dog after all.	Dean Fleischer Camp	English	108	2025-05-23	P	https://m.media-amazon.com/images/M/MV5BYmFmZjM1ZTEtYzQ5ZS00MTRmLTkzMDktYWMxNTg2NGE3YjY4XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-083b7f00-28df-45bb-acfa-b51f806d6d71	Sinners	sinners	Twin brothers return to their hometown only to encounter an even greater evil.	Ryan Coogler	English	137	2025-04-18	R	https://m.media-amazon.com/images/M/MV5BNjIwZWY4ZDEtMmIxZS00NDA4LTg4ZGMtMzUwZTYyNzgxMzk5XkEyXkFqcGc@._V1_.jpg	8.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-cda34e19-d0de-4996-9c7a-8e9aacc4753d	A Minecraft Movie	a-minecraft-movie	Four misfits are pulled through a portal into the blocky Overworld where imagination is the only rule.	Jared Hess	English	101	2025-04-04	P	https://m.media-amazon.com/images/M/MV5BYzFjMzNjOTktNDBlNy00YWZhLWExYTctZDcxNDA4OWVhOTJjXkEyXkFqcGc@._V1_.jpg	7.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-306a0398-0ba0-4665-93f4-2f72348bc52f	Nosferatu	nosferatu	A young woman is haunted by an ancient vampire in 1830s Germany.	Robert Eggers	English	132	2024-12-25	R	https://m.media-amazon.com/images/M/MV5BY2FhZGE3NmEtNWJjOC00NDI1LWFhMTQtMjcxNmQzZmEwNGIzXkEyXkFqcGc@._V1_.jpg	7.9	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-f49538c2-57c9-4c70-91ba-922a9b2a7cdc	Moana 2	moana-2	Moana voyages across the seas with a new crew of unlikely wayfarers.	David G. Derrick III	English	100	2024-11-27	P	https://m.media-amazon.com/images/M/MV5BZDUxNThhYTUtYjgxNy00MGQ4LTgzOTEtZjg1YTU5NTcwNThlXkEyXkFqcGc@._V1_.jpg	7.4	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	Wicked	wicked	The unlikely friendship of Elphaba and Glinda before they become the witches of Oz.	Jon M. Chu	English	160	2024-11-22	P	https://m.media-amazon.com/images/M/MV5BOWMwYjYzYmMtMWQ2Ni00NWUwLTg2MzAtYzkzMDBiZDIwOTMwXkEyXkFqcGc@._V1_.jpg	8.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-b686decb-715b-4aec-9752-9f0ea7be1ed1	Deadpool & Wolverine	deadpool-and-wolverine	Wade Wilson is pulled into a new universe and teams up with a reluctant Wolverine to save their worlds.	Shawn Levy	English	128	2024-07-26	R	https://m.media-amazon.com/images/M/MV5BZTk5ODY0MmQtMzA3Ni00NGY1LThiYzItZThiNjFiNDM4MTM3XkEyXkFqcGc@._V1_.jpg	7.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	Inside Out 2	inside-out-2	Riley enters her teenage years as Headquarters undergoes a sudden demolition to make room for new emotions.	Kelsey Mann	English	96	2024-06-14	P	https://m.media-amazon.com/images/M/MV5BYWY3MDE2Y2UtOTE3Zi00MGUzLTg2MTItZjE1ZWVkMGVlODRmXkEyXkFqcGc@._V1_.jpg	7.8	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-c28ed76f-6286-4744-a0c5-237a427f1c8d	Godzilla x Kong: The New Empire	godzilla-x-kong	Godzilla and Kong face a colossal hidden threat that challenges their existence and our own.	Adam Wingard	English	115	2024-03-29	PG-13	https://m.media-amazon.com/images/M/MV5BMTY0N2MzODctY2ExYy00OWYxLTkyNDItMTVhZGIxZjliZjU5XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	Dune: Part Two	dune-part-two	Paul Atreides unites with Chani and the Fremen while seeking revenge against those who destroyed his family.	Denis Villeneuve	English	166	2024-03-01	PG-13	https://m.media-amazon.com/images/M/MV5BNTc0YmQxMjEtODI5MC00NjFiLTlkMWUtOGQ5NjFmYWUyZGJhXkEyXkFqcGc@._V1_.jpg	8.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	Paul Atreides unites with the Fremen on a path of revenge.	2026-09-01	Epic Sci-Fi Event	2	2026-10-31	t
+COPY public.movie (id, title, slug, synopsis, director, language, duration, release_date, age_rating, poster_url, rating, status, created_at, updated_at, featured_description, featured_from, featured_label, featured_order, featured_to, is_featured, synopsis_vi, featured_label_vi, featured_description_vi) FROM stdin;
+f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	The Deep	the-deep	A deep-sea expedition uncovers terrifying secrets lurking in the ocean's depths.	James Cameron	English	0	2025-12-20	PG-13	https://m.media-amazon.com/images/I/51zbb0xr4GL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.595+07	2026-09-04 13:19:23.595+07	\N	\N	\N	\N	\N	f	Một chuyến thám hiểm biển sâu phát hiện những bí mật kinh hoàng đang ẩn náu dưới đáy đại dương.	\N	\N
+183bb1cb-3d11-455d-87c6-133bfceba823	Wonder Woman 1984	wonder-woman-1984	Wonder Woman squares off against the Cheetah, a villainess who possesses superhuman strength and agility.	Patty Jenkins	English	0	2025-12-25	PG-13	https://m.media-amazon.com/images/I/51D-7LjfJiL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.627+07	2026-09-04 13:19:23.627+07	\N	\N	\N	\N	\N	f	Wonder Woman đối đầu với Cheetah, một nữ ác nhân sở hữu sức mạnh và sự nhanh nhẹn siêu phàm.	\N	\N
+fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	Shang-Chi and the Legend of the Ten Rings	shang-chi-and-the-legend-of-the-ten-rings	Shang-Chi must confront the past he thought he left behind when he is drawn into the web of the mysterious Ten Rings organization.	Destin Daniel Cretton	English	0	2025-11-05	PG-13	https://m.media-amazon.com/images/I/71M9kkXbmSL._AC_SY679_.jpg	0.0	coming_soon	2026-09-04 13:19:23.647+07	2026-09-04 13:19:23.647+07	\N	\N	\N	\N	\N	f	Shang-Chi buộc phải đối mặt với quá khứ mà anh tưởng đã bỏ lại phía sau khi bị cuốn vào mạng lưới của tổ chức Thập Luân bí ẩn.	\N	\N
+d48306ec-ab59-468e-8ac2-014a7bdba0a3	Divided	divided	In the near future, a group of strangers find themselves trapped in a mysterious and deadly building.	James DeMonaco	English	108	2024-03-15	R	https://cdn.dribbble.com/userupload/35223132/file/original-ef853765fc767c6f1d0648662220c2a3.jpg?resize=752x&vertical=center	7.8	now_showing	2026-09-04 13:19:23.487+07	2026-09-04 13:19:23.487+07	\N	\N	\N	\N	\N	f	Trong tương lai gần, một nhóm người xa lạ bỗng thấy mình bị mắc kẹt trong một tòa nhà bí ẩn đầy chết chóc.	\N	\N
+3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	Oppenheimer	oppenheimer	The story of American physicist J. Robert Oppenheimer and his role in the development of the atomic bomb.	Christopher Nolan	English	180	2023-07-21	R	https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg	8.4	now_showing	2026-09-04 13:19:23.557+07	2026-09-04 13:19:23.557+07	\N	\N	\N	\N	\N	f	Câu chuyện về nhà vật lý người Mỹ J. Robert Oppenheimer và vai trò của ông trong việc phát triển bom nguyên tử.	\N	\N
+92fdc560-a622-4815-b002-49b3edfb445e	Joker	joker	A mentally troubled stand-up comedian embarks on a downward spiral that leads to the creation of an iconic villain.	Todd Phillips	English	122	2019-10-04	R	https://cdn11.bigcommerce.com/s-ydriczk/images/stencil/1280w/products/89058/93685/Joker-2019-Final-Style-steps-Poster-buy-original-movie-posters-at-starstills__62518.1669120603.jpg?c=2	8.2	now_showing	2026-09-04 13:19:23.463+07	2026-09-04 13:19:23.463+07	\N	\N	\N	\N	\N	f	Một diễn viên hài độc thoại gặp vấn đề tâm lý dấn thân vào vòng xoáy sa ngã, dẫn đến sự ra đời của một tên ác nhân khét tiếng.	\N	\N
+79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	Final Destination	final-destination	A young man has a premonition of a deadly accident and saves several of his classmates, only for Death to come for them one by one.	Zack Lipovsky	English	0	2025-05-16	R	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYW-jtF1yrYxp4mqeCvrMGNYwIvEIDCAPUCYQWJ1WyKvbCKBvyMkbJX69I&s=10	0.0	coming_soon	2026-09-04 13:19:23.579+07	2026-09-04 13:19:23.579+07	\N	\N	\N	\N	\N	f	Một chàng trai trẻ linh cảm thấy một tai nạn chết người và cứu được một số bạn học, để rồi Tử Thần lần lượt tìm đến từng người.	\N	\N
+3bd56754-102a-400e-a452-0b67c34f747c	Hercules	hercules	The son of Zeus must fight to live up to his divine heritage and become the hero he was destined to be.	Brett Ratner	English	0	2025-07-25	PG-13	https://upload.wikimedia.org/wikipedia/en/6/65/Hercules_%281997_film%29_poster.jpg	0.0	coming_soon	2026-09-04 13:19:23.61+07	2026-09-04 13:19:23.61+07	\N	\N	\N	\N	\N	f	Con trai của thần Zeus phải chiến đấu để xứng đáng với dòng máu thần thánh và trở thành người anh hùng như định mệnh đã an bài.	\N	\N
+a3a98f0d-362c-46ae-a190-e6e105d18bc0	Jurassic World Rebirth	jurassic-world-rebirth	A team races to extract genetic material from the most dangerous dinosaurs on the island.	Gareth Edwards	English	133	2025-07-02	PG-13	https://m.media-amazon.com/images/M/MV5BNjg2NTcwYWQtYzk4NS00MTJhLWEzZjItMzIxNjk3YzlkYzU0XkEyXkFqcGc@._V1_.jpg	7.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một đội đặc nhiệm chạy đua để trích xuất vật liệu di truyền từ những con khủng long nguy hiểm nhất trên đảo.	\N	\N
+32cecd54-f6ce-4281-b441-0a2a1e1ad697	F1	f1	A former driver comes out of retirement to mentor a rookie and lead an underdog racing team.	Joseph Kosinski	English	155	2025-06-27	P	https://m.media-amazon.com/images/M/MV5BNGI0MDI4NjEtOWU3ZS00ODQyLWFhYTgtNGYxM2ZkM2Q2YjE3XkEyXkFqcGc@._V1_.jpg	8.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cựu tay đua giã từ đường đua trở lại để dìu dắt một tân binh và dẫn dắt một đội đua yếu thế.	\N	\N
+ac224dfe-548f-4915-8d91-1daa4d9b8aed	Star Wars: Starfighter	star-wars-starfighter	A lone pilot and his nephew are drawn into a conflict at the edge of the galaxy.	Shawn Levy	English	140	2027-05-28	PG-13	https://m.media-amazon.com/images/M/MV5BZWFkM2JmMDktNWEyNS00NGRkLTk3NDMtMzA5YjQyMTM0NWI5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phi công đơn độc cùng cháu trai của mình bị cuốn vào một cuộc xung đột ở rìa thiên hà.	\N	\N
+5b4927d9-c68b-4df4-9c83-500379d4a0d8	Spider-Man: Beyond the Spider-Verse	beyond-the-spider-verse	Miles Morales is launched across the multiverse into a final battle for every world.	Joaquim Dos Santos	English	140	2027-03-31	P	https://m.media-amazon.com/images/M/MV5BYjkwOWViYzYtMDQzNi00N2U0LWIxYTktNWE2ZDYyM2FhN2M5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Miles Morales bị ném xuyên đa vũ trụ vào trận chiến cuối cùng vì mọi thế giới.	\N	\N
+fa1072d9-659c-4d98-b570-298723fce909	The Legend of Zelda	the-legend-of-zelda	A young hero and the princess of Hyrule fight to stop a rising darkness.	Wes Ball	English	130	2027-03-26	PG-13	https://m.media-amazon.com/images/M/MV5BMmZkMjMwYWYtYWU0YS00MjEyLWJhZGMtNDgzZThkN2M1NDdiXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một chàng anh hùng trẻ tuổi cùng công chúa xứ Hyrule chiến đấu để ngăn chặn bóng tối đang trỗi dậy.	\N	\N
+4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	Dune: Messiah	dune-messiah	Paul Atreides must reckon with the political and personal consequences of his reign.	Denis Villeneuve	English	165	2026-12-18	PG-13	https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Paul Atreides phải đối mặt với những hệ quả chính trị và cá nhân từ triều đại của chính mình.	\N	\N
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	Avengers: Doomsday	avengers-doomsday	The Avengers unite against a catastrophe that threatens every world in the multiverse.	Anthony & Joe Russo	English	190	2026-12-18	PG-13	https://m.media-amazon.com/images/M/MV5BNGEwYWZkN2UtOTQ5Mi00MGQzLWEzNjYtMWMyNDBkMTkzMWNkXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các Avengers hợp lực chống lại một thảm họa đe dọa mọi thế giới trong đa vũ trụ.	\N	\N
+5a4b9bd2-191f-4e23-bd2e-044aab22c28d	Five Nights at Freddy's 2	five-nights-at-freddys-2	A new security guard faces the haunted legacy of Freddy Fazbears over five nights.	Emma Tammi	English	100	2026-12-05	PG-13	https://m.media-amazon.com/images/M/MV5BZmQ3NmIxNTgtYjFiNS00NzliLWI0YzAtZDkxY2E0YWIxZDEwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một bảo vệ mới đối mặt với di sản bị ám của Freddy Fazbear trong suốt năm đêm.	\N	\N
+43c04808-8973-4ffe-8ed3-24835d6c7248	The Hunger Games: Sunrise on the Reaping	sunrise-on-the-reaping	A young Haymitch Abernathy is selected for the 50th Hunger Games.	Francis Lawrence	English	145	2026-11-20	PG-13	https://m.media-amazon.com/images/M/MV5BNjEzYTE2ODEtNzY5Zi00ZmVmLWEyYzEtYjdlZWU2NjcyYzMzXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Haymitch Abernathy thời trẻ bị chọn tham gia Đấu Trường Sinh Tử lần thứ 50.	\N	\N
+6baa3d88-00d7-4723-9291-c7b8b4c17f58	Predator: Badlands	predator-badlands	A young Predator outcast forms an unlikely bond with a human on a colonized planet.	Dan Trachtenberg	English	105	2026-11-13	R	https://m.media-amazon.com/images/M/MV5BNTdjZGUxMTItNjRkNS00N2VhLWE4MjMtMjVhODMwMGIxNjUwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một Predator trẻ tuổi bị ruồng bỏ tạo nên mối gắn kết bất ngờ với một con người trên hành tinh thuộc địa.	\N	\N
+349868fa-641c-4fc1-874a-37f9b0186b07	Mortal Kombat 2	mortal-kombat-2	Earthrealm champions return to the tournament to face Shang Tsung deadliest warriors.	Simon McQuoid	English	110	2026-10-24	R	https://m.media-amazon.com/images/M/MV5BNTg2YWNkN2EtMzc1Ny00ZTBhLWFmYTItMmMyNzhjNjhhNmVhXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các chiến binh của Earthrealm trở lại giải đấu để đối đầu với những chiến binh nguy hiểm nhất của Shang Tsung.	\N	\N
+37e32304-ecb9-40a6-9483-086757e98f82	The Batman Part II	the-batman-part-ii	Batman faces a new wave of terror as a mysterious killer targets the elite of Gotham.	Matt Reeves	English	180	2026-10-02	PG-13	https://m.media-amazon.com/images/M/MV5BMDlkYmJlNmEtMjg5NC00MTk2LThiOGYtYTAyZGI5ZGRjMDA2XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Batman đối mặt với làn sóng khủng bố mới khi một kẻ giết người bí ẩn nhắm vào giới thượng lưu Gotham.	\N	\N
+e470de61-1c17-4195-88ee-a708a1b53bcf	Zootopia 2	zootopia-2	Judy and Nick take on a case that leads them deep into the city underbelly.	Jared Bush	English	108	2025-11-26	P	https://m.media-amazon.com/images/M/MV5BYjg1Mjc3MjQtMTZjNy00YWVlLWFhMWEtMWI3ZTgxYjJmNmRlXkEyXkFqcGc@._V1_.jpg	7.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Judy và Nick nhận một vụ án dẫn họ vào sâu trong thế giới ngầm của thành phố.	\N	\N
+2b78b473-e498-4100-b278-4c3abcf75200	Lilo & Stitch	lilo-and-stitch	A lonely Hawaiian girl adopts a strange blue creature who may not be a dog after all.	Dean Fleischer Camp	English	108	2025-05-23	P	https://m.media-amazon.com/images/M/MV5BYmFmZjM1ZTEtYzQ5ZS00MTRmLTkzMDktYWMxNTg2NGE3YjY4XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cô bé Hawaii cô đơn nhận nuôi một sinh vật xanh kỳ lạ mà có lẽ chẳng phải chó.	\N	\N
+083b7f00-28df-45bb-acfa-b51f806d6d71	Sinners	sinners	Twin brothers return to their hometown only to encounter an even greater evil.	Ryan Coogler	English	137	2025-04-18	R	https://m.media-amazon.com/images/M/MV5BNjIwZWY4ZDEtMmIxZS00NDA4LTg4ZGMtMzUwZTYyNzgxMzk5XkEyXkFqcGc@._V1_.jpg	8.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Hai anh em sinh đôi trở về quê nhà chỉ để chạm trán một thế lực tà ác còn lớn hơn.	\N	\N
+cda34e19-d0de-4996-9c7a-8e9aacc4753d	A Minecraft Movie	a-minecraft-movie	Four misfits are pulled through a portal into the blocky Overworld where imagination is the only rule.	Jared Hess	English	101	2025-04-04	P	https://m.media-amazon.com/images/M/MV5BYzFjMzNjOTktNDBlNy00YWZhLWExYTctZDcxNDA4OWVhOTJjXkEyXkFqcGc@._V1_.jpg	7.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Bốn kẻ lạc loài bị hút qua cánh cổng vào thế giới Overworld vuông vức, nơi trí tưởng tượng là luật lệ duy nhất.	\N	\N
+306a0398-0ba0-4665-93f4-2f72348bc52f	Nosferatu	nosferatu	A young woman is haunted by an ancient vampire in 1830s Germany.	Robert Eggers	English	132	2024-12-25	R	https://m.media-amazon.com/images/M/MV5BY2FhZGE3NmEtNWJjOC00NDI1LWFhMTQtMjcxNmQzZmEwNGIzXkEyXkFqcGc@._V1_.jpg	7.9	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phụ nữ trẻ bị một ma cà rồng cổ đại ám ảnh ở nước Đức những năm 1830.	\N	\N
+f49538c2-57c9-4c70-91ba-922a9b2a7cdc	Moana 2	moana-2	Moana voyages across the seas with a new crew of unlikely wayfarers.	David G. Derrick III	English	100	2024-11-27	P	https://m.media-amazon.com/images/M/MV5BZDUxNThhYTUtYjgxNy00MGQ4LTgzOTEtZjg1YTU5NTcwNThlXkEyXkFqcGc@._V1_.jpg	7.4	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Moana dong buồm vượt đại dương cùng một thủy thủ đoàn mới toàn những kẻ lữ hành bất đắc dĩ.	\N	\N
+1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	Wicked	wicked	The unlikely friendship of Elphaba and Glinda before they become the witches of Oz.	Jon M. Chu	English	160	2024-11-22	P	https://m.media-amazon.com/images/M/MV5BOWMwYjYzYmMtMWQ2Ni00NWUwLTg2MzAtYzkzMDBiZDIwOTMwXkEyXkFqcGc@._V1_.jpg	8.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Tình bạn khó tin giữa Elphaba và Glinda trước khi họ trở thành những phù thủy xứ Oz.	\N	\N
+b686decb-715b-4aec-9752-9f0ea7be1ed1	Deadpool & Wolverine	deadpool-and-wolverine	Wade Wilson is pulled into a new universe and teams up with a reluctant Wolverine to save their worlds.	Shawn Levy	English	128	2024-07-26	R	https://m.media-amazon.com/images/M/MV5BZTk5ODY0MmQtMzA3Ni00NGY1LThiYzItZThiNjFiNDM4MTM3XkEyXkFqcGc@._V1_.jpg	7.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Wade Wilson bị kéo vào một vũ trụ mới và bắt tay với một Wolverine miễn cưỡng để cứu lấy thế giới của họ.	\N	\N
+0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	Inside Out 2	inside-out-2	Riley enters her teenage years as Headquarters undergoes a sudden demolition to make room for new emotions.	Kelsey Mann	English	96	2024-06-14	P	https://m.media-amazon.com/images/M/MV5BYWY3MDE2Y2UtOTE3Zi00MGUzLTg2MTItZjE1ZWVkMGVlODRmXkEyXkFqcGc@._V1_.jpg	7.8	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Riley bước vào tuổi teen khi Tổng Hành Dinh cảm xúc bất ngờ bị phá dỡ để nhường chỗ cho những cảm xúc mới.	\N	\N
+c28ed76f-6286-4744-a0c5-237a427f1c8d	Godzilla x Kong: The New Empire	godzilla-x-kong	Godzilla and Kong face a colossal hidden threat that challenges their existence and our own.	Adam Wingard	English	115	2024-03-29	PG-13	https://m.media-amazon.com/images/M/MV5BMTY0N2MzODctY2ExYy00OWYxLTkyNDItMTVhZGIxZjliZjU5XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Godzilla và Kong đối mặt với một mối đe dọa khổng lồ ẩn giấu, thách thức sự tồn tại của chúng và của cả nhân loại.	\N	\N
+fb6daf10-29ff-421f-a7e9-6170757f0298	Interstellar	interstellar	When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot is tasked with piloting a spacecraft along with a team of researchers to find a new planet for humanity.	Christopher Nolan	English	169	2014-11-07	PG-13	/images/hero-interstellar.jpg	8.7	now_showing	2026-09-04 13:19:23.398+07	2026-09-04 13:19:23.398+07	Journey through the unknown reaches of the galaxy in this award-winning cinematic masterpiece that redefines the science fiction genre.	2026-01-01	Featured Today	1	\N	t	Khi Trái Đất dần trở nên không thể sinh sống trong tương lai, một nông dân đồng thời là cựu phi công NASA được giao nhiệm vụ lái tàu vũ trụ cùng một nhóm nhà nghiên cứu để tìm kiếm hành tinh mới cho nhân loại.	Nổi Bật Hôm Nay	Hành trình xuyên qua những vùng xa xôi chưa biết của thiên hà trong kiệt tác điện ảnh đoạt giải thưởng, tác phẩm đã tái định nghĩa thể loại khoa học viễn tưởng.
+eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	Avengers	avengers	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	Joss Whedon	English	143	2012-05-04	PG-13	https://i.ebayimg.com/images/g/wy8AAOSwGMFcv5s2/s-l1200.jpg	8.5	now_showing	2026-09-04 13:19:23.433+07	2026-09-04 13:19:23.433+07	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	2026-01-01	Now Playing	2	\N	t	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.	Đang Chiếu	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.
+33413b36-db50-439e-ba5e-712f2cdcff2c	Inception	inception	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	Christopher Nolan	English	148	2010-07-16	PG-13	https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg	8.8	now_showing	2026-09-04 13:19:23.5+07	2026-09-04 13:19:23.5+07	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	2026-01-01	Critic's Choice	3	\N	t	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.	Lựa Chọn Của Giới Phê Bình	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.
+816462de-aa8e-41ad-b09f-9f40e5447c45	The Dark Knight	the-dark-knight	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological tests of his ability to fight injustice.	Christopher Nolan	English	152	2008-07-18	PG-13	https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_.jpg	9.0	now_showing	2026-09-04 13:19:23.524+07	2026-09-04 13:19:23.524+07	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.	2026-01-01	Popular Pick	4	\N	t	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý lớn nhất trong khả năng chống lại bất công của mình.	Được Yêu Thích	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp người dân Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý và thể chất lớn nhất trong khả năng chống lại bất công của mình.
+2868e707-bd8e-46d0-82b1-5e6c76974350	Avatar: Fire and Ash	avatar-fire-and-ash	The Sully family meets a new volcanic tribe on Pandora as the Ash People rise.	James Cameron	English	195	2025-12-19	PG-13	https://m.media-amazon.com/images/M/MV5BZDYxY2I1OGMtN2Y4MS00ZmU1LTgyNDAtODA0MzAyYjI0N2Y2XkEyXkFqcGc@._V1_.jpg	8.2	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	James Cameron returns to Pandora with the Sully family.	2026-09-01	Now Playing	1	2026-10-31	t	Gia đình Sully gặp gỡ một bộ tộc núi lửa mới trên Pandora khi Tộc Tro trỗi dậy.	Đang Chiếu	James Cameron trở lại Pandora cùng gia đình Sully.
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	Dune: Part Two	dune-part-two	Paul Atreides unites with Chani and the Fremen while seeking revenge against those who destroyed his family.	Denis Villeneuve	English	166	2024-03-01	PG-13	https://m.media-amazon.com/images/M/MV5BNTc0YmQxMjEtODI5MC00NjFiLTlkMWUtOGQ5NjFmYWUyZGJhXkEyXkFqcGc@._V1_.jpg	8.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	Paul Atreides unites with the Fremen on a path of revenge.	2026-09-01	Epic Sci-Fi Event	2	2026-10-31	t	Paul Atreides hợp lực cùng Chani và người Fremen, đồng thời tìm cách trả thù những kẻ đã hủy diệt gia đình mình.	Sự Kiện Khoa Học Viễn Tưởng	Paul Atreides hợp lực cùng người Fremen trên con đường trả thù.
 \.
 
 
@@ -1339,12 +1349,12 @@ b56c2eb4-6201-4bd5-9df1-0418b1975e7f	3015d970b388b325035baef8b11f504f6d5145ece86
 c5d215fd-dc32-4f53-8ff8-8aee596195b5	e689d14388f7ca566564a91abdb90c759a96880205d873a1beed41685a4ca44d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:36:10.647+07	t	2026-10-12 03:36:10.65+07
 c627a462-8a48-407f-877d-c7ceeb22193e	c83250221e7b631c862f6b8c30da9255ecc4fc2086166a4c9eb26db4fb9f773e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:36:30.668+07	t	2026-10-12 03:36:30.671+07
 7f9062df-d494-43f9-a79e-accfaa576393	9b0bf1d0aad49d7b4c59e76b0abfdd8b3accac9ed5205957259eeba801247c75	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:38:49.827+07	t	2026-10-12 03:38:49.83+07
-38e41f9b-bb67-4046-8eee-f2a637f28726	feda808b62594a457c6ccebcf389f987b158b939c81a6bf19ff462e0d51f2709	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:39:47.032+07	f	2026-10-12 03:39:47.034+07
 d1934d5e-2f5f-488b-9a02-c13ca75ccc39	651301a0dd5849176f4be36d0bc5111566fff6b1619a7fe0b0658bb13b82d40d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:46:45.832+07	t	2026-10-12 03:46:45.833+07
 2dd8d0ae-3110-4765-9f7b-9eb4bbc7eebc	690fe3a0c9fa3fd3e8cc321ffeacccec99601efe3ccaff41c837c2c558245fe4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:53:12.007+07	t	2026-10-12 03:53:12.011+07
 79885256-7859-483a-a823-4294d007aa40	9a324b847bee5e764a18709d83bd416ebce6cfb9e5ebce797b3a658b60856136	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:53:26.231+07	t	2026-10-12 03:53:26.235+07
 e147cf84-7b19-4cc3-a1b8-5770edd58680	9a5ebdf71ff3a7553d8c5b4529310a6be870707439d4c682f4e8c00e04101b2c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:59:13.355+07	t	2026-10-12 03:59:13.358+07
 9a98e41a-44b2-495a-bb23-4c3c3545f3ee	0f88d2f37e67b4ff4a50e5f0bb7816de4608b75c6df0d43f2c552975bf61cac0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 04:06:12.766+07	t	2026-10-12 04:06:12.79+07
+38e41f9b-bb67-4046-8eee-f2a637f28726	feda808b62594a457c6ccebcf389f987b158b939c81a6bf19ff462e0d51f2709	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 03:39:47.032+07	t	2026-10-12 03:39:47.034+07
 0a8c1b58-9d09-43be-a5a1-3455f0a7cf62	735210f432e4c4b3f87315175a2b5e4640fc49e62ae98fe6c4c35cc3c65d2d8e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 04:10:27.285+07	t	2026-10-12 04:10:27.288+07
 6dafeff3-871c-4d9a-942c-be95b0b5d5d0	3dca480320efc094119c1718850bbedcf3f1ef49ddfd26bb53ca09cc52002135	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 04:24:26.187+07	t	2026-10-12 04:24:26.19+07
 f313e2da-000f-43b6-a662-8819c653dbac	33cee63d5ca8e98d91e4a79350aa00eb8b03532f833147e6b8d7089cc8ea500c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 04:39:25.195+07	t	2026-10-12 04:39:25.199+07
@@ -1363,7 +1373,6 @@ fc549e0b-4b10-489b-ae7e-369ce014e3a5	e0a2191bf903b72d12d9cb2fb0f77929d9a40d6591b
 cdf1e695-7ec6-4c4d-83ed-b4144c65e447	35b28952afbf53f963bbbcf007f82260b584eaa6a9b270ca173435b1704c9a27	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-11 09:31:58.548+07	t	2026-10-12 09:31:58.55+07
 8e314a37-969b-485c-8041-f662e74a606c	3a74ff8950554218aea9798a1bd251b305adef0187533f0c1df57afaaf2832c8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 05:21:37.017+07	t	2026-10-13 05:21:37.021+07
 7dc6f6c0-e2a7-4921-85a0-0e2d1cab4444	ea3272c00db6d99af7096bf19d685727b4a96f7408207b8ba304c345e96ea99d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 05:22:18.628+07	t	2026-10-13 05:22:18.631+07
-82f7b96a-205b-49c8-8c3f-fa594cbf12f4	ae27a0a432c22d0eef9657f4556c4660f6ac43995b44ea0c715ec81d15933fc2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:46:20.151+07	f	2026-10-13 04:46:20.209+07
 f25ea87f-6cb0-452a-adbc-960ef119ccee	0f3fcb9934756e6126d7efc3e63c06029ba95ffe0f7b5908d5b49c1ad566dbbe	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:46:20.163+07	t	2026-10-13 04:46:20.183+07
 e613420e-cb49-41c2-998e-330aeb543e68	32640d9a0b3c9ea4a3d19c369803239473d9df52d9f4b9422a4edffbbccd4f11	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:46:23.814+07	t	2026-10-13 04:46:23.816+07
 0669b264-85a1-4338-917d-a1e1e6e9816b	c4837d7303b91b465f14e235667f9df87aee35eef2323325833689f2a715c44a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:46:36.473+07	t	2026-10-13 04:46:36.478+07
@@ -1378,7 +1387,15 @@ ec2fc3ce-f7dc-4fbf-8aa6-4af6e47a368b	fe6cde54011b8625583a48ccc952d7e9d782b91aa79
 f29790bb-86a5-4cc8-bd04-600102c29f4b	f1e4c9e86161f025c22729499f9c8595f0ba214ee3be44372dcb9d2bcd9bbd6e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:59:24.533+07	t	2026-10-13 04:59:24.536+07
 b5c6747f-5241-4085-8822-c25861c34edf	a038a7b0b4b3252144c104db76a4072383b0b5e320303be90ab393b24dcde2e4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:59:35.767+07	t	2026-10-13 04:59:35.77+07
 9bb33945-b584-4376-900b-dd9285603f9c	843b2b6211c0d85325f19ce09c3d391f3c09113381ef7cc06bb87db1ec417d46	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 05:10:40.952+07	t	2026-10-13 05:10:40.955+07
-0dff130c-001b-423c-a7e0-1a09235a615d	a50e5cb69092b6d979f176b4d6e0679295dc2d75da25d934f6c1419ecdb25230	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 05:22:50.821+07	f	2026-10-13 05:22:50.824+07
+0dff130c-001b-423c-a7e0-1a09235a615d	a50e5cb69092b6d979f176b4d6e0679295dc2d75da25d934f6c1419ecdb25230	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 05:22:50.821+07	t	2026-10-13 05:22:50.824+07
+82f7b96a-205b-49c8-8c3f-fa594cbf12f4	ae27a0a432c22d0eef9657f4556c4660f6ac43995b44ea0c715ec81d15933fc2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 04:46:20.151+07	t	2026-10-13 04:46:20.209+07
+cf47c96e-95ae-436c-9620-6e95c61c575e	3dbeb8359c965301368e5fcc010aaba1cf057a8c92c8bba6be659865204efe71	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 08:21:33.34+07	t	2026-10-13 08:21:33.36+07
+878b9010-9b06-4747-977e-61c678ecc221	949156fcb1517a6bf86de1fbe5e63281477adbf91a77526b8e2a210151d15556	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 08:23:05.394+07	t	2026-10-13 08:23:05.395+07
+c2125c3e-caa5-4356-875f-e4735e3fa4a9	1de7f5611531edb0f50d9fa12c46fcebd7a97778322aa06cd7bded8ce7f17e5d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 08:44:02.03+07	t	2026-10-13 08:44:02.041+07
+afbaef44-0583-455d-9732-6ca9e3b7129b	e43af809e62849da417c6c4867c079234e57137e6625d664d4238ed0b4be5195	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 08:44:01.991+07	t	2026-10-13 08:44:02.027+07
+d5672856-8c8a-4a99-8baa-ea5a63473ce6	aed036c89b9e6338bda64e22798610450c864f89be804adab4384cfa1f54b4f5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 08:44:29.319+07	t	2026-10-13 08:44:29.322+07
+20fa987e-87ca-4bac-8f95-bd5f7fa4c962	788832ecde19f6b2ee85b385d5c91282e720075dd779006215196dd2d4170c82	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 10:07:01.98+07	t	2026-10-13 10:07:01.993+07
+35092569-0bbf-40f3-8503-1af4ed74a6a9	6c138d4bc96ad9df1b2ee3fc9d98e98d6074cd8d31d285952dfa53d4bdec6318	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-12 10:07:16.468+07	f	2026-10-13 10:07:16.49+07
 \.
 
 
@@ -6372,11 +6389,11 @@ ALTER TABLE ONLY public.wishlist
 REVOKE USAGE ON SCHEMA public FROM PUBLIC;
 
 
--- Completed on 2026-10-13 12:34:02
+-- Completed on 2026-10-14 11:48:53
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Ps1LKH8Ccp27ulc7scxCIPbseNgchNKgB3yZa3ghJVc88BQy0iqFSQfDM4E0qGN
+\unrestrict UmvOxPNDKATsp8a9hfbXXtsL0fyy6elfOE1ppW3TCqMjJo9pcaOhPPEVZTxRs9F
 
