@@ -7,12 +7,7 @@ import {
   toBookingDetail,
 } from '../../bookings/booking-detail.mapper';
 
-/**
- * The relation tree ticket reads load — the booking subtree is shared with
- * `GET /bookings/:id` so the two endpoints cannot render different movies,
- * seats or prices for the same order. The pending transfer (at most one per
- * ticket by construction) rides along for the detail page badge.
- */
+/** Ticket include tree; booking subtree shared with GET /bookings/:id so same order renders identically (+≤1 pending transfer badge). */
 export const TICKET_DETAIL_INCLUDE = {
   booking: { include: BOOKING_DETAIL_INCLUDE },
   transfers: {
@@ -22,12 +17,10 @@ export const TICKET_DETAIL_INCLUDE = {
   },
 } satisfies Prisma.TicketInclude;
 
-/** Row shape ticket reads fetch, inferred from the include above. */
 export type TicketWithDetail = Prisma.TicketGetPayload<{
   include: typeof TICKET_DETAIL_INCLUDE;
 }>;
 
-/** Slimmer tree for list endpoints (no combos/foods/contact/payment). */
 export const TICKET_SUMMARY_INCLUDE = {
   booking: {
     include: {
@@ -51,7 +44,6 @@ export interface TicketDetail extends BookingDetail {
   ticketStatus: string;
   issuedAt: string;
   usedAt: string | null;
-  /** Raw credential. The signed scan payload (`qrCode`) is set by the service. */
   qrToken: string;
   /**
    * `ticketId.qrToken.signature` — what the frontend renders. Optional so the
@@ -90,7 +82,7 @@ export interface TicketSummary {
 
 /**
  * Ticket detail — the booking half is delegated, this function only adds the
- * entitlement half (status, credential, pending transfer). Pure.
+ * entitlement half (status, credential, pending transfer).
  */
 export function toTicketDetail(
   ticket: TicketWithDetail,
@@ -118,7 +110,6 @@ export function toTicketDetail(
   };
 }
 
-/** Ticket list row — enough for Upcoming/Past cards, nothing more. Pure. */
 export function toTicketSummary(
   ticket: TicketWithSummary,
   segments: Map<string, SeatSegmentRange>,
@@ -138,7 +129,6 @@ export function toTicketSummary(
     showtimeEnd: formatTime(booking.showtime.endTime),
     format: booking.showtime.format,
     seatLabels: booking.seats.map((row) =>
-      // Labels need the SweetBox segment index — same parity rule as §4.1.
       buildSeatLabel(
         row.seat.rowLabel,
         row.seat.seatNumber,
@@ -150,11 +140,6 @@ export function toTicketSummary(
   };
 }
 
-/**
- * Combine a showtime's calendar date with its clock time into a real
- * timestamp. `date` is a `@db.Date` (midnight) and `startTime`/`endTime` are
- * `@db.Time` — neither is comparable to "now" on its own.
- */
 export function getShowtimeStart(showtime: {
   date: Date;
   startTime: Date;

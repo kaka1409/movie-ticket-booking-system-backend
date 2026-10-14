@@ -4,10 +4,8 @@ import { ERROR_CODES } from '../constants/error-codes';
 import { RequestWithId } from '../middlewares/request-id.middleware';
 
 /**
- * Last-resort filter for exceptions that match no other filter (raw errors
- * such as TypeError). Logs the full stack with the request correlation id and
- * returns the standard error envelope without leaking internals to clients.
- * Registered FIRST so it is evaluated LAST (Nest reverses the filter list).
+ * Last-resort: stack + request-id log, standard envelope. Registered FIRST
+ * = evaluated LAST (Nest reverses).
  */
 @Catch()
 export class UnknownExceptionFilter implements ExceptionFilter {

@@ -55,8 +55,6 @@ export class MoviesRepository {
       filterConditions.status = params.status;
     }
 
-    // Filter by search across title, director, synopsis (both locales) or
-    // genre name (both locales), case-insensitive
     if (params.search) {
       filterConditions.OR = [
         { title: { contains: params.search, mode: 'insensitive' } },
@@ -85,7 +83,6 @@ export class MoviesRepository {
       filterConditions.duration = duration;
     }
 
-    // Filter by showtime format: movie must have ≥1 showtime with this format
     if (params.format) {
       filterConditions.showtimes = {
         some: {

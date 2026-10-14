@@ -8,8 +8,6 @@ import { GetSeatMapDto } from './dto/get-seat-map.dto';
 import { SeatsService } from './seats.service';
 
 @ApiTags('Seats')
-// Public endpoint with optional identity — @Public skips the global Bearer
-// guard; OptionalReadAuthGuard still resolves req.user from cookie/Bearer.
 @Public()
 @Controller('seats')
 export class SeatsController {

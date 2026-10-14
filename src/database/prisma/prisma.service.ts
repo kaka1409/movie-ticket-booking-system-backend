@@ -12,8 +12,6 @@ export class PrismaService
   private readonly pool: Pool;
 
   constructor(configService: ConfigService) {
-    // ConfigService is resolved before PrismaService; env was validated
-    // fail-fast by the zod schema at ConfigModule boot time.
     const pool = new Pool({
       connectionString: configService.getOrThrow<string>('DATABASE_URL'),
       max: configService.get<number>('DB_POOL_MAX') ?? 10,

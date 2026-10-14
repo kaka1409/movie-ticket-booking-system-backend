@@ -1,12 +1,6 @@
 import { z } from 'zod';
 
-/**
- * Showtimes a ticket can move to (`GET /tickets/:id/modify/eligible-showtimes`):
- * same movie, different row, starting more than an hour out.
- *
- * `startTime`/`endTime` stay raw `Date`s (Express JSON-serializes them to ISO,
- * exactly as the old hand mapper did) — only the calendar `date` is sliced.
- */
+/** Movable-to showtimes: same movie, different row, >1h out. start/end raw Dates (JSON→ISO); date sliced. */
 const EligibleCinemaRowSchema = z.object({
   id: z.string(),
   name: z.string(),

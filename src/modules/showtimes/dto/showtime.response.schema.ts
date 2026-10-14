@@ -1,14 +1,7 @@
 import { z } from 'zod';
 import { formatTime } from 'src/common/utils/format-time';
 
-/**
- * Showtime response shapes for `GET /showtimes` (grouped rows),
- * `GET /showtimes/:id` (detail) and the modify-flow eligible list.
- *
- * Nullability mirrors this module's contract (NOT the booking mapper's):
- * `posterUrl` falls back to `undefined` (dropped from JSON),
- * `duration` to `0`, `ageRating`/`badge` to `''`.
- */
+/** Grouped/detail/eligible shapes. Nullability per this contract: posterUrl→undefined, duration→0, ageRating/badge→''. */
 const ShowtimeMovieRowSchema = z.object({
   id: z.string(),
   title: z.string(),
@@ -79,7 +72,6 @@ export type ShowtimeDetailResponse = z.output<
   typeof ShowtimeDetailResponseSchema
 >;
 
-/** One slot inside a grouped cinema — `isAvailable` is attached by the service. */
 const ShowtimeSlotRowSchema = z.object({
   id: z.string(),
   startTime: z.date(),

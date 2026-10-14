@@ -49,7 +49,6 @@ export class AuthController {
   ) {
     const result = await this.authService.login(dto);
 
-    // Set refresh token cookie (httpOnly, env-driven secure + TTL)
     res.cookie(
       'refreshToken',
       result.refreshToken,

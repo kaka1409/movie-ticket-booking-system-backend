@@ -1,12 +1,6 @@
 import { z } from 'zod';
 
-/**
- * Review row shape for `GET /reviews` (list), `POST /reviews` and
- * `PATCH /reviews/:reviewId` — all three return the same envelope.
- *
- * `comment`/`avatarUrl` fall back to `''` (never `null`): the FE review cards
- * render these unconditionally, a contract carried over from the hand mapper.
- */
+/** Review shape (list/create/update): comment/avatarUrl → '' never null (FE renders unconditionally). */
 const ReviewUserRowSchema = z.object({
   id: z.string(),
   fullname: z.string(),

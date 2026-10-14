@@ -3,7 +3,6 @@ import { Request, Response, NextFunction } from 'express';
 import { randomUUID } from 'crypto';
 
 const REQUEST_ID_HEADER = 'X-Request-Id';
-/** Accept a client-supplied id only if it looks safe to echo back. */
 const SAFE_ID_REGEX = /^[A-Za-z0-9._-]{8,64}$/;
 
 export type RequestWithId = Request & { requestId?: string };

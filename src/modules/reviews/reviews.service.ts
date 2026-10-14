@@ -130,16 +130,7 @@ export class ReviewsService {
     return { id: reviewId, deleted: true };
   }
 
-  /**
-   * Reviews change the aggregates a visitor sees next to a movie, so every
-   * cached movie response is dropped.
-   *
-   * Honest caveat: `movie.rating` is still a stored column that no code
-   * recomputes from reviews, so today this is a no-op in practice — it keeps
-   * the cache correct the moment rating aggregation is added, and it is the
-   * pattern to copy for any future write that touches cached reads
-   * (e.g. admin movie/showtime editing).
-   */
+  /** Reviews change movie aggregates → drop cached movie responses. rating col not yet recomputed (no-op today) — keep pattern for future cached-write paths. */
   private async invalidateMovieCache(): Promise<void> {
     await this.cacheInvalidation.invalidateNamespaces('movies');
   }

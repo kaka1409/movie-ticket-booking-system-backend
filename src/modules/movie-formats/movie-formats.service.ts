@@ -7,7 +7,6 @@ import type { SupportedLocale } from 'src/common/utils/locale';
 export class MovieFormatsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Active formats for filter options — sorted by sortOrder, then name. */
   async getActiveFormats(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
     const rows = await this.prisma.format.findMany({

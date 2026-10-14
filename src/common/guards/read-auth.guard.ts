@@ -8,16 +8,9 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { sha256Hex } from 'src/common/utils/token-hash';
 
 /**
- * Read auth: accepts EITHER an `Authorization: Bearer <accessToken>` header
- * (normal passport-jwt path) OR the httpOnly `refreshToken` cookie.
- *
- * The cookie path exists because the frontend keeps the access token in RAM
- * only — its server components (status pages) can forward cookies but never a
- * Bearer token. The refresh token is a random 64-hex string stored in DB, so
- * validation is a DB lookup (`revoked = false`, `expiresAt > now`), not a JWT
- * signature check. `req.user` gets the same shape JwtStrategy.validate returns.
- *
- * Used by: `GET /bookings/:id`.
+ * Bearer OR refresh-cookie (FE server components forward cookies only,
+ * token in RAM). Cookie = 64-hex DB lookup (revoked/expiry), not JWT.
+ * Used by: `GET /bookings/:id` (+tickets).
  */
 interface RequestWithAuth {
   headers: Record<string, unknown>;
@@ -40,7 +33,6 @@ export class ReadAuthGuard extends AuthGuard('jwt') {
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
 
     if (this.hasBearerToken(request)) {
-      // Invalid/expired Bearer token → super throws UnauthorizedException
       return (await super.canActivate(context)) as boolean;
     }
 
@@ -68,7 +60,6 @@ export class ReadAuthGuard extends AuthGuard('jwt') {
     if (!token) return null;
 
     const refreshToken = await this.prisma.refreshToken.findUnique({
-      // DB stores hashes only (see AuthService)
       where: { token: sha256Hex(token) },
       include: { user: true },
     });

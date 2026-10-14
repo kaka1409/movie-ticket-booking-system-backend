@@ -2,10 +2,6 @@ import { z } from 'zod';
 import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
-/**
- * Food catalog shapes: `GET /food-items?lang=` (snack step) and
- * `GET /food-categories?lang=` (id/label options built in the service).
- */
 const FoodItemResponseRowSchema = z.object({
   id: z.string(),
   name: z.string(),

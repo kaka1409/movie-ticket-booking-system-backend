@@ -7,11 +7,7 @@ import {
   IsUUID,
 } from 'class-validator';
 
-/**
- * Open a transfer. Exactly one of `recipientId` / `recipientEmail` must be
- * given — the service resolves to a User and 422s when nobody matches.
- * (There is no `username` column on User, so email is the lookup key.)
- */
+/** Exactly one of recipientId/recipientEmail (no username col — email is lookup key); unknown → 422. */
 export class CreateTransferDto {
   @IsOptional()
   @IsUUID()

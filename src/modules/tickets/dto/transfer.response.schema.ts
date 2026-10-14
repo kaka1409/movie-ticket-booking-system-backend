@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * Transfer shapes: `POST /tickets/:id/transfer` returns the full pending
- * row; sender-cancel / recipient-accept / recipient-decline return the
- * `{id, status}` decision only.
- */
 const TransferDetailRowSchema = z.object({
   id: z.string(),
   status: z.string(),

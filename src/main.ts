@@ -34,23 +34,18 @@ async function bootstrap() {
   const logger = new Logger('Bootstrap');
   const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
 
-  // Graceful shutdown: flush onModuleDestroy (pg pool end) on SIGTERM/SIGINT
   app.enableShutdownHooks();
 
-  // Log levels first: without this, every public GET emits "Cache hit/set"
-  // (CacheInterceptor at `debug`) — one line per request at traffic. `log`
-  // stays on because only bootstrap, "Redis connected", the cron counts and
-  // the access log use it.
+  // Log levels first: CacheInterceptor debug would emit one line/request;
+  // only bootstrap/Redis/cron/access-log use 'log'.
   app.useLogger(
     nodeEnv === 'production' ? PRODUCTION_LOG_LEVELS : DEVELOPMENT_LOG_LEVELS,
   );
 
-  // Every route lives under /api/v1 (frontend BACKEND_URL + contract)
   app.setGlobalPrefix('api/v1');
 
-  // First middleware on purpose: registered before CORS/helmet so unmatched
-  // routes, CORS rejections and body-parser failures are logged too. An
-  // interceptor would only see routed handlers — that is not an access log.
+  // First on purpose (pre-CORS/helmet) so unmatched/CORS/body failures
+  // log; see AccessLogMiddleware.
   const accessLogMiddleware = new AccessLogMiddleware();
   app.use(accessLogMiddleware.use.bind(accessLogMiddleware));
 
@@ -60,7 +55,6 @@ async function bootstrap() {
     expressApp.set('trust proxy', 1);
   }
 
-  // CORs Config — comma-separated allowlist from env
   const corsOrigins = (config.get<string>('CORS_ORIGINS') ?? '')
     .split(',')
     .map((origin) => origin.trim())
@@ -71,7 +65,6 @@ async function bootstrap() {
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
 
-  // Security headers (helmet) — CSP relaxed so Swagger UI at /docs still renders
   app.use(
     helmet({
       contentSecurityPolicy: false,
@@ -89,7 +82,6 @@ async function bootstrap() {
 
   app.use(cookieParser());
 
-  // Correlation id on every request (logged by the exception filters)
   const requestIdMiddleware = new RequestIdMiddleware();
   app.use(requestIdMiddleware.use.bind(requestIdMiddleware));
 

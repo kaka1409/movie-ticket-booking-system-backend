@@ -2,12 +2,7 @@ import type { Prisma } from 'src/generated/prisma/client';
 import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 
-/**
- * The exact relation tree `GET /bookings/:id` loads — single source of truth
- * for both the query and this mapper. If the two ever drift apart,
- * `BookingWithDetail` (below) stops type-checking, so the mapper cannot
- * silently read a field the query no longer selects.
- */
+/** Booking detail include = single source of truth: mapper type-checks against it so query/mapper can't drift. */
 export const BOOKING_DETAIL_INCLUDE = {
   // `kind` + latest-first: a booking can collect extra payments from a later
   // modification, and the status pages must keep showing the payment that
@@ -28,7 +23,6 @@ export const BOOKING_DETAIL_INCLUDE = {
   },
 } satisfies Prisma.BookingInclude;
 
-/** The row shape `getBookingDetail` fetches, inferred from the include above. */
 export type BookingWithDetail = Prisma.BookingGetPayload<{
   include: typeof BOOKING_DETAIL_INCLUDE;
 }>;
@@ -79,8 +73,6 @@ export function toBookingDetail(
   booking: BookingWithDetail,
   segments: Map<string, SeatSegmentRange>,
 ): BookingDetail {
-  // `payments` is filtered + limited to 1 by BOOKING_DETAIL_INCLUDE, so index 0
-  // is the payment that paid for this booking (never a later modification top-up).
   const payment = booking.payments[0];
 
   return {

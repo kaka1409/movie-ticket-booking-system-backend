@@ -41,10 +41,8 @@ export class PaymentsService {
   }
 
   /**
-   * Payment simulation (contract §4.10). Ownership enforced (foreign booking
-   * → 404, never leaked). Only `pending` bookings inside the payment window
-   * are payable; success flips the booking to `paid` and mints the ticket,
-   * failure stores a reason (FE i18n enum) and keeps the booking `pending`.
+   * Simulated pay (§4.10): 404 on foreign booking; only pending in-window
+   * payable; success→paid+ticket, fail→reason kept pending.
    */
   async payBooking(
     userId: string,
@@ -75,7 +73,6 @@ export class PaymentsService {
       });
     }
 
-    // Simulation: 50/50 outcome (deterministic gateway swap-in point)
     const isSuccess = Math.random() < 0.5;
 
     if (isSuccess) {
@@ -92,8 +89,6 @@ export class PaymentsService {
           where: { id: bookingId },
           data: { status: 'paid' },
         });
-        // The ticket shares this transaction's atomicity — a paid booking
-        // without an entitlement (or vice versa) must never exist.
         await this.ticketsService.issueTicketForPaidBooking(
           bookingId,
           userId,
@@ -117,8 +112,6 @@ export class PaymentsService {
       transactionRef: null,
       reason,
     });
-    // A failed attempt stays in history as its own row (never overwritten),
-    // so this warning is context for the operator, not the only record.
     this.logger.warn(
       `payment failed: booking=${booking.id} user=${userId} amount=${Number(booking.totalPrice)} method=${method} reason=${reason}`,
     );
@@ -126,10 +119,8 @@ export class PaymentsService {
   }
 
   /**
-   * Record one attempt. `bookingId` is no longer unique on Payment (a booking
-   * collects one row per attempt plus modification top-ups), so `upsert` is
-   * impossible — the rule is: reuse the latest still-`pending` booking-kind
-   * row, otherwise append. Failed rows are history and are never touched.
+   * One attempt: `bookingId` non-unique (attempts+top-ups) so no upsert —
+   * reuse latest pending booking-kind row, else append; failed rows untouched.
    */
   private async recordPaymentAttempt(
     db: Prisma.TransactionClient | PrismaService,
@@ -173,7 +164,6 @@ export class PaymentsService {
     }
   }
 
-  /** "PS-" + 8 base64url chars (payment.transaction_ref unique, collision negligible). */
   private generatePaymentTransactionRef(): string {
     return `PS-${crypto.randomBytes(6).toString('base64url').toUpperCase().slice(0, 8)}`;
   }

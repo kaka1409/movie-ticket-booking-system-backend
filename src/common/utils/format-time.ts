@@ -1,10 +1,4 @@
-/**
- * "HH:mm" formatting shared by the showtime and booking read paths.
- *
- * A `Date` is read in the server's local time (the column is a `time`, i.e. a
- * wall-clock value, so no zone conversion must happen); a string is assumed to
- * already be "HH:mm", or "HH:mm:ss", and is truncated.
- */
+/** "HH:mm" for showtime/booking reads. Date = server-local wall-clock (time column — no zone convert); string assumed HH:mm[:ss], truncated. */
 export function formatTime(value: Date | string): string {
   if (typeof value === 'string') return value.slice(0, 5);
 

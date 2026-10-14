@@ -1,7 +1,6 @@
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, Max, Min } from 'class-validator';
 
-/** `?page&limit` — same envelope as `GET /movies` (SuccessResponse meta). */
 export class GetTicketsDto {
   @IsOptional()
   @Type(() => Number)

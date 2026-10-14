@@ -7,7 +7,6 @@ import type { SupportedLocale } from 'src/common/utils/locale';
 export class GenresService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Active genres for filter options — sorted by sortOrder, then name. */
   async getActiveGenres(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
     const rows = await this.prisma.genre.findMany({

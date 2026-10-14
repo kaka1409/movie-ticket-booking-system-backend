@@ -5,23 +5,11 @@ import {
   TICKET_SUMMARY_INCLUDE,
 } from './mappers/ticket.mapper';
 
-/**
- * Ticket reads. One deliberate split: list/detail queries live here, writes
- * stay in the services next to the transaction that owns them — a transfer
- * mutates ticket + transfer rows atomically, and burying half of that in a
- * repository method would hide the transaction boundary.
- *
- * Upcoming/past partitioning happens in the service, not SQL: "showtime end"
- * is `date` + `endTime` (a DATE plus a TIME), which Prisma cannot compare to
- * "now" in a where clause. Per-owner ticket counts are tiny, so one indexed
- * query (`@@index([ownerId, status])`) plus an in-memory split is both correct
- * and fast — no raw SQL, no fragile time math in the query layer.
- */
+/** Reads here, writes in services beside owning tx (transfer mutates ticket+transfer atomically — splitting would hide boundary). Upcoming/past split in-memory: DATE+TIME showtime-end uncomparable in Prisma where; per-owner sets tiny so one @@index([ownerId,status]) query + split, no raw SQL. */
 @Injectable()
 export class TicketsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** All of one owner's tickets with enough shape for summary mapping. */
   getTicketsByOwnerId(ownerId: string) {
     return this.prisma.ticket.findMany({
       where: { ownerId },
@@ -30,7 +18,6 @@ export class TicketsRepository {
     });
   }
 
-  /** Full detail tree for one ticket (booking + pending transfer). */
   getTicketDetail(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },
@@ -38,7 +25,6 @@ export class TicketsRepository {
     });
   }
 
-  /** Mutation guard shape: ticket + booking totals + showtime clock. */
   getTicketForMutation(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },

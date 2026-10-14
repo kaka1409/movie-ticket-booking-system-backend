@@ -1,15 +1,6 @@
 import { z } from 'zod';
 
-/**
- * Public user shape returned by auth (`login`/`refresh`) and `GET /user`.
- *
- * Owned by the users domain (the `User` model lives here); the auth module
- * imports this schema — a type-level import only, no Nest coupling.
- *
- * `dob` stays a `Date` on the way out (Express JSON-serializes it to ISO,
- * exactly as the old hand mapper did) — the schema only strips extraneous
- * keys (notably `passwordHash`) and renames `fullname` → `name`.
- */
+/** Public user shape (auth + GET /user). Owned by users domain; auth imports type-only. dob stays Date (JSON→ISO); strips extras (passwordHash), renames fullname→name. */
 const UserResponseRowSchema = z.object({
   id: z.string(),
   fullname: z.string(),

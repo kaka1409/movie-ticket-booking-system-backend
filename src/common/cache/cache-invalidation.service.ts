@@ -2,21 +2,11 @@ import { Injectable, Logger } from '@nestjs/common';
 import { RedisService } from '../../integrations/redis/redis.service';
 
 /**
- * Invalidates `@Cache`-decorated responses by namespace.
- *
- * A cache key is `cache:{prefix}:{path}?{query}` (see `CacheInterceptor`), and
- * every `@Cache` prefix starts with its namespace — `movies:list` lives under
- * `movies`, `showtimes:dates` under `showtimes`. Passing a namespace therefore
- * drops every cached response of that family, regardless of query parameters.
- *
- * Why delete-by-prefix and not a generation counter: a counter is O(1) but
- * another instance holding a stale generation in memory would keep serving
- * old entries for a while. Scanning the (small, TTL-bounded) keyspace reads
- * the truth every time, so invalidation is correct across instances.
- *
- * Always best-effort: if Redis is unreachable we log and move on. Every cached
- * route also carries a TTL (≤ 30 min), so a skipped pass only delays an update,
- * it never makes it permanent.
+ * Drop `@Cache` responses by namespace (`cache:{prefix}:…`; every `@Cache`
+ * prefix starts with its namespace, so one pattern clears the family incl.
+ * all queries). Delete-by-prefix (not generation counter) so all instances
+ * see truth. Best-effort: on Redis failure log + continue — per-route TTL
+ * ≤30min bounds staleness.
  */
 @Injectable()
 export class CacheInvalidationService {

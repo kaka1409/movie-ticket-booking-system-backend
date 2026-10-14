@@ -5,8 +5,6 @@ import { PaymentsService } from './payments.service';
 import { TicketsModule } from '../tickets/tickets.module';
 
 @Module({
-  // One-way: payments needs ticket issuance; tickets never imports back
-  // (modification money rows go through Prisma directly — see TicketsModule).
   imports: [TicketsModule],
   controllers: [PaymentMethodsController, PaymentsController],
   providers: [PaymentsService],

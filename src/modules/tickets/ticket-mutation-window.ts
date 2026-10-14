@@ -12,11 +12,6 @@ const WINDOW_MESSAGES = {
 
 export type TicketMutationAction = keyof typeof WINDOW_MESSAGES;
 
-/**
- * Same 1-hour rule for transfer/modify/cancel: past it the cinema is committed
- * to the room and the entitlement is no longer movable. Measured from showtime
- * *start* — an end-based cutoff would allow changes mid-screening.
- */
 export function requireModificationWindow(
   showtime: { date: Date; startTime: Date },
   action: TicketMutationAction,

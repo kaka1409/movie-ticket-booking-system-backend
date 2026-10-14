@@ -1,6 +1,5 @@
 import { SetMetadata } from '@nestjs/common';
 
-/** Metadata key read by GlobalAuthGuard to skip JWT enforcement. */
 export const IS_PUBLIC_KEY = 'isPublic';
 
 /**

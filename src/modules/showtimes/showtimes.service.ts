@@ -116,8 +116,6 @@ export class ShowtimesService {
 
     const detail = ShowtimeDetailResponseSchema.parse(showtime);
     const dateStr = detail.date;
-
-    // Computed, not row data: attached after the schema parse.
     return {
       ...detail,
       isAvailable: this.isShowtimeInFuture(dateStr, detail.startTime),

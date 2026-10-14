@@ -3,14 +3,10 @@ import { APP_GUARD } from '@nestjs/core';
 import { validateEnv } from './config/env.validation';
 import { GlobalAuthGuard } from './common/guards/global-auth.guard';
 import { RolesGuard } from './common/guards/roles.guard';
-
-// Core Modules
 import { ConfigModule } from '@nestjs/config';
 import { ScheduleModule } from '@nestjs/schedule';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { HealthModule } from './modules/health/health.module';
-
-// Domain Modules
 import { PrismaModule } from './database/prisma/prisma.module';
 import { RedisModule } from './integrations/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
@@ -36,7 +32,6 @@ import { TicketsModule } from './modules/tickets/tickets.module';
       envFilePath: '.env.local',
       validate: validateEnv,
     }),
-    // Global rate limit: 100 req / 60s per IP (stricter @Throttle on auth)
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
     PrismaModule,
     RedisModule,
@@ -59,7 +54,6 @@ import { TicketsModule } from './modules/tickets/tickets.module';
     HealthModule,
   ],
   providers: [
-    // Order matters: rate limit → JWT deny-by-default → RBAC
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: GlobalAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },

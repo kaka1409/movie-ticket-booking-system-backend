@@ -20,15 +20,7 @@ export class NewSeatsDto {
   seatIds: string[];
 }
 
-/**
- * Modify a ticket. The frontend sends a `showtimeId` (taken from
- * `eligible-showtimes`), never display strings — resolving "7:30 PM / Room 3"
- * back to a row is ambiguous and the wrong layer to guess in.
- *
- * Rules enforced by the service: a showtime change into a different room
- * requires `newSeats` (old seat ids are meaningless there); same-room changes
- * carry the seats over silently.
- */
+/** Frontend sends showtimeId from eligible-showtimes (never display strings — ambiguous). Cross-room requires newSeats; same-room carries over. */
 export class ModifyTicketDto {
   @IsIn(['showtime', 'seats', 'both'])
   modificationType: 'showtime' | 'seats' | 'both';

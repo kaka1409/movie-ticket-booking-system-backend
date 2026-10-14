@@ -12,13 +12,11 @@ import { RedisService } from '../../integrations/redis/redis.service';
 import { SuccessResponse } from '../response/success.response';
 import { CACHE_TTL_KEY, CACHE_KEY_PREFIX } from '../decorators/cache.decorator';
 
-/** What gets written to Redis — remembers whether the handler wrapped it. */
 interface CacheEnvelope {
   wrapped: boolean;
   value: unknown;
 }
 
-/** The part of an Express request the cache key is derived from. */
 interface CacheableRequest {
   originalUrl?: string;
   url?: string;
@@ -26,25 +24,11 @@ interface CacheableRequest {
 }
 
 /**
- * Best-effort read-through cache for `@Cache(ttl, prefix)`-decorated route
- * handlers (movies / showtimes / combo / food — all public and identical for
- * every caller, so the key needs no user segment).
- *
- * **Why the `wrapped` flag.** `TransformInterceptor` is registered globally,
- * and Nest puts global interceptors *outside* route ones, so on a cache hit
- * the value returned here still passes through `TransformInterceptor`. That
- * interceptor unwraps `SuccessResponse` instances but wraps anything else —
- * so a plain `JSON.parse`d envelope would come back as
- * `{ data: { data, meta } }`. Restoring a real `SuccessResponse` makes the hit
- * path and the live path produce byte-identical shapes.
- *
- * Cache failures are never fatal: an unreachable Redis or an unreadable entry
- * falls through to the handler and the query hits PostgreSQL. This is
- * deliberately different from the seat-hold path, where Redis is a hard
- * dependency that answers 503.
- *
- * NEVER decorate a per-caller endpoint (e.g. `GET /seats`, which embeds the
- * caller's own holds) — the key carries no identity.
+ * Read-through cache for `@Cache` routes (public, caller-identical — key
+ * needs no user). `wrapped` flag defeats double-`{data}` wrap (global
+ * Transform outside route interceptor; hit path restores SuccessResponse
+ * for byte-identical shape). Failures fall through to PG (unlike
+ * holds=503). Never decorate per-caller routes (`GET /seats`).
  */
 @Injectable()
 export class CacheInterceptor implements NestInterceptor {
@@ -70,7 +54,6 @@ export class CacheInterceptor implements NestInterceptor {
     const cacheKey = this.buildCacheKey(keyPrefix, request);
 
     return from(this.redis.get(cacheKey)).pipe(
-      // Redis read failed → behave as if nothing was cached
       catchError(() => of(null)),
       switchMap((cached) => {
         const payload =
@@ -108,12 +91,10 @@ export class CacheInterceptor implements NestInterceptor {
         this.logger.debug(`Cache set: ${cacheKey}`);
       })
       .catch(() => {
-        // The response already went out — a failed write must not surface.
         this.logger.debug(`Cache write skipped: ${cacheKey}`);
       });
   }
 
-  /** Corrupt/foreign entry → `null` so the caller falls back to the query. */
   private parseCacheEnvelope(raw: string): CacheEnvelope | null {
     try {
       const parsed = JSON.parse(raw) as CacheEnvelope;
@@ -125,7 +106,6 @@ export class CacheInterceptor implements NestInterceptor {
     }
   }
 
-  /** Put back the value the handler originally produced. */
   private restoreCachedResponse(envelope: CacheEnvelope): unknown {
     if (!envelope.wrapped) return envelope.value;
 

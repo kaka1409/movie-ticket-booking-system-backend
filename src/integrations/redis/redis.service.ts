@@ -9,25 +9,13 @@ import Redis from 'ioredis';
 import { ERROR_CODES } from '../../common/constants/error-codes';
 import { AppException } from '../../common/response/error.response';
 
-/** Error markers that mean "the socket is gone", not "this command is wrong". */
 const CONNECTION_ERROR =
   /(connection is closed|stream isn't writeable|max retries per request|connection in unknown state|connect ECONNREFUSED|connect ETIMEDOUT|Connection is closed)/i;
 
 /**
- * Redis is a **hard dependency for seat holds**: there is no DB fallback, so
- * when it is unreachable every hold endpoint answers 503
- * (`SERVICE_UNAVAILABLE`) immediately instead of queueing commands behind a
- * dead socket or falling back to PostgreSQL.
- *
- * It is a *soft* dependency for the response cache — `CacheInterceptor`
- * swallows failures and just runs the query.
- *
- * Availability rules baked in here:
- *  - `enableOfflineQueue: false` + `maxRetriesPerRequest: 1` → commands issued
- *    while disconnected reject at once (fail fast) instead of hanging.
- *  - Boot never crashes: the client keeps retrying in the background, so a
- *    developer without Redis still gets the rest of the API.
- *  - Key enumeration uses `SCAN`, never `KEYS` (O(N) blocking the server).
+ * Seat holds: hard dep (no DB fallback → instant 503, offline-queue off,
+ * 1 retry). Response cache: soft dep (failures fall through). Boot never
+ * crashes (bg retry); enumerate via SCAN, never KEYS.
  */
 @Injectable()
 export class RedisService implements OnModuleDestroy {
@@ -65,8 +53,6 @@ export class RedisService implements OnModuleDestroy {
     });
   }
 
-  // ---------------------------------------------------------------- reads
-
   async get(key: string): Promise<string | null> {
     return this.runRedisCommand(() => this.client.get(key));
   }
@@ -99,7 +85,6 @@ export class RedisService implements OnModuleDestroy {
     return this.runRedisCommand(() => this.client.mget(keys));
   }
 
-  /** Remaining TTL in seconds: `-2` when the key is missing, `-1` when no TTL. */
   async getTimeToLive(key: string): Promise<number> {
     return this.runRedisCommand(() => this.client.ttl(key));
   }
@@ -107,8 +92,6 @@ export class RedisService implements OnModuleDestroy {
   async exists(key: string): Promise<number> {
     return this.runRedisCommand(() => this.client.exists(key));
   }
-
-  // --------------------------------------------------------------- writes
 
   async set(key: string, value: string, ttlSeconds?: number): Promise<void> {
     await this.runRedisCommand(() =>
@@ -118,7 +101,6 @@ export class RedisService implements OnModuleDestroy {
     );
   }
 
-  /** `SET key value NX EX ttl` → true when the key did not exist yet. */
   async setNx(
     key: string,
     value: string,
@@ -149,14 +131,10 @@ export class RedisService implements OnModuleDestroy {
     return this.runRedisCommand(() => this.client.del(...keys));
   }
 
-  // ------------------------------------------------------------ liveness
-
-  /** For `/health` — rejects (→ 503 probe) when Redis is unreachable. */
   async ping(): Promise<string> {
     return this.runRedisCommand(() => this.client.ping());
   }
 
-  /** `config.get('REDIS_HOST')` etc. are normalised by `env.validation`. */
   describeConnection(): string {
     const options = this.client.options;
     return `${options.host}:${options.port}/${options.db ?? 0}`;
@@ -178,11 +156,9 @@ export class RedisService implements OnModuleDestroy {
     }
   }
 
-  // -------------------------------------------------------------- helpers
-
   /**
-   * Guard every command: refuse early while the socket is not ready, and turn
-   * a mid-flight disconnect into the same 503 instead of leaking ENOTFOUND.
+   * Guard all commands: refuse when not ready; map disconnects to 503
+   * (no ENOTFOUND leak).
    */
   private async runRedisCommand<T>(operation: () => Promise<T>): Promise<T> {
     if (this.client.status !== 'ready') {

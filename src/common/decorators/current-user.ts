@@ -1,6 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
 
-/** Shape attached to `req.user` by JwtStrategy.validate / ReadAuthGuard. */
 export interface AuthenticatedUser {
   id: string;
   role: string;

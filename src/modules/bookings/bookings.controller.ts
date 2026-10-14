@@ -53,8 +53,6 @@ export class BookingsController {
 
   @Get(':id')
   @ApiBearerAuth('JWT-auth')
-  // @Public skips the global Bearer guard; ReadAuthGuard below resolves
-  // Bearer OR the refreshToken cookie (FE status pages forward cookies only).
   @Public()
   @UseGuards(ReadAuthGuard)
   @ApiOperation({

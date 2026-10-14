@@ -7,7 +7,6 @@ import type { SupportedLocale } from 'src/common/utils/locale';
 export class AgeRatingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Active age ratings for filter options — sorted by sortOrder, then name. */
   async getActiveAgeRatings(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
     const rows = await this.prisma.ageRating.findMany({

@@ -7,42 +7,24 @@ export interface QrPayload {
   qrToken: string;
 }
 
-/**
- * Ticket QR credentials. Two layers:
- *
- * 1. `qrToken` — 256-bit random bearer credential, stored on the ticket row.
- *    Revocation is a DB state change (`revokedAt`), never a secret rotation.
- * 2. Scan payload — `ticketId.qrToken.signature`, HMAC-bound with
- *    `TICKET_QR_SECRET` so a token lifted from one QR cannot be transplanted
- *    onto another ticket id. Verified with `timingSafeEqual`.
- *
- * The secret is deliberately separate from `JWT_SECRET`: rotating session
- * keys must not invalidate QR codes already printed on tickets.
- */
+/** QR credentials: (1) qrToken — 256-bit bearer on row, revocation = revokedAt state change; (2) scan payload ticketId.qrToken.HMAC(TICKET_QR_SECRET, timingSafeEqual) binding token to id. Secret ≠ JWT_SECRET so session rotation never kills printed QRs. */
 @Injectable()
 export class TicketQrService {
   private readonly secret: string;
 
   constructor(configService: ConfigService) {
-    // Validated fail-fast at boot (min 32 chars) by env.validation.ts.
     this.secret = configService.getOrThrow<string>('TICKET_QR_SECRET');
   }
 
-  /** Fresh credential for a newly issued ticket (43 base64url chars). */
   mintQrToken(): string {
     return crypto.randomBytes(32).toString('base64url');
   }
 
-  /** What the frontend renders as the QR code. */
   buildQrScanPayload(ticketId: string, qrToken: string): string {
     return `${ticketId}.${qrToken}.${this.signQrScanPayload(ticketId, qrToken)}`;
   }
 
-  /**
-   * Split + authenticate a scanned payload. Returns the parts on success,
-   * `null` on any tampering — the caller still checks the DB row
-   * (`status`, `revokedAt`), because revocation lives there, not here.
-   */
+  /** Split + authenticate scan payload → parts or null on tamper. Caller still checks DB (status/revokedAt) — revocation lives there. */
   verifyQrScanPayload(payload: string): QrPayload | null {
     const parts = payload.split('.');
     if (parts.length !== 3) return null;

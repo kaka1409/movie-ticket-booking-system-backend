@@ -44,12 +44,8 @@ export class SeatsService {
   ) {}
 
   /**
-   * Sweetbox seat → its config segment, for label building (parity §4.1).
-   *
-   * Lives here rather than in BookingsService because the ticket mapper needs
-   * the exact same mapping — two copies of this loop would drift the moment a
-   * room config changed. Exposed on SeatsService (already exported by
-   * SeatsModule) so both bookings and tickets reach one implementation.
+   * Sweetbox seat → config segment for labels (§4.1 parity). Single home
+   * (ticket mapper shares it) so room-config changes can't drift.
    */
   async loadSweetboxSegments(
     roomId: string,
@@ -75,13 +71,9 @@ export class SeatsService {
   }
 
   /**
-   * Seat map for one showtime (contract §4.1).
-   *
-   * Cell = one RoomSeatConfig segment:
-   * - standard/VIP config `{1-5}` → 5 single-seat cells
-   * - sweetbox config `{1-2}` → ONE pair cell (seatIds = both seats)
-   * `occupied` = live SeatReservation blocking the seat, EXCLUDING the
-   * caller's own soft holds (hard-refresh restore path).
+   * Seat map (§4.1): one cell per RoomSeatConfig segment (standard/VIP →
+   * singles, sweetbox → one pair cell). `occupied` = reservation OR foreign
+   * holds, excluding own holds (refresh-restore).
    */
   async getSeatMap(
     showtimeId: string,
@@ -115,9 +107,8 @@ export class SeatsService {
       }),
     ]);
 
-    // Live soft holds. Redis being down is not fatal for the map: committed
-    // DB reservations still block seats, and nobody can claim a seat that
-    // looks free here, because PUT /seat-holds answers 503 in that state.
+    // Holds best-effort here (committed rows still block; PUT /seat-holds
+    // 503s when Redis down).
     const holdOwners = await this.seatHolds
       .getSeatHoldOwners(showtimeId)
       .catch(() => {
@@ -129,12 +120,10 @@ export class SeatsService {
 
     const heldByOthers = new Set<string>();
     for (const [seatId, owner] of holdOwners) {
-      if (userId && owner === userId) continue; // own hold stays selectable
+      if (userId && owner === userId) continue;
       heldByOthers.add(seatId);
     }
 
-    // A seat is blocked by a committed reservation OR someone else's hold —
-    // both sources merge here so the map has a single blocked set.
     const blocked = new Set([
       ...heldByOthers,
       ...reservations.map((r) => r.seatId),

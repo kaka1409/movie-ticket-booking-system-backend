@@ -28,8 +28,6 @@ import { ReviewsService } from './reviews.service';
 
 type AuthenticatedUser = { id: string };
 
-// Writes are protected by the global deny-by-default auth guard; only the
-// two GET endpoints are explicitly public.
 @ApiTags('Reviews')
 @Controller('reviews')
 export class ReviewsController {

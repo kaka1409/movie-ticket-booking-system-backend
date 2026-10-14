@@ -11,13 +11,8 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { RedisService } from 'src/integrations/redis/redis.service';
 
 /**
- * Liveness/readiness probe for load balancers — Terminus `pingCheck` against
- * PostgreSQL (SELECT 1) plus a `PING` against Redis. Public by design;
- * a failing check surfaces as 503.
- *
- * Redis is reported separately: the API stays up when Redis is down, but
- * `/seat-holds` and the response cache stop working, so a load balancer that
- * depends on those routes must be able to see it.
+ * Public Terminus probe: PG SELECT 1 + Redis PING (503 on fail). Redis
+ * separate — API runs w/o it but holds/cache stop.
  */
 @ApiTags('Health')
 @Public()

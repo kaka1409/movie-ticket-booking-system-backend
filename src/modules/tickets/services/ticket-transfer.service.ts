@@ -10,14 +10,7 @@ import {
   TransferDetailResponseSchema,
 } from '../dto/transfer.response.schema';
 
-/**
- * Ticket transfer — moving the entitlement without rewriting who paid.
- *
- * The safety invariant: at most one usable QR exists per ticket. Opening a
- * transfer sets `revokedAt` immediately, so neither the sender's old QR nor
- * any copy of it scans while the transfer is pending. Accept/decline/cancel
- * clears `revokedAt`, re-arming exactly one QR under the (possibly new) owner.
- */
+/** Transfer moves entitlement, not payer. Invariant: ≤1 usable QR — open sets revokedAt (old QR dead while pending); accept/decline/cancel clears it, re-arming one QR under (new) owner. */
 @Injectable()
 export class TicketTransferService {
   constructor(
@@ -25,7 +18,6 @@ export class TicketTransferService {
     private readonly ticketsService: TicketsService,
   ) {}
 
-  /** Open a transfer — kills the QR until the recipient decides. */
   async createTicketTransfer(
     ticketId: string,
     senderId: string,
@@ -47,7 +39,6 @@ export class TicketTransferService {
       });
     }
 
-    // A seat already promised to someone else cannot be promised twice.
     const overlapping = await this.prisma.ticketTransfer.findFirst({
       where: {
         ticketId,
@@ -85,7 +76,6 @@ export class TicketTransferService {
           status: 'pending',
         },
       });
-      // QR dies now — the sender cannot check in after giving the ticket away.
       await tx.ticket.update({
         where: { id: ticketId },
         data: { revokedAt: now },
@@ -96,9 +86,7 @@ export class TicketTransferService {
     return TransferDetailResponseSchema.parse(transfer);
   }
 
-  /** Sender takes it back — QR re-arms under the sender. */
   async cancelTicketTransfer(ticketId: string, senderId: string) {
-    // Guard only — the return row is unused, the throw is the point.
     await this.ticketsService.requireActiveOwnedTicket(ticketId, senderId);
     const transfer = await this.requirePendingTransfer(ticketId);
 
@@ -127,7 +115,6 @@ export class TicketTransferService {
     });
   }
 
-  /** Recipient accepts — ownership moves, QR re-arms under the new holder. */
   async acceptTicketTransfer(transferId: string, recipientId: string) {
     const transfer = await this.requirePendingTransferById(transferId);
 
@@ -156,7 +143,6 @@ export class TicketTransferService {
     });
   }
 
-  /** Recipient declines — ticket stays with the sender, QR re-arms. */
   async declineTicketTransfer(transferId: string, recipientId: string) {
     const transfer = await this.requirePendingTransferById(transferId);
 
@@ -185,7 +171,6 @@ export class TicketTransferService {
     });
   }
 
-  /** Recipient must be a real user — a ticket cannot be sent into the void. */
   private async resolveTransferRecipient(dto: CreateTransferDto) {
     if (!dto.recipientId && !dto.recipientEmail) {
       throw new AppException({

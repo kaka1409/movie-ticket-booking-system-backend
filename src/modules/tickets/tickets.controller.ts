@@ -29,12 +29,6 @@ import { TicketTransferService } from './services/ticket-transfer.service';
 import { TicketModifyService } from './services/ticket-modify.service';
 import { TicketRefundService } from './services/ticket-refund.service';
 
-/**
- * Tickets — the entitlement half of paid bookings. Every route is @Public()
- * with ReadAuthGuard underneath (Bearer OR refresh cookie), because the
- * frontend's server components forward cookies only — same pattern as
- * `GET /bookings/:id`.
- */
 @ApiTags('Tickets')
 @ApiBearerAuth('JWT-auth')
 @Controller('tickets')

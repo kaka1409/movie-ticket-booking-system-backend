@@ -5,11 +5,7 @@ import { NotFoundException } from '@nestjs/common';
 import { pickLocaleText, resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
-/**
- * Input accepted by `mapMovie` — structural view over Prisma movie rows
- * (list select or full include). Fields the mapper defends with `??`/guards
- * are optional so both repository shapes are assignable.
- */
+/** mapMovie input: structural view over list/detail row shapes (optional ??-guarded fields). */
 export interface MovieViewInput {
   id: string;
   title: string;
@@ -53,7 +49,7 @@ export class MoviesService {
         movies: movies.map((movie: MovieViewInput) =>
           this.mapMovie(movie, lang),
         ),
-        pagination: {}, // featured movies don't need pagination
+        pagination: {},
       };
     }
 

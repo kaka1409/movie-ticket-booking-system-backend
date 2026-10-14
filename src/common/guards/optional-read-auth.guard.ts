@@ -4,13 +4,9 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { sha256Hex } from 'src/common/utils/token-hash';
 
 /**
- * Optional identity: same credential resolution as ReadAuthGuard (Bearer JWT
- * or refreshToken cookie) but NEVER rejects — unauthenticated callers just
- * proceed with `req.user` undefined.
- *
- * Used by `GET /seats` so a caller's own unexpired seat holds can be excluded
- * from `occupied` (hard-refresh restore) while the endpoint stays public.
- * Strategy failures are swallowed on purpose.
+ * Same credential resolution as ReadAuthGuard but never rejects — failures
+ * swallowed, anon proceeds with `req.user` undefined. For `GET /seats`
+ * own-hold exclusion.
  */
 interface RequestWithAuth {
   headers: Record<string, unknown>;
@@ -36,7 +32,7 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
       try {
         return (await super.canActivate(context)) as boolean;
       } catch {
-        return true; // bad/absent Bearer → anonymous
+        return true;
       }
     }
 
@@ -61,7 +57,6 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
     if (!token) return null;
 
     const refreshToken = await this.prisma.refreshToken.findUnique({
-      // DB stores hashes only (see AuthService)
       where: { token: sha256Hex(token) },
       include: { user: true },
     });

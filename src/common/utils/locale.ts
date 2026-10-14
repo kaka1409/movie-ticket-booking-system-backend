@@ -11,7 +11,6 @@ export type SupportedLocale = (typeof SUPPORTED_LOCALES)[number];
 
 export const DEFAULT_LOCALE: SupportedLocale = 'en';
 
-/** Query-validated `?lang=` → locale; absent → default. */
 export function resolveLocale(lang?: SupportedLocale): SupportedLocale {
   return lang ?? DEFAULT_LOCALE;
 }
@@ -30,12 +29,7 @@ export function resolveLocaleOrThrow(raw: string | undefined): SupportedLocale {
   });
 }
 
-/**
- * Localized text with fallback: requested → the other locale → `fallback`
- * (usually the canonical English column or `''`). Untranslated content
- * degrades to English instead of vanishing. Pass `fallback: null` for fields
- * whose contract keeps `null` (no empty-string coercion).
- */
+/** Localised text: requested → other locale → fallback (canonical EN or ''). Pass fallback:null where contract keeps null. */
 export function pickLocaleText(
   en: string | null | undefined,
   vi: string | null | undefined,

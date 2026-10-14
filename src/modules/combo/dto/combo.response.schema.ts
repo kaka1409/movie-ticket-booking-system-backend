@@ -2,13 +2,7 @@ import { z } from 'zod';
 import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
-/**
- * Combo catalog row for `GET /combos?lang=` (snack step).
- *
- * `name`/`description` resolve per locale with fallback to the canonical
- * English columns; `null`s are preserved (no `?? ''` coercion), matching the
- * old hand mapper and the FE `ComboItem` contract.
- */
+/** Combo row for GET /combos?lang=: name/description per-locale with EN fallback; nulls preserved. */
 const ComboResponseRowSchema = z.object({
   id: z.string(),
   name: z.string(),

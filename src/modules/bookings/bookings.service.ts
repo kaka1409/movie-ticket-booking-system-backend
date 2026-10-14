@@ -31,15 +31,10 @@ export class BookingsService {
   ) {}
 
   /**
-   * Create booking (contract §4.9) — server pricing, single transaction:
-   * expire own pending → validate → price from DB → insert booking rows →
-   * committed `SeatReservation` rows (the `@@unique([showtimeId, seatId])`
-   * constraint is what actually prevents a double sale).
-   *
-   * Redis is deliberately **outside** the transaction: it is a read-only
-   * fail-fast hint beforehand, and a best-effort hold release afterwards. A
-   * Redis outage therefore cannot abort or roll back a booking that
-   * PostgreSQL has already authorised.
+   * Create booking (§4.9): server-priced, single tx (expire own pending →
+   * validate → price from DB → booking rows → `SeatReservation @@unique`
+   * arbiter vs double-sale). Redis outside tx: pre-check hint + post-commit
+   * release only — Redis outage can't abort PG-authorised booking.
    */
   async createBooking(
     userId: string,
@@ -54,9 +49,8 @@ export class BookingsService {
       });
     }
 
-    // Pre-transaction: someone else's live hold → fail fast with SEAT_TAKEN.
-    // Non-authoritative and safe to skip — if Redis is down the insert still
-    // cannot double-sell (unique constraint), so we log and carry on.
+    // Pre-tx foreign-hold fail-fast (non-authoritative; Redis-down → log +
+    // rely on unique constraint).
     const heldByOthers = new Set<string>();
     const owners = await this.seatHoldsService
       .getSeatHoldOwners(dto.showtimeId)
@@ -76,7 +70,6 @@ export class BookingsService {
       const bookingId = await this.prisma.$transaction(async (tx) => {
         const now = new Date();
 
-        // 1. Replace the caller's own pending booking for the same showtime
         const ownPending = await tx.booking.findFirst({
           where: { userId, showtimeId: dto.showtimeId, status: 'pending' },
           select: { id: true },
@@ -95,7 +88,6 @@ export class BookingsService {
           });
         }
 
-        // 2. Validate showtime
         const showtime = await tx.showtime.findUnique({
           where: { id: dto.showtimeId },
           select: { id: true, roomId: true, date: true, startTime: true },
@@ -122,9 +114,6 @@ export class BookingsService {
           );
         }
 
-        // Conflict check. `heldByOthers` is the live-hold snapshot taken
-        // outside this transaction (Redis is never a write inside it);
-        // committed rows are read here from PostgreSQL.
         const blocking = await tx.seatReservation.findMany({
           where: {
             showtimeId: dto.showtimeId,
@@ -147,7 +136,6 @@ export class BookingsService {
           });
         }
 
-        // 3. Server-side pricing (client totals are ignored)
         const seatTotal = seats.reduce(
           (sum, seat) => sum + Number(seat.seatType.basePrice),
           0,
@@ -156,7 +144,6 @@ export class BookingsService {
         const foodTotal = await this.calculateFoodTotal(tx, dto.foods);
         const totalPrice = seatTotal + comboTotal + foodTotal;
 
-        // 4. Insert booking + snapshots + payment
         const booking = await tx.booking.create({
           data: {
             userId,
@@ -206,8 +193,6 @@ export class BookingsService {
           },
         });
 
-        // 5. Create seat reservations — `@@unique([showtimeId, seatId])` is
-        //    what makes a lost race land as P2002 → 409 (handled below).
         await tx.seatReservation.createMany({
           data: seatIds.map((seatId) => ({
             showtimeId: dto.showtimeId,
@@ -220,9 +205,8 @@ export class BookingsService {
         return booking.id;
       });
 
-      // Post-commit: hand the soft holds back to Redis. Best-effort — a key
-      // that survives this would simply expire, and the seats remain blocked
-      // by the reservation rows either way.
+      // Post-commit hold release (best-effort — survivors expire, seats stay
+      // blocked by reservation rows).
       await this.seatHoldsService
         .releaseBookedSeatsFromHold(userId, dto.showtimeId, seatIds)
         .catch((error: unknown) => {
@@ -235,7 +219,6 @@ export class BookingsService {
 
       return await this.getBookingDetail(bookingId, userId);
     } catch (error) {
-      // Race: seat grabbed between conflict check and insert (unique violation)
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
         error.code === 'P2002'
@@ -274,9 +257,8 @@ export class BookingsService {
   }
 
   /**
-   * Cleanup (contract §5.3), every minute:
-   * 1. expire pending bookings past the payment window and free their seats
-   * Note: stale soft holds are automatically cleaned by Redis TTL
+   * Expiry sweep (§5.3), every minute: pending past window → expired
+   * (+payments→failed, seats freed). Holds expire via Redis TTL.
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireOverduePendingBookings() {
@@ -353,7 +335,6 @@ export class BookingsService {
     );
   }
 
-  /** True when the showtime starts in the future (booking only sells forward). */
   private isShowtimeInFuture(showtime: {
     date: Date;
     startTime: Date;

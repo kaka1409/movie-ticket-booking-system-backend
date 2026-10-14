@@ -18,25 +18,12 @@ export interface SeatHoldResponse {
 }
 
 /**
- * Redis key model: `seat:{showtimeId}:{seatId}` → **userId**, TTL 600s.
- *
- * One key per seat means Redis itself enforces "a seat has at most one
- * holder" through `SET … NX`. The value is the owner, so a seat's holder is
- * readable without a second index, and the caller's own seats can be told
- * apart from other people's.
- *
- * Why not Lua: the project is TypeScript-only, so cross-instance atomicity is
- * built from `SET NX` + rollback (see `upsertHolds`), with a process-local
- * {@link KeyedMutex} serialising callers inside this instance. PostgreSQL's
- * `@@unique([showtimeId, seatId])` on `SeatReservation` remains the arbiter
- * that actually prevents a double sale.
- *
- * Residual race (accepted): between the snapshot and a `DEL` of our own stale
- * seat, that key could in principle have expired and been re-claimed by
- * someone else — a read-then-delete cannot be made atomic without Lua. The
- * window is milliseconds against a 600s TTL, and even if it were hit the
- * worst case is a dropped hold (the loser gets `SEAT_TAKEN`), never a
- * double-booked seat.
+ * Holds: `seat:{showtimeId}:{seatId}` → userId, TTL 600s. One key per seat
+ * so `SET NX` enforces single-holder; value = owner (own vs foreign told
+ * apart, no second index). No Lua (TS-only): cross-instance safety = `SET NX`
+ * + rollback, in-process order = KeyedMutex, double-sale arbiter =
+ * `SeatReservation @@unique`. Accepted race: snapshot→DEL window (ms vs
+ * 600s TTL) can only drop a hold (`SEAT_TAKEN`), never double-sell.
  */
 @Injectable()
 export class SeatHoldsService {
@@ -48,16 +35,10 @@ export class SeatHoldsService {
     private readonly mutex: KeyedMutex,
   ) {}
 
-  // ------------------------------------------------------------- mutations
-
   /**
-   * Set-replacement hold (contract §4.6), serialised per showtime:
-   * 1. validate showtime + seats against PostgreSQL
-   * 2. reject seats already committed to a booking (`SEAT_TAKEN`)
-   * 3. snapshot live holds → reject seats owned by anyone else (`SEAT_TAKEN`)
-   * 4. drop the caller's own holds no longer selected
-   * 5. claim the selected seats with `SET NX EX 600` — on a lost race, roll
-   *    back whatever this call claimed and answer `SEAT_TAKEN`
+   * Set-replacement hold (§4.6), per-showtime serialised: validate → reject
+   * committed/foreign holds → drop deselected own → claim via `SET NX EX 600`
+   * with rollback to `SEAT_TAKEN`.
    */
   async upsertHolds(
     userId: string,
@@ -89,10 +70,8 @@ export class SeatHoldsService {
   }
 
   /**
-   * Drop the holds for specific seats the caller has just booked — used by
-   * `POST /bookings` **after** its transaction commits. Redis is never written
-   * inside that transaction: PostgreSQL is the arbiter, and a hold left behind
-   * here would only expire harmlessly on its own.
+   * Release booked seats post-commit (`POST /bookings`). PG is arbiter;
+   * Redis never inside that tx — leftovers just expire.
    */
   async releaseBookedSeatsFromHold(
     userId: string,
@@ -106,8 +85,6 @@ export class SeatHoldsService {
       this.releaseOwnHeldSeats(userId, showtimeId, uniqueSeatIds),
     );
   }
-
-  // ---------------------------------------------------------------- reads
 
   /**
    * Caller's live hold for the showtime (restore after refresh, contract
@@ -161,8 +138,6 @@ export class SeatHoldsService {
     return owners;
   }
 
-  // ------------------------------------------------------------- internals
-
   private async upsertHoldsWithoutLock(
     userId: string,
     showtimeId: string,
@@ -172,7 +147,6 @@ export class SeatHoldsService {
     const ttl = SEAT_HOLD_TTL_SECONDS;
     const expiresAt = new Date(Date.now() + ttl * 1000);
 
-    // 1. Validate showtime + seat ownership against PostgreSQL
     const showtime = await this.prisma.showtime.findUnique({
       where: { id: showtimeId },
       select: { roomId: true },
@@ -188,7 +162,6 @@ export class SeatHoldsService {
       throw new NotFoundException('Some seats do not belong to this showtime');
     }
 
-    // 2. Seats already committed to a booking are gone for good
     const committed = await this.prisma.seatReservation.findMany({
       where: {
         showtimeId,
@@ -199,14 +172,12 @@ export class SeatHoldsService {
     });
     if (committed.length > 0) throw this.buildSeatTakenError();
 
-    // 3. Snapshot live holds → another user in the way is a conflict
     const owners = await this.getSeatHoldOwners(showtimeId);
     for (const seatId of uniqueSeatIds) {
       const owner = owners.get(seatId);
       if (owner && owner !== userId) throw this.buildSeatTakenError();
     }
 
-    // 4. Set-replacement: release our own seats that were deselected
     const selected = new Set(uniqueSeatIds);
     const staleOwn = [...owners]
       .filter(([seatId, owner]) => owner === userId && !selected.has(seatId))
@@ -215,15 +186,12 @@ export class SeatHoldsService {
       await this.releaseOwnHeldSeats(userId, showtimeId, staleOwn);
     }
 
-    // 5. Claim. `SET NX` is what makes this safe against other instances —
-    //    the mutex only orders callers inside this one.
     const acquired: string[] = [];
     try {
       for (const seatId of uniqueSeatIds) {
         const key = this.holdKey(showtimeId, seatId);
 
         if (owners.get(seatId) === userId) {
-          // Refresh an existing hold: same value, TTL restarts at 600s
           await this.redis.set(key, userId, ttl);
           continue;
         }
@@ -233,7 +201,7 @@ export class SeatHoldsService {
           continue;
         }
 
-        // Lost the race after our snapshot — whoever won now owns it
+        // Snapshot may be stale — re-read before conceding the seat.
         const currentOwner = await this.redis.get(key);
         if (currentOwner === userId) {
           await this.redis.set(key, userId, ttl);
@@ -242,7 +210,6 @@ export class SeatHoldsService {
         throw this.buildSeatTakenError();
       }
     } catch (error) {
-      // Never leave a half-claimed selection behind
       if (acquired.length > 0) {
         await this.releaseOwnHeldSeats(userId, showtimeId, acquired).catch(
           () => 0,
@@ -259,10 +226,8 @@ export class SeatHoldsService {
   }
 
   /**
-   * Best-effort `DEL` of seats the snapshot says we own — each key is re-read
-   * first so a hold that expired and was re-claimed survives.
-   *
-   * Returns the number of deleted keys. Never throws for a zero result.
+   * Best-effort `DEL` of snapshot-owned seats (re-read first so re-claimed
+   * keys survive). Returns deleted count, never throws on 0.
    */
   private async releaseOwnHeldSeats(
     userId: string,
@@ -292,7 +257,6 @@ export class SeatHoldsService {
     return `seat:${showtimeId}:*`;
   }
 
-  /** `seat:{showtimeId}:{seatId}` → seatId, or null for a foreign key. */
   private seatIdFromKey(key: string): string | null {
     const parts = key.split(':');
     return parts.length === 3 && parts[0] === 'seat'

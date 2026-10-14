@@ -11,14 +11,9 @@ import { ERROR_CODES } from '../constants/error-codes';
 import { RequestWithId } from '../middlewares/request-id.middleware';
 
 /**
- * Maps Prisma known request errors to the API error envelope so they never
- * escape as unhandled 500s:
- * - P2002 (unique constraint) → 409, code EMAIL_EXISTS when the target is the
- *   user email, generic CONFLICT otherwise. Booking seat conflicts are caught
- *   in the service layer first and rethrown as SEAT_TAKEN.
- * - P2025 (record not found) → 404 NOT_FOUND.
- * Unknown codes (P1xxx connection errors, P2xxx variant codes) are logged and
- * answered with a generic 500 envelope (no internals leaked to clients).
+ * P2002→409 (EMAIL_EXISTS on user email, else CONFLICT; seat races
+ * pre-mapped to SEAT_TAKEN in services). P2025→404. Unknown codes: log +
+ * generic 500, no leak.
  */
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaExceptionFilter implements ExceptionFilter {
@@ -51,8 +46,6 @@ export class PrismaExceptionFilter implements ExceptionFilter {
         });
         return;
       default: {
-        // Unmapped Prisma code (e.g. P1xxx connectivity): log internals,
-        // answer with the generic envelope — never a raw stack trace.
         this.logger.error(
           `Unhandled Prisma ${exception.code} [${request.requestId ?? 'no-id'}] ${request.method} ${request.url}: ${exception.message}`,
         );

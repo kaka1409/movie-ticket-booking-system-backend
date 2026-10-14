@@ -9,16 +9,7 @@ import { TicketTransferService } from './services/ticket-transfer.service';
 import { TicketModifyService } from './services/ticket-modify.service';
 import { TicketRefundService } from './services/ticket-refund.service';
 
-/**
- * Tickets — the entitlement half of paid bookings.
- *
- * Dependency direction is one-way: PaymentsModule imports TicketsModule (to
- * issue on pay success), never the reverse. When a modification needs to
- * write a Payment/Refund row, TicketModifyService does it through Prisma
- * directly instead of importing PaymentsModule — a two-way module import is
- * a cycle Nest cannot resolve, while a shared-table write keeps the boundary
- * explicit (documented on the methods that do it).
- */
+/** Tickets = entitlement half of paid bookings. One-way deps: Payments→Tickets only; modification money rows go via Prisma directly (2-way import = Nest cycle). */
 @Module({
   imports: [SeatsModule],
   controllers: [TicketsController],

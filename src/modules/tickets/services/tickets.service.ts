@@ -26,11 +26,7 @@ export interface TicketPage<T> {
   };
 }
 
-/**
- * Ticket reads + issuance. A ticket is the entitlement half of a paid booking:
- * who holds it (`ownerId`, movable by transfer) is separate from who paid
- * (`booking.userId`, needed to route a refund) — the two must not be merged.
- */
+/** Reads + issuance. Ticket = entitlement (ownerId, transferable) ≠ payer (booking.userId, refund route) — never merge. */
 @Injectable()
 export class TicketsService {
   constructor(
@@ -40,12 +36,7 @@ export class TicketsService {
     private readonly qrService: TicketQrService,
   ) {}
 
-  /**
-   * Mint the entitlement. Called from `PaymentsService` *inside* the pay
-   * transaction — a paid booking without a ticket (or vice versa) must never
-   * exist, so issuance shares the payment's atomicity instead of running
-   * after the commit.
-   */
+  /** Mint inside pay tx — paid-without-ticket (or vice versa) must never exist. */
   async issueTicketForPaidBooking(
     bookingId: string,
     ownerId: string,
@@ -61,12 +52,7 @@ export class TicketsService {
     });
   }
 
-  /**
-   * Upcoming = I hold it, it is usable, the show has not ended yet.
-   * `booking.status = 'paid'` is load-bearing: a ticket row only exists after
-   * pay success, but the filter keeps the endpoint honest if that invariant
-   * is ever broken by a manual DB edit.
-   */
+  /** Upcoming = mine + usable + show not ended. paid filter guards manual DB edits. */
   async getUpcomingTickets(
     ownerId: string,
     page: number,
@@ -87,7 +73,6 @@ export class TicketsService {
     );
   }
 
-  /** Past = revoked by me, consumed, or the show already ended. */
   async getPastTickets(
     ownerId: string,
     page: number,
@@ -114,7 +99,6 @@ export class TicketsService {
       throw new NotFoundException('Ticket not found');
     }
 
-    // Seat labels need the SweetBox segment index — one shared implementation.
     const segments = await this.seatsService.loadSweetboxSegments(
       ticket.booking.showtime.roomId,
       ticket.booking.seats.map((row) => row.seat.rowLabel),
@@ -130,10 +114,7 @@ export class TicketsService {
     return detail;
   }
 
-  /**
-   * Mutation preamble shared by transfer/modify/cancel: the ticket exists,
-   * I hold it, it is usable. Returns the guard row for further checks.
-   */
+  /** Mutation preamble: exists + mine + usable → guard row. */
   async requireActiveOwnedTicket(ticketId: string, ownerId: string) {
     const ticket = await this.repository.getTicketForMutation(ticketId);
 
@@ -153,7 +134,6 @@ export class TicketsService {
   private async toSummaries(
     rows: Awaited<ReturnType<TicketsRepository['getTicketsByOwnerId']>>,
   ): Promise<TicketSummary[]> {
-    // One segments lookup per room, not per ticket — rooms repeat across rows.
     const byRoom = new Map<string, string[]>();
     for (const ticket of rows) {
       const roomId = ticket.booking.showtime.roomId;
@@ -170,8 +150,6 @@ export class TicketsService {
     return rows.map((ticket) =>
       toTicketSummary(
         ticket,
-        // Always present — every row's room was indexed above — but default
-        // defensively so a future refactor cannot crash the list.
         segmentsByRoom.get(ticket.booking.showtime.roomId) ??
           new Map<string, SeatSegmentRange>(),
       ),
@@ -183,9 +161,6 @@ export class TicketsService {
     page: number,
     limit: number,
   ): TicketPage<T> {
-    // In-memory: the repository returns one owner's tickets (tiny), already
-    // partitioned by the caller — see the repository note on why SQL cannot
-    // express "showtime end > now".
     const total = items.length;
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const safePage = Math.min(Math.max(1, page), totalPages);

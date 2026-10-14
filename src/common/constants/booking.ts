@@ -1,7 +1,5 @@
 /**
  * Booking flow constants — contract §3.5.
- * Shared by the seats module (map response) and the bookings module
- * (hold TTL, payment window, create validation).
  */
 export const SEAT_HOLD_TTL_SECONDS = 600;
 export const BOOKING_PAYMENT_WINDOW_SECONDS = 600;
@@ -20,7 +18,6 @@ export const CANCELLATION_FEE = 20000;
  */
 export const CANCELLATION_WINDOW_SECONDS = 3600;
 
-/** Ticket statuses, mirroring the Prisma default documentation on `Ticket.status`. */
 export const TICKET_STATUSES = [
   'active',
   'used',
@@ -29,7 +26,6 @@ export const TICKET_STATUSES = [
 ] as const;
 export type TicketStatus = (typeof TICKET_STATUSES)[number];
 
-/** Transfer lifecycle — `pending` is the only state the UI acts on today. */
 export const TRANSFER_STATUSES = [
   'pending',
   'accepted',

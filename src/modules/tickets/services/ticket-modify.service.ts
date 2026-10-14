@@ -17,20 +17,11 @@ export interface ModifyResult {
   seatIds: string[];
   oldTotal: number;
   newTotal: number;
-  /** > 0 charged, < 0 refunded, 0 unchanged. */
   delta: number;
   refundStatus: 'none' | 'pending';
 }
 
-/**
- * Ticket modification — change showtime and/or seats after purchase.
- *
- * Seat identity is room-scoped, so a showtime change into a different room
- * requires new seats (the old ids are meaningless there); same-room changes
- * carry the seats over. Everything lands in one transaction: reservation
- * swap first (the `@@unique([showtimeId, seatId])` constraint is the
- * double-sale arbiter, P2002 → 409), then booking rows, then the money delta.
- */
+/** Modify showtime/seats post-purchase. Seats room-scoped (cross-room needs newSeats; same-room carries over). One tx: reservation swap (@@unique arbiter, P2002→409) → booking rows → money delta. */
 @Injectable()
 export class TicketModifyService {
   constructor(
@@ -38,10 +29,6 @@ export class TicketModifyService {
     private readonly ticketsService: TicketsService,
   ) {}
 
-  /**
-   * Showtimes this ticket can move to: same movie, a different row, starting
-   * more than an hour out (so every returned option passes the modify guard).
-   */
   async getEligibleShowtimes(ticketId: string, ownerId: string) {
     const ticket = await this.ticketsService.requireActiveOwnedTicket(
       ticketId,
@@ -60,8 +47,6 @@ export class TicketModifyService {
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });
 
-    // "Starts > 1h out" needs date+time math Prisma cannot express — filter
-    // in memory over one movie's showtimes (small set, indexed by movieId).
     return EligibleShowtimeResponseSchema.array().parse(
       rows.filter(
         (row) => getShowtimeStart(row).getTime() > earliest.getTime(),
@@ -118,7 +103,6 @@ export class TicketModifyService {
     const sameRoom = targetShowtime.roomId === ticket.booking.showtime.roomId;
     let newSeatIds: string[];
     if (dto.modificationType === 'showtime' && sameRoom && !dto.newSeats) {
-      // Same room, no new seats — carry over silently.
       newSeatIds = ticket.booking.seats.map((row) => row.seatId);
     } else {
       if (!dto.newSeats || dto.newSeats.seatIds.length === 0) {
@@ -133,7 +117,6 @@ export class TicketModifyService {
       newSeatIds = [...new Set(dto.newSeats.seatIds)];
     }
 
-    // New seats must exist in the target room.
     const seats = await this.prisma.seat.findMany({
       where: { roomId: targetShowtime.roomId, id: { in: newSeatIds } },
       include: { seatType: true },
@@ -144,8 +127,6 @@ export class TicketModifyService {
       );
     }
 
-    // Already committed to someone else (not this booking) → fail fast.
-    // The unique constraint remains the race arbiter (P2002 → 409 below).
     const blocking = await this.prisma.seatReservation.findMany({
       where: {
         showtimeId: targetShowtime.id,
@@ -167,7 +148,6 @@ export class TicketModifyService {
       (sum, seat) => sum + Number(seat.seatType.basePrice),
       0,
     );
-    // Snacks stay untouched — only the seat half is re-priced.
     const seatSnapshot = await this.getBookedSeatSnapshotTotal(
       ticket.bookingId,
     );
@@ -177,7 +157,6 @@ export class TicketModifyService {
 
     try {
       const result = await this.prisma.$transaction(async (tx) => {
-        // 1. Move the reservations (unique constraint guards the race).
         await tx.seatReservation.deleteMany({
           where: { bookingId: ticket.bookingId },
         });
@@ -190,7 +169,6 @@ export class TicketModifyService {
           })),
         });
 
-        // 2. Swap the seat snapshot + retarget the booking.
         await tx.bookingSeat.deleteMany({
           where: { bookingId: ticket.bookingId },
         });
@@ -206,8 +184,6 @@ export class TicketModifyService {
           data: { showtimeId: targetShowtime.id, totalPrice: newTotal },
         });
 
-        // 3. Settle the money delta (writes Payment rows directly — see the
-        //    module note on why TicketsModule never imports PaymentsModule).
         let refundStatus: 'none' | 'pending' = 'none';
         if (delta > 0) {
           await this.chargeSeatUpgradeTopUp(tx, ticket.bookingId, delta);
@@ -253,11 +229,7 @@ export class TicketModifyService {
     return dto.newShowtime.showtimeId;
   }
 
-  /**
-   * The seat half of the current total, re-read from the snapshot (not
-   * re-priced — a later price change must not rewrite history mid-modify).
-   * Snacks = total − seats; carried over untouched.
-   */
+  /** Seat-half total re-read from snapshot (not re-priced — later price changes don't rewrite history); snacks = total−seats untouched. */
   private async getBookedSeatSnapshotTotal(bookingId: string): Promise<number> {
     const rows = await this.prisma.bookingSeat.findMany({
       where: { bookingId },
@@ -266,12 +238,7 @@ export class TicketModifyService {
     return rows.reduce((sum, row) => sum + Number(row.price), 0);
   }
 
-  /**
-   * Extra charge for pricier seats. Charged to the original payment method —
-   * the user confirmed the new total when submitting the modify, so in this
-   * simulation the top-up lands as `success` immediately (same 50/50 gateway
-   * honesty would need a real redirect flow, out of scope).
-   */
+  /** Top-up charged to original method; simulated as immediate success (real redirect flow out of scope). */
   private async chargeSeatUpgradeTopUp(
     tx: Prisma.TransactionClient,
     bookingId: string,
@@ -294,7 +261,6 @@ export class TicketModifyService {
     });
   }
 
-  /** Cheaper seats — the difference comes back as a pending refund. */
   private async openDowngradeRefund(
     tx: Prisma.TransactionClient,
     bookingId: string,
@@ -325,7 +291,6 @@ export class TicketModifyService {
     });
   }
 
-  /** "PS-" + 8 base64url chars (payment.transaction_ref unique). */
   private generatePaymentTransactionRef(): string {
     return `PS-${crypto.randomBytes(6).toString('base64url').toUpperCase().slice(0, 8)}`;
   }
