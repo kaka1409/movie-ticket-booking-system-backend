@@ -1,8 +1,8 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CANCELLATION_FEE } from 'src/common/constants/booking';
+import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { requireModificationWindow } from '../ticket-mutation-window';
 
@@ -16,7 +16,7 @@ export interface CancelResult {
 @Injectable()
 export class TicketRefundService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
   ) {}
 
@@ -34,11 +34,9 @@ export class TicketRefundService {
     const totalPrice = Number(ticket.booking.totalPrice);
     const refundAmount = Math.max(0, totalPrice - CANCELLATION_FEE);
 
-    const latestPayment = await this.prisma.payment.findFirst({
-      where: { bookingId: ticket.bookingId, kind: 'booking' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    });
+    const latestPayment = await this.ticketsRepository.findLatestBookingPayment(
+      ticket.bookingId,
+    );
     if (!latestPayment) {
       throw new AppException({
         code: ERROR_CODES.REFUND_NOT_ALLOWED,
@@ -48,27 +46,28 @@ export class TicketRefundService {
     }
 
     const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
-      await tx.ticket.update({
-        where: { id: ticketId },
-        data: { status: 'refunded', revokedAt: now },
-      });
-      await tx.booking.update({
-        where: { id: ticket.bookingId },
-        data: { status: 'cancelled' },
-      });
-      await tx.seatReservation.deleteMany({
-        where: { bookingId: ticket.bookingId },
-      });
+    await this.ticketsRepository.withTransaction(async (tx) => {
+      await this.ticketsRepository.updateTicket(
+        ticketId,
+        { status: 'refunded', revokedAt: now },
+        tx,
+      );
+      await this.ticketsRepository.updateBooking(
+        ticket.bookingId,
+        { status: 'cancelled' },
+        tx,
+      );
+      await this.ticketsRepository.deleteSeatReservations(ticket.bookingId, tx);
       if (refundAmount > 0) {
-        await tx.refund.create({
-          data: {
+        await this.ticketsRepository.createRefund(
+          {
             paymentId: latestPayment.id,
             amount: refundAmount,
             status: 'processing',
             reason: 'user_cancelled',
           },
-        });
+          tx,
+        );
       }
     });
 

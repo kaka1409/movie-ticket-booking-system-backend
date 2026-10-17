@@ -9,7 +9,7 @@ import { TicketTransferService } from './services/ticket-transfer.service';
 import { TicketModifyService } from './services/ticket-modify.service';
 import { TicketRefundService } from './services/ticket-refund.service';
 
-/** Tickets = entitlement half of paid bookings. One-way deps: Payments→Tickets only; modification money rows go via Prisma directly (2-way import = Nest cycle). */
+/** Tickets = entitlement half of paid bookings. One-way deps: Payments→Tickets only; all transfer/modify/refund writes go through TicketsRepository (no Prisma injection, so no 2-way import cycle). */
 @Module({
   imports: [SeatsModule],
   controllers: [TicketsController],

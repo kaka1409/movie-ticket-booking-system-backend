@@ -1,15 +1,15 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { Prisma } from 'src/generated/prisma/client';
 import { ModifyTicketDto } from '../dto/modify-ticket.dto';
+import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
-import { getShowtimeStart } from '../mappers/ticket.mapper';
+import { getShowtimeStart } from 'src/common/utils/showtime-time';
 import { requireModificationWindow } from '../ticket-mutation-window';
-import { EligibleShowtimeResponseSchema } from '../dto/eligible-showtime.response.schema';
+import { EligibleShowtimeResponseSchema } from '../schemas/eligible-showtime.response.schema';
 
 export interface ModifyResult {
   ticketId: string;
@@ -25,7 +25,7 @@ export interface ModifyResult {
 @Injectable()
 export class TicketModifyService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
   ) {}
 
@@ -36,16 +36,10 @@ export class TicketModifyService {
     );
 
     const earliest = new Date(Date.now() + CANCELLATION_WINDOW_SECONDS * 1000);
-    const rows = await this.prisma.showtime.findMany({
-      where: {
-        movieId: ticket.booking.showtime.movieId,
-        id: { not: ticket.booking.showtimeId },
-      },
-      include: {
-        room: { include: { cinema: true } },
-      },
-      orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
-    });
+    const rows = await this.ticketsRepository.findEligibleShowtimes(
+      ticket.booking.showtime.movieId,
+      ticket.booking.showtimeId,
+    );
 
     return EligibleShowtimeResponseSchema.array().parse(
       rows.filter(
@@ -70,16 +64,8 @@ export class TicketModifyService {
         ? ticket.booking.showtimeId
         : this.requireTargetShowtimeId(dto);
 
-    const targetShowtime = await this.prisma.showtime.findUnique({
-      where: { id: targetShowtimeId },
-      select: {
-        id: true,
-        movieId: true,
-        roomId: true,
-        date: true,
-        startTime: true,
-      },
-    });
+    const targetShowtime =
+      await this.ticketsRepository.findShowtimeForModify(targetShowtimeId);
     if (!targetShowtime) {
       throw new NotFoundException('Showtime not found');
     }
@@ -117,24 +103,21 @@ export class TicketModifyService {
       newSeatIds = [...new Set(dto.newSeats.seatIds)];
     }
 
-    const seats = await this.prisma.seat.findMany({
-      where: { roomId: targetShowtime.roomId, id: { in: newSeatIds } },
-      include: { seatType: true },
-    });
+    const seats = await this.ticketsRepository.findSeatsInRoom(
+      targetShowtime.roomId,
+      newSeatIds,
+    );
     if (seats.length !== newSeatIds.length) {
       throw new NotFoundException(
         'Some seats do not belong to the target showtime room',
       );
     }
 
-    const blocking = await this.prisma.seatReservation.findMany({
-      where: {
-        showtimeId: targetShowtime.id,
-        seatId: { in: newSeatIds },
-        bookingId: { not: ticket.bookingId },
-      },
-      select: { seatId: true },
-    });
+    const blocking = await this.ticketsRepository.findBlockingReservations(
+      targetShowtime.id,
+      newSeatIds,
+      ticket.bookingId,
+    );
     if (blocking.length > 0) {
       throw new AppException({
         code: ERROR_CODES.SEAT_TAKEN,
@@ -156,43 +139,47 @@ export class TicketModifyService {
     const delta = newTotal - oldTotal;
 
     try {
-      const result = await this.prisma.$transaction(async (tx) => {
-        await tx.seatReservation.deleteMany({
-          where: { bookingId: ticket.bookingId },
-        });
-        await tx.seatReservation.createMany({
-          data: newSeatIds.map((seatId) => ({
-            showtimeId: targetShowtime.id,
-            seatId,
-            userId: ownerId,
-            bookingId: ticket.bookingId,
-          })),
-        });
+      const result = await this.ticketsRepository.withTransaction(
+        async (tx) => {
+          await this.ticketsRepository.deleteSeatReservations(
+            ticket.bookingId,
+            tx,
+          );
+          await this.ticketsRepository.createSeatReservations(
+            newSeatIds.map((seatId) => ({
+              showtimeId: targetShowtime.id,
+              seatId,
+              userId: ownerId,
+              bookingId: ticket.bookingId,
+            })),
+            tx,
+          );
 
-        await tx.bookingSeat.deleteMany({
-          where: { bookingId: ticket.bookingId },
-        });
-        await tx.bookingSeat.createMany({
-          data: seats.map((seat) => ({
-            bookingId: ticket.bookingId,
-            seatId: seat.id,
-            price: Number(seat.seatType.basePrice),
-          })),
-        });
-        await tx.booking.update({
-          where: { id: ticket.bookingId },
-          data: { showtimeId: targetShowtime.id, totalPrice: newTotal },
-        });
+          await this.ticketsRepository.deleteBookingSeats(ticket.bookingId, tx);
+          await this.ticketsRepository.createBookingSeats(
+            seats.map((seat) => ({
+              bookingId: ticket.bookingId,
+              seatId: seat.id,
+              price: Number(seat.seatType.basePrice),
+            })),
+            tx,
+          );
+          await this.ticketsRepository.updateBooking(
+            ticket.bookingId,
+            { showtimeId: targetShowtime.id, totalPrice: newTotal },
+            tx,
+          );
 
-        let refundStatus: 'none' | 'pending' = 'none';
-        if (delta > 0) {
-          await this.chargeSeatUpgradeTopUp(tx, ticket.bookingId, delta);
-        } else if (delta < 0) {
-          await this.openDowngradeRefund(tx, ticket.bookingId, -delta);
-          refundStatus = 'pending';
-        }
-        return refundStatus;
-      });
+          let refundStatus: 'none' | 'pending' = 'none';
+          if (delta > 0) {
+            await this.chargeSeatUpgradeTopUp(tx, ticket.bookingId, delta);
+          } else if (delta < 0) {
+            await this.openDowngradeRefund(tx, ticket.bookingId, -delta);
+            refundStatus = 'pending';
+          }
+          return refundStatus;
+        },
+      );
 
       return {
         ticketId,
@@ -231,10 +218,8 @@ export class TicketModifyService {
 
   /** Seat-half total re-read from snapshot (not re-priced — later price changes don't rewrite history); snacks = total−seats untouched. */
   private async getBookedSeatSnapshotTotal(bookingId: string): Promise<number> {
-    const rows = await this.prisma.bookingSeat.findMany({
-      where: { bookingId },
-      select: { price: true },
-    });
+    const rows =
+      await this.ticketsRepository.getBookingSeatSnapshotTotal(bookingId);
     return rows.reduce((sum, row) => sum + Number(row.price), 0);
   }
 
@@ -244,13 +229,12 @@ export class TicketModifyService {
     bookingId: string,
     amount: number,
   ) {
-    const original = await tx.payment.findFirst({
-      where: { bookingId, kind: 'booking' },
-      orderBy: { createdAt: 'desc' },
-      select: { method: true },
-    });
-    await tx.payment.create({
-      data: {
+    const original = await this.ticketsRepository.findLatestBookingPayment(
+      bookingId,
+      tx,
+    );
+    await this.ticketsRepository.createPayment(
+      {
         bookingId,
         method: original?.method ?? 'vnpay',
         amount,
@@ -258,7 +242,8 @@ export class TicketModifyService {
         kind: 'modification_topup',
         transactionRef: this.generatePaymentTransactionRef(),
       },
-    });
+      tx,
+    );
   }
 
   private async openDowngradeRefund(
@@ -266,11 +251,10 @@ export class TicketModifyService {
     bookingId: string,
     amount: number,
   ) {
-    const latest = await tx.payment.findFirst({
-      where: { bookingId, kind: 'booking' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    });
+    const latest = await this.ticketsRepository.findLatestBookingPayment(
+      bookingId,
+      tx,
+    );
     // Invariant: a ticket exists only after a successful booking payment, so
     // a `kind = 'booking'` row always exists here. Guard anyway — a refund
     // row without a payment is a dangling fact.
@@ -281,14 +265,15 @@ export class TicketModifyService {
         status: HttpStatus.CONFLICT,
       });
     }
-    await tx.refund.create({
-      data: {
+    await this.ticketsRepository.createRefund(
+      {
         paymentId: latest.id,
         amount,
         status: 'pending',
         reason: 'modification_downgrade',
       },
-    });
+      tx,
+    );
   }
 
   private generatePaymentTransactionRef(): string {

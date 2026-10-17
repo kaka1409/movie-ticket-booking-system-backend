@@ -17,7 +17,7 @@ const EligibleShowtimeRowSchema = z.object({
   date: z.date(),
   startTime: z.date(),
   endTime: z.date(),
-  format: z.string(),
+  format: z.object({ name: z.string() }),
   room: EligibleRoomRowSchema,
 });
 
@@ -27,7 +27,7 @@ export const EligibleShowtimeResponseSchema =
     date: row.date.toISOString().slice(0, 10),
     startTime: row.startTime,
     endTime: row.endTime,
-    format: row.format,
+    format: row.format.name,
     cinema: row.room.cinema,
     room: { id: row.room.id, name: row.room.name },
   }));

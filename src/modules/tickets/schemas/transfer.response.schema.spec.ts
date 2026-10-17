@@ -11,7 +11,7 @@ describe('TransferDetailResponseSchema', () => {
       ticketId: 't-1',
       senderId: 'u-1',
       recipientId: 'u-2',
-      transferredSeats: seats,
+      seats: seats.map((seatId) => ({ seatId })),
       transferSnacks: true,
       status: 'pending',
       createdAt: new Date('2026-10-12T10:00:00.000Z'),

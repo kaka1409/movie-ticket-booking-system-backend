@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
-import { getShowtimeStart } from './mappers/ticket.mapper';
+import { getShowtimeStart } from 'src/common/utils/showtime-time';
 
 const WINDOW_MESSAGES = {
   transfer: 'Ticket can no longer be transferred (inside 1 hour of showtime)',

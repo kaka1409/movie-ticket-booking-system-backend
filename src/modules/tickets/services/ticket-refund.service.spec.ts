@@ -25,8 +25,8 @@ function futureShowtime(hoursOut: number) {
 function harness(totalPrice: number, hoursOut = 5) {
   // Plain stub functions, not jest.fn(): @types/jest types every bare mock
   // as `any` (trips no-unsafe-*), while these stay fully typed and the call
-  // log is just an array. Only the callback form of $transaction is stubbed
-  // — this spec never touches the array form.
+  // log is just an array. The service now drives a TicketsRepository, so the
+  // stubs record repository calls and `withTransaction` just runs the callback.
   interface UpdateCall {
     where: { id: string };
     data: Record<string, unknown>;
@@ -35,39 +35,33 @@ function harness(totalPrice: number, hoursOut = 5) {
   const bookingUpdates: UpdateCall[] = [];
   const reservationDeletes: { where: unknown }[] = [];
   const refundCreates: { data: unknown }[] = [];
-  const tx = {
-    ticket: {
-      update: (args: UpdateCall): Promise<null> => {
-        ticketUpdates.push(args);
-        return Promise.resolve(null);
-      },
+  const ticketsRepository = {
+    findLatestBookingPayment: (): Promise<{ id: string; method: string }> =>
+      Promise.resolve({ id: 'pay-1', method: 'vnpay' }),
+    withTransaction: <R>(cb: (tx: unknown) => R): Promise<R> =>
+      Promise.resolve(cb({})),
+    updateTicket: (
+      id: string,
+      data: Record<string, unknown>,
+    ): Promise<null> => {
+      ticketUpdates.push({ where: { id }, data });
+      return Promise.resolve(null);
     },
-    booking: {
-      update: (args: UpdateCall): Promise<null> => {
-        bookingUpdates.push(args);
-        return Promise.resolve(null);
-      },
+    updateBooking: (
+      id: string,
+      data: Record<string, unknown>,
+    ): Promise<null> => {
+      bookingUpdates.push({ where: { id }, data });
+      return Promise.resolve(null);
     },
-    seatReservation: {
-      deleteMany: (args: { where: unknown }): Promise<null> => {
-        reservationDeletes.push(args);
-        return Promise.resolve(null);
-      },
+    deleteSeatReservations: (bookingId: string): Promise<null> => {
+      reservationDeletes.push({ where: { bookingId } });
+      return Promise.resolve(null);
     },
-    refund: {
-      create: (args: { data: unknown }): Promise<null> => {
-        refundCreates.push(args);
-        return Promise.resolve(null);
-      },
+    createRefund: (data: unknown): Promise<null> => {
+      refundCreates.push({ data });
+      return Promise.resolve(null);
     },
-  };
-  const prisma = {
-    payment: {
-      findFirst: (): Promise<{ id: string } | null> =>
-        Promise.resolve({ id: 'pay-1' }),
-    },
-    $transaction: <R>(cb: (tx: Record<string, unknown>) => R): Promise<R> =>
-      Promise.resolve(cb(tx)),
   };
   const tickets = {
     requireActiveOwnedTicket: (): Promise<{
@@ -88,7 +82,7 @@ function harness(totalPrice: number, hoursOut = 5) {
       }),
   };
   const service = new TicketRefundService(
-    prisma as unknown as import('src/database/prisma/prisma.service').PrismaService,
+    ticketsRepository as unknown as import('../tickets.repository').TicketsRepository,
     tickets as unknown as import('./tickets.service').TicketsService,
   );
   return {

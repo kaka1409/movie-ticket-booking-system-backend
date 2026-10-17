@@ -1,20 +1,20 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
+import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { requireModificationWindow } from '../ticket-mutation-window';
 import {
   TransferDecisionResponseSchema,
   TransferDetailResponseSchema,
-} from '../dto/transfer.response.schema';
+} from '../schemas/transfer.response.schema';
 
 /** Transfer moves entitlement, not payer. Invariant: ≤1 usable QR — open sets revokedAt (old QR dead while pending); accept/decline/cancel clears it, re-arming one QR under (new) owner. */
 @Injectable()
 export class TicketTransferService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
   ) {}
 
@@ -39,14 +39,11 @@ export class TicketTransferService {
       });
     }
 
-    const overlapping = await this.prisma.ticketTransfer.findFirst({
-      where: {
+    const overlapping =
+      await this.ticketsRepository.findOverlappingPendingTransfer(
         ticketId,
-        status: 'pending',
-        transferredSeats: { hasSome: seatIds },
-      },
-      select: { id: true },
-    });
+        seatIds,
+      );
     if (overlapping) {
       throw new AppException({
         code: ERROR_CODES.CONFLICT,
@@ -65,23 +62,31 @@ export class TicketTransferService {
     }
 
     const now = new Date();
-    const transfer = await this.prisma.$transaction(async (tx) => {
-      const created = await tx.ticketTransfer.create({
-        data: {
+    const transfer = await this.ticketsRepository.withTransaction(
+      async (tx) => {
+        const created = await this.ticketsRepository.createTransfer(
+          {
+            ticket: { connect: { id: ticketId } },
+            sender: { connect: { id: senderId } },
+            recipient: { connect: { id: recipient.id } },
+            transferSnacks: dto.transferSnacks ?? false,
+            status: 'pending',
+            seats: {
+              create: seatIds.map((seatId) => ({
+                seat: { connect: { id: seatId } },
+              })),
+            },
+          },
+          tx,
+        );
+        await this.ticketsRepository.updateTicket(
           ticketId,
-          senderId,
-          recipientId: recipient.id,
-          transferredSeats: seatIds,
-          transferSnacks: dto.transferSnacks ?? false,
-          status: 'pending',
-        },
-      });
-      await tx.ticket.update({
-        where: { id: ticketId },
-        data: { revokedAt: now },
-      });
-      return created;
-    });
+          { revokedAt: now },
+          tx,
+        );
+        return created;
+      },
+    );
 
     return TransferDetailResponseSchema.parse(transfer);
   }
@@ -98,16 +103,18 @@ export class TicketTransferService {
       });
     }
 
-    await this.prisma.$transaction([
-      this.prisma.ticketTransfer.update({
-        where: { id: transfer.id },
-        data: { status: 'cancelled' },
-      }),
-      this.prisma.ticket.update({
-        where: { id: ticketId },
-        data: { revokedAt: null },
-      }),
-    ]);
+    await this.ticketsRepository.withTransaction(async (tx) => {
+      await this.ticketsRepository.updateTransfer(
+        transfer.id,
+        { status: 'cancelled' },
+        tx,
+      );
+      await this.ticketsRepository.updateTicket(
+        ticketId,
+        { revokedAt: null },
+        tx,
+      );
+    });
 
     return TransferDecisionResponseSchema.parse({
       id: transfer.id,
@@ -126,16 +133,18 @@ export class TicketTransferService {
       });
     }
 
-    await this.prisma.$transaction([
-      this.prisma.ticketTransfer.update({
-        where: { id: transfer.id },
-        data: { status: 'accepted' },
-      }),
-      this.prisma.ticket.update({
-        where: { id: transfer.ticketId },
-        data: { ownerId: recipientId, revokedAt: null },
-      }),
-    ]);
+    await this.ticketsRepository.withTransaction(async (tx) => {
+      await this.ticketsRepository.updateTransfer(
+        transfer.id,
+        { status: 'accepted' },
+        tx,
+      );
+      await this.ticketsRepository.updateTicket(
+        transfer.ticketId,
+        { ownerId: recipientId, revokedAt: null },
+        tx,
+      );
+    });
 
     return TransferDecisionResponseSchema.parse({
       id: transfer.id,
@@ -154,16 +163,18 @@ export class TicketTransferService {
       });
     }
 
-    await this.prisma.$transaction([
-      this.prisma.ticketTransfer.update({
-        where: { id: transfer.id },
-        data: { status: 'declined' },
-      }),
-      this.prisma.ticket.update({
-        where: { id: transfer.ticketId },
-        data: { revokedAt: null },
-      }),
-    ]);
+    await this.ticketsRepository.withTransaction(async (tx) => {
+      await this.ticketsRepository.updateTransfer(
+        transfer.id,
+        { status: 'declined' },
+        tx,
+      );
+      await this.ticketsRepository.updateTicket(
+        transfer.ticketId,
+        { revokedAt: null },
+        tx,
+      );
+    });
 
     return TransferDecisionResponseSchema.parse({
       id: transfer.id,
@@ -180,12 +191,11 @@ export class TicketTransferService {
       });
     }
 
-    const recipient = await this.prisma.user.findUnique({
-      where: dto.recipientId
+    const recipient = await this.ticketsRepository.findUserByIdOrEmail(
+      dto.recipientId
         ? { id: dto.recipientId }
-        : { email: dto.recipientEmail },
-      select: { id: true },
-    });
+        : { email: dto.recipientEmail as string },
+    );
     if (!recipient) {
       // 422, not 404: the ticket exists, the *recipient* does not.
       throw new AppException({
@@ -198,10 +208,8 @@ export class TicketTransferService {
   }
 
   private async requirePendingTransfer(ticketId: string) {
-    const transfer = await this.prisma.ticketTransfer.findFirst({
-      where: { ticketId, status: 'pending' },
-      orderBy: { createdAt: 'desc' },
-    });
+    const transfer =
+      await this.ticketsRepository.findPendingTransferByTicketId(ticketId);
     if (!transfer) {
       throw new AppException({
         code: ERROR_CODES.TRANSFER_NOT_PENDING,
@@ -213,9 +221,7 @@ export class TicketTransferService {
   }
 
   private async requirePendingTransferById(transferId: string) {
-    const transfer = await this.prisma.ticketTransfer.findUnique({
-      where: { id: transferId },
-    });
+    const transfer = await this.ticketsRepository.findTransferById(transferId);
     if (!transfer) {
       throw new NotFoundException('Transfer not found');
     }

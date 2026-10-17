@@ -1,16 +1,15 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import type { Prisma } from 'src/generated/prisma/client';
-import { SeatsService } from '../../seats/seats.service';
+import { SeatsService } from '../../seats/services/seats.service';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketQrService } from './ticket-qr.service';
 import { SeatSegmentRange } from 'src/common/utils/seat-label';
+import { getShowtimeEnd } from 'src/common/utils/showtime-time';
 import {
   TicketDetail,
   TicketSummary,
-  getShowtimeEnd,
   toTicketDetail,
   toTicketSummary,
 } from '../mappers/ticket.mapper';
@@ -30,7 +29,6 @@ export interface TicketPage<T> {
 @Injectable()
 export class TicketsService {
   constructor(
-    private readonly prisma: PrismaService,
     private readonly repository: TicketsRepository,
     private readonly seatsService: SeatsService,
     private readonly qrService: TicketQrService,

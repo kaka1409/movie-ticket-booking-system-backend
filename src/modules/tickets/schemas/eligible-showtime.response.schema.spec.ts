@@ -10,7 +10,7 @@ describe('EligibleShowtimeResponseSchema', () => {
       date: new Date('2026-10-13T00:00:00.000Z'),
       startTime,
       endTime,
-      format: '2D',
+      format: { name: '2D' },
       room: {
         id: 'r-1',
         name: 'S1',

@@ -5,7 +5,7 @@ import {
   BOOKING_DETAIL_INCLUDE,
   BookingDetail,
   toBookingDetail,
-} from '../../bookings/booking-detail.mapper';
+} from '../../bookings/mappers/booking-detail.mapper';
 
 /** Ticket include tree; booking subtree shared with GET /bookings/:id so same order renders identically (+≤1 pending transfer badge). */
 export const TICKET_DETAIL_INCLUDE = {
@@ -14,6 +14,7 @@ export const TICKET_DETAIL_INCLUDE = {
     where: { status: 'pending' },
     orderBy: { createdAt: 'desc' },
     take: 1,
+    include: { seats: { select: { seatId: true } } },
   },
 } satisfies Prisma.TicketInclude;
 
@@ -27,7 +28,8 @@ export const TICKET_SUMMARY_INCLUDE = {
       seats: { include: { seat: { include: { seatType: true } } } },
       showtime: {
         include: {
-          movie: true,
+          format: true,
+          movie: { include: { ageRating: true } },
           room: { include: { cinema: true } },
         },
       },
@@ -102,7 +104,7 @@ export function toTicketDetail(
       ? {
           id: transfer.id,
           recipientId: transfer.recipientId,
-          seatIds: [...transfer.transferredSeats],
+          seatIds: transfer.seats.map((seat) => seat.seatId),
           transferSnacks: transfer.transferSnacks,
           createdAt: transfer.createdAt.toISOString(),
         }
@@ -127,7 +129,7 @@ export function toTicketSummary(
     showtimeDate: booking.showtime.date.toISOString().slice(0, 10),
     showtimeStart: formatTime(booking.showtime.startTime),
     showtimeEnd: formatTime(booking.showtime.endTime),
-    format: booking.showtime.format,
+    format: booking.showtime.format.name,
     seatLabels: booking.seats.map((row) =>
       buildSeatLabel(
         row.seat.rowLabel,
@@ -138,22 +140,4 @@ export function toTicketSummary(
     seatCount: booking.seats.length,
     totalPrice: Number(booking.totalPrice),
   };
-}
-
-export function getShowtimeStart(showtime: {
-  date: Date;
-  startTime: Date;
-}): Date {
-  return combineDateAndTime(showtime.date, showtime.startTime);
-}
-
-export function getShowtimeEnd(showtime: { date: Date; endTime: Date }): Date {
-  return combineDateAndTime(showtime.date, showtime.endTime);
-}
-
-function combineDateAndTime(date: Date, time: Date): Date {
-  const [hours, minutes] = formatTime(time).split(':').map(Number);
-  const at = new Date(date);
-  at.setHours(hours, minutes, 0, 0);
-  return at;
 }

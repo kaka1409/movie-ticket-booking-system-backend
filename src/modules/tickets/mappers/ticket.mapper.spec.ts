@@ -1,11 +1,9 @@
 import type { Prisma } from 'src/generated/prisma/client';
 import {
   TicketWithDetail,
-  getShowtimeEnd,
-  getShowtimeStart,
   toTicketDetail,
   toTicketSummary,
-} from '../mappers/ticket.mapper';
+} from './ticket.mapper';
 
 /** Prisma.Decimal stand-in — the mapper only ever calls Number() on it. */
 function dec(value: number): Prisma.Decimal {
@@ -22,7 +20,7 @@ function showtime() {
     // fixtures would shift by the machine timezone (e.g. +7 → 02:00).
     startTime: new Date(1970, 0, 1, 19, 0),
     endTime: new Date(1970, 0, 1, 21, 0),
-    format: '2D',
+    format: { name: '2D' },
     createdAt: new Date(),
     movie: {
       id: 'm-1',
@@ -30,7 +28,7 @@ function showtime() {
       slug: 'test-movie',
       posterUrl: null,
       duration: 120,
-      ageRating: 'P',
+      ageRating: { name: 'P' },
     },
     room: {
       id: 'room-1',
@@ -126,7 +124,7 @@ describe('ticket.mapper', () => {
           {
             id: 'tr-1',
             recipientId: 'u-2',
-            transferredSeats: ['seat-1'],
+            seats: [{ seatId: 'seat-1' }],
             transferSnacks: true,
             createdAt: new Date('2026-10-11T11:00:00Z'),
           },
@@ -166,17 +164,5 @@ describe('ticket.mapper', () => {
       seatCount: 2,
       totalPrice: 150000,
     });
-  });
-
-  it('combines date + clock time into real timestamps', () => {
-    const st = showtime();
-
-    // 2026-10-20 19:00 and 21:00 local — the date part must survive.
-    expect(getShowtimeStart(st).getFullYear()).toBe(2026);
-    expect(getShowtimeStart(st).getHours()).toBe(19);
-    expect(getShowtimeEnd(st).getHours()).toBe(21);
-    expect(getShowtimeEnd(st).getTime()).toBeGreaterThan(
-      getShowtimeStart(st).getTime(),
-    );
   });
 });
