@@ -31,10 +31,23 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     const exceptionResponse = exception.getResponse();
+    // ValidationPipe failures carry the detail in the response object
+    // ({ message: [...] }), while exception.message stays the generic class
+    // default ("Bad Request Exception") — prefer the object message.
+    const responseMessage =
+      typeof exceptionResponse === 'object' &&
+      exceptionResponse !== null &&
+      'message' in exceptionResponse
+        ? (exceptionResponse as { message?: unknown }).message
+        : undefined;
     const message =
       typeof exceptionResponse === 'string'
         ? exceptionResponse
-        : exception.message;
+        : Array.isArray(responseMessage)
+          ? responseMessage.join(', ')
+          : typeof responseMessage === 'string'
+            ? responseMessage
+            : exception.message;
 
     if (status >= 500) {
       this.logger.error(
