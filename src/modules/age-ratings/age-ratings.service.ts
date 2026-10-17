@@ -1,22 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
-import { pickLocaleText, resolveLocale } from 'src/common/utils/locale';
+import { AgeRatingsRepository } from './age-ratings.repository';
+import { makeAgeRatingResponseSchema } from './schemas/age-rating.response.schema';
+import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
 @Injectable()
 export class AgeRatingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly ageRatingsRepository: AgeRatingsRepository) {}
 
   async getActiveAgeRatings(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.prisma.ageRating.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, nameVi: true },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      name: pickLocaleText(row.name, row.nameVi, locale, row.name),
-    }));
+    const rows = await this.ageRatingsRepository.findActiveAgeRatings();
+    return makeAgeRatingResponseSchema(locale).array().parse(rows);
   }
 }
