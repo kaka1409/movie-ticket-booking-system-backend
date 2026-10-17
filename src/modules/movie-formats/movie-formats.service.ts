@@ -1,22 +1,18 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
-import { pickLocaleText, resolveLocale } from 'src/common/utils/locale';
+import { MovieFormatsRepository } from './movie-formats.repository';
+import { makeMovieFormatResponseSchema } from './schemas/movie-format.response.schema';
+import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
 @Injectable()
 export class MovieFormatsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly movieFormatsRepository: MovieFormatsRepository,
+  ) {}
 
   async getActiveFormats(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.prisma.format.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, nameVi: true },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      name: pickLocaleText(row.name, row.nameVi, locale, row.name),
-    }));
+    const rows = await this.movieFormatsRepository.findActiveFormats();
+    return makeMovieFormatResponseSchema(locale).array().parse(rows);
   }
 }
