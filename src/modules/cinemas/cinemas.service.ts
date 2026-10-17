@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CinemasRepository } from './cinemas.repository';
-import { CinemaWithRoomsResponseSchema } from './dto/cinema.response.schema';
+import { CinemaWithRoomsResponseSchema } from './schemas/cinema.response.schema';
 
 @Injectable()
 export class CinemasService {
