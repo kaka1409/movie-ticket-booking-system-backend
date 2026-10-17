@@ -4,12 +4,12 @@ import {
   HttpStatus,
   Logger,
 } from '@nestjs/common';
-import { PrismaService } from '../../database/prisma/prisma.service';
-import { RedisService } from '../../integrations/redis/redis.service';
-import { KeyedMutex } from './keyed-mutex';
-import { AppException } from '../../common/response/error.response';
-import { ERROR_CODES } from '../../common/constants/error-codes';
-import { SEAT_HOLD_TTL_SECONDS } from '../../common/constants/booking';
+import { SeatsRepository } from '../seats.repository';
+import { RedisService } from '../../../integrations/redis/redis.service';
+import { KeyedMutex } from '../keyed-mutex';
+import { AppException } from '../../../common/response/error.response';
+import { ERROR_CODES } from '../../../common/constants/error-codes';
+import { SEAT_HOLD_TTL_SECONDS } from '../../../common/constants/booking';
 
 export interface SeatHoldResponse {
   seatIds: string[];
@@ -30,7 +30,7 @@ export class SeatHoldsService {
   private readonly logger = new Logger(SeatHoldsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly seatsRepository: SeatsRepository,
     private readonly redis: RedisService,
     private readonly mutex: KeyedMutex,
   ) {}
@@ -147,29 +147,21 @@ export class SeatHoldsService {
     const ttl = SEAT_HOLD_TTL_SECONDS;
     const expiresAt = new Date(Date.now() + ttl * 1000);
 
-    const showtime = await this.prisma.showtime.findUnique({
-      where: { id: showtimeId },
-      select: { roomId: true },
-    });
+    const showtime = await this.seatsRepository.findShowtimeRoom(showtimeId);
     if (!showtime) throw new NotFoundException('Showtime not found');
 
-    const roomSeats = await this.prisma.seat.findMany({
-      where: { roomId: showtime.roomId },
-      select: { id: true },
-    });
+    const roomSeats = await this.seatsRepository.findRoomSeatIds(
+      showtime.roomId,
+    );
     const roomSeatIds = new Set(roomSeats.map((seat) => seat.id));
     if (uniqueSeatIds.some((id) => !roomSeatIds.has(id))) {
       throw new NotFoundException('Some seats do not belong to this showtime');
     }
 
-    const committed = await this.prisma.seatReservation.findMany({
-      where: {
-        showtimeId,
-        seatId: { in: uniqueSeatIds },
-        bookingId: { not: null },
-      },
-      select: { seatId: true },
-    });
+    const committed = await this.seatsRepository.findCommittedReservations(
+      showtimeId,
+      uniqueSeatIds,
+    );
     if (committed.length > 0) throw this.buildSeatTakenError();
 
     const owners = await this.getSeatHoldOwners(showtimeId);

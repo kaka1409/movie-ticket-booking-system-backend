@@ -1,5 +1,5 @@
 import { Injectable, Logger, NotFoundException } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
+import { SeatsRepository } from '../seats.repository';
 import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import {
   MAX_SEATS_PER_BOOKING,
@@ -39,7 +39,7 @@ export class SeatsService {
   private readonly logger = new Logger(SeatsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly seatsRepository: SeatsRepository,
     private readonly seatHolds: SeatHoldsService,
   ) {}
 
@@ -52,10 +52,10 @@ export class SeatsService {
     rowLabels: string[],
   ): Promise<Map<string, SeatSegmentRange>> {
     const labels = [...new Set(rowLabels)];
-    const configs = await this.prisma.roomSeatConfig.findMany({
-      where: { roomId, rowLabel: { in: labels } },
-      include: { seatType: true },
-    });
+    const configs = await this.seatsRepository.findRoomSeatConfigsByRows(
+      roomId,
+      labels,
+    );
 
     const segments = new Map<string, SeatSegmentRange>();
     for (const config of configs) {
@@ -79,32 +79,16 @@ export class SeatsService {
     showtimeId: string,
     userId?: string,
   ): Promise<SeatMapResponse> {
-    const showtime = await this.prisma.showtime.findUnique({
-      where: { id: showtimeId },
-      select: { id: true, roomId: true },
-    });
+    const showtime = await this.seatsRepository.findShowtimeRoom(showtimeId);
     if (!showtime) {
       throw new NotFoundException('Showtime not found');
     }
 
     const [configs, seats, seatTypes, reservations] = await Promise.all([
-      this.prisma.roomSeatConfig.findMany({
-        where: { roomId: showtime.roomId },
-        orderBy: [{ rowLabel: 'asc' }, { segmentStart: 'asc' }],
-      }),
-      this.prisma.seat.findMany({
-        where: { roomId: showtime.roomId },
-        include: { seatType: true },
-        orderBy: [{ rowLabel: 'asc' }, { seatNumber: 'asc' }],
-      }),
-      this.prisma.seatType.findMany(),
-      this.prisma.seatReservation.findMany({
-        where: {
-          showtimeId,
-          bookingId: { not: null },
-        },
-        select: { seatId: true },
-      }),
+      this.seatsRepository.findRoomSeatConfigs(showtime.roomId),
+      this.seatsRepository.findRoomSeatsWithType(showtime.roomId),
+      this.seatsRepository.findSeatTypes(),
+      this.seatsRepository.findCommittedReservations(showtimeId),
     ]);
 
     // Holds best-effort here (committed rows still block; PUT /seat-holds

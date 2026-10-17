@@ -17,7 +17,7 @@ import {
 import { CurrentUser } from '../../common/decorators/current-user';
 import { SuccessResponse } from '../../common/response/success.response';
 import { GetSeatHoldDto, UpsertSeatHoldsDto } from './dto/seat-holds.dto';
-import { SeatHoldsService } from './seat-holds.service';
+import { SeatHoldsService } from './services/seat-holds.service';
 
 @ApiTags('Seat holds')
 @ApiBearerAuth('JWT-auth')

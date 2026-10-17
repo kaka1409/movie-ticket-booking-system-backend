@@ -5,7 +5,7 @@ import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { GetSeatMapDto } from './dto/get-seat-map.dto';
-import { SeatsService } from './seats.service';
+import { SeatsService } from './services/seats.service';
 
 @ApiTags('Seats')
 @Public()
