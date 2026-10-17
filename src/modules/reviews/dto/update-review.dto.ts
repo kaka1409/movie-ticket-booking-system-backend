@@ -4,6 +4,7 @@ import {
   IsNotEmpty,
   IsString,
   Max,
+  MaxLength,
   Min,
   ValidateIf,
 } from 'class-validator';
@@ -34,5 +35,6 @@ export class UpdateReviewDto {
   )
   @IsString()
   @IsNotEmpty()
+  @MaxLength(500)
   comment?: string;
 }

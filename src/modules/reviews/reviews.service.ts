@@ -7,12 +7,14 @@ import {
 } from '@nestjs/common';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
+import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsRepository } from './reviews.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
-import { ReviewResponseSchema } from './dto/review.response.schema';
+import { ReviewResponseSchema } from './schemas/review.response.schema';
+import { makeMyReviewSchema } from './schemas/my-review.response.schema';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
@@ -73,6 +75,26 @@ export class ReviewsService {
           count: countByRating.get(stars) ?? 0,
         })),
       },
+    };
+  }
+
+  async getMyReviews(userId: string, query: GetMyReviewsDto) {
+    const locale = resolveLocale(query.lang);
+    const [reviews, total] = await Promise.all([
+      this.reviewsRepository.getReviewsByUserId(
+        userId,
+        query.skip,
+        query.limit,
+        query.sort,
+      ),
+      this.reviewsRepository.countReviewsByUserId(userId),
+    ]);
+
+    return {
+      reviews: reviews.map((review) =>
+        makeMyReviewSchema(locale).parse(review),
+      ),
+      total,
     };
   }
 

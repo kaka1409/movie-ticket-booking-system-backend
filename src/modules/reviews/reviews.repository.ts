@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import { Prisma } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { ReviewSort } from './dto/get-reviews.dto';
-
 const REVIEW_USER_SELECT = {
   id: true,
   fullname: true,
@@ -26,24 +25,48 @@ export class ReviewsRepository {
     limit: number,
     sort: ReviewSort,
   ) {
-    const orderBy: Prisma.ReviewOrderByWithRelationInput[] =
-      sort === 'highest'
-        ? [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }]
-        : sort === 'lowest'
-          ? [{ rating: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }]
-          : [{ createdAt: 'desc' }, { id: 'desc' }];
-
     return this.prisma.review.findMany({
       where: { movieId },
       skip,
       take: limit,
-      orderBy,
+      orderBy: this.buildReviewOrderBy(sort),
       include: { user: { select: REVIEW_USER_SELECT } },
     });
   }
 
   countReviewsByMovieId(movieId: string) {
     return this.prisma.review.count({ where: { movieId } });
+  }
+
+  getReviewsByUserId(
+    userId: string,
+    skip: number,
+    limit: number,
+    sort: ReviewSort,
+  ) {
+    return this.prisma.review.findMany({
+      where: { userId },
+      skip,
+      take: limit,
+      orderBy: this.buildReviewOrderBy(sort),
+      include: {
+        movie: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            posterUrl: true,
+            genres: {
+              select: { genre: { select: { name: true, nameVi: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  countReviewsByUserId(userId: string) {
+    return this.prisma.review.count({ where: { userId } });
   }
 
   getReviewRatingSummaryByMovieId(movieId: string) {
@@ -90,5 +113,17 @@ export class ReviewsRepository {
 
   deleteReviewById(id: string) {
     return this.prisma.review.delete({ where: { id } });
+  }
+
+  private buildReviewOrderBy(
+    sort: ReviewSort,
+  ): Prisma.ReviewOrderByWithRelationInput[] {
+    if (sort === 'highest') {
+      return [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }];
+    }
+    if (sort === 'lowest') {
+      return [{ rating: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }];
+    }
+    return [{ createdAt: 'desc' }, { id: 'desc' }];
   }
 }

@@ -8,6 +8,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -18,11 +19,13 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { Public } from 'src/common/decorators/public';
+import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
 import { resolveLocale } from 'src/common/utils/locale';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
+import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsService } from './reviews.service';
 
@@ -44,6 +47,20 @@ export class ReviewsController {
     return new SuccessResponse(
       this.reviewsService.getReviewSortOptions(resolveLocale(query.lang)),
     );
+  }
+
+  @Get('me')
+  @Public()
+  @UseGuards(ReadAuthGuard)
+  @ApiOperation({ summary: "Get current user's reviews with movie cards" })
+  @ApiResponse({ status: 200, description: 'Own reviews newest/paginated' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  async getMyReviews(
+    @Query() query: GetMyReviewsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const result = await this.reviewsService.getMyReviews(user.id, query);
+    return new SuccessResponse(result);
   }
 
   @Get()
