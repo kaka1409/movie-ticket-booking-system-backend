@@ -1,17 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
+import { ComboRepository } from './combo.repository';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
 import { resolveLocale } from 'src/common/utils/locale';
-import { makeComboResponseSchema } from './dto/combo.response.schema';
+import { makeComboResponseSchema } from './schemas/combo.response.schema';
 
 @Injectable()
 export class ComboService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly comboRepository: ComboRepository) {}
 
   async getAllCombos(query: LangQueryDto) {
-    const combos = await this.prisma.combo.findMany({
-      orderBy: { createdAt: 'asc' },
-    });
+    const combos = await this.comboRepository.findAll();
     return makeComboResponseSchema(resolveLocale(query.lang))
       .array()
       .parse(combos);
