@@ -14,7 +14,7 @@ export class ShowtimesRepository {
         slug: true,
         posterUrl: true,
         duration: true,
-        ageRating: true,
+        ageRating: { select: { name: true } },
       },
     });
   }
@@ -32,7 +32,7 @@ export class ShowtimesRepository {
         date: true,
         startTime: true,
         endTime: true,
-        format: true,
+        format: { select: { name: true } },
         room: {
           select: {
             id: true,
@@ -75,7 +75,7 @@ export class ShowtimesRepository {
         date: true,
         startTime: true,
         endTime: true,
-        format: true,
+        format: { select: { name: true } },
         movie: {
           select: {
             id: true,
@@ -83,7 +83,7 @@ export class ShowtimesRepository {
             slug: true,
             posterUrl: true,
             duration: true,
-            ageRating: true,
+            ageRating: { select: { name: true } },
           },
         },
         room: {

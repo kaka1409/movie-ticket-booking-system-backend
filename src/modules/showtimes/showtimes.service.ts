@@ -5,9 +5,10 @@ import { ShowtimesRepository } from './showtimes.repository';
 import {
   ShowtimeDetailResponseSchema,
   ShowtimeSlotResponseSchema,
-} from './dto/showtime.response.schema';
-import { toShowtimeDateOption } from './showtimes.mapper';
+} from './schemas/showtime.response.schema';
+import { toShowtimeDateOption } from './mappers/showtimes.mapper';
 import { resolveLocale } from 'src/common/utils/locale';
+import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 
 export interface GroupedShowtimeCinema {
   id: string;
@@ -52,7 +53,7 @@ export class ShowtimesService {
       const cinema = showtime.room.cinema;
       const slot = ShowtimeSlotResponseSchema.parse(showtime);
 
-      const isAvailable = this.isShowtimeInFuture(query.date, slot.startTime);
+      const isAvailable = isShowtimeInFuture(showtime);
 
       let cinemaGroup = cinemaMap.get(cinema.id);
       if (!cinemaGroup) {
@@ -77,7 +78,7 @@ export class ShowtimesService {
         slug: movie.slug,
         posterUrl: movie.posterUrl ?? undefined,
         duration: movie.duration ?? 0,
-        ageRating: movie.ageRating ?? '',
+        ageRating: movie.ageRating?.name ?? '',
       },
       cinemas: Array.from(cinemaMap.values()),
     };
@@ -115,20 +116,9 @@ export class ShowtimesService {
     }
 
     const detail = ShowtimeDetailResponseSchema.parse(showtime);
-    const dateStr = detail.date;
     return {
       ...detail,
-      isAvailable: this.isShowtimeInFuture(dateStr, detail.startTime),
+      isAvailable: isShowtimeInFuture(showtime),
     };
-  }
-
-  private isShowtimeInFuture(dateStr: string, timeStr: string): boolean {
-    const [year, month, day] = dateStr.split('-').map(Number);
-    const [hours, minutes] = timeStr.split(':').map(Number);
-
-    const showtimeDateTime = new Date(year, month - 1, day, hours, minutes);
-    const now = new Date();
-
-    return showtimeDateTime > now;
   }
 }

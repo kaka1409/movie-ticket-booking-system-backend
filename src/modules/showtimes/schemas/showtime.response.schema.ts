@@ -8,7 +8,7 @@ const ShowtimeMovieRowSchema = z.object({
   slug: z.string(),
   posterUrl: z.string().nullable(),
   duration: z.number().nullable(),
-  ageRating: z.string().nullable(),
+  ageRating: z.object({ name: z.string() }).nullable(),
 });
 
 const ShowtimeMovieResponseSchema = ShowtimeMovieRowSchema.transform(
@@ -18,7 +18,7 @@ const ShowtimeMovieResponseSchema = ShowtimeMovieRowSchema.transform(
     slug: movie.slug,
     posterUrl: movie.posterUrl ?? undefined,
     duration: movie.duration ?? 0,
-    ageRating: movie.ageRating ?? '',
+    ageRating: movie.ageRating?.name ?? '',
   }),
 );
 
@@ -48,7 +48,7 @@ const ShowtimeDetailRowSchema = z.object({
   date: z.date(),
   startTime: z.date(),
   endTime: z.date(),
-  format: z.string(),
+  format: z.object({ name: z.string() }),
   movie: ShowtimeMovieRowSchema,
   room: ShowtimeRoomResponseSchema.extend({
     cinema: ShowtimeCinemaRowSchema,
@@ -61,7 +61,7 @@ export const ShowtimeDetailResponseSchema = ShowtimeDetailRowSchema.transform(
     date: row.date.toISOString().slice(0, 10),
     startTime: formatTime(row.startTime),
     endTime: formatTime(row.endTime),
-    format: row.format,
+    format: row.format.name,
     movie: ShowtimeMovieResponseSchema.parse(row.movie),
     cinema: ShowtimeCinemaResponseSchema.parse(row.room.cinema),
     room: ShowtimeRoomResponseSchema.parse(row.room),
@@ -76,7 +76,7 @@ const ShowtimeSlotRowSchema = z.object({
   id: z.string(),
   startTime: z.date(),
   endTime: z.date(),
-  format: z.string(),
+  format: z.object({ name: z.string() }),
   room: ShowtimeRoomResponseSchema,
 });
 
@@ -85,7 +85,7 @@ export const ShowtimeSlotResponseSchema = ShowtimeSlotRowSchema.transform(
     id: row.id,
     startTime: formatTime(row.startTime),
     endTime: formatTime(row.endTime),
-    format: row.format,
+    format: row.format.name,
     roomId: row.room.id,
     roomName: row.room.name,
   }),

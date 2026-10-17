@@ -2,7 +2,7 @@ import {
   ShowtimeDetailResponseSchema,
   ShowtimeSlotResponseSchema,
 } from './showtime.response.schema';
-import { toShowtimeDateOption } from '../showtimes.mapper';
+import { toShowtimeDateOption } from '../mappers/showtimes.mapper';
 
 function detailRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -11,14 +11,14 @@ function detailRow(overrides: Record<string, unknown> = {}) {
     // Local wall-clock parts: formatTime reads local time, so build local.
     startTime: new Date(1970, 0, 1, 9, 30),
     endTime: new Date(1970, 0, 1, 11, 30),
-    format: '2D',
+    format: { name: '2D' },
     movie: {
       id: 'm-1',
       title: 'Interstellar',
       slug: 'interstellar',
       posterUrl: null,
       duration: 169,
-      ageRating: 'PG-13',
+      ageRating: { name: 'PG-13' },
     },
     room: {
       id: 'r-1',
@@ -68,7 +68,7 @@ describe('ShowtimeSlotResponseSchema', () => {
         id: 'st-2',
         startTime: new Date(1970, 0, 1, 13, 0),
         endTime: new Date(1970, 0, 1, 15, 0),
-        format: 'IMAX',
+        format: { name: 'IMAX' },
         room: { id: 'r-2', name: 'S2' },
       }),
     ).toEqual({
