@@ -33,15 +33,15 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 
 | Mode | Endpoints | Credentials |
 |---|---|---|
-| **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§7) | none |
-| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§5) | `Authorization: Bearer <accessToken>` |
-| **Read auth** | `GET /bookings/:id` (§5) | Bearer **or** `refreshToken` cookie |
+| **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§9) | none |
+| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§6) | `Authorization: Bearer <accessToken>` |
+| **Read auth** | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7) | Bearer **or** `refreshToken` cookie |
 
 Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh token travels only in an `HttpOnly` cookie. See [`docs/architecture.md`](architecture.md) §3 for the full session flow.
 
 ### Validation
 
-- Global `ValidationPipe({ whitelist: true, transform: true })` — unknown fields are silently stripped; known fields are type-coerced (query strings → number/boolean) and validated.
+- Global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })` — unknown fields are a 400 (not stripped); known fields are type-coerced (query strings → number/boolean) and validated.
 - Failure → `400` with `code: "VALIDATION_ERROR"`, `message` = constraint messages joined by `", "`.
 - Path params typed with `ParseUUIDPipe` → invalid UUID is `400 VALIDATION_ERROR` (e.g. `GET /cinemas/:id`).
 
@@ -55,7 +55,7 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 - Catalog endpoints accept `?lang=en|vn` (optional, default `en`); unknown codes → `400 VALIDATION_ERROR`. Locale codes match the frontend (`en|vn` — note `vn`, not ISO `vi`).
 - Translatable content lives in nullable `*_vi` columns; canonical columns are English. Reads fall back `requested → the other locale → canonical`, so untranslated content degrades to English instead of vanishing (`src/common/utils/locale.ts` `pickLocaleText`).
 - Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`.
-- NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §6), proper nouns (titles, people, cinemas, rooms), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
+- NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §7), proper nouns (titles, people, cinemas, rooms), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
 - `?lang=` is part of the URL, so the response cache partitions per language with no extra work.
 
 ---
@@ -210,7 +210,7 @@ Query parameters (all optional):
 | Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":[{"id":"uuid","name":"Action"}, …]}` — active rows, ordered by `sortOrder` then `name`; `name` resolves per `lang`.
-- `format` and `age_rating` tables are currently **empty** → `{"data":[]}`.
+- `formats`: `2D`, `IMAX`, `4DX`; `age-ratings`: `P`, `PG-13`, `R`, `NC-17` (seeded lookups).
 
 ---
 
@@ -319,7 +319,16 @@ Query parameters (all optional):
 
 ---
 
-## 4. Reviews (5 endpoints)
+## 4. Reviews (6 endpoints)
+
+### `GET /api/v1/reviews/me`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie (always the current user's rows) |
+| Query | `skip` (default `0`) · `limit` 1–20 (default `10`) · `sort` (`recent` default \| `highest` \| `lowest`) · `lang` |
+
+- `200` → `{"data":{"reviews":[{"id":"uuid","rating":5,"comment":"…","createdAt":"2026-10-01T10:00:00.000Z","movie":{"id":"uuid","slug":"…","title":"…","genre":"Sci-Fi","src":"https://…","posterUrl":"https://…"}}],"total":3}}` (`genre` localized per `lang` with EN fallback)
 
 ### `GET /api/v1/reviews/filters`
 
@@ -342,6 +351,7 @@ Query parameters (all optional):
 | `skip` | — | int ≥ 0, default `0` |
 | `limit` | — | int 1–20, default `10` |
 | `sort` | — | `recent` (default) \| `highest` \| `lowest` |
+| `lang` | — | `en` (default) \| `vn`; accepted for catalog-wide uniformity, the review payload itself is not localized |
 
 - `200` →
 
@@ -375,7 +385,7 @@ Query parameters (all optional):
 | | |
 |---|---|
 | Auth | Bearer JWT |
-| Body | `movieSlug` (string) · `rating` (int 1–5) · `comment` (string, trimmed, non-empty) |
+| Body | `movieSlug` (string) · `rating` (int 1–5) · `comment` (string, trimmed, non-empty, max 500) |
 
 - `201` → `{"data":<review object>}`
 - `409` → `ALREADY_REVIEWED` (one review per user per movie — unique constraint)
@@ -387,7 +397,7 @@ Query parameters (all optional):
 |---|---|
 | Auth | Bearer JWT, **owner only** |
 | Path | `reviewId` (UUID) |
-| Body | at least one of `rating` (int 1–5) · `comment` (trimmed, non-empty) |
+| Body | at least one of `rating` (int 1–5) · `comment` (trimmed, non-empty, max 500) |
 
 - `200` → `{"data":<review object>}`
 - `400` → `VALIDATION_ERROR` (neither field supplied / invalid UUID)
@@ -405,7 +415,43 @@ Query parameters (all optional):
 
 ---
 
-## 5. Booking flow (summary → deep contract)
+## 5. Wishlist (3 endpoints)
+
+All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), always scoped to the current user — a wishlist entry is inherently owned, so there is no 403 path.
+
+### `GET /api/v1/wishlist`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+| Query | `lang` (optional, §0 Localization) |
+
+- `200` → `{"data":[{ "movieId":"uuid", "addedAt":"2026-10-01T10:00:00.000Z", "movie":{ "id":"uuid", "slug":"…", "title":"…", "genre":"Sci-Fi", "genres":["Sci-Fi"], "rating":8.7, "duration":169, "src":"https://…", "posterUrl":"https://…", "status":"now_showing", "ageRating":"PG-13", "releaseDate":"2014-11-07" } }]}` (newest first; `genre` localized per `lang` with EN fallback, `status` ∈ `now_showing` | `coming_soon` | `ended`)
+
+### `POST /api/v1/wishlist/:movieId`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+| Path | `movieId` (UUID) |
+
+- `201` → `{"data":<wishlist item>}`
+- `409` → `ALREADY_WISHLISTED` (composite PK — the FE only POSTs unliked ids, so this surfaces on double-tap races)
+- `404` → `NOT_FOUND` (movie) · `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR` (non-UUID)
+
+### `DELETE /api/v1/wishlist/:movieId`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+| Path | `movieId` (UUID) |
+
+- `200` → `{"data":{"movieId":"<movieId>","deleted":true}}`
+- `404` → `NOT_FOUND` (movie not in wishlist) · `401` → `UNAUTHORIZED`
+
+---
+
+## 6. Booking flow (summary → deep contract)
 
 The 11 booking-flow endpoints are specified in full (payloads, concurrency, transactions) in [`booking-api-contract.md`](booking-api-contract.md) §4:
 
@@ -425,7 +471,28 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 
 ---
 
-## 6. Error code catalog
+## 7. Tickets
+
+Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`booking.userId`) owns the refund route. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) with owner-or-404 enforcement.
+
+| Endpoint | Auth | Notes |
+|---|---|---|
+| `GET /api/v1/tickets/upcoming` | Bearer/cookie | current user's upcoming tickets, paginated (`page`/`limit`) |
+| `GET /api/v1/tickets/past` | Bearer/cookie | past tickets, paginated |
+| `GET /api/v1/tickets/:id` | Bearer/cookie | detail + QR payload |
+| `GET /api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie | same-movie future showtimes inside the mutation window |
+| `POST /api/v1/tickets/:id/transfer` | Bearer/cookie | body: recipient + seats (+ snacks flag); creates pending transfer |
+| `DELETE /api/v1/tickets/:id/transfer` | Bearer/cookie | sender cancels the pending transfer |
+| `POST /api/v1/tickets/transfers/:transferId/accept` | Bearer/cookie | recipient only |
+| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | recipient only |
+| `PATCH /api/v1/tickets/:id/modify` | Bearer/cookie | new showtime and/or seats (window + availability enforced) |
+| `POST /api/v1/tickets/:id/cancel` | Bearer/cookie | cancel + refund against the original booking payment |
+
+Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED` (see §8).
+
+---
+
+## 8. Error code catalog
 
 Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in `src/common/constants/error-codes.ts`.
 
@@ -438,9 +505,10 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `CONFLICT` | 409 | generic 409 without a domain code (status → code map) |
 | `EMAIL_EXISTS` | 409 | `POST /auth/register` duplicate email |
 | `ALREADY_REVIEWED` | 409 | second review for the same movie |
-| `SEAT_TAKEN` | 409 | seat-hold conflict or booking-create seat conflict (§5) |
+| `ALREADY_WISHLISTED` | 409 | second wishlist entry for the same movie (§5) |
+| `SEAT_TAKEN` | 409 | seat-hold conflict or booking-create seat conflict (§6) |
 | `BOOKING_EXPIRED` | 409 | pay attempt after the 10-minute payment window |
-| `INVALID_STATE` | 409 | paying a non-`pending` booking; other illegal state transitions (§5) |
+| `INVALID_STATE` | 409 | paying a non-`pending` booking; other illegal state transitions (§6) |
 | `INTERNAL_SERVER_ERROR` | 500 | unexpected errors (status → code map) |
 | `RATE_LIMITED` | 429 | throttler rejection (global 100 req/60 s/IP; stricter on `login`/`register`/`refresh`) |
 | `TICKET_NOT_ACTIVE` | 409 | transfer/modify/cancel on a non-`active` or QR-revoked ticket |
@@ -450,13 +518,13 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `RECIPIENT_NOT_FOUND` | 422 | transfer to a nonexistent user (ticket exists, recipient does not) |
 | `REFUND_NOT_ALLOWED` | 409 | cancel/modify-downgrade with no original booking payment to refund against |
 | `TICKET_NOT_ISSUED` | — | defined in constants but **not currently thrown** (issuance shares the pay transaction, so the state cannot occur) |
-| `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§7) |
+| `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§9) |
 | `UNKNOWN_ERROR` | other | any status not in the map |
 | `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | — | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead) |
 
 ---
 
-## 7. Operations
+## 9. Operations
 
 ### `GET /api/v1/health`
 
