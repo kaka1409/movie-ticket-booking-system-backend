@@ -8,7 +8,7 @@ import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import type { CookieOptions } from 'express';
-import { PrismaService } from 'src/database/prisma/prisma.service';
+import { AuthRepository } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
 import { ConfigService } from '@nestjs/config';
@@ -16,7 +16,7 @@ import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { parseDuration } from 'src/common/utils/duration';
 import { sha256Hex } from 'src/common/utils/token-hash';
-import { UserResponseSchema } from 'src/modules/users/dto/user.response.schema';
+import { UserResponseSchema } from 'src/modules/users/schemas/user.response.schema';
 
 @Injectable()
 export class AuthService {
@@ -28,15 +28,13 @@ export class AuthService {
    * email is enough to correlate a session.
    */
   constructor(
-    private prisma: PrismaService,
-    private jwtService: JwtService,
-    private configService: ConfigService,
+    private readonly authRepository: AuthRepository,
+    private readonly jwtService: JwtService,
+    private readonly configService: ConfigService,
   ) {}
 
   async register(dto: RegisterDto) {
-    const existingEmail = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const existingEmail = await this.authRepository.findUserByEmail(dto.email);
 
     if (existingEmail)
       throw new AppException({
@@ -47,12 +45,10 @@ export class AuthService {
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
 
-    const created = await this.prisma.user.create({
-      data: {
-        fullname: dto.fullname,
-        email: dto.email,
-        passwordHash: passwordHash,
-      },
+    const created = await this.authRepository.createUser({
+      fullname: dto.fullname,
+      email: dto.email,
+      passwordHash: passwordHash,
     });
 
     this.logger.log(`register success: user=${created.id} email=${dto.email}`);
@@ -60,9 +56,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    const user = await this.authRepository.findUserByEmail(dto.email);
 
     if (!user) {
       this.logger.warn(`login failed: email=${dto.email} reason=unknown_email`);
@@ -84,12 +78,10 @@ export class AuthService {
     const accessToken = this.jwtService.sign(payload);
     const refreshToken = this.generateRefreshToken();
 
-    await this.prisma.refreshToken.create({
-      data: {
-        token: sha256Hex(refreshToken),
-        userId: user.id,
-        expiresAt: this.computeRefreshTokenExpiry(),
-      },
+    await this.authRepository.createRefreshToken({
+      token: sha256Hex(refreshToken),
+      userId: user.id,
+      expiresAt: this.computeRefreshTokenExpiry(),
     });
 
     this.logger.log(`login success: user=${user.id} email=${user.email}`);
@@ -104,10 +96,9 @@ export class AuthService {
     let revoked = false;
 
     if (refreshToken) {
-      const result = await this.prisma.refreshToken.updateMany({
-        where: { token: sha256Hex(refreshToken) },
-        data: { revoked: true },
-      });
+      const result = await this.authRepository.revokeRefreshTokenByHash(
+        sha256Hex(refreshToken),
+      );
       revoked = result.count > 0;
     }
 
@@ -120,9 +111,7 @@ export class AuthService {
 
     // DB holds SHA-256 hashes only; hash the presented cookie first
     const hashedToken = sha256Hex(refreshToken);
-    const token = await this.prisma.refreshToken.findUnique({
-      where: { token: hashedToken },
-    });
+    const token = await this.authRepository.findRefreshToken(hashedToken);
 
     if (!token) throw new UnauthorizedException('Invalid refresh token');
 
@@ -130,10 +119,7 @@ export class AuthService {
       // Reuse detection: a revoked token presented again means the token
       // family is compromised — revoke every live token of that user so both
       // the attacker and the legitimate client must re-authenticate.
-      await this.prisma.refreshToken.updateMany({
-        where: { userId: token.userId, revoked: false },
-        data: { revoked: true },
-      });
+      await this.authRepository.revokeAllActiveTokensForUser(token.userId);
       // Loud on purpose: someone presented an already-revoked token, so every
       // live session of this user was just killed. Without this line the only
       // witness is the 401 handed back to whoever asked.
@@ -148,23 +134,19 @@ export class AuthService {
       throw new UnauthorizedException('Refresh token expired');
 
     const newRefreshToken = this.generateRefreshToken();
-    await this.prisma.$transaction([
-      this.prisma.refreshToken.update({
-        where: { token: hashedToken },
-        data: { revoked: true },
-      }),
-      this.prisma.refreshToken.create({
-        data: {
+    await this.authRepository.withTransaction(async (tx) => {
+      await this.authRepository.markTokenRevoked(hashedToken, tx);
+      await this.authRepository.createRefreshToken(
+        {
           token: sha256Hex(newRefreshToken),
           userId: token.userId,
           expiresAt: this.computeRefreshTokenExpiry(),
         },
-      }),
-    ]);
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: token.userId },
+        tx,
+      );
     });
+
+    const user = await this.authRepository.findUserById(token.userId);
 
     if (!user) throw new UnauthorizedException('User not found');
 
@@ -183,11 +165,9 @@ export class AuthService {
 
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async cleanupExpiredRefreshTokens() {
-    const { count } = await this.prisma.refreshToken.deleteMany({
-      where: {
-        expiresAt: { lt: new Date() },
-      },
-    });
+    const { count } = await this.authRepository.deleteExpiredRefreshTokens(
+      new Date(),
+    );
 
     this.logger.log(`cleanup: ${count} expired refresh tokens`);
   }
