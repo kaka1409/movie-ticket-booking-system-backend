@@ -32,7 +32,7 @@ pnpm infra:start                  # Postgres on :9000 + Redis on :9001 (coexists
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL (user/db must match POSTGRES_*)
 pnpm prisma generate                # generate Prisma Client
-pnpm prisma migrate dev           # apply all migrations (creates 28 tables)
+pnpm prisma migrate dev           # apply all migrations (creates 30 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
 
@@ -106,52 +106,42 @@ pnpm prisma studio    # open Prisma Studio GUI
 ```
 src/
 ├── main.ts                    # Bootstrap (port 8080, global prefix /api/v1)
-├── app.module.ts              # Root module (ConfigModule, PrismaModule)
-├── common/                    # Shared utilities
-│   ├── constants/             # App constants
-│   ├── decorators/            # @CurrentUser, @Roles
-│   ├── filters/               # HttpExceptionFilter
-│   ├── guards/                # JwtAuthGuard, RolesGuard
-│   ├── interceptors/          # TransformInterceptor
-│   ├── middlewares/           # Custom middlewares
-│   ├── pipes/                 # Validation pipes
-│   ├── response/              # SuccessResponse wrapper
-│   └── utils/                 # (empty)
-├── config/                    # App configuration
+├── app.module.ts              # Root module (ConfigModule, Throttler, global guards, domain modules)
+├── common/                    # Shared utilities (cross-cutting)
+│   ├── cache/                 # CacheModule + CacheInvalidationService
+│   ├── constants/             # App constants (booking TTLs, error codes, payment methods)
+│   ├── decorators/            # @CurrentUser, @Roles, @Public, @Cache
+│   ├── filters/               # HttpExceptionFilter, PrismaExceptionFilter, UnknownExceptionFilter
+│   ├── guards/                # GlobalAuthGuard, JwtAuthGuard, ReadAuthGuard, OptionalReadAuthGuard, RolesGuard
+│   ├── interceptors/          # TransformInterceptor, CacheInterceptor
+│   ├── middlewares/           # RequestId, AccessLog
+│   ├── pipes/                 # (placeholder)
+│   ├── response/              # SuccessResponse wrapper + AppException
+│   └── utils/                 # duration, locale, seat-label, token-hash
+├── config/                    # env.validation.ts (zod, fail-fast at boot)
 ├── database/
 │   └── prisma/                # PrismaService + PrismaModule (global)
-│       ├── prisma.module.ts
-│       └── prisma.service.ts
-├── integrations/              # Third-party integrations — all empty (planned)
-│   ├── email/  momo/  qr/  vnpay/
-└── modules/
-    ├── auth/                  # ✅ register, login, logout, refresh (cookie flow)
-    ├── users/                 # ✅ get/update current user profile
-    ├── movies/                # ✅ list with filters, detail by slug
-    ├── genres/                # ✅ genre filter options
-    ├── formats/               # ✅ format filter options
-    ├── age-ratings/           # ✅ age rating filter options
-    ├── cinemas/               # ✅ cinema list + detail
-    ├── showtimes/             # ✅ list by movie/date, dates, detail
-    ├── reviews/               # ✅ review CRUD + filter options
-    ├── bookings/              # ⬜ planned (empty)
-    ├── cast/                  # ⬜ planned (empty)
-    ├── combo/                 # ⬜ planned (empty)
-    ├── notifications/         # ⬜ planned (empty)
-    ├── payments/              # ⬜ planned (empty)
-    ├── refunds/               # ⬜ planned (empty)
-    ├── seats/                 # ⬜ planned (empty)
-    └── tickets/               # ⬜ planned (empty)
+├── generated/
+│   └── prisma/                # Prisma client (generated, committed)
+├── integrations/              # Third-party integrations
+│   └── redis/                 # ✅ RedisService + RedisModule · email/ momo/ qr/ vnpay/ placeholders
+└── modules/                   # one directory per feature (see Structure conventions)
+    ├── auth/  users/  movies/  genres/  movie-formats/  age-ratings/
+    ├── cinemas/  showtimes/  reviews/  wishlist/  combo/  food/
+    ├── seats/  bookings/  payments/  tickets/  health/
+    └── cast/  notifications/  refunds/   # ⬜ empty placeholders (kept for future)
 ```
 
-> `checkin/` and `food/` do not exist yet; `bookings`, `cast`, `combo`, `notifications`, `payments`, `refunds`, `seats`, `tickets` are empty placeholder directories.
+> **Structure conventions**: each domain module is `controller → service → repository` and owns a `<feature>.repository.ts` (services never inject `PrismaService`; exceptions: `health`, `database/prisma`, `common/guards`). Request DTOs live in `dto/`, zod response schemas in `schemas/`, aggregate mappers in `mappers/` (always a folder when present), and multiple services in `services/` (single service sits at the module root). Specs are co-located with the file under test. See [`AGENTS.md`](AGENTS.md#key-conventions) and [`docs/architecture.md`](docs/architecture.md).
+
+> `checkin/` does not exist yet; `cast`, `notifications`, `refunds` are empty placeholder directories.
 
 ## Database
 
 Schema reference: [`docs/database.md`](docs/database.md) — table inventory, FK/restore order, unique constraints, status vocabularies.
 
-- 28 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment, ticket_transfer, refund, review, wishlist, notification)
-- `format` and `age_rating` tables exist but are **empty** — their lookup endpoints return empty arrays until rows are added
+- 30 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment, ticket, ticket_transfer, ticket_transfer_seat, refund, review, wishlist, notification)
+- `format` and `age_rating` are real lookups (`showtime.format_id` / `movie.age_rating_id` FKs) seeded with `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; `GET /movies` filters by name (`?format=IMAX&ageRating=PG-13`)
 - Demo data (12 movies, 6 cinemas / 30 rooms, 445 showtimes, 4 combos, 8 food items) — full pg_dump backup: `prisma/sql/backup.sql`
 - Movie model has 3 featured fields: `is_featured` (Boolean), `featured_label` (String), `featured_description` (Text)
 
@@ -179,8 +169,9 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Showtimes | GET | `/api/v1/showtimes` | No | Showtimes for a movie + date, grouped by cinema (query: movieSlug, date, cinemaId) |
 | Showtimes | GET | `/api/v1/showtimes/dates` | No | Available showtime dates for a movie (query: movieSlug) |
 | Showtimes | GET | `/api/v1/showtimes/:id` | No | Showtime detail by ID |
-| Reviews | GET | `/api/v1/reviews` | No | Paginated reviews for a movie + rating summary (query: movieSlug, sort, pagination) |
+| Reviews | GET | `/api/v1/reviews` | No | Paginated reviews for a movie + rating summary (query: movieSlug, sort, pagination, lang) |
 | Reviews | GET | `/api/v1/reviews/filters` | No | Review filter options |
+| Reviews | GET | `/api/v1/reviews/me` | Bearer/cookie | Current user's reviews with movie cards |
 | Reviews | POST | `/api/v1/reviews` | JWT | Create review (movieSlug, rating, comment) |
 | Reviews | PATCH | `/api/v1/reviews/:reviewId` | JWT | Update own review |
 | Reviews | DELETE | `/api/v1/reviews/:reviewId` | JWT | Delete own review |
@@ -193,24 +184,26 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Bookings | GET | `/api/v1/bookings/:id` | JWT or refresh cookie | Get booking detail (contract §4.11) |
 | Payments | GET | `/api/v1/payment-methods` | No | Static payment-method catalog |
 | Payments | POST | `/api/v1/payments/:bookingId/pay` | JWT | Process payment (simulate, contract §4.10) |
+| Tickets | GET | `/api/v1/tickets/upcoming` | Bearer/cookie | Upcoming tickets |
+| Tickets | GET | `/api/v1/tickets/past` | Bearer/cookie | Past tickets |
+| Tickets | GET | `/api/v1/tickets/:id` | Bearer/cookie | Ticket detail + QR |
+| Tickets | GET | `/api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie | Eligible showtimes for modify |
+| Tickets | POST | `/api/v1/tickets/:id/transfer` | Bearer/cookie | Create transfer |
+| Tickets | DELETE | `/api/v1/tickets/:id/transfer` | Bearer/cookie | Cancel transfer |
+| Tickets | POST | `/api/v1/tickets/transfers/:transferId/accept` | Bearer/cookie | Accept transfer |
+| Tickets | POST | `/api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | Decline transfer |
+| Tickets | PATCH | `/api/v1/tickets/:id/modify` | Bearer/cookie | Modify showtime/seats |
+| Tickets | POST | `/api/v1/tickets/:id/cancel` | Bearer/cookie | Cancel ticket + refund |
+| Wishlist | GET | `/api/v1/wishlist` | Bearer/cookie | User wishlist, newest first (contract §5) |
+| Wishlist | POST | `/api/v1/wishlist/:movieId` | Bearer/cookie | Add to wishlist (contract §5) |
+| Wishlist | DELETE | `/api/v1/wishlist/:movieId` | Bearer/cookie | Remove from wishlist (contract §5) |
 | Health | GET | `/api/v1/health` | No | Readiness probe — `database` + `redis` checks; any failure → 503 |
 
 ### Planned (not implemented yet)
 
 | Module | Method | Path | Auth | Description |
 |--------|--------|------|------|-------------|
-| Tickets | GET | `/api/v1/tickets/upcoming` | JWT | Upcoming tickets |
-| Tickets | GET | `/api/v1/tickets/past` | JWT | Past tickets |
-| Tickets | GET | `/api/v1/tickets/:id` | JWT | Ticket detail + qrToken |
-| Tickets | POST | `/api/v1/tickets/:id/transfer` | JWT | Create transfer |
-| Tickets | DELETE | `/api/v1/tickets/:id/transfer` | JWT | Cancel transfer |
-| Tickets | GET | `/api/v1/tickets/:id/eligible-showtimes` | JWT | Eligible showtimes for modify |
-| Tickets | PATCH | `/api/v1/tickets/:id/modify` | JWT | Modify showtime/seats |
-| Tickets | POST | `/api/v1/tickets/:id/cancel` | JWT | Cancel ticket + refund |
 | Check-in | POST | `/api/v1/checkin` | No | Verify QR token, mark used |
-| Wishlist | GET | `/api/v1/wishlist` | JWT | Get user wishlist |
-| Wishlist | POST | `/api/v1/wishlist/:movieId` | JWT | Add to wishlist |
-| Wishlist | DELETE | `/api/v1/wishlist/:movieId` | JWT | Remove from wishlist |
 | Notifications | GET | `/api/v1/notifications` | JWT | List notifications |
 
 > Booking-flow design (schema, concurrency, error codes, FE impact): [`docs/booking-api-contract.md`](docs/booking-api-contract.md).

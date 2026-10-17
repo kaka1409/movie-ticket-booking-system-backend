@@ -39,7 +39,7 @@ Then **restore demo data** (§3). `pnpm prisma migrate deploy` alone gives an em
 
 ## 3. Restore demo data
 
-`prisma/sql/backup.sql` is a full `pg_dump` in **plain SQL** (pg_dump 18.6): 29 `CREATE TABLE` (including `_prisma_migrations`) plus `COPY` data — schema, Prisma migration history and demo data in one file. See [`database.md`](database.md) for table inventory and restore order.
+`prisma/sql/backup.sql` is a full `pg_dump` in **plain SQL** (pg_dump 18.6): `CREATE TABLE` for the whole schema plus `_prisma_migrations`, then `COPY` data — schema, Prisma migration history and demo data in one file. See [`database.md`](database.md) for table inventory and restore order.
 
 > ⚠ The dump contains psql meta-commands (`\restrict` / `\unrestrict`) near the top. **Load it with `psql`** — pgAdmin Query Tool will fail on them.
 
@@ -97,10 +97,10 @@ Health check: `curl.exe http://localhost:8080/api/v1/genres` → `{"data":[…]}
 
 ### B. Booking flow — backend (Swagger, `http://localhost:8080/docs`)
 
-> **FE caveat:** `src/features/booking/api.ts` and `src/features/tickets/api.ts` still carry `TODO(api)` — the seat map, cinema/time picker, snack step, payment button and ticket list render **mock data**. The real flow is demoed through Swagger:
+> The booking flow and tickets listing are live in the FE — the walkthrough below mirrors what the UI calls, and stays useful when you want raw payloads.
 
 1. `POST /auth/login` with a demo account → copy `accessToken` → click **Authorize** and paste it (Bearer mode works for every step below).
-2. `GET /movies?skip=0&limit=1` → take `data[0].slug`.
+2. `GET /movies?page=1&limit=1` → take `data[0].slug`.
 3. `GET /showtimes/dates?movieSlug=<slug>` → pick a `date`, then `GET /showtimes?movieSlug=<slug>&date=YYYY-MM-DD` → take a showtime `id`.
 4. `GET /seats?showtimeId=<id>` → pick free `seatId`s (max **8** per booking).
 5. `PUT /seat-holds` `{ "showtimeId": "...", "seatIds": ["...", "..."] }` → `200` with `ttlSeconds: 600` (soft hold; the FE sends it once, when you press the seats-step CTA — picking seats makes no request).
@@ -112,9 +112,9 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
 
 ### C. Not demoable yet (be honest in the demo)
 
-- Booking **UI** (seat/snack/payment screens) and `/tickets` listing — still FE mocks; wiring is the next batch (contract §8).
-- `format` / `age-rating` filter options — those tables are empty (§7).
-- Ticket check-in, refunds, wishlist, notifications — backend modules not built yet (empty placeholders).
+- Ticket transfer/modify/accept/decline screens, ticket check-in, wishlist, notifications — FE still mocks these; backend ticket routes are live ([`api-contract.md`](api-contract.md) §6).
+- `format` / `age-rating` filter options — those tables are empty.
+- Standalone `refunds` / check-in endpoints — not built; the ticket-cancel refund path (`POST /tickets/:id/cancel`) is live.
 
 ## 7. Data pitfalls
 
@@ -122,7 +122,7 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
   ```sql
   UPDATE showtime SET date = date + 7;
   ```
-- `format` and `age_rating` tables are empty → `GET /formats` / `GET /age-ratings` return `[]`; movie `format` / `ageRating` fields are blank.
+- `format` and `age_rating` are seeded lookups (`showtime.format_id` / `movie.age_rating_id` FKs) → `GET /formats` / `GET /age-ratings` return `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; the `format` / `ageRating` fields are populated.
 - Timers: seat hold **600 s**, payment window **600 s**, max **8 seats**. If a demo runs slow, the hold/booking expires — re-hold and re-book (creation is last-write-wins by design).
 - A background sweep runs **every minute**: stale `pending` bookings → `expired`, their payments → `failed`, their seats freed. Seat **holds** are not part of it — each hold is a Redis key that expires on its own after 600 s. Expect it, don't fight it.
 - Payment simulation is random **50/50** — demo the failure path first, then the success path.
