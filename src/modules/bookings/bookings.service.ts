@@ -5,27 +5,26 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from 'src/database/prisma/prisma.service';
+import { BookingsRepository } from './bookings.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { BOOKING_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
-import { formatTime } from 'src/common/utils/format-time';
+import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 import { Prisma } from 'src/generated/prisma/client';
 import { CreateBookingDto } from './dto/create-booking.dto';
-import { SeatHoldsService } from '../seats/seat-holds.service';
-import { SeatsService } from '../seats/seats.service';
+import { SeatHoldsService } from '../seats/services/seat-holds.service';
+import { SeatsService } from '../seats/services/seats.service';
 import {
   BookingDetail,
-  BOOKING_DETAIL_INCLUDE,
   toBookingDetail,
-} from './booking-detail.mapper';
+} from './mappers/booking-detail.mapper';
 
 @Injectable()
 export class BookingsService {
   private readonly logger = new Logger(BookingsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly bookingsRepository: BookingsRepository,
     private readonly seatHoldsService: SeatHoldsService,
     private readonly seatsService: SeatsService,
   ) {}
@@ -67,143 +66,163 @@ export class BookingsService {
     }
 
     try {
-      const bookingId = await this.prisma.$transaction(async (tx) => {
-        const now = new Date();
+      const bookingId = await this.bookingsRepository.withTransaction(
+        async (tx) => {
+          const now = new Date();
 
-        const ownPending = await tx.booking.findFirst({
-          where: { userId, showtimeId: dto.showtimeId, status: 'pending' },
-          select: { id: true },
-        });
-        if (ownPending) {
-          await tx.booking.update({
-            where: { id: ownPending.id },
-            data: { status: 'expired' },
-          });
-          await tx.payment.updateMany({
-            where: { bookingId: ownPending.id, status: 'pending' },
-            data: { status: 'failed' },
-          });
-          await tx.seatReservation.deleteMany({
-            where: { bookingId: ownPending.id },
-          });
-        }
+          const ownPending =
+            await this.bookingsRepository.findOwnPendingBooking(
+              userId,
+              dto.showtimeId,
+              tx,
+            );
+          if (ownPending) {
+            await this.bookingsRepository.expireBooking(ownPending.id, tx);
+            await this.bookingsRepository.failPendingPaymentsForBooking(
+              ownPending.id,
+              tx,
+            );
+            await this.bookingsRepository.deleteReservationsForBooking(
+              ownPending.id,
+              tx,
+            );
+          }
 
-        const showtime = await tx.showtime.findUnique({
-          where: { id: dto.showtimeId },
-          select: { id: true, roomId: true, date: true, startTime: true },
-        });
-        if (!showtime) {
-          throw new NotFoundException('Showtime not found');
-        }
-        if (!this.isShowtimeInFuture(showtime)) {
-          throw new AppException({
-            code: ERROR_CODES.INVALID_STATE,
-            message: 'Showtime has already started',
-            status: HttpStatus.CONFLICT,
-          });
-        }
-
-        // Seats must belong to the showtime room
-        const seats = await tx.seat.findMany({
-          where: { roomId: showtime.roomId, id: { in: seatIds } },
-          include: { seatType: true },
-        });
-        if (seats.length !== seatIds.length) {
-          throw new NotFoundException(
-            'Some seats do not belong to this showtime',
+          const showtime = await this.bookingsRepository.findShowtime(
+            dto.showtimeId,
+            tx,
           );
-        }
+          if (!showtime) {
+            throw new NotFoundException('Showtime not found');
+          }
+          if (!isShowtimeInFuture(showtime)) {
+            throw new AppException({
+              code: ERROR_CODES.INVALID_STATE,
+              message: 'Showtime has already started',
+              status: HttpStatus.CONFLICT,
+            });
+          }
 
-        const blocking = await tx.seatReservation.findMany({
-          where: {
-            showtimeId: dto.showtimeId,
-            seatId: { in: seatIds },
-            bookingId: { not: null },
-          },
-          select: { seatId: true },
-        });
+          // Seats must belong to the showtime room
+          const seats = await this.bookingsRepository.findSeatsInRoom(
+            showtime.roomId,
+            seatIds,
+            tx,
+          );
+          if (seats.length !== seatIds.length) {
+            throw new NotFoundException(
+              'Some seats do not belong to this showtime',
+            );
+          }
 
-        const allBlocked = new Set([
-          ...heldByOthers,
-          ...blocking.map((r) => r.seatId),
-        ]);
+          const blocking =
+            await this.bookingsRepository.findCommittedReservations(
+              dto.showtimeId,
+              seatIds,
+              tx,
+            );
 
-        if (allBlocked.size > 0) {
-          throw new AppException({
-            code: ERROR_CODES.SEAT_TAKEN,
-            message: 'Some selected seats are no longer available',
-            status: HttpStatus.CONFLICT,
-          });
-        }
+          const allBlocked = new Set([
+            ...heldByOthers,
+            ...blocking.map((r) => r.seatId),
+          ]);
 
-        const seatTotal = seats.reduce(
-          (sum, seat) => sum + Number(seat.seatType.basePrice),
-          0,
-        );
-        const comboTotal = await this.calculateComboTotal(tx, dto.combos);
-        const foodTotal = await this.calculateFoodTotal(tx, dto.foods);
-        const totalPrice = seatTotal + comboTotal + foodTotal;
+          if (allBlocked.size > 0) {
+            throw new AppException({
+              code: ERROR_CODES.SEAT_TAKEN,
+              message: 'Some selected seats are no longer available',
+              status: HttpStatus.CONFLICT,
+            });
+          }
 
-        const booking = await tx.booking.create({
-          data: {
-            userId,
-            showtimeId: dto.showtimeId,
-            status: 'pending',
-            totalPrice,
-            contactName: dto.contact.name,
-            contactPhone: dto.contact.phone,
-            contactEmail: dto.contact.email,
-            expiresAt: new Date(
-              now.getTime() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000,
-            ),
-          },
-        });
+          const seatTotal = seats.reduce(
+            (sum, seat) => sum + Number(seat.seatType.basePrice),
+            0,
+          );
+          const comboPrices = await this.loadComboPrices(tx, dto.combos);
+          const foodPrices = await this.loadFoodPrices(tx, dto.foods);
+          const comboTotal = (dto.combos ?? []).reduce(
+            (sum, combo) =>
+              sum + (comboPrices.get(combo.comboId) ?? 0) * combo.quantity,
+            0,
+          );
+          const foodTotal = (dto.foods ?? []).reduce(
+            (sum, food) =>
+              sum + (foodPrices.get(food.foodItemId) ?? 0) * food.quantity,
+            0,
+          );
+          const totalPrice = seatTotal + comboTotal + foodTotal;
 
-        await tx.bookingSeat.createMany({
-          data: seats.map((seat) => ({
-            bookingId: booking.id,
-            seatId: seat.id,
-            price: Number(seat.seatType.basePrice),
-          })),
-        });
-        if (dto.combos && dto.combos.length > 0) {
-          await tx.bookingCombo.createMany({
-            data: dto.combos.map((combo) => ({
+          const booking = await this.bookingsRepository.createBooking(
+            {
+              userId,
+              showtimeId: dto.showtimeId,
+              status: 'pending',
+              totalPrice,
+              contactName: dto.contact.name,
+              contactPhone: dto.contact.phone,
+              contactEmail: dto.contact.email,
+              expiresAt: new Date(
+                now.getTime() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000,
+              ),
+            },
+            tx,
+          );
+
+          await this.bookingsRepository.createBookingSeats(
+            seats.map((seat) => ({
               bookingId: booking.id,
-              comboId: combo.comboId,
-              quantity: combo.quantity,
+              seatId: seat.id,
+              price: Number(seat.seatType.basePrice),
             })),
-          });
-        }
-        if (dto.foods && dto.foods.length > 0) {
-          await tx.bookingFood.createMany({
-            data: dto.foods.map((food) => ({
+            tx,
+          );
+          if (dto.combos && dto.combos.length > 0) {
+            await this.bookingsRepository.createBookingCombos(
+              dto.combos.map((combo) => ({
+                bookingId: booking.id,
+                comboId: combo.comboId,
+                quantity: combo.quantity,
+                price: comboPrices.get(combo.comboId) ?? 0,
+              })),
+              tx,
+            );
+          }
+          if (dto.foods && dto.foods.length > 0) {
+            await this.bookingsRepository.createBookingFoods(
+              dto.foods.map((food) => ({
+                bookingId: booking.id,
+                foodItemId: food.foodItemId,
+                quantity: food.quantity,
+                price: foodPrices.get(food.foodItemId) ?? 0,
+              })),
+              tx,
+            );
+          }
+          await this.bookingsRepository.createPendingPayment(
+            {
               bookingId: booking.id,
-              foodItemId: food.foodItemId,
-              quantity: food.quantity,
+              method: dto.paymentMethod,
+              amount: totalPrice,
+              status: 'pending',
+            },
+            tx,
+          );
+
+          await this.bookingsRepository.createSeatReservations(
+            seatIds.map((seatId) => ({
+              showtimeId: dto.showtimeId,
+              seatId,
+              userId,
+              bookingId: booking.id,
             })),
-          });
-        }
-        await tx.payment.create({
-          data: {
-            bookingId: booking.id,
-            method: dto.paymentMethod,
-            amount: totalPrice,
-            status: 'pending',
-          },
-        });
+            tx,
+          );
 
-        await tx.seatReservation.createMany({
-          data: seatIds.map((seatId) => ({
-            showtimeId: dto.showtimeId,
-            seatId,
-            userId,
-            bookingId: booking.id,
-          })),
-        });
-
-        return booking.id;
-      });
+          return booking.id;
+        },
+        { timeout: 20000, maxWait: 10000 },
+      );
 
       // Post-commit hold release (best-effort — survivors expire, seats stay
       // blocked by reservation rows).
@@ -221,7 +240,8 @@ export class BookingsService {
     } catch (error) {
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
+        error.code === 'P2002' &&
+        this.isSeatReservationConflict(error)
       ) {
         throw new AppException({
           code: ERROR_CODES.SEAT_TAKEN,
@@ -233,15 +253,29 @@ export class BookingsService {
     }
   }
 
+  /**
+   * The seat-race arbiter is `SeatReservation @@unique([showtimeId, seatId])`.
+   * Only that P2002 means double-sale; any other unique violation must fall
+   * through to `PrismaExceptionFilter` instead of being mislabelled SEAT_TAKEN.
+   */
+  private isSeatReservationConflict(
+    error: Prisma.PrismaClientKnownRequestError,
+  ): boolean {
+    const target = error.meta?.target;
+    const fields = Array.isArray(target)
+      ? target.join(',').toLowerCase()
+      : typeof target === 'string'
+        ? target.toLowerCase()
+        : '';
+    return fields.includes('showtimeid') && fields.includes('seatid');
+  }
+
   /** Booking detail (contract §4.11) — ownership enforced, missing/foreign → 404. */
   async getBookingDetail(
     bookingId: string,
     userId: string,
   ): Promise<BookingDetail> {
-    const booking = await this.prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: BOOKING_DETAIL_INCLUDE,
-    });
+    const booking = await this.bookingsRepository.findBookingDetail(bookingId);
 
     if (!booking || booking.userId !== userId) {
       // Never leak other users' bookings (contract §4.11)
@@ -264,26 +298,16 @@ export class BookingsService {
   async expireOverduePendingBookings() {
     const now = new Date();
 
-    const expiredBookings = await this.prisma.booking.findMany({
-      where: { status: 'pending', expiresAt: { lte: now } },
-      select: { id: true },
-    });
+    const expiredBookings =
+      await this.bookingsRepository.findExpiredPendingBookingIds(now);
 
     if (expiredBookings.length > 0) {
       const ids = expiredBookings.map((b) => b.id);
-      await this.prisma.$transaction([
-        this.prisma.booking.updateMany({
-          where: { id: { in: ids } },
-          data: { status: 'expired' },
-        }),
-        this.prisma.payment.updateMany({
-          where: { bookingId: { in: ids }, status: 'pending' },
-          data: { status: 'failed' },
-        }),
-        this.prisma.seatReservation.deleteMany({
-          where: { bookingId: { in: ids } },
-        }),
-      ]);
+      await this.bookingsRepository.withTransaction(async (tx) => {
+        await this.bookingsRepository.expireBookings(ids, tx);
+        await this.bookingsRepository.failPendingPaymentsForBookings(ids, tx);
+        await this.bookingsRepository.deleteReservationsForBookings(ids, tx);
+      });
     }
 
     if (expiredBookings.length > 0) {
@@ -291,59 +315,31 @@ export class BookingsService {
     }
   }
 
-  private async calculateComboTotal(
+  private async loadComboPrices(
     tx: Prisma.TransactionClient,
     combos?: { comboId: string; quantity: number }[],
-  ): Promise<number> {
-    if (!combos || combos.length === 0) return 0;
+  ): Promise<Map<string, number>> {
+    if (!combos || combos.length === 0) return new Map();
 
     const uniqueIds = [...new Set(combos.map((c) => c.comboId))];
-    const rows = await tx.combo.findMany({
-      where: { id: { in: uniqueIds } },
-      select: { id: true, price: true },
-    });
+    const rows = await this.bookingsRepository.findComboPrices(uniqueIds, tx);
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Combo not found');
     }
-    const priceById = new Map(rows.map((row) => [row.id, Number(row.price)]));
-    return combos.reduce(
-      (sum, combo) =>
-        sum + (priceById.get(combo.comboId) ?? 0) * combo.quantity,
-      0,
-    );
+    return new Map(rows.map((row) => [row.id, Number(row.price)]));
   }
 
-  private async calculateFoodTotal(
+  private async loadFoodPrices(
     tx: Prisma.TransactionClient,
     foods?: { foodItemId: string; quantity: number }[],
-  ): Promise<number> {
-    if (!foods || foods.length === 0) return 0;
+  ): Promise<Map<string, number>> {
+    if (!foods || foods.length === 0) return new Map();
 
     const uniqueIds = [...new Set(foods.map((f) => f.foodItemId))];
-    const rows = await tx.foodItem.findMany({
-      where: { id: { in: uniqueIds } },
-      select: { id: true, price: true },
-    });
+    const rows = await this.bookingsRepository.findFoodPrices(uniqueIds, tx);
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Food item not found');
     }
-    const priceById = new Map(rows.map((row) => [row.id, Number(row.price)]));
-    return foods.reduce(
-      (sum, food) =>
-        sum + (priceById.get(food.foodItemId) ?? 0) * food.quantity,
-      0,
-    );
-  }
-
-  private isShowtimeInFuture(showtime: {
-    date: Date;
-    startTime: Date;
-  }): boolean {
-    const [hours, minutes] = formatTime(showtime.startTime)
-      .split(':')
-      .map(Number);
-    const start = new Date(showtime.date);
-    start.setHours(hours, minutes, 0, 0);
-    return start.getTime() > Date.now();
+    return new Map(rows.map((row) => [row.id, Number(row.price)]));
   }
 }

@@ -17,7 +17,8 @@ export const BOOKING_DETAIL_INCLUDE = {
   foods: { include: { foodItem: true } },
   showtime: {
     include: {
-      movie: true,
+      format: true,
+      movie: { include: { ageRating: true } },
       room: { include: { cinema: true } },
     },
   },
@@ -94,14 +95,14 @@ export function toBookingDetail(
       date: booking.showtime.date.toISOString().slice(0, 10),
       startTime: formatTime(booking.showtime.startTime),
       endTime: formatTime(booking.showtime.endTime),
-      format: booking.showtime.format,
+      format: booking.showtime.format.name,
       movie: {
         id: booking.showtime.movie.id,
         title: booking.showtime.movie.title,
         slug: booking.showtime.movie.slug,
         posterUrl: booking.showtime.movie.posterUrl ?? null,
         duration: booking.showtime.movie.duration ?? null,
-        ageRating: booking.showtime.movie.ageRating ?? null,
+        ageRating: booking.showtime.movie.ageRating?.name ?? null,
       },
       cinema: {
         id: booking.showtime.room.cinema.id,
@@ -127,13 +128,13 @@ export function toBookingDetail(
       id: row.combo.id,
       name: row.combo.name,
       quantity: row.quantity,
-      price: Number(row.combo.price),
+      price: Number(row.price),
     })),
     foods: booking.foods.map((row) => ({
       id: row.foodItem.id,
       name: row.foodItem.name,
       quantity: row.quantity,
-      price: Number(row.foodItem.price),
+      price: Number(row.price),
     })),
     contact: booking.contactName
       ? {

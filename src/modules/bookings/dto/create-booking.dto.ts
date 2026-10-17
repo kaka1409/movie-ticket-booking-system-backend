@@ -5,7 +5,7 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsEmail,
-  IsIn,
+  IsEnum,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -15,8 +15,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { MAX_SEATS_PER_BOOKING } from 'src/common/constants/booking';
-import { PAYMENT_METHOD_IDS } from 'src/common/constants/payment-methods';
+import {
+  MAX_COMBOS_PER_BOOKING,
+  MAX_FOODS_PER_BOOKING,
+  MAX_SEATS_PER_BOOKING,
+} from 'src/common/constants/booking';
+import { PaymentMethod } from 'src/generated/prisma/client';
 
 export class ContactDto {
   @ApiProperty({ example: 'Alex Rivers' })
@@ -80,21 +84,29 @@ export class CreateBookingDto {
   @Type(() => ContactDto)
   contact: ContactDto;
 
-  @ApiPropertyOptional({ type: [ComboSelectionDto] })
+  @ApiPropertyOptional({
+    type: [ComboSelectionDto],
+    maxItems: MAX_COMBOS_PER_BOOKING,
+  })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_COMBOS_PER_BOOKING)
   @ValidateNested({ each: true })
   @Type(() => ComboSelectionDto)
   combos?: ComboSelectionDto[];
 
-  @ApiPropertyOptional({ type: [FoodSelectionDto] })
+  @ApiPropertyOptional({
+    type: [FoodSelectionDto],
+    maxItems: MAX_FOODS_PER_BOOKING,
+  })
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_FOODS_PER_BOOKING)
   @ValidateNested({ each: true })
   @Type(() => FoodSelectionDto)
   foods?: FoodSelectionDto[];
 
-  @ApiProperty({ enum: PAYMENT_METHOD_IDS })
-  @IsIn(PAYMENT_METHOD_IDS)
-  paymentMethod: string;
+  @ApiProperty({ enum: PaymentMethod })
+  @IsEnum(PaymentMethod)
+  paymentMethod: PaymentMethod;
 }

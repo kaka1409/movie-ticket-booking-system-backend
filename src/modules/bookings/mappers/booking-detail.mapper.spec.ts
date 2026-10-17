@@ -1,4 +1,4 @@
-import type { Prisma } from '../../generated/prisma/client';
+import type { Prisma } from 'src/generated/prisma/client';
 import { BookingWithDetail, toBookingDetail } from './booking-detail.mapper';
 
 /**
@@ -54,13 +54,15 @@ function booking(
     combos: [
       {
         quantity: 2,
-        combo: { id: 'combo-1', name: 'Combo 1', price: decimal('60000') },
+        price: decimal('60000'),
+        combo: { id: 'combo-1', name: 'Combo 1' },
       },
     ],
     foods: [
       {
         quantity: 1,
-        foodItem: { id: 'food-1', name: 'Popcorn', price: decimal('40000') },
+        price: decimal('40000'),
+        foodItem: { id: 'food-1', name: 'Popcorn' },
       },
     ],
     showtime: {
@@ -69,7 +71,7 @@ function booking(
       date: new Date('2026-10-11T00:00:00.000Z'),
       startTime: new Date('2026-10-11T19:30:00'),
       endTime: new Date('2026-10-11T21:45:00'),
-      format: '2D',
+      format: { name: '2D' },
       movie: {
         id: 'movie-1',
         title: 'Galactic Dawn',
