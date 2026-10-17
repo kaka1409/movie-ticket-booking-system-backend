@@ -5,12 +5,16 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import * as crypto from 'crypto';
-import { PrismaService } from 'src/database/prisma/prisma.service';
+import { PaymentsRepository } from './payments.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { randomPaymentFailReason } from 'src/common/constants/booking';
 import { PAYMENT_METHODS } from 'src/common/constants/payment-methods';
-import type { Prisma } from 'src/generated/prisma/client';
+import type {
+  Prisma,
+  PaymentMethod,
+  PaymentFailReason,
+} from 'src/generated/prisma/client';
 import { TicketsService } from '../tickets/services/tickets.service';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
@@ -26,7 +30,7 @@ export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
 
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly paymentsRepository: PaymentsRepository,
     private readonly ticketsService: TicketsService,
   ) {}
 
@@ -47,11 +51,9 @@ export class PaymentsService {
   async payBooking(
     userId: string,
     bookingId: string,
-    method: string,
+    method: PaymentMethod,
   ): Promise<PayResult> {
-    const booking = await this.prisma.booking.findUnique({
-      where: { id: bookingId },
-    });
+    const booking = await this.paymentsRepository.findBookingById(bookingId);
 
     if (!booking || booking.userId !== userId) {
       throw new NotFoundException('Booking not found');
@@ -77,18 +79,19 @@ export class PaymentsService {
 
     if (isSuccess) {
       const transactionRef = this.generatePaymentTransactionRef();
-      await this.prisma.$transaction(async (tx) => {
-        await this.recordPaymentAttempt(tx, bookingId, {
-          method,
-          amount: Number(booking.totalPrice),
-          status: 'success',
-          transactionRef,
-          reason: null,
-        });
-        await tx.booking.update({
-          where: { id: bookingId },
-          data: { status: 'paid' },
-        });
+      await this.paymentsRepository.withTransaction(async (tx) => {
+        await this.recordPaymentAttempt(
+          bookingId,
+          {
+            method,
+            amount: Number(booking.totalPrice),
+            status: 'success',
+            transactionRef,
+            reason: null,
+          },
+          tx,
+        );
+        await this.paymentsRepository.markBookingPaid(bookingId, tx);
         await this.ticketsService.issueTicketForPaidBooking(
           bookingId,
           userId,
@@ -105,7 +108,7 @@ export class PaymentsService {
     }
 
     const reason = randomPaymentFailReason();
-    await this.recordPaymentAttempt(this.prisma, bookingId, {
+    await this.recordPaymentAttempt(bookingId, {
       method,
       amount: Number(booking.totalPrice),
       status: 'failed',
@@ -123,35 +126,36 @@ export class PaymentsService {
    * reuse latest pending booking-kind row, else append; failed rows untouched.
    */
   private async recordPaymentAttempt(
-    db: Prisma.TransactionClient | PrismaService,
     bookingId: string,
     attempt: {
-      method: string;
+      method: PaymentMethod;
       amount: number;
       status: 'success' | 'failed';
       transactionRef: string | null;
-      reason: string | null;
+      reason: PaymentFailReason | null;
     },
+    client?: Prisma.TransactionClient,
   ) {
-    const pending = await db.payment.findFirst({
-      where: { bookingId, kind: 'booking', status: 'pending' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    });
+    const pending =
+      await this.paymentsRepository.findLatestPendingBookingPayment(
+        bookingId,
+        client,
+      );
 
     if (pending) {
-      await db.payment.update({
-        where: { id: pending.id },
-        data: {
+      await this.paymentsRepository.updatePayment(
+        pending.id,
+        {
           method: attempt.method,
           status: attempt.status,
           transactionRef: attempt.transactionRef,
           reason: attempt.reason,
         },
-      });
+        client,
+      );
     } else {
-      await db.payment.create({
-        data: {
+      await this.paymentsRepository.createPayment(
+        {
           bookingId,
           method: attempt.method,
           amount: attempt.amount,
@@ -160,7 +164,8 @@ export class PaymentsService {
           transactionRef: attempt.transactionRef,
           reason: attempt.reason,
         },
-      });
+        client,
+      );
     }
   }
 

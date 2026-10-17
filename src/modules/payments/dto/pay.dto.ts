@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsIn, IsNotEmpty } from 'class-validator';
-import { PAYMENT_METHOD_IDS } from 'src/common/constants/payment-methods';
+import { IsEnum, IsNotEmpty } from 'class-validator';
+import { PaymentMethod } from 'src/generated/prisma/client';
 
 export class PayDto {
-  @ApiProperty({ enum: PAYMENT_METHOD_IDS, example: 'vnpay' })
-  @IsIn(PAYMENT_METHOD_IDS)
+  @ApiProperty({ enum: PaymentMethod, example: 'vnpay' })
+  @IsEnum(PaymentMethod)
   @IsNotEmpty()
-  method: string;
+  method: PaymentMethod;
 }
