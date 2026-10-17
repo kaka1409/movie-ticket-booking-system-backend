@@ -28,18 +28,24 @@ export type RoomMinAggregateOutputType = {
   id: string | null
   cinemaId: string | null
   name: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type RoomMaxAggregateOutputType = {
   id: string | null
   cinemaId: string | null
   name: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type RoomCountAggregateOutputType = {
   id: number
   cinemaId: number
   name: number
+  createdAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -48,18 +54,24 @@ export type RoomMinAggregateInputType = {
   id?: true
   cinemaId?: true
   name?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type RoomMaxAggregateInputType = {
   id?: true
   cinemaId?: true
   name?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type RoomCountAggregateInputType = {
   id?: true
   cinemaId?: true
   name?: true
+  createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -139,6 +151,8 @@ export type RoomGroupByOutputType = {
   id: string
   cinemaId: string
   name: string
+  createdAt: Date
+  updatedAt: Date
   _count: RoomCountAggregateOutputType | null
   _min: RoomMinAggregateOutputType | null
   _max: RoomMaxAggregateOutputType | null
@@ -166,6 +180,8 @@ export type RoomWhereInput = {
   id?: Prisma.UuidFilter<"Room"> | string
   cinemaId?: Prisma.UuidFilter<"Room"> | string
   name?: Prisma.StringFilter<"Room"> | string
+  createdAt?: Prisma.DateTimeFilter<"Room"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Room"> | Date | string
   cinema?: Prisma.XOR<Prisma.CinemaScalarRelationFilter, Prisma.CinemaWhereInput>
   seats?: Prisma.SeatListRelationFilter
   seatConfigs?: Prisma.RoomSeatConfigListRelationFilter
@@ -176,6 +192,8 @@ export type RoomOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   cinemaId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   cinema?: Prisma.CinemaOrderByWithRelationInput
   seats?: Prisma.SeatOrderByRelationAggregateInput
   seatConfigs?: Prisma.RoomSeatConfigOrderByRelationAggregateInput
@@ -189,6 +207,8 @@ export type RoomWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.RoomWhereInput | Prisma.RoomWhereInput[]
   cinemaId?: Prisma.UuidFilter<"Room"> | string
   name?: Prisma.StringFilter<"Room"> | string
+  createdAt?: Prisma.DateTimeFilter<"Room"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Room"> | Date | string
   cinema?: Prisma.XOR<Prisma.CinemaScalarRelationFilter, Prisma.CinemaWhereInput>
   seats?: Prisma.SeatListRelationFilter
   seatConfigs?: Prisma.RoomSeatConfigListRelationFilter
@@ -199,6 +219,8 @@ export type RoomOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   cinemaId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.RoomCountOrderByAggregateInput
   _max?: Prisma.RoomMaxOrderByAggregateInput
   _min?: Prisma.RoomMinOrderByAggregateInput
@@ -211,11 +233,15 @@ export type RoomScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"Room"> | string
   cinemaId?: Prisma.UuidWithAggregatesFilter<"Room"> | string
   name?: Prisma.StringWithAggregatesFilter<"Room"> | string
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"Room"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Room"> | Date | string
 }
 
 export type RoomCreateInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   cinema: Prisma.CinemaCreateNestedOneWithoutRoomsInput
   seats?: Prisma.SeatCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutRoomInput
@@ -226,6 +252,8 @@ export type RoomUncheckedCreateInput = {
   id?: string
   cinemaId: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeUncheckedCreateNestedManyWithoutRoomInput
@@ -234,6 +262,8 @@ export type RoomUncheckedCreateInput = {
 export type RoomUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cinema?: Prisma.CinemaUpdateOneRequiredWithoutRoomsNestedInput
   seats?: Prisma.SeatUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutRoomNestedInput
@@ -244,6 +274,8 @@ export type RoomUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   cinemaId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUncheckedUpdateManyWithoutRoomNestedInput
@@ -253,17 +285,23 @@ export type RoomCreateManyInput = {
   id?: string
   cinemaId: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   cinemaId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomListRelationFilter = {
@@ -280,18 +318,24 @@ export type RoomCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   cinemaId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   cinemaId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   cinemaId?: Prisma.SortOrder
   name?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomScalarRelationFilter = {
@@ -386,6 +430,8 @@ export type RoomUpdateOneRequiredWithoutShowtimesNestedInput = {
 export type RoomCreateWithoutCinemaInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeCreateNestedManyWithoutRoomInput
@@ -394,6 +440,8 @@ export type RoomCreateWithoutCinemaInput = {
 export type RoomUncheckedCreateWithoutCinemaInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeUncheckedCreateNestedManyWithoutRoomInput
@@ -432,11 +480,15 @@ export type RoomScalarWhereInput = {
   id?: Prisma.UuidFilter<"Room"> | string
   cinemaId?: Prisma.UuidFilter<"Room"> | string
   name?: Prisma.StringFilter<"Room"> | string
+  createdAt?: Prisma.DateTimeFilter<"Room"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Room"> | Date | string
 }
 
 export type RoomCreateWithoutSeatsInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   cinema: Prisma.CinemaCreateNestedOneWithoutRoomsInput
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeCreateNestedManyWithoutRoomInput
@@ -446,6 +498,8 @@ export type RoomUncheckedCreateWithoutSeatsInput = {
   id?: string
   cinemaId: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeUncheckedCreateNestedManyWithoutRoomInput
 }
@@ -469,6 +523,8 @@ export type RoomUpdateToOneWithWhereWithoutSeatsInput = {
 export type RoomUpdateWithoutSeatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cinema?: Prisma.CinemaUpdateOneRequiredWithoutRoomsNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUpdateManyWithoutRoomNestedInput
@@ -478,6 +534,8 @@ export type RoomUncheckedUpdateWithoutSeatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   cinemaId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUncheckedUpdateManyWithoutRoomNestedInput
 }
@@ -485,6 +543,8 @@ export type RoomUncheckedUpdateWithoutSeatsInput = {
 export type RoomCreateWithoutSeatConfigsInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   cinema: Prisma.CinemaCreateNestedOneWithoutRoomsInput
   seats?: Prisma.SeatCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeCreateNestedManyWithoutRoomInput
@@ -494,6 +554,8 @@ export type RoomUncheckedCreateWithoutSeatConfigsInput = {
   id?: string
   cinemaId: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutRoomInput
   showtimes?: Prisma.ShowtimeUncheckedCreateNestedManyWithoutRoomInput
 }
@@ -517,6 +579,8 @@ export type RoomUpdateToOneWithWhereWithoutSeatConfigsInput = {
 export type RoomUpdateWithoutSeatConfigsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cinema?: Prisma.CinemaUpdateOneRequiredWithoutRoomsNestedInput
   seats?: Prisma.SeatUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUpdateManyWithoutRoomNestedInput
@@ -526,6 +590,8 @@ export type RoomUncheckedUpdateWithoutSeatConfigsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   cinemaId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUncheckedUpdateManyWithoutRoomNestedInput
 }
@@ -533,6 +599,8 @@ export type RoomUncheckedUpdateWithoutSeatConfigsInput = {
 export type RoomCreateWithoutShowtimesInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   cinema: Prisma.CinemaCreateNestedOneWithoutRoomsInput
   seats?: Prisma.SeatCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutRoomInput
@@ -542,6 +610,8 @@ export type RoomUncheckedCreateWithoutShowtimesInput = {
   id?: string
   cinemaId: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutRoomInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutRoomInput
 }
@@ -565,6 +635,8 @@ export type RoomUpdateToOneWithWhereWithoutShowtimesInput = {
 export type RoomUpdateWithoutShowtimesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   cinema?: Prisma.CinemaUpdateOneRequiredWithoutRoomsNestedInput
   seats?: Prisma.SeatUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutRoomNestedInput
@@ -574,6 +646,8 @@ export type RoomUncheckedUpdateWithoutShowtimesInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   cinemaId?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutRoomNestedInput
 }
@@ -581,11 +655,15 @@ export type RoomUncheckedUpdateWithoutShowtimesInput = {
 export type RoomCreateManyCinemaInput = {
   id?: string
   name: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomUpdateWithoutCinemaInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUpdateManyWithoutRoomNestedInput
@@ -594,6 +672,8 @@ export type RoomUpdateWithoutCinemaInput = {
 export type RoomUncheckedUpdateWithoutCinemaInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutRoomNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutRoomNestedInput
   showtimes?: Prisma.ShowtimeUncheckedUpdateManyWithoutRoomNestedInput
@@ -602,6 +682,8 @@ export type RoomUncheckedUpdateWithoutCinemaInput = {
 export type RoomUncheckedUpdateManyWithoutCinemaInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -657,6 +739,8 @@ export type RoomSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   id?: boolean
   cinemaId?: boolean
   name?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   cinema?: boolean | Prisma.CinemaDefaultArgs<ExtArgs>
   seats?: boolean | Prisma.Room$seatsArgs<ExtArgs>
   seatConfigs?: boolean | Prisma.Room$seatConfigsArgs<ExtArgs>
@@ -668,6 +752,8 @@ export type RoomSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   cinemaId?: boolean
   name?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   cinema?: boolean | Prisma.CinemaDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["room"]>
 
@@ -675,6 +761,8 @@ export type RoomSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   id?: boolean
   cinemaId?: boolean
   name?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   cinema?: boolean | Prisma.CinemaDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["room"]>
 
@@ -682,9 +770,11 @@ export type RoomSelectScalar = {
   id?: boolean
   cinemaId?: boolean
   name?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type RoomOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "cinemaId" | "name", ExtArgs["result"]["room"]>
+export type RoomOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "cinemaId" | "name" | "createdAt" | "updatedAt", ExtArgs["result"]["room"]>
 export type RoomInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   cinema?: boolean | Prisma.CinemaDefaultArgs<ExtArgs>
   seats?: boolean | Prisma.Room$seatsArgs<ExtArgs>
@@ -711,6 +801,8 @@ export type $RoomPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     id: string
     cinemaId: string
     name: string
+    createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["room"]>
   composites: {}
 }
@@ -1141,6 +1233,8 @@ export interface RoomFieldRefs {
   readonly id: Prisma.FieldRef<"Room", 'String'>
   readonly cinemaId: Prisma.FieldRef<"Room", 'String'>
   readonly name: Prisma.FieldRef<"Room", 'String'>
+  readonly createdAt: Prisma.FieldRef<"Room", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"Room", 'DateTime'>
 }
     
 

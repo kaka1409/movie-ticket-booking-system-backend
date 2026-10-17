@@ -27,16 +27,19 @@ export type AggregateWishlist = {
 export type WishlistMinAggregateOutputType = {
   userId: string | null
   movieId: string | null
+  createdAt: Date | null
 }
 
 export type WishlistMaxAggregateOutputType = {
   userId: string | null
   movieId: string | null
+  createdAt: Date | null
 }
 
 export type WishlistCountAggregateOutputType = {
   userId: number
   movieId: number
+  createdAt: number
   _all: number
 }
 
@@ -44,16 +47,19 @@ export type WishlistCountAggregateOutputType = {
 export type WishlistMinAggregateInputType = {
   userId?: true
   movieId?: true
+  createdAt?: true
 }
 
 export type WishlistMaxAggregateInputType = {
   userId?: true
   movieId?: true
+  createdAt?: true
 }
 
 export type WishlistCountAggregateInputType = {
   userId?: true
   movieId?: true
+  createdAt?: true
   _all?: true
 }
 
@@ -132,6 +138,7 @@ export type WishlistGroupByArgs<ExtArgs extends runtime.Types.Extensions.Interna
 export type WishlistGroupByOutputType = {
   userId: string
   movieId: string
+  createdAt: Date
   _count: WishlistCountAggregateOutputType | null
   _min: WishlistMinAggregateOutputType | null
   _max: WishlistMaxAggregateOutputType | null
@@ -158,6 +165,7 @@ export type WishlistWhereInput = {
   NOT?: Prisma.WishlistWhereInput | Prisma.WishlistWhereInput[]
   userId?: Prisma.UuidFilter<"Wishlist"> | string
   movieId?: Prisma.UuidFilter<"Wishlist"> | string
+  createdAt?: Prisma.DateTimeFilter<"Wishlist"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
 }
@@ -165,6 +173,7 @@ export type WishlistWhereInput = {
 export type WishlistOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   movieId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   movie?: Prisma.MovieOrderByWithRelationInput
 }
@@ -176,6 +185,7 @@ export type WishlistWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.WishlistWhereInput | Prisma.WishlistWhereInput[]
   userId?: Prisma.UuidFilter<"Wishlist"> | string
   movieId?: Prisma.UuidFilter<"Wishlist"> | string
+  createdAt?: Prisma.DateTimeFilter<"Wishlist"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
 }, "userId_movieId">
@@ -183,6 +193,7 @@ export type WishlistWhereUniqueInput = Prisma.AtLeast<{
 export type WishlistOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   movieId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
   _count?: Prisma.WishlistCountOrderByAggregateInput
   _max?: Prisma.WishlistMaxOrderByAggregateInput
   _min?: Prisma.WishlistMinOrderByAggregateInput
@@ -194,9 +205,11 @@ export type WishlistScalarWhereWithAggregatesInput = {
   NOT?: Prisma.WishlistScalarWhereWithAggregatesInput | Prisma.WishlistScalarWhereWithAggregatesInput[]
   userId?: Prisma.UuidWithAggregatesFilter<"Wishlist"> | string
   movieId?: Prisma.UuidWithAggregatesFilter<"Wishlist"> | string
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"Wishlist"> | Date | string
 }
 
 export type WishlistCreateInput = {
+  createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWishlistsInput
   movie: Prisma.MovieCreateNestedOneWithoutWishlistsInput
 }
@@ -204,9 +217,11 @@ export type WishlistCreateInput = {
 export type WishlistUncheckedCreateInput = {
   userId: string
   movieId: string
+  createdAt?: Date | string
 }
 
 export type WishlistUpdateInput = {
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWishlistsNestedInput
   movie?: Prisma.MovieUpdateOneRequiredWithoutWishlistsNestedInput
 }
@@ -214,20 +229,23 @@ export type WishlistUpdateInput = {
 export type WishlistUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistCreateManyInput = {
   userId: string
   movieId: string
+  createdAt?: Date | string
 }
 
 export type WishlistUpdateManyMutationInput = {
-
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistListRelationFilter = {
@@ -248,16 +266,19 @@ export type WishlistUserIdMovieIdCompoundUniqueInput = {
 export type WishlistCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   movieId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
 }
 
 export type WishlistMaxOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   movieId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
 }
 
 export type WishlistMinOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   movieId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
 }
 
 export type WishlistCreateNestedManyWithoutUserInput = {
@@ -345,11 +366,13 @@ export type WishlistUncheckedUpdateManyWithoutMovieNestedInput = {
 }
 
 export type WishlistCreateWithoutUserInput = {
+  createdAt?: Date | string
   movie: Prisma.MovieCreateNestedOneWithoutWishlistsInput
 }
 
 export type WishlistUncheckedCreateWithoutUserInput = {
   movieId: string
+  createdAt?: Date | string
 }
 
 export type WishlistCreateOrConnectWithoutUserInput = {
@@ -384,14 +407,17 @@ export type WishlistScalarWhereInput = {
   NOT?: Prisma.WishlistScalarWhereInput | Prisma.WishlistScalarWhereInput[]
   userId?: Prisma.UuidFilter<"Wishlist"> | string
   movieId?: Prisma.UuidFilter<"Wishlist"> | string
+  createdAt?: Prisma.DateTimeFilter<"Wishlist"> | Date | string
 }
 
 export type WishlistCreateWithoutMovieInput = {
+  createdAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutWishlistsInput
 }
 
 export type WishlistUncheckedCreateWithoutMovieInput = {
   userId: string
+  createdAt?: Date | string
 }
 
 export type WishlistCreateOrConnectWithoutMovieInput = {
@@ -422,34 +448,42 @@ export type WishlistUpdateManyWithWhereWithoutMovieInput = {
 
 export type WishlistCreateManyUserInput = {
   movieId: string
+  createdAt?: Date | string
 }
 
 export type WishlistUpdateWithoutUserInput = {
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movie?: Prisma.MovieUpdateOneRequiredWithoutWishlistsNestedInput
 }
 
 export type WishlistUncheckedUpdateWithoutUserInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistUncheckedUpdateManyWithoutUserInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistCreateManyMovieInput = {
   userId: string
+  createdAt?: Date | string
 }
 
 export type WishlistUpdateWithoutMovieInput = {
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutWishlistsNestedInput
 }
 
 export type WishlistUncheckedUpdateWithoutMovieInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type WishlistUncheckedUpdateManyWithoutMovieInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -457,6 +491,7 @@ export type WishlistUncheckedUpdateManyWithoutMovieInput = {
 export type WishlistSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   userId?: boolean
   movieId?: boolean
+  createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["wishlist"]>
@@ -464,6 +499,7 @@ export type WishlistSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
 export type WishlistSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   userId?: boolean
   movieId?: boolean
+  createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["wishlist"]>
@@ -471,6 +507,7 @@ export type WishlistSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
 export type WishlistSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   userId?: boolean
   movieId?: boolean
+  createdAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["wishlist"]>
@@ -478,9 +515,10 @@ export type WishlistSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
 export type WishlistSelectScalar = {
   userId?: boolean
   movieId?: boolean
+  createdAt?: boolean
 }
 
-export type WishlistOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "movieId", ExtArgs["result"]["wishlist"]>
+export type WishlistOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"userId" | "movieId" | "createdAt", ExtArgs["result"]["wishlist"]>
 export type WishlistInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
@@ -503,6 +541,7 @@ export type $WishlistPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     userId: string
     movieId: string
+    createdAt: Date
   }, ExtArgs["result"]["wishlist"]>
   composites: {}
 }
@@ -930,6 +969,7 @@ export interface Prisma__WishlistClient<T, Null = never, ExtArgs extends runtime
 export interface WishlistFieldRefs {
   readonly userId: Prisma.FieldRef<"Wishlist", 'String'>
   readonly movieId: Prisma.FieldRef<"Wishlist", 'String'>
+  readonly createdAt: Prisma.FieldRef<"Wishlist", 'DateTime'>
 }
     
 

@@ -28,10 +28,12 @@ export type AggregateBookingFood = {
 
 export type BookingFoodAvgAggregateOutputType = {
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingFoodSumAggregateOutputType = {
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingFoodMinAggregateOutputType = {
@@ -39,6 +41,7 @@ export type BookingFoodMinAggregateOutputType = {
   bookingId: string | null
   foodItemId: string | null
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingFoodMaxAggregateOutputType = {
@@ -46,6 +49,7 @@ export type BookingFoodMaxAggregateOutputType = {
   bookingId: string | null
   foodItemId: string | null
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingFoodCountAggregateOutputType = {
@@ -53,16 +57,19 @@ export type BookingFoodCountAggregateOutputType = {
   bookingId: number
   foodItemId: number
   quantity: number
+  price: number
   _all: number
 }
 
 
 export type BookingFoodAvgAggregateInputType = {
   quantity?: true
+  price?: true
 }
 
 export type BookingFoodSumAggregateInputType = {
   quantity?: true
+  price?: true
 }
 
 export type BookingFoodMinAggregateInputType = {
@@ -70,6 +77,7 @@ export type BookingFoodMinAggregateInputType = {
   bookingId?: true
   foodItemId?: true
   quantity?: true
+  price?: true
 }
 
 export type BookingFoodMaxAggregateInputType = {
@@ -77,6 +85,7 @@ export type BookingFoodMaxAggregateInputType = {
   bookingId?: true
   foodItemId?: true
   quantity?: true
+  price?: true
 }
 
 export type BookingFoodCountAggregateInputType = {
@@ -84,6 +93,7 @@ export type BookingFoodCountAggregateInputType = {
   bookingId?: true
   foodItemId?: true
   quantity?: true
+  price?: true
   _all?: true
 }
 
@@ -178,6 +188,7 @@ export type BookingFoodGroupByOutputType = {
   bookingId: string
   foodItemId: string
   quantity: number
+  price: runtime.Decimal
   _count: BookingFoodCountAggregateOutputType | null
   _avg: BookingFoodAvgAggregateOutputType | null
   _sum: BookingFoodSumAggregateOutputType | null
@@ -208,6 +219,7 @@ export type BookingFoodWhereInput = {
   bookingId?: Prisma.UuidFilter<"BookingFood"> | string
   foodItemId?: Prisma.UuidFilter<"BookingFood"> | string
   quantity?: Prisma.IntFilter<"BookingFood"> | number
+  price?: Prisma.DecimalFilter<"BookingFood"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   foodItem?: Prisma.XOR<Prisma.FoodItemScalarRelationFilter, Prisma.FoodItemWhereInput>
 }
@@ -217,6 +229,7 @@ export type BookingFoodOrderByWithRelationInput = {
   bookingId?: Prisma.SortOrder
   foodItemId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
   foodItem?: Prisma.FoodItemOrderByWithRelationInput
 }
@@ -230,6 +243,7 @@ export type BookingFoodWhereUniqueInput = Prisma.AtLeast<{
   bookingId?: Prisma.UuidFilter<"BookingFood"> | string
   foodItemId?: Prisma.UuidFilter<"BookingFood"> | string
   quantity?: Prisma.IntFilter<"BookingFood"> | number
+  price?: Prisma.DecimalFilter<"BookingFood"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   foodItem?: Prisma.XOR<Prisma.FoodItemScalarRelationFilter, Prisma.FoodItemWhereInput>
 }, "id" | "bookingId_foodItemId">
@@ -239,6 +253,7 @@ export type BookingFoodOrderByWithAggregationInput = {
   bookingId?: Prisma.SortOrder
   foodItemId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
   _count?: Prisma.BookingFoodCountOrderByAggregateInput
   _avg?: Prisma.BookingFoodAvgOrderByAggregateInput
   _max?: Prisma.BookingFoodMaxOrderByAggregateInput
@@ -254,11 +269,13 @@ export type BookingFoodScalarWhereWithAggregatesInput = {
   bookingId?: Prisma.UuidWithAggregatesFilter<"BookingFood"> | string
   foodItemId?: Prisma.UuidWithAggregatesFilter<"BookingFood"> | string
   quantity?: Prisma.IntWithAggregatesFilter<"BookingFood"> | number
+  price?: Prisma.DecimalWithAggregatesFilter<"BookingFood"> | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   booking: Prisma.BookingCreateNestedOneWithoutFoodsInput
   foodItem: Prisma.FoodItemCreateNestedOneWithoutBookingsInput
 }
@@ -268,11 +285,13 @@ export type BookingFoodUncheckedCreateInput = {
   bookingId: string
   foodItemId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutFoodsNestedInput
   foodItem?: Prisma.FoodItemUpdateOneRequiredWithoutBookingsNestedInput
 }
@@ -282,6 +301,7 @@ export type BookingFoodUncheckedUpdateInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   foodItemId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateManyInput = {
@@ -289,11 +309,13 @@ export type BookingFoodCreateManyInput = {
   bookingId: string
   foodItemId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUncheckedUpdateManyInput = {
@@ -301,6 +323,7 @@ export type BookingFoodUncheckedUpdateManyInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   foodItemId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodListRelationFilter = {
@@ -323,10 +346,12 @@ export type BookingFoodCountOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   foodItemId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingFoodAvgOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingFoodMaxOrderByAggregateInput = {
@@ -334,6 +359,7 @@ export type BookingFoodMaxOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   foodItemId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingFoodMinOrderByAggregateInput = {
@@ -341,10 +367,12 @@ export type BookingFoodMinOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   foodItemId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingFoodSumOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingFoodCreateNestedManyWithoutBookingInput = {
@@ -434,6 +462,7 @@ export type BookingFoodUncheckedUpdateManyWithoutFoodItemNestedInput = {
 export type BookingFoodCreateWithoutBookingInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   foodItem: Prisma.FoodItemCreateNestedOneWithoutBookingsInput
 }
 
@@ -441,6 +470,7 @@ export type BookingFoodUncheckedCreateWithoutBookingInput = {
   id?: string
   foodItemId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateOrConnectWithoutBookingInput = {
@@ -477,11 +507,13 @@ export type BookingFoodScalarWhereInput = {
   bookingId?: Prisma.UuidFilter<"BookingFood"> | string
   foodItemId?: Prisma.UuidFilter<"BookingFood"> | string
   quantity?: Prisma.IntFilter<"BookingFood"> | number
+  price?: Prisma.DecimalFilter<"BookingFood"> | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateWithoutFoodItemInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   booking: Prisma.BookingCreateNestedOneWithoutFoodsInput
 }
 
@@ -489,6 +521,7 @@ export type BookingFoodUncheckedCreateWithoutFoodItemInput = {
   id?: string
   bookingId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateOrConnectWithoutFoodItemInput = {
@@ -521,11 +554,13 @@ export type BookingFoodCreateManyBookingInput = {
   id?: string
   foodItemId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   foodItem?: Prisma.FoodItemUpdateOneRequiredWithoutBookingsNestedInput
 }
 
@@ -533,23 +568,27 @@ export type BookingFoodUncheckedUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   foodItemId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUncheckedUpdateManyWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   foodItemId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodCreateManyFoodItemInput = {
   id?: string
   bookingId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUpdateWithoutFoodItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutFoodsNestedInput
 }
 
@@ -557,12 +596,14 @@ export type BookingFoodUncheckedUpdateWithoutFoodItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingFoodUncheckedUpdateManyWithoutFoodItemInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 
@@ -572,6 +613,7 @@ export type BookingFoodSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   bookingId?: boolean
   foodItemId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   foodItem?: boolean | Prisma.FoodItemDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingFood"]>
@@ -581,6 +623,7 @@ export type BookingFoodSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   bookingId?: boolean
   foodItemId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   foodItem?: boolean | Prisma.FoodItemDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingFood"]>
@@ -590,6 +633,7 @@ export type BookingFoodSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   bookingId?: boolean
   foodItemId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   foodItem?: boolean | Prisma.FoodItemDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingFood"]>
@@ -599,9 +643,10 @@ export type BookingFoodSelectScalar = {
   bookingId?: boolean
   foodItemId?: boolean
   quantity?: boolean
+  price?: boolean
 }
 
-export type BookingFoodOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "foodItemId" | "quantity", ExtArgs["result"]["bookingFood"]>
+export type BookingFoodOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "foodItemId" | "quantity" | "price", ExtArgs["result"]["bookingFood"]>
 export type BookingFoodInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   foodItem?: boolean | Prisma.FoodItemDefaultArgs<ExtArgs>
@@ -626,6 +671,7 @@ export type $BookingFoodPayload<ExtArgs extends runtime.Types.Extensions.Interna
     bookingId: string
     foodItemId: string
     quantity: number
+    price: runtime.Decimal
   }, ExtArgs["result"]["bookingFood"]>
   composites: {}
 }
@@ -1055,6 +1101,7 @@ export interface BookingFoodFieldRefs {
   readonly bookingId: Prisma.FieldRef<"BookingFood", 'String'>
   readonly foodItemId: Prisma.FieldRef<"BookingFood", 'String'>
   readonly quantity: Prisma.FieldRef<"BookingFood", 'Int'>
+  readonly price: Prisma.FieldRef<"BookingFood", 'Decimal'>
 }
     
 

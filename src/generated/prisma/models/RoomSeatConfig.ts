@@ -43,6 +43,8 @@ export type RoomSeatConfigMinAggregateOutputType = {
   segmentStart: number | null
   segmentEnd: number | null
   seatTypeId: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type RoomSeatConfigMaxAggregateOutputType = {
@@ -52,6 +54,8 @@ export type RoomSeatConfigMaxAggregateOutputType = {
   segmentStart: number | null
   segmentEnd: number | null
   seatTypeId: string | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type RoomSeatConfigCountAggregateOutputType = {
@@ -61,6 +65,8 @@ export type RoomSeatConfigCountAggregateOutputType = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: number
+  createdAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -82,6 +88,8 @@ export type RoomSeatConfigMinAggregateInputType = {
   segmentStart?: true
   segmentEnd?: true
   seatTypeId?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type RoomSeatConfigMaxAggregateInputType = {
@@ -91,6 +99,8 @@ export type RoomSeatConfigMaxAggregateInputType = {
   segmentStart?: true
   segmentEnd?: true
   seatTypeId?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type RoomSeatConfigCountAggregateInputType = {
@@ -100,6 +110,8 @@ export type RoomSeatConfigCountAggregateInputType = {
   segmentStart?: true
   segmentEnd?: true
   seatTypeId?: true
+  createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -196,6 +208,8 @@ export type RoomSeatConfigGroupByOutputType = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: string
+  createdAt: Date
+  updatedAt: Date
   _count: RoomSeatConfigCountAggregateOutputType | null
   _avg: RoomSeatConfigAvgAggregateOutputType | null
   _sum: RoomSeatConfigSumAggregateOutputType | null
@@ -228,6 +242,8 @@ export type RoomSeatConfigWhereInput = {
   segmentStart?: Prisma.IntFilter<"RoomSeatConfig"> | number
   segmentEnd?: Prisma.IntFilter<"RoomSeatConfig"> | number
   seatTypeId?: Prisma.UuidFilter<"RoomSeatConfig"> | string
+  createdAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   seatType?: Prisma.XOR<Prisma.SeatTypeScalarRelationFilter, Prisma.SeatTypeWhereInput>
 }
@@ -239,6 +255,8 @@ export type RoomSeatConfigOrderByWithRelationInput = {
   segmentStart?: Prisma.SortOrder
   segmentEnd?: Prisma.SortOrder
   seatTypeId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   room?: Prisma.RoomOrderByWithRelationInput
   seatType?: Prisma.SeatTypeOrderByWithRelationInput
 }
@@ -254,6 +272,8 @@ export type RoomSeatConfigWhereUniqueInput = Prisma.AtLeast<{
   segmentStart?: Prisma.IntFilter<"RoomSeatConfig"> | number
   segmentEnd?: Prisma.IntFilter<"RoomSeatConfig"> | number
   seatTypeId?: Prisma.UuidFilter<"RoomSeatConfig"> | string
+  createdAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   seatType?: Prisma.XOR<Prisma.SeatTypeScalarRelationFilter, Prisma.SeatTypeWhereInput>
 }, "id" | "roomId_rowLabel_segmentStart">
@@ -265,6 +285,8 @@ export type RoomSeatConfigOrderByWithAggregationInput = {
   segmentStart?: Prisma.SortOrder
   segmentEnd?: Prisma.SortOrder
   seatTypeId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.RoomSeatConfigCountOrderByAggregateInput
   _avg?: Prisma.RoomSeatConfigAvgOrderByAggregateInput
   _max?: Prisma.RoomSeatConfigMaxOrderByAggregateInput
@@ -282,6 +304,8 @@ export type RoomSeatConfigScalarWhereWithAggregatesInput = {
   segmentStart?: Prisma.IntWithAggregatesFilter<"RoomSeatConfig"> | number
   segmentEnd?: Prisma.IntWithAggregatesFilter<"RoomSeatConfig"> | number
   seatTypeId?: Prisma.UuidWithAggregatesFilter<"RoomSeatConfig"> | string
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"RoomSeatConfig"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"RoomSeatConfig"> | Date | string
 }
 
 export type RoomSeatConfigCreateInput = {
@@ -289,6 +313,8 @@ export type RoomSeatConfigCreateInput = {
   rowLabel: string
   segmentStart: number
   segmentEnd: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatConfigsInput
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatConfigsInput
 }
@@ -300,6 +326,8 @@ export type RoomSeatConfigUncheckedCreateInput = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigUpdateInput = {
@@ -307,6 +335,8 @@ export type RoomSeatConfigUpdateInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatConfigsNestedInput
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatConfigsNestedInput
 }
@@ -318,6 +348,8 @@ export type RoomSeatConfigUncheckedUpdateInput = {
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigCreateManyInput = {
@@ -327,6 +359,8 @@ export type RoomSeatConfigCreateManyInput = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigUpdateManyMutationInput = {
@@ -334,6 +368,8 @@ export type RoomSeatConfigUpdateManyMutationInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigUncheckedUpdateManyInput = {
@@ -343,6 +379,8 @@ export type RoomSeatConfigUncheckedUpdateManyInput = {
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigListRelationFilter = {
@@ -368,6 +406,8 @@ export type RoomSeatConfigCountOrderByAggregateInput = {
   segmentStart?: Prisma.SortOrder
   segmentEnd?: Prisma.SortOrder
   seatTypeId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomSeatConfigAvgOrderByAggregateInput = {
@@ -382,6 +422,8 @@ export type RoomSeatConfigMaxOrderByAggregateInput = {
   segmentStart?: Prisma.SortOrder
   segmentEnd?: Prisma.SortOrder
   seatTypeId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomSeatConfigMinOrderByAggregateInput = {
@@ -391,6 +433,8 @@ export type RoomSeatConfigMinOrderByAggregateInput = {
   segmentStart?: Prisma.SortOrder
   segmentEnd?: Prisma.SortOrder
   seatTypeId?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type RoomSeatConfigSumOrderByAggregateInput = {
@@ -487,6 +531,8 @@ export type RoomSeatConfigCreateWithoutRoomInput = {
   rowLabel: string
   segmentStart: number
   segmentEnd: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatConfigsInput
 }
 
@@ -496,6 +542,8 @@ export type RoomSeatConfigUncheckedCreateWithoutRoomInput = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigCreateOrConnectWithoutRoomInput = {
@@ -534,6 +582,8 @@ export type RoomSeatConfigScalarWhereInput = {
   segmentStart?: Prisma.IntFilter<"RoomSeatConfig"> | number
   segmentEnd?: Prisma.IntFilter<"RoomSeatConfig"> | number
   seatTypeId?: Prisma.UuidFilter<"RoomSeatConfig"> | string
+  createdAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"RoomSeatConfig"> | Date | string
 }
 
 export type RoomSeatConfigCreateWithoutSeatTypeInput = {
@@ -541,6 +591,8 @@ export type RoomSeatConfigCreateWithoutSeatTypeInput = {
   rowLabel: string
   segmentStart: number
   segmentEnd: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatConfigsInput
 }
 
@@ -550,6 +602,8 @@ export type RoomSeatConfigUncheckedCreateWithoutSeatTypeInput = {
   rowLabel: string
   segmentStart: number
   segmentEnd: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigCreateOrConnectWithoutSeatTypeInput = {
@@ -584,6 +638,8 @@ export type RoomSeatConfigCreateManyRoomInput = {
   segmentStart: number
   segmentEnd: number
   seatTypeId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigUpdateWithoutRoomInput = {
@@ -591,6 +647,8 @@ export type RoomSeatConfigUpdateWithoutRoomInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatConfigsNestedInput
 }
 
@@ -600,6 +658,8 @@ export type RoomSeatConfigUncheckedUpdateWithoutRoomInput = {
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigUncheckedUpdateManyWithoutRoomInput = {
@@ -608,6 +668,8 @@ export type RoomSeatConfigUncheckedUpdateManyWithoutRoomInput = {
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigCreateManySeatTypeInput = {
@@ -616,6 +678,8 @@ export type RoomSeatConfigCreateManySeatTypeInput = {
   rowLabel: string
   segmentStart: number
   segmentEnd: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type RoomSeatConfigUpdateWithoutSeatTypeInput = {
@@ -623,6 +687,8 @@ export type RoomSeatConfigUpdateWithoutSeatTypeInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatConfigsNestedInput
 }
 
@@ -632,6 +698,8 @@ export type RoomSeatConfigUncheckedUpdateWithoutSeatTypeInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type RoomSeatConfigUncheckedUpdateManyWithoutSeatTypeInput = {
@@ -640,6 +708,8 @@ export type RoomSeatConfigUncheckedUpdateManyWithoutSeatTypeInput = {
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   segmentStart?: Prisma.IntFieldUpdateOperationsInput | number
   segmentEnd?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -651,6 +721,8 @@ export type RoomSeatConfigSelect<ExtArgs extends runtime.Types.Extensions.Intern
   segmentStart?: boolean
   segmentEnd?: boolean
   seatTypeId?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["roomSeatConfig"]>
@@ -662,6 +734,8 @@ export type RoomSeatConfigSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   segmentStart?: boolean
   segmentEnd?: boolean
   seatTypeId?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["roomSeatConfig"]>
@@ -673,6 +747,8 @@ export type RoomSeatConfigSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   segmentStart?: boolean
   segmentEnd?: boolean
   seatTypeId?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["roomSeatConfig"]>
@@ -684,9 +760,11 @@ export type RoomSeatConfigSelectScalar = {
   segmentStart?: boolean
   segmentEnd?: boolean
   seatTypeId?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type RoomSeatConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roomId" | "rowLabel" | "segmentStart" | "segmentEnd" | "seatTypeId", ExtArgs["result"]["roomSeatConfig"]>
+export type RoomSeatConfigOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roomId" | "rowLabel" | "segmentStart" | "segmentEnd" | "seatTypeId" | "createdAt" | "updatedAt", ExtArgs["result"]["roomSeatConfig"]>
 export type RoomSeatConfigInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
@@ -713,6 +791,8 @@ export type $RoomSeatConfigPayload<ExtArgs extends runtime.Types.Extensions.Inte
     segmentStart: number
     segmentEnd: number
     seatTypeId: string
+    createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["roomSeatConfig"]>
   composites: {}
 }
@@ -1144,6 +1224,8 @@ export interface RoomSeatConfigFieldRefs {
   readonly segmentStart: Prisma.FieldRef<"RoomSeatConfig", 'Int'>
   readonly segmentEnd: Prisma.FieldRef<"RoomSeatConfig", 'Int'>
   readonly seatTypeId: Prisma.FieldRef<"RoomSeatConfig", 'String'>
+  readonly createdAt: Prisma.FieldRef<"RoomSeatConfig", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"RoomSeatConfig", 'DateTime'>
 }
     
 

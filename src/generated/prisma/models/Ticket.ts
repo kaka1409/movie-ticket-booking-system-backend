@@ -29,10 +29,11 @@ export type TicketMinAggregateOutputType = {
   bookingId: string | null
   ownerId: string | null
   qrToken: string | null
-  status: string | null
+  status: $Enums.TicketStatus | null
   issuedAt: Date | null
   usedAt: Date | null
   revokedAt: Date | null
+  updatedAt: Date | null
 }
 
 export type TicketMaxAggregateOutputType = {
@@ -40,10 +41,11 @@ export type TicketMaxAggregateOutputType = {
   bookingId: string | null
   ownerId: string | null
   qrToken: string | null
-  status: string | null
+  status: $Enums.TicketStatus | null
   issuedAt: Date | null
   usedAt: Date | null
   revokedAt: Date | null
+  updatedAt: Date | null
 }
 
 export type TicketCountAggregateOutputType = {
@@ -55,6 +57,7 @@ export type TicketCountAggregateOutputType = {
   issuedAt: number
   usedAt: number
   revokedAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -68,6 +71,7 @@ export type TicketMinAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  updatedAt?: true
 }
 
 export type TicketMaxAggregateInputType = {
@@ -79,6 +83,7 @@ export type TicketMaxAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  updatedAt?: true
 }
 
 export type TicketCountAggregateInputType = {
@@ -90,6 +95,7 @@ export type TicketCountAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -170,10 +176,11 @@ export type TicketGroupByOutputType = {
   bookingId: string
   ownerId: string
   qrToken: string
-  status: string
+  status: $Enums.TicketStatus
   issuedAt: Date
   usedAt: Date | null
   revokedAt: Date | null
+  updatedAt: Date
   _count: TicketCountAggregateOutputType | null
   _min: TicketMinAggregateOutputType | null
   _max: TicketMaxAggregateOutputType | null
@@ -202,10 +209,11 @@ export type TicketWhereInput = {
   bookingId?: Prisma.UuidFilter<"Ticket"> | string
   ownerId?: Prisma.UuidFilter<"Ticket"> | string
   qrToken?: Prisma.StringFilter<"Ticket"> | string
-  status?: Prisma.StringFilter<"Ticket"> | string
+  status?: Prisma.EnumTicketStatusFilter<"Ticket"> | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   transfers?: Prisma.TicketTransferListRelationFilter
@@ -220,6 +228,7 @@ export type TicketOrderByWithRelationInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
   owner?: Prisma.UserOrderByWithRelationInput
   transfers?: Prisma.TicketTransferOrderByRelationAggregateInput
@@ -233,10 +242,11 @@ export type TicketWhereUniqueInput = Prisma.AtLeast<{
   OR?: Prisma.TicketWhereInput[]
   NOT?: Prisma.TicketWhereInput | Prisma.TicketWhereInput[]
   ownerId?: Prisma.UuidFilter<"Ticket"> | string
-  status?: Prisma.StringFilter<"Ticket"> | string
+  status?: Prisma.EnumTicketStatusFilter<"Ticket"> | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   transfers?: Prisma.TicketTransferListRelationFilter
@@ -251,6 +261,7 @@ export type TicketOrderByWithAggregationInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.TicketCountOrderByAggregateInput
   _max?: Prisma.TicketMaxOrderByAggregateInput
   _min?: Prisma.TicketMinOrderByAggregateInput
@@ -264,19 +275,21 @@ export type TicketScalarWhereWithAggregatesInput = {
   bookingId?: Prisma.UuidWithAggregatesFilter<"Ticket"> | string
   ownerId?: Prisma.UuidWithAggregatesFilter<"Ticket"> | string
   qrToken?: Prisma.StringWithAggregatesFilter<"Ticket"> | string
-  status?: Prisma.StringWithAggregatesFilter<"Ticket"> | string
+  status?: Prisma.EnumTicketStatusWithAggregatesFilter<"Ticket"> | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeWithAggregatesFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Ticket"> | Date | string | null
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Ticket"> | Date | string
 }
 
 export type TicketCreateInput = {
   id?: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
   transfers?: Prisma.TicketTransferCreateNestedManyWithoutTicketInput
@@ -287,20 +300,22 @@ export type TicketUncheckedCreateInput = {
   bookingId: string
   ownerId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
 }
 
 export type TicketUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
   transfers?: Prisma.TicketTransferUpdateManyWithoutTicketNestedInput
@@ -311,10 +326,11 @@ export type TicketUncheckedUpdateInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
 }
 
@@ -323,19 +339,21 @@ export type TicketCreateManyInput = {
   bookingId: string
   ownerId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
 }
 
 export type TicketUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type TicketUncheckedUpdateManyInput = {
@@ -343,10 +361,11 @@ export type TicketUncheckedUpdateManyInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type TicketListRelationFilter = {
@@ -378,6 +397,7 @@ export type TicketCountOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type TicketMaxOrderByAggregateInput = {
@@ -389,6 +409,7 @@ export type TicketMaxOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type TicketMinOrderByAggregateInput = {
@@ -400,6 +421,7 @@ export type TicketMinOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type TicketCreateNestedManyWithoutOwnerInput = {
@@ -490,13 +512,18 @@ export type TicketUpdateOneRequiredWithoutTransfersNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.TicketUpdateToOneWithWhereWithoutTransfersInput, Prisma.TicketUpdateWithoutTransfersInput>, Prisma.TicketUncheckedUpdateWithoutTransfersInput>
 }
 
+export type EnumTicketStatusFieldUpdateOperationsInput = {
+  set?: $Enums.TicketStatus
+}
+
 export type TicketCreateWithoutOwnerInput = {
   id?: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   transfers?: Prisma.TicketTransferCreateNestedManyWithoutTicketInput
 }
@@ -505,10 +532,11 @@ export type TicketUncheckedCreateWithoutOwnerInput = {
   id?: string
   bookingId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
 }
 
@@ -546,19 +574,21 @@ export type TicketScalarWhereInput = {
   bookingId?: Prisma.UuidFilter<"Ticket"> | string
   ownerId?: Prisma.UuidFilter<"Ticket"> | string
   qrToken?: Prisma.StringFilter<"Ticket"> | string
-  status?: Prisma.StringFilter<"Ticket"> | string
+  status?: Prisma.EnumTicketStatusFilter<"Ticket"> | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
 }
 
 export type TicketCreateWithoutBookingInput = {
   id?: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
   transfers?: Prisma.TicketTransferCreateNestedManyWithoutTicketInput
 }
@@ -567,10 +597,11 @@ export type TicketUncheckedCreateWithoutBookingInput = {
   id?: string
   ownerId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
 }
 
@@ -593,10 +624,11 @@ export type TicketUpdateToOneWithWhereWithoutBookingInput = {
 export type TicketUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
   transfers?: Prisma.TicketTransferUpdateManyWithoutTicketNestedInput
 }
@@ -605,20 +637,22 @@ export type TicketUncheckedUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
 }
 
 export type TicketCreateWithoutTransfersInput = {
   id?: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
 }
@@ -628,10 +662,11 @@ export type TicketUncheckedCreateWithoutTransfersInput = {
   bookingId: string
   ownerId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
 }
 
 export type TicketCreateOrConnectWithoutTransfersInput = {
@@ -653,10 +688,11 @@ export type TicketUpdateToOneWithWhereWithoutTransfersInput = {
 export type TicketUpdateWithoutTransfersInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
 }
@@ -666,29 +702,32 @@ export type TicketUncheckedUpdateWithoutTransfersInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   ownerId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type TicketCreateManyOwnerInput = {
   id?: string
   bookingId: string
   qrToken: string
-  status?: string
+  status?: $Enums.TicketStatus
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  updatedAt?: Date | string
 }
 
 export type TicketUpdateWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   transfers?: Prisma.TicketTransferUpdateManyWithoutTicketNestedInput
 }
@@ -697,10 +736,11 @@ export type TicketUncheckedUpdateWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
 }
 
@@ -708,10 +748,11 @@ export type TicketUncheckedUpdateManyWithoutOwnerInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   qrToken?: Prisma.StringFieldUpdateOperationsInput | string
-  status?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumTicketStatusFieldUpdateOperationsInput | $Enums.TicketStatus
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -754,6 +795,7 @@ export type TicketSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   transfers?: boolean | Prisma.Ticket$transfersArgs<ExtArgs>
@@ -769,6 +811,7 @@ export type TicketSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticket"]>
@@ -782,6 +825,7 @@ export type TicketSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticket"]>
@@ -795,9 +839,10 @@ export type TicketSelectScalar = {
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  updatedAt?: boolean
 }
 
-export type TicketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "ownerId" | "qrToken" | "status" | "issuedAt" | "usedAt" | "revokedAt", ExtArgs["result"]["ticket"]>
+export type TicketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "ownerId" | "qrToken" | "status" | "issuedAt" | "usedAt" | "revokedAt" | "updatedAt", ExtArgs["result"]["ticket"]>
 export type TicketInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -825,10 +870,11 @@ export type $TicketPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     bookingId: string
     ownerId: string
     qrToken: string
-    status: string
+    status: $Enums.TicketStatus
     issuedAt: Date
     usedAt: Date | null
     revokedAt: Date | null
+    updatedAt: Date
   }, ExtArgs["result"]["ticket"]>
   composites: {}
 }
@@ -1259,10 +1305,11 @@ export interface TicketFieldRefs {
   readonly bookingId: Prisma.FieldRef<"Ticket", 'String'>
   readonly ownerId: Prisma.FieldRef<"Ticket", 'String'>
   readonly qrToken: Prisma.FieldRef<"Ticket", 'String'>
-  readonly status: Prisma.FieldRef<"Ticket", 'String'>
+  readonly status: Prisma.FieldRef<"Ticket", 'TicketStatus'>
   readonly issuedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
   readonly usedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
   readonly revokedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
 }
     
 

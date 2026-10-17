@@ -232,6 +232,7 @@ export type AgeRatingWhereInput = {
   sortOrder?: Prisma.IntFilter<"AgeRating"> | number
   createdAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
+  movies?: Prisma.MovieListRelationFilter
 }
 
 export type AgeRatingOrderByWithRelationInput = {
@@ -242,6 +243,7 @@ export type AgeRatingOrderByWithRelationInput = {
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  movies?: Prisma.MovieOrderByRelationAggregateInput
 }
 
 export type AgeRatingWhereUniqueInput = Prisma.AtLeast<{
@@ -255,6 +257,7 @@ export type AgeRatingWhereUniqueInput = Prisma.AtLeast<{
   sortOrder?: Prisma.IntFilter<"AgeRating"> | number
   createdAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"AgeRating"> | Date | string
+  movies?: Prisma.MovieListRelationFilter
 }, "id" | "name">
 
 export type AgeRatingOrderByWithAggregationInput = {
@@ -293,6 +296,7 @@ export type AgeRatingCreateInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  movies?: Prisma.MovieCreateNestedManyWithoutAgeRatingInput
 }
 
 export type AgeRatingUncheckedCreateInput = {
@@ -303,6 +307,7 @@ export type AgeRatingUncheckedCreateInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  movies?: Prisma.MovieUncheckedCreateNestedManyWithoutAgeRatingInput
 }
 
 export type AgeRatingUpdateInput = {
@@ -313,6 +318,7 @@ export type AgeRatingUpdateInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  movies?: Prisma.MovieUpdateManyWithoutAgeRatingNestedInput
 }
 
 export type AgeRatingUncheckedUpdateInput = {
@@ -323,6 +329,7 @@ export type AgeRatingUncheckedUpdateInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  movies?: Prisma.MovieUncheckedUpdateManyWithoutAgeRatingNestedInput
 }
 
 export type AgeRatingCreateManyInput = {
@@ -353,6 +360,11 @@ export type AgeRatingUncheckedUpdateManyInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type AgeRatingNullableScalarRelationFilter = {
+  is?: Prisma.AgeRatingWhereInput | null
+  isNot?: Prisma.AgeRatingWhereInput | null
 }
 
 export type AgeRatingCountOrderByAggregateInput = {
@@ -393,6 +405,107 @@ export type AgeRatingSumOrderByAggregateInput = {
   sortOrder?: Prisma.SortOrder
 }
 
+export type AgeRatingCreateNestedOneWithoutMoviesInput = {
+  create?: Prisma.XOR<Prisma.AgeRatingCreateWithoutMoviesInput, Prisma.AgeRatingUncheckedCreateWithoutMoviesInput>
+  connectOrCreate?: Prisma.AgeRatingCreateOrConnectWithoutMoviesInput
+  connect?: Prisma.AgeRatingWhereUniqueInput
+}
+
+export type AgeRatingUpdateOneWithoutMoviesNestedInput = {
+  create?: Prisma.XOR<Prisma.AgeRatingCreateWithoutMoviesInput, Prisma.AgeRatingUncheckedCreateWithoutMoviesInput>
+  connectOrCreate?: Prisma.AgeRatingCreateOrConnectWithoutMoviesInput
+  upsert?: Prisma.AgeRatingUpsertWithoutMoviesInput
+  disconnect?: Prisma.AgeRatingWhereInput | boolean
+  delete?: Prisma.AgeRatingWhereInput | boolean
+  connect?: Prisma.AgeRatingWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.AgeRatingUpdateToOneWithWhereWithoutMoviesInput, Prisma.AgeRatingUpdateWithoutMoviesInput>, Prisma.AgeRatingUncheckedUpdateWithoutMoviesInput>
+}
+
+export type AgeRatingCreateWithoutMoviesInput = {
+  id?: string
+  name: string
+  nameVi?: string | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type AgeRatingUncheckedCreateWithoutMoviesInput = {
+  id?: string
+  name: string
+  nameVi?: string | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type AgeRatingCreateOrConnectWithoutMoviesInput = {
+  where: Prisma.AgeRatingWhereUniqueInput
+  create: Prisma.XOR<Prisma.AgeRatingCreateWithoutMoviesInput, Prisma.AgeRatingUncheckedCreateWithoutMoviesInput>
+}
+
+export type AgeRatingUpsertWithoutMoviesInput = {
+  update: Prisma.XOR<Prisma.AgeRatingUpdateWithoutMoviesInput, Prisma.AgeRatingUncheckedUpdateWithoutMoviesInput>
+  create: Prisma.XOR<Prisma.AgeRatingCreateWithoutMoviesInput, Prisma.AgeRatingUncheckedCreateWithoutMoviesInput>
+  where?: Prisma.AgeRatingWhereInput
+}
+
+export type AgeRatingUpdateToOneWithWhereWithoutMoviesInput = {
+  where?: Prisma.AgeRatingWhereInput
+  data: Prisma.XOR<Prisma.AgeRatingUpdateWithoutMoviesInput, Prisma.AgeRatingUncheckedUpdateWithoutMoviesInput>
+}
+
+export type AgeRatingUpdateWithoutMoviesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type AgeRatingUncheckedUpdateWithoutMoviesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+
+/**
+ * Count Type AgeRatingCountOutputType
+ */
+
+export type AgeRatingCountOutputType = {
+  movies: number
+}
+
+export type AgeRatingCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  movies?: boolean | AgeRatingCountOutputTypeCountMoviesArgs
+}
+
+/**
+ * AgeRatingCountOutputType without action
+ */
+export type AgeRatingCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AgeRatingCountOutputType
+   */
+  select?: Prisma.AgeRatingCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * AgeRatingCountOutputType without action
+ */
+export type AgeRatingCountOutputTypeCountMoviesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.MovieWhereInput
+}
 
 
 export type AgeRatingSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -403,6 +516,8 @@ export type AgeRatingSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   sortOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  movies?: boolean | Prisma.AgeRating$moviesArgs<ExtArgs>
+  _count?: boolean | Prisma.AgeRatingCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ageRating"]>
 
 export type AgeRatingSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -436,10 +551,18 @@ export type AgeRatingSelectScalar = {
 }
 
 export type AgeRatingOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "nameVi" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["ageRating"]>
+export type AgeRatingInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  movies?: boolean | Prisma.AgeRating$moviesArgs<ExtArgs>
+  _count?: boolean | Prisma.AgeRatingCountOutputTypeDefaultArgs<ExtArgs>
+}
+export type AgeRatingIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type AgeRatingIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
 
 export type $AgeRatingPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "AgeRating"
-  objects: {}
+  objects: {
+    movies: Prisma.$MoviePayload<ExtArgs>[]
+  }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string
@@ -842,6 +965,7 @@ readonly fields: AgeRatingFieldRefs;
  */
 export interface Prisma__AgeRatingClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  movies<T extends Prisma.AgeRating$moviesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.AgeRating$moviesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$MoviePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -895,6 +1019,10 @@ export type AgeRatingFindUniqueArgs<ExtArgs extends runtime.Types.Extensions.Int
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * Filter, which AgeRating to fetch.
    */
   where: Prisma.AgeRatingWhereUniqueInput
@@ -913,6 +1041,10 @@ export type AgeRatingFindUniqueOrThrowArgs<ExtArgs extends runtime.Types.Extensi
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * Filter, which AgeRating to fetch.
    */
   where: Prisma.AgeRatingWhereUniqueInput
@@ -930,6 +1062,10 @@ export type AgeRatingFindFirstArgs<ExtArgs extends runtime.Types.Extensions.Inte
    * Omit specific fields from the AgeRating
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
   /**
    * Filter, which AgeRating to fetch.
    */
@@ -979,6 +1115,10 @@ export type AgeRatingFindFirstOrThrowArgs<ExtArgs extends runtime.Types.Extensio
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * Filter, which AgeRating to fetch.
    */
   where?: Prisma.AgeRatingWhereInput
@@ -1026,6 +1166,10 @@ export type AgeRatingFindManyArgs<ExtArgs extends runtime.Types.Extensions.Inter
    * Omit specific fields from the AgeRating
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
   /**
    * Filter, which AgeRatings to fetch.
    */
@@ -1075,6 +1219,10 @@ export type AgeRatingCreateArgs<ExtArgs extends runtime.Types.Extensions.Interna
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * The data needed to create a AgeRating.
    */
   data: Prisma.XOR<Prisma.AgeRatingCreateInput, Prisma.AgeRatingUncheckedCreateInput>
@@ -1122,6 +1270,10 @@ export type AgeRatingUpdateArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Omit specific fields from the AgeRating
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
   /**
    * The data needed to update a AgeRating.
    */
@@ -1189,6 +1341,10 @@ export type AgeRatingUpsertArgs<ExtArgs extends runtime.Types.Extensions.Interna
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * The filter to search for the AgeRating to update in case it exists.
    */
   where: Prisma.AgeRatingWhereUniqueInput
@@ -1215,6 +1371,10 @@ export type AgeRatingDeleteArgs<ExtArgs extends runtime.Types.Extensions.Interna
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
+  /**
    * Filter which AgeRating to delete.
    */
   where: Prisma.AgeRatingWhereUniqueInput
@@ -1235,6 +1395,30 @@ export type AgeRatingDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Int
 }
 
 /**
+ * AgeRating.movies
+ */
+export type AgeRating$moviesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Movie
+   */
+  select?: Prisma.MovieSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Movie
+   */
+  omit?: Prisma.MovieOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.MovieInclude<ExtArgs> | null
+  where?: Prisma.MovieWhereInput
+  orderBy?: Prisma.MovieOrderByWithRelationInput | Prisma.MovieOrderByWithRelationInput[]
+  cursor?: Prisma.MovieWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.MovieScalarFieldEnum | Prisma.MovieScalarFieldEnum[]
+}
+
+/**
  * AgeRating without action
  */
 export type AgeRatingDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1246,4 +1430,8 @@ export type AgeRatingDefaultArgs<ExtArgs extends runtime.Types.Extensions.Intern
    * Omit specific fields from the AgeRating
    */
   omit?: Prisma.AgeRatingOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AgeRatingInclude<ExtArgs> | null
 }

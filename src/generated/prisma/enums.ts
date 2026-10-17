@@ -9,7 +9,102 @@
 * 🟢 You can import this file directly.
 */
 
+export const UserRole = {
+  USER: 'USER',
+  ADMIN: 'ADMIN'
+} as const
+
+export type UserRole = (typeof UserRole)[keyof typeof UserRole]
 
 
-// This file is empty because there are no enums in the schema.
-export {}
+export const MovieStatus = {
+  now_showing: 'now_showing',
+  coming_soon: 'coming_soon',
+  ended: 'ended'
+} as const
+
+export type MovieStatus = (typeof MovieStatus)[keyof typeof MovieStatus]
+
+
+export const BookingStatus = {
+  pending: 'pending',
+  paid: 'paid',
+  expired: 'expired',
+  cancelled: 'cancelled'
+} as const
+
+export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus]
+
+
+export const PaymentMethod = {
+  vnpay: 'vnpay',
+  momo: 'momo'
+} as const
+
+export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]
+
+
+export const PaymentStatus = {
+  pending: 'pending',
+  success: 'success',
+  failed: 'failed'
+} as const
+
+export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
+
+
+export const PaymentKind = {
+  booking: 'booking',
+  modification_topup: 'modification_topup',
+  modification_refund: 'modification_refund'
+} as const
+
+export type PaymentKind = (typeof PaymentKind)[keyof typeof PaymentKind]
+
+
+export const PaymentFailReason = {
+  payment_declined: 'payment_declined',
+  insufficient_funds: 'insufficient_funds',
+  network_error: 'network_error',
+  expired_card: 'expired_card'
+} as const
+
+export type PaymentFailReason = (typeof PaymentFailReason)[keyof typeof PaymentFailReason]
+
+
+export const RefundStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  succeeded: 'succeeded',
+  failed: 'failed'
+} as const
+
+export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus]
+
+
+export const RefundReason = {
+  user_cancelled: 'user_cancelled',
+  modification_downgrade: 'modification_downgrade'
+} as const
+
+export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
+
+
+export const TicketStatus = {
+  active: 'active',
+  used: 'used',
+  cancelled: 'cancelled',
+  refunded: 'refunded'
+} as const
+
+export type TicketStatus = (typeof TicketStatus)[keyof typeof TicketStatus]
+
+
+export const TransferStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  declined: 'declined',
+  cancelled: 'cancelled'
+} as const
+
+export type TransferStatus = (typeof TransferStatus)[keyof typeof TransferStatus]

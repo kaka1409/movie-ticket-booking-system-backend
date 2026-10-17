@@ -42,6 +42,7 @@ export type FoodItemMinAggregateOutputType = {
   image: string | null
   nameVi: string | null
   createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type FoodItemMaxAggregateOutputType = {
@@ -52,6 +53,7 @@ export type FoodItemMaxAggregateOutputType = {
   image: string | null
   nameVi: string | null
   createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type FoodItemCountAggregateOutputType = {
@@ -62,6 +64,7 @@ export type FoodItemCountAggregateOutputType = {
   image: number
   nameVi: number
   createdAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -82,6 +85,7 @@ export type FoodItemMinAggregateInputType = {
   image?: true
   nameVi?: true
   createdAt?: true
+  updatedAt?: true
 }
 
 export type FoodItemMaxAggregateInputType = {
@@ -92,6 +96,7 @@ export type FoodItemMaxAggregateInputType = {
   image?: true
   nameVi?: true
   createdAt?: true
+  updatedAt?: true
 }
 
 export type FoodItemCountAggregateInputType = {
@@ -102,6 +107,7 @@ export type FoodItemCountAggregateInputType = {
   image?: true
   nameVi?: true
   createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -199,6 +205,7 @@ export type FoodItemGroupByOutputType = {
   image: string | null
   nameVi: string | null
   createdAt: Date
+  updatedAt: Date
   _count: FoodItemCountAggregateOutputType | null
   _avg: FoodItemAvgAggregateOutputType | null
   _sum: FoodItemSumAggregateOutputType | null
@@ -232,6 +239,7 @@ export type FoodItemWhereInput = {
   image?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   createdAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   bookings?: Prisma.BookingFoodListRelationFilter
 }
 
@@ -243,6 +251,7 @@ export type FoodItemOrderByWithRelationInput = {
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   bookings?: Prisma.BookingFoodOrderByRelationAggregateInput
 }
 
@@ -257,6 +266,7 @@ export type FoodItemWhereUniqueInput = Prisma.AtLeast<{
   image?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   createdAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   bookings?: Prisma.BookingFoodListRelationFilter
 }, "id">
 
@@ -268,6 +278,7 @@ export type FoodItemOrderByWithAggregationInput = {
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.FoodItemCountOrderByAggregateInput
   _avg?: Prisma.FoodItemAvgOrderByAggregateInput
   _max?: Prisma.FoodItemMaxOrderByAggregateInput
@@ -286,6 +297,7 @@ export type FoodItemScalarWhereWithAggregatesInput = {
   image?: Prisma.StringNullableWithAggregatesFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableWithAggregatesFilter<"FoodItem"> | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"FoodItem"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"FoodItem"> | Date | string
 }
 
 export type FoodItemCreateInput = {
@@ -296,6 +308,7 @@ export type FoodItemCreateInput = {
   image?: string | null
   nameVi?: string | null
   createdAt?: Date | string
+  updatedAt?: Date | string
   bookings?: Prisma.BookingFoodCreateNestedManyWithoutFoodItemInput
 }
 
@@ -307,6 +320,7 @@ export type FoodItemUncheckedCreateInput = {
   image?: string | null
   nameVi?: string | null
   createdAt?: Date | string
+  updatedAt?: Date | string
   bookings?: Prisma.BookingFoodUncheckedCreateNestedManyWithoutFoodItemInput
 }
 
@@ -318,6 +332,7 @@ export type FoodItemUpdateInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingFoodUpdateManyWithoutFoodItemNestedInput
 }
 
@@ -329,6 +344,7 @@ export type FoodItemUncheckedUpdateInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingFoodUncheckedUpdateManyWithoutFoodItemNestedInput
 }
 
@@ -340,6 +356,7 @@ export type FoodItemCreateManyInput = {
   image?: string | null
   nameVi?: string | null
   createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type FoodItemUpdateManyMutationInput = {
@@ -350,6 +367,7 @@ export type FoodItemUpdateManyMutationInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type FoodItemUncheckedUpdateManyInput = {
@@ -360,6 +378,7 @@ export type FoodItemUncheckedUpdateManyInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type FoodItemCountOrderByAggregateInput = {
@@ -370,6 +389,7 @@ export type FoodItemCountOrderByAggregateInput = {
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type FoodItemAvgOrderByAggregateInput = {
@@ -384,6 +404,7 @@ export type FoodItemMaxOrderByAggregateInput = {
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type FoodItemMinOrderByAggregateInput = {
@@ -394,6 +415,7 @@ export type FoodItemMinOrderByAggregateInput = {
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type FoodItemSumOrderByAggregateInput = {
@@ -427,6 +449,7 @@ export type FoodItemCreateWithoutBookingsInput = {
   image?: string | null
   nameVi?: string | null
   createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type FoodItemUncheckedCreateWithoutBookingsInput = {
@@ -437,6 +460,7 @@ export type FoodItemUncheckedCreateWithoutBookingsInput = {
   image?: string | null
   nameVi?: string | null
   createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type FoodItemCreateOrConnectWithoutBookingsInput = {
@@ -463,6 +487,7 @@ export type FoodItemUpdateWithoutBookingsInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type FoodItemUncheckedUpdateWithoutBookingsInput = {
@@ -473,6 +498,7 @@ export type FoodItemUncheckedUpdateWithoutBookingsInput = {
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -514,6 +540,7 @@ export type FoodItemSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   image?: boolean
   nameVi?: boolean
   createdAt?: boolean
+  updatedAt?: boolean
   bookings?: boolean | Prisma.FoodItem$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.FoodItemCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["foodItem"]>
@@ -526,6 +553,7 @@ export type FoodItemSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   image?: boolean
   nameVi?: boolean
   createdAt?: boolean
+  updatedAt?: boolean
 }, ExtArgs["result"]["foodItem"]>
 
 export type FoodItemSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -536,6 +564,7 @@ export type FoodItemSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   image?: boolean
   nameVi?: boolean
   createdAt?: boolean
+  updatedAt?: boolean
 }, ExtArgs["result"]["foodItem"]>
 
 export type FoodItemSelectScalar = {
@@ -546,9 +575,10 @@ export type FoodItemSelectScalar = {
   image?: boolean
   nameVi?: boolean
   createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type FoodItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "category" | "price" | "image" | "nameVi" | "createdAt", ExtArgs["result"]["foodItem"]>
+export type FoodItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "category" | "price" | "image" | "nameVi" | "createdAt" | "updatedAt", ExtArgs["result"]["foodItem"]>
 export type FoodItemInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | Prisma.FoodItem$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.FoodItemCountOutputTypeDefaultArgs<ExtArgs>
@@ -569,6 +599,7 @@ export type $FoodItemPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     image: string | null
     nameVi: string | null
     createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["foodItem"]>
   composites: {}
 }
@@ -1000,6 +1031,7 @@ export interface FoodItemFieldRefs {
   readonly image: Prisma.FieldRef<"FoodItem", 'String'>
   readonly nameVi: Prisma.FieldRef<"FoodItem", 'String'>
   readonly createdAt: Prisma.FieldRef<"FoodItem", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"FoodItem", 'DateTime'>
 }
     
 

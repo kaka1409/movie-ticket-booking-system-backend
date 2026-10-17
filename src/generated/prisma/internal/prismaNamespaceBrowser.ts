@@ -75,6 +75,7 @@ export const ModelName = {
   BookingFood: 'BookingFood',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
+  TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   Refund: 'Refund',
   Review: 'Review',
@@ -135,7 +136,7 @@ export const MovieScalarFieldEnum = {
   language: 'language',
   duration: 'duration',
   releaseDate: 'releaseDate',
-  ageRating: 'ageRating',
+  ageRatingId: 'ageRatingId',
   posterUrl: 'posterUrl',
   rating: 'rating',
   status: 'status',
@@ -160,7 +161,9 @@ export const GenreScalarFieldEnum = {
   name: 'name',
   nameVi: 'nameVi',
   isActive: 'isActive',
-  sortOrder: 'sortOrder'
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type GenreScalarFieldEnum = (typeof GenreScalarFieldEnum)[keyof typeof GenreScalarFieldEnum]
@@ -223,7 +226,8 @@ export const CinemaScalarFieldEnum = {
   name: 'name',
   address: 'address',
   badge: 'badge',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type CinemaScalarFieldEnum = (typeof CinemaScalarFieldEnum)[keyof typeof CinemaScalarFieldEnum]
@@ -232,7 +236,9 @@ export type CinemaScalarFieldEnum = (typeof CinemaScalarFieldEnum)[keyof typeof 
 export const RoomScalarFieldEnum = {
   id: 'id',
   cinemaId: 'cinemaId',
-  name: 'name'
+  name: 'name',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RoomScalarFieldEnum = (typeof RoomScalarFieldEnum)[keyof typeof RoomScalarFieldEnum]
@@ -241,7 +247,9 @@ export type RoomScalarFieldEnum = (typeof RoomScalarFieldEnum)[keyof typeof Room
 export const SeatTypeScalarFieldEnum = {
   id: 'id',
   name: 'name',
-  basePrice: 'basePrice'
+  basePrice: 'basePrice',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type SeatTypeScalarFieldEnum = (typeof SeatTypeScalarFieldEnum)[keyof typeof SeatTypeScalarFieldEnum]
@@ -252,7 +260,9 @@ export const SeatScalarFieldEnum = {
   roomId: 'roomId',
   seatTypeId: 'seatTypeId',
   rowLabel: 'rowLabel',
-  seatNumber: 'seatNumber'
+  seatNumber: 'seatNumber',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type SeatScalarFieldEnum = (typeof SeatScalarFieldEnum)[keyof typeof SeatScalarFieldEnum]
@@ -264,7 +274,9 @@ export const RoomSeatConfigScalarFieldEnum = {
   rowLabel: 'rowLabel',
   segmentStart: 'segmentStart',
   segmentEnd: 'segmentEnd',
-  seatTypeId: 'seatTypeId'
+  seatTypeId: 'seatTypeId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RoomSeatConfigScalarFieldEnum = (typeof RoomSeatConfigScalarFieldEnum)[keyof typeof RoomSeatConfigScalarFieldEnum]
@@ -277,8 +289,9 @@ export const ShowtimeScalarFieldEnum = {
   date: 'date',
   startTime: 'startTime',
   endTime: 'endTime',
-  format: 'format',
-  createdAt: 'createdAt'
+  formatId: 'formatId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ShowtimeScalarFieldEnum = (typeof ShowtimeScalarFieldEnum)[keyof typeof ShowtimeScalarFieldEnum]
@@ -317,7 +330,6 @@ export const SeatReservationScalarFieldEnum = {
   seatId: 'seatId',
   userId: 'userId',
   bookingId: 'bookingId',
-  expiresAt: 'expiresAt',
   createdAt: 'createdAt'
 } as const
 
@@ -333,7 +345,8 @@ export const ComboScalarFieldEnum = {
   tag: 'tag',
   nameVi: 'nameVi',
   descriptionVi: 'descriptionVi',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ComboScalarFieldEnum = (typeof ComboScalarFieldEnum)[keyof typeof ComboScalarFieldEnum]
@@ -343,7 +356,8 @@ export const BookingComboScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
   comboId: 'comboId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  price: 'price'
 } as const
 
 export type BookingComboScalarFieldEnum = (typeof BookingComboScalarFieldEnum)[keyof typeof BookingComboScalarFieldEnum]
@@ -356,7 +370,8 @@ export const FoodItemScalarFieldEnum = {
   price: 'price',
   image: 'image',
   nameVi: 'nameVi',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type FoodItemScalarFieldEnum = (typeof FoodItemScalarFieldEnum)[keyof typeof FoodItemScalarFieldEnum]
@@ -366,7 +381,8 @@ export const BookingFoodScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
   foodItemId: 'foodItemId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  price: 'price'
 } as const
 
 export type BookingFoodScalarFieldEnum = (typeof BookingFoodScalarFieldEnum)[keyof typeof BookingFoodScalarFieldEnum]
@@ -381,7 +397,8 @@ export const PaymentScalarFieldEnum = {
   reason: 'reason',
   transactionRef: 'transactionRef',
   kind: 'kind',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeof PaymentScalarFieldEnum]
@@ -392,13 +409,21 @@ export const TicketTransferScalarFieldEnum = {
   ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
-  transferredSeats: 'transferredSeats',
   transferSnacks: 'transferSnacks',
   status: 'status',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
+
+
+export const TicketTransferSeatScalarFieldEnum = {
+  transferId: 'transferId',
+  seatId: 'seatId'
+} as const
+
+export type TicketTransferSeatScalarFieldEnum = (typeof TicketTransferSeatScalarFieldEnum)[keyof typeof TicketTransferSeatScalarFieldEnum]
 
 
 export const TicketScalarFieldEnum = {
@@ -409,7 +434,8 @@ export const TicketScalarFieldEnum = {
   status: 'status',
   issuedAt: 'issuedAt',
   usedAt: 'usedAt',
-  revokedAt: 'revokedAt'
+  revokedAt: 'revokedAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
@@ -421,7 +447,8 @@ export const RefundScalarFieldEnum = {
   amount: 'amount',
   status: 'status',
   reason: 'reason',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RefundScalarFieldEnum = (typeof RefundScalarFieldEnum)[keyof typeof RefundScalarFieldEnum]
@@ -433,7 +460,8 @@ export const ReviewScalarFieldEnum = {
   movieId: 'movieId',
   rating: 'rating',
   comment: 'comment',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof ReviewScalarFieldEnum]
@@ -441,7 +469,8 @@ export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof 
 
 export const WishlistScalarFieldEnum = {
   userId: 'userId',
-  movieId: 'movieId'
+  movieId: 'movieId',
+  createdAt: 'createdAt'
 } as const
 
 export type WishlistScalarFieldEnum = (typeof WishlistScalarFieldEnum)[keyof typeof WishlistScalarFieldEnum]
@@ -472,6 +501,14 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
@@ -486,4 +523,13 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 

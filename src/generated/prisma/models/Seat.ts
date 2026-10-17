@@ -40,6 +40,8 @@ export type SeatMinAggregateOutputType = {
   seatTypeId: string | null
   rowLabel: string | null
   seatNumber: number | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type SeatMaxAggregateOutputType = {
@@ -48,6 +50,8 @@ export type SeatMaxAggregateOutputType = {
   seatTypeId: string | null
   rowLabel: string | null
   seatNumber: number | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type SeatCountAggregateOutputType = {
@@ -56,6 +60,8 @@ export type SeatCountAggregateOutputType = {
   seatTypeId: number
   rowLabel: number
   seatNumber: number
+  createdAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -74,6 +80,8 @@ export type SeatMinAggregateInputType = {
   seatTypeId?: true
   rowLabel?: true
   seatNumber?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type SeatMaxAggregateInputType = {
@@ -82,6 +90,8 @@ export type SeatMaxAggregateInputType = {
   seatTypeId?: true
   rowLabel?: true
   seatNumber?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type SeatCountAggregateInputType = {
@@ -90,6 +100,8 @@ export type SeatCountAggregateInputType = {
   seatTypeId?: true
   rowLabel?: true
   seatNumber?: true
+  createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -185,6 +197,8 @@ export type SeatGroupByOutputType = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt: Date
+  updatedAt: Date
   _count: SeatCountAggregateOutputType | null
   _avg: SeatAvgAggregateOutputType | null
   _sum: SeatSumAggregateOutputType | null
@@ -216,10 +230,13 @@ export type SeatWhereInput = {
   seatTypeId?: Prisma.UuidFilter<"Seat"> | string
   rowLabel?: Prisma.StringFilter<"Seat"> | string
   seatNumber?: Prisma.IntFilter<"Seat"> | number
+  createdAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   seatType?: Prisma.XOR<Prisma.SeatTypeScalarRelationFilter, Prisma.SeatTypeWhereInput>
   bookingSeats?: Prisma.BookingSeatListRelationFilter
   reservations?: Prisma.SeatReservationListRelationFilter
+  transferSeats?: Prisma.TicketTransferSeatListRelationFilter
 }
 
 export type SeatOrderByWithRelationInput = {
@@ -228,10 +245,13 @@ export type SeatOrderByWithRelationInput = {
   seatTypeId?: Prisma.SortOrder
   rowLabel?: Prisma.SortOrder
   seatNumber?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   room?: Prisma.RoomOrderByWithRelationInput
   seatType?: Prisma.SeatTypeOrderByWithRelationInput
   bookingSeats?: Prisma.BookingSeatOrderByRelationAggregateInput
   reservations?: Prisma.SeatReservationOrderByRelationAggregateInput
+  transferSeats?: Prisma.TicketTransferSeatOrderByRelationAggregateInput
 }
 
 export type SeatWhereUniqueInput = Prisma.AtLeast<{
@@ -244,10 +264,13 @@ export type SeatWhereUniqueInput = Prisma.AtLeast<{
   seatTypeId?: Prisma.UuidFilter<"Seat"> | string
   rowLabel?: Prisma.StringFilter<"Seat"> | string
   seatNumber?: Prisma.IntFilter<"Seat"> | number
+  createdAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
   room?: Prisma.XOR<Prisma.RoomScalarRelationFilter, Prisma.RoomWhereInput>
   seatType?: Prisma.XOR<Prisma.SeatTypeScalarRelationFilter, Prisma.SeatTypeWhereInput>
   bookingSeats?: Prisma.BookingSeatListRelationFilter
   reservations?: Prisma.SeatReservationListRelationFilter
+  transferSeats?: Prisma.TicketTransferSeatListRelationFilter
 }, "id" | "roomId_rowLabel_seatNumber">
 
 export type SeatOrderByWithAggregationInput = {
@@ -256,6 +279,8 @@ export type SeatOrderByWithAggregationInput = {
   seatTypeId?: Prisma.SortOrder
   rowLabel?: Prisma.SortOrder
   seatNumber?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.SeatCountOrderByAggregateInput
   _avg?: Prisma.SeatAvgOrderByAggregateInput
   _max?: Prisma.SeatMaxOrderByAggregateInput
@@ -272,16 +297,21 @@ export type SeatScalarWhereWithAggregatesInput = {
   seatTypeId?: Prisma.UuidWithAggregatesFilter<"Seat"> | string
   rowLabel?: Prisma.StringWithAggregatesFilter<"Seat"> | string
   seatNumber?: Prisma.IntWithAggregatesFilter<"Seat"> | number
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"Seat"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Seat"> | Date | string
 }
 
 export type SeatCreateInput = {
   id?: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatsInput
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatsInput
   bookingSeats?: Prisma.BookingSeatCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUncheckedCreateInput = {
@@ -290,18 +320,24 @@ export type SeatUncheckedCreateInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatsNestedInput
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatsNestedInput
   bookingSeats?: Prisma.BookingSeatUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateInput = {
@@ -310,8 +346,11 @@ export type SeatUncheckedUpdateInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatCreateManyInput = {
@@ -320,12 +359,16 @@ export type SeatCreateManyInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type SeatUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type SeatUncheckedUpdateManyInput = {
@@ -334,6 +377,8 @@ export type SeatUncheckedUpdateManyInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type SeatListRelationFilter = {
@@ -358,6 +403,8 @@ export type SeatCountOrderByAggregateInput = {
   seatTypeId?: Prisma.SortOrder
   rowLabel?: Prisma.SortOrder
   seatNumber?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatAvgOrderByAggregateInput = {
@@ -370,6 +417,8 @@ export type SeatMaxOrderByAggregateInput = {
   seatTypeId?: Prisma.SortOrder
   rowLabel?: Prisma.SortOrder
   seatNumber?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatMinOrderByAggregateInput = {
@@ -378,6 +427,8 @@ export type SeatMinOrderByAggregateInput = {
   seatTypeId?: Prisma.SortOrder
   rowLabel?: Prisma.SortOrder
   seatNumber?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatSumOrderByAggregateInput = {
@@ -501,13 +552,30 @@ export type SeatUpdateOneRequiredWithoutReservationsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.SeatUpdateToOneWithWhereWithoutReservationsInput, Prisma.SeatUpdateWithoutReservationsInput>, Prisma.SeatUncheckedUpdateWithoutReservationsInput>
 }
 
+export type SeatCreateNestedOneWithoutTransferSeatsInput = {
+  create?: Prisma.XOR<Prisma.SeatCreateWithoutTransferSeatsInput, Prisma.SeatUncheckedCreateWithoutTransferSeatsInput>
+  connectOrCreate?: Prisma.SeatCreateOrConnectWithoutTransferSeatsInput
+  connect?: Prisma.SeatWhereUniqueInput
+}
+
+export type SeatUpdateOneRequiredWithoutTransferSeatsNestedInput = {
+  create?: Prisma.XOR<Prisma.SeatCreateWithoutTransferSeatsInput, Prisma.SeatUncheckedCreateWithoutTransferSeatsInput>
+  connectOrCreate?: Prisma.SeatCreateOrConnectWithoutTransferSeatsInput
+  upsert?: Prisma.SeatUpsertWithoutTransferSeatsInput
+  connect?: Prisma.SeatWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.SeatUpdateToOneWithWhereWithoutTransferSeatsInput, Prisma.SeatUpdateWithoutTransferSeatsInput>, Prisma.SeatUncheckedUpdateWithoutTransferSeatsInput>
+}
+
 export type SeatCreateWithoutRoomInput = {
   id?: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatsInput
   bookingSeats?: Prisma.BookingSeatCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUncheckedCreateWithoutRoomInput = {
@@ -515,8 +583,11 @@ export type SeatUncheckedCreateWithoutRoomInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutSeatInput
 }
 
 export type SeatCreateOrConnectWithoutRoomInput = {
@@ -554,15 +625,20 @@ export type SeatScalarWhereInput = {
   seatTypeId?: Prisma.UuidFilter<"Seat"> | string
   rowLabel?: Prisma.StringFilter<"Seat"> | string
   seatNumber?: Prisma.IntFilter<"Seat"> | number
+  createdAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"Seat"> | Date | string
 }
 
 export type SeatCreateWithoutSeatTypeInput = {
   id?: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatsInput
   bookingSeats?: Prisma.BookingSeatCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUncheckedCreateWithoutSeatTypeInput = {
@@ -570,8 +646,11 @@ export type SeatUncheckedCreateWithoutSeatTypeInput = {
   roomId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedCreateNestedManyWithoutSeatInput
   reservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutSeatInput
 }
 
 export type SeatCreateOrConnectWithoutSeatTypeInput = {
@@ -604,9 +683,12 @@ export type SeatCreateWithoutBookingSeatsInput = {
   id?: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatsInput
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatsInput
   reservations?: Prisma.SeatReservationCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUncheckedCreateWithoutBookingSeatsInput = {
@@ -615,7 +697,10 @@ export type SeatUncheckedCreateWithoutBookingSeatsInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   reservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutSeatInput
 }
 
 export type SeatCreateOrConnectWithoutBookingSeatsInput = {
@@ -638,9 +723,12 @@ export type SeatUpdateWithoutBookingSeatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatsNestedInput
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatsNestedInput
   reservations?: Prisma.SeatReservationUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateWithoutBookingSeatsInput = {
@@ -649,16 +737,22 @@ export type SeatUncheckedUpdateWithoutBookingSeatsInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   reservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatCreateWithoutReservationsInput = {
   id?: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   room: Prisma.RoomCreateNestedOneWithoutSeatsInput
   seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatsInput
   bookingSeats?: Prisma.BookingSeatCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatCreateNestedManyWithoutSeatInput
 }
 
 export type SeatUncheckedCreateWithoutReservationsInput = {
@@ -667,7 +761,10 @@ export type SeatUncheckedCreateWithoutReservationsInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedCreateNestedManyWithoutSeatInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutSeatInput
 }
 
 export type SeatCreateOrConnectWithoutReservationsInput = {
@@ -690,9 +787,12 @@ export type SeatUpdateWithoutReservationsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatsNestedInput
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatsNestedInput
   bookingSeats?: Prisma.BookingSeatUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateWithoutReservationsInput = {
@@ -701,7 +801,74 @@ export type SeatUncheckedUpdateWithoutReservationsInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutSeatNestedInput
+}
+
+export type SeatCreateWithoutTransferSeatsInput = {
+  id?: string
+  rowLabel: string
+  seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  room: Prisma.RoomCreateNestedOneWithoutSeatsInput
+  seatType: Prisma.SeatTypeCreateNestedOneWithoutSeatsInput
+  bookingSeats?: Prisma.BookingSeatCreateNestedManyWithoutSeatInput
+  reservations?: Prisma.SeatReservationCreateNestedManyWithoutSeatInput
+}
+
+export type SeatUncheckedCreateWithoutTransferSeatsInput = {
+  id?: string
+  roomId: string
+  seatTypeId: string
+  rowLabel: string
+  seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  bookingSeats?: Prisma.BookingSeatUncheckedCreateNestedManyWithoutSeatInput
+  reservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutSeatInput
+}
+
+export type SeatCreateOrConnectWithoutTransferSeatsInput = {
+  where: Prisma.SeatWhereUniqueInput
+  create: Prisma.XOR<Prisma.SeatCreateWithoutTransferSeatsInput, Prisma.SeatUncheckedCreateWithoutTransferSeatsInput>
+}
+
+export type SeatUpsertWithoutTransferSeatsInput = {
+  update: Prisma.XOR<Prisma.SeatUpdateWithoutTransferSeatsInput, Prisma.SeatUncheckedUpdateWithoutTransferSeatsInput>
+  create: Prisma.XOR<Prisma.SeatCreateWithoutTransferSeatsInput, Prisma.SeatUncheckedCreateWithoutTransferSeatsInput>
+  where?: Prisma.SeatWhereInput
+}
+
+export type SeatUpdateToOneWithWhereWithoutTransferSeatsInput = {
+  where?: Prisma.SeatWhereInput
+  data: Prisma.XOR<Prisma.SeatUpdateWithoutTransferSeatsInput, Prisma.SeatUncheckedUpdateWithoutTransferSeatsInput>
+}
+
+export type SeatUpdateWithoutTransferSeatsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
+  seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  room?: Prisma.RoomUpdateOneRequiredWithoutSeatsNestedInput
+  seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatsNestedInput
+  bookingSeats?: Prisma.BookingSeatUpdateManyWithoutSeatNestedInput
+  reservations?: Prisma.SeatReservationUpdateManyWithoutSeatNestedInput
+}
+
+export type SeatUncheckedUpdateWithoutTransferSeatsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  roomId?: Prisma.StringFieldUpdateOperationsInput | string
+  seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
+  rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
+  seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  bookingSeats?: Prisma.BookingSeatUncheckedUpdateManyWithoutSeatNestedInput
+  reservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatCreateManyRoomInput = {
@@ -709,15 +876,20 @@ export type SeatCreateManyRoomInput = {
   seatTypeId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type SeatUpdateWithoutRoomInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seatType?: Prisma.SeatTypeUpdateOneRequiredWithoutSeatsNestedInput
   bookingSeats?: Prisma.BookingSeatUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateWithoutRoomInput = {
@@ -725,8 +897,11 @@ export type SeatUncheckedUpdateWithoutRoomInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateManyWithoutRoomInput = {
@@ -734,6 +909,8 @@ export type SeatUncheckedUpdateManyWithoutRoomInput = {
   seatTypeId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type SeatCreateManySeatTypeInput = {
@@ -741,15 +918,20 @@ export type SeatCreateManySeatTypeInput = {
   roomId: string
   rowLabel: string
   seatNumber: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type SeatUpdateWithoutSeatTypeInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   room?: Prisma.RoomUpdateOneRequiredWithoutSeatsNestedInput
   bookingSeats?: Prisma.BookingSeatUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateWithoutSeatTypeInput = {
@@ -757,8 +939,11 @@ export type SeatUncheckedUpdateWithoutSeatTypeInput = {
   roomId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookingSeats?: Prisma.BookingSeatUncheckedUpdateManyWithoutSeatNestedInput
   reservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutSeatNestedInput
+  transferSeats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutSeatNestedInput
 }
 
 export type SeatUncheckedUpdateManyWithoutSeatTypeInput = {
@@ -766,6 +951,8 @@ export type SeatUncheckedUpdateManyWithoutSeatTypeInput = {
   roomId?: Prisma.StringFieldUpdateOperationsInput | string
   rowLabel?: Prisma.StringFieldUpdateOperationsInput | string
   seatNumber?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 
@@ -776,11 +963,13 @@ export type SeatUncheckedUpdateManyWithoutSeatTypeInput = {
 export type SeatCountOutputType = {
   bookingSeats: number
   reservations: number
+  transferSeats: number
 }
 
 export type SeatCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookingSeats?: boolean | SeatCountOutputTypeCountBookingSeatsArgs
   reservations?: boolean | SeatCountOutputTypeCountReservationsArgs
+  transferSeats?: boolean | SeatCountOutputTypeCountTransferSeatsArgs
 }
 
 /**
@@ -807,6 +996,13 @@ export type SeatCountOutputTypeCountReservationsArgs<ExtArgs extends runtime.Typ
   where?: Prisma.SeatReservationWhereInput
 }
 
+/**
+ * SeatCountOutputType without action
+ */
+export type SeatCountOutputTypeCountTransferSeatsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.TicketTransferSeatWhereInput
+}
+
 
 export type SeatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -814,10 +1010,13 @@ export type SeatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   seatTypeId?: boolean
   rowLabel?: boolean
   seatNumber?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
   bookingSeats?: boolean | Prisma.Seat$bookingSeatsArgs<ExtArgs>
   reservations?: boolean | Prisma.Seat$reservationsArgs<ExtArgs>
+  transferSeats?: boolean | Prisma.Seat$transferSeatsArgs<ExtArgs>
   _count?: boolean | Prisma.SeatCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["seat"]>
 
@@ -827,6 +1026,8 @@ export type SeatSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   seatTypeId?: boolean
   rowLabel?: boolean
   seatNumber?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["seat"]>
@@ -837,6 +1038,8 @@ export type SeatSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensio
   seatTypeId?: boolean
   rowLabel?: boolean
   seatNumber?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["seat"]>
@@ -847,14 +1050,17 @@ export type SeatSelectScalar = {
   seatTypeId?: boolean
   rowLabel?: boolean
   seatNumber?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type SeatOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roomId" | "seatTypeId" | "rowLabel" | "seatNumber", ExtArgs["result"]["seat"]>
+export type SeatOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "roomId" | "seatTypeId" | "rowLabel" | "seatNumber" | "createdAt" | "updatedAt", ExtArgs["result"]["seat"]>
 export type SeatInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   room?: boolean | Prisma.RoomDefaultArgs<ExtArgs>
   seatType?: boolean | Prisma.SeatTypeDefaultArgs<ExtArgs>
   bookingSeats?: boolean | Prisma.Seat$bookingSeatsArgs<ExtArgs>
   reservations?: boolean | Prisma.Seat$reservationsArgs<ExtArgs>
+  transferSeats?: boolean | Prisma.Seat$transferSeatsArgs<ExtArgs>
   _count?: boolean | Prisma.SeatCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type SeatIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -873,6 +1079,7 @@ export type $SeatPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     seatType: Prisma.$SeatTypePayload<ExtArgs>
     bookingSeats: Prisma.$BookingSeatPayload<ExtArgs>[]
     reservations: Prisma.$SeatReservationPayload<ExtArgs>[]
+    transferSeats: Prisma.$TicketTransferSeatPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -880,6 +1087,8 @@ export type $SeatPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     seatTypeId: string
     rowLabel: string
     seatNumber: number
+    createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["seat"]>
   composites: {}
 }
@@ -1278,6 +1487,7 @@ export interface Prisma__SeatClient<T, Null = never, ExtArgs extends runtime.Typ
   seatType<T extends Prisma.SeatTypeDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.SeatTypeDefaultArgs<ExtArgs>>): Prisma.Prisma__SeatTypeClient<runtime.Types.Result.GetResult<Prisma.$SeatTypePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   bookingSeats<T extends Prisma.Seat$bookingSeatsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Seat$bookingSeatsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$BookingSeatPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   reservations<T extends Prisma.Seat$reservationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Seat$reservationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$SeatReservationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  transferSeats<T extends Prisma.Seat$transferSeatsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Seat$transferSeatsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TicketTransferSeatPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1312,6 +1522,8 @@ export interface SeatFieldRefs {
   readonly seatTypeId: Prisma.FieldRef<"Seat", 'String'>
   readonly rowLabel: Prisma.FieldRef<"Seat", 'String'>
   readonly seatNumber: Prisma.FieldRef<"Seat", 'Int'>
+  readonly createdAt: Prisma.FieldRef<"Seat", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"Seat", 'DateTime'>
 }
     
 
@@ -1758,6 +1970,30 @@ export type Seat$reservationsArgs<ExtArgs extends runtime.Types.Extensions.Inter
   take?: number
   skip?: number
   distinct?: Prisma.SeatReservationScalarFieldEnum | Prisma.SeatReservationScalarFieldEnum[]
+}
+
+/**
+ * Seat.transferSeats
+ */
+export type Seat$transferSeatsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the TicketTransferSeat
+   */
+  select?: Prisma.TicketTransferSeatSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the TicketTransferSeat
+   */
+  omit?: Prisma.TicketTransferSeatOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.TicketTransferSeatInclude<ExtArgs> | null
+  where?: Prisma.TicketTransferSeatWhereInput
+  orderBy?: Prisma.TicketTransferSeatOrderByWithRelationInput | Prisma.TicketTransferSeatOrderByWithRelationInput[]
+  cursor?: Prisma.TicketTransferSeatWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.TicketTransferSeatScalarFieldEnum | Prisma.TicketTransferSeatScalarFieldEnum[]
 }
 
 /**

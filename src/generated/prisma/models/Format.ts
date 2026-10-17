@@ -232,6 +232,7 @@ export type FormatWhereInput = {
   sortOrder?: Prisma.IntFilter<"Format"> | number
   createdAt?: Prisma.DateTimeFilter<"Format"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Format"> | Date | string
+  showtimes?: Prisma.ShowtimeListRelationFilter
 }
 
 export type FormatOrderByWithRelationInput = {
@@ -242,6 +243,7 @@ export type FormatOrderByWithRelationInput = {
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  showtimes?: Prisma.ShowtimeOrderByRelationAggregateInput
 }
 
 export type FormatWhereUniqueInput = Prisma.AtLeast<{
@@ -255,6 +257,7 @@ export type FormatWhereUniqueInput = Prisma.AtLeast<{
   sortOrder?: Prisma.IntFilter<"Format"> | number
   createdAt?: Prisma.DateTimeFilter<"Format"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Format"> | Date | string
+  showtimes?: Prisma.ShowtimeListRelationFilter
 }, "id" | "name">
 
 export type FormatOrderByWithAggregationInput = {
@@ -293,6 +296,7 @@ export type FormatCreateInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  showtimes?: Prisma.ShowtimeCreateNestedManyWithoutFormatInput
 }
 
 export type FormatUncheckedCreateInput = {
@@ -303,6 +307,7 @@ export type FormatUncheckedCreateInput = {
   sortOrder?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  showtimes?: Prisma.ShowtimeUncheckedCreateNestedManyWithoutFormatInput
 }
 
 export type FormatUpdateInput = {
@@ -313,6 +318,7 @@ export type FormatUpdateInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  showtimes?: Prisma.ShowtimeUpdateManyWithoutFormatNestedInput
 }
 
 export type FormatUncheckedUpdateInput = {
@@ -323,6 +329,7 @@ export type FormatUncheckedUpdateInput = {
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  showtimes?: Prisma.ShowtimeUncheckedUpdateManyWithoutFormatNestedInput
 }
 
 export type FormatCreateManyInput = {
@@ -393,6 +400,110 @@ export type FormatSumOrderByAggregateInput = {
   sortOrder?: Prisma.SortOrder
 }
 
+export type FormatScalarRelationFilter = {
+  is?: Prisma.FormatWhereInput
+  isNot?: Prisma.FormatWhereInput
+}
+
+export type FormatCreateNestedOneWithoutShowtimesInput = {
+  create?: Prisma.XOR<Prisma.FormatCreateWithoutShowtimesInput, Prisma.FormatUncheckedCreateWithoutShowtimesInput>
+  connectOrCreate?: Prisma.FormatCreateOrConnectWithoutShowtimesInput
+  connect?: Prisma.FormatWhereUniqueInput
+}
+
+export type FormatUpdateOneRequiredWithoutShowtimesNestedInput = {
+  create?: Prisma.XOR<Prisma.FormatCreateWithoutShowtimesInput, Prisma.FormatUncheckedCreateWithoutShowtimesInput>
+  connectOrCreate?: Prisma.FormatCreateOrConnectWithoutShowtimesInput
+  upsert?: Prisma.FormatUpsertWithoutShowtimesInput
+  connect?: Prisma.FormatWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.FormatUpdateToOneWithWhereWithoutShowtimesInput, Prisma.FormatUpdateWithoutShowtimesInput>, Prisma.FormatUncheckedUpdateWithoutShowtimesInput>
+}
+
+export type FormatCreateWithoutShowtimesInput = {
+  id?: string
+  name: string
+  nameVi?: string | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type FormatUncheckedCreateWithoutShowtimesInput = {
+  id?: string
+  name: string
+  nameVi?: string | null
+  isActive?: boolean
+  sortOrder?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type FormatCreateOrConnectWithoutShowtimesInput = {
+  where: Prisma.FormatWhereUniqueInput
+  create: Prisma.XOR<Prisma.FormatCreateWithoutShowtimesInput, Prisma.FormatUncheckedCreateWithoutShowtimesInput>
+}
+
+export type FormatUpsertWithoutShowtimesInput = {
+  update: Prisma.XOR<Prisma.FormatUpdateWithoutShowtimesInput, Prisma.FormatUncheckedUpdateWithoutShowtimesInput>
+  create: Prisma.XOR<Prisma.FormatCreateWithoutShowtimesInput, Prisma.FormatUncheckedCreateWithoutShowtimesInput>
+  where?: Prisma.FormatWhereInput
+}
+
+export type FormatUpdateToOneWithWhereWithoutShowtimesInput = {
+  where?: Prisma.FormatWhereInput
+  data: Prisma.XOR<Prisma.FormatUpdateWithoutShowtimesInput, Prisma.FormatUncheckedUpdateWithoutShowtimesInput>
+}
+
+export type FormatUpdateWithoutShowtimesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+export type FormatUncheckedUpdateWithoutShowtimesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
+
+/**
+ * Count Type FormatCountOutputType
+ */
+
+export type FormatCountOutputType = {
+  showtimes: number
+}
+
+export type FormatCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  showtimes?: boolean | FormatCountOutputTypeCountShowtimesArgs
+}
+
+/**
+ * FormatCountOutputType without action
+ */
+export type FormatCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the FormatCountOutputType
+   */
+  select?: Prisma.FormatCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * FormatCountOutputType without action
+ */
+export type FormatCountOutputTypeCountShowtimesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ShowtimeWhereInput
+}
 
 
 export type FormatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -403,6 +514,8 @@ export type FormatSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   sortOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  showtimes?: boolean | Prisma.Format$showtimesArgs<ExtArgs>
+  _count?: boolean | Prisma.FormatCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["format"]>
 
 export type FormatSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -436,10 +549,18 @@ export type FormatSelectScalar = {
 }
 
 export type FormatOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "nameVi" | "isActive" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["format"]>
+export type FormatInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  showtimes?: boolean | Prisma.Format$showtimesArgs<ExtArgs>
+  _count?: boolean | Prisma.FormatCountOutputTypeDefaultArgs<ExtArgs>
+}
+export type FormatIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
+export type FormatIncludeUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
 
 export type $FormatPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   name: "Format"
-  objects: {}
+  objects: {
+    showtimes: Prisma.$ShowtimePayload<ExtArgs>[]
+  }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     name: string
@@ -842,6 +963,7 @@ readonly fields: FormatFieldRefs;
  */
 export interface Prisma__FormatClient<T, Null = never, ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
   readonly [Symbol.toStringTag]: "PrismaPromise"
+  showtimes<T extends Prisma.Format$showtimesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Format$showtimesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ShowtimePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -895,6 +1017,10 @@ export type FormatFindUniqueArgs<ExtArgs extends runtime.Types.Extensions.Intern
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * Filter, which Format to fetch.
    */
   where: Prisma.FormatWhereUniqueInput
@@ -913,6 +1039,10 @@ export type FormatFindUniqueOrThrowArgs<ExtArgs extends runtime.Types.Extensions
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * Filter, which Format to fetch.
    */
   where: Prisma.FormatWhereUniqueInput
@@ -930,6 +1060,10 @@ export type FormatFindFirstArgs<ExtArgs extends runtime.Types.Extensions.Interna
    * Omit specific fields from the Format
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
   /**
    * Filter, which Format to fetch.
    */
@@ -979,6 +1113,10 @@ export type FormatFindFirstOrThrowArgs<ExtArgs extends runtime.Types.Extensions.
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * Filter, which Format to fetch.
    */
   where?: Prisma.FormatWhereInput
@@ -1026,6 +1164,10 @@ export type FormatFindManyArgs<ExtArgs extends runtime.Types.Extensions.Internal
    * Omit specific fields from the Format
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
   /**
    * Filter, which Formats to fetch.
    */
@@ -1075,6 +1217,10 @@ export type FormatCreateArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * The data needed to create a Format.
    */
   data: Prisma.XOR<Prisma.FormatCreateInput, Prisma.FormatUncheckedCreateInput>
@@ -1122,6 +1268,10 @@ export type FormatUpdateArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    * Omit specific fields from the Format
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
   /**
    * The data needed to update a Format.
    */
@@ -1189,6 +1339,10 @@ export type FormatUpsertArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * The filter to search for the Format to update in case it exists.
    */
   where: Prisma.FormatWhereUniqueInput
@@ -1215,6 +1369,10 @@ export type FormatDeleteArgs<ExtArgs extends runtime.Types.Extensions.InternalAr
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
   /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
+  /**
    * Filter which Format to delete.
    */
   where: Prisma.FormatWhereUniqueInput
@@ -1235,6 +1393,30 @@ export type FormatDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Intern
 }
 
 /**
+ * Format.showtimes
+ */
+export type Format$showtimesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the Showtime
+   */
+  select?: Prisma.ShowtimeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the Showtime
+   */
+  omit?: Prisma.ShowtimeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ShowtimeInclude<ExtArgs> | null
+  where?: Prisma.ShowtimeWhereInput
+  orderBy?: Prisma.ShowtimeOrderByWithRelationInput | Prisma.ShowtimeOrderByWithRelationInput[]
+  cursor?: Prisma.ShowtimeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ShowtimeScalarFieldEnum | Prisma.ShowtimeScalarFieldEnum[]
+}
+
+/**
  * Format without action
  */
 export type FormatDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1246,4 +1428,8 @@ export type FormatDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalA
    * Omit specific fields from the Format
    */
   omit?: Prisma.FormatOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.FormatInclude<ExtArgs> | null
 }

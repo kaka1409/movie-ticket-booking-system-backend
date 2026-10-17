@@ -421,6 +421,7 @@ export const ModelName = {
   BookingFood: 'BookingFood',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
+  TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   Refund: 'Refund',
   Review: 'Review',
@@ -441,7 +442,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticket" | "refund" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "refund" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2221,6 +2222,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    TicketTransferSeat: {
+      payload: Prisma.$TicketTransferSeatPayload<ExtArgs>
+      fields: Prisma.TicketTransferSeatFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TicketTransferSeatFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TicketTransferSeatFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        findFirst: {
+          args: Prisma.TicketTransferSeatFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TicketTransferSeatFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        findMany: {
+          args: Prisma.TicketTransferSeatFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
+        }
+        create: {
+          args: Prisma.TicketTransferSeatCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        createMany: {
+          args: Prisma.TicketTransferSeatCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TicketTransferSeatCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
+        }
+        delete: {
+          args: Prisma.TicketTransferSeatDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        update: {
+          args: Prisma.TicketTransferSeatUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        deleteMany: {
+          args: Prisma.TicketTransferSeatDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TicketTransferSeatUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TicketTransferSeatUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
+        }
+        upsert: {
+          args: Prisma.TicketTransferSeatUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
+        }
+        aggregate: {
+          args: Prisma.TicketTransferSeatAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTicketTransferSeat>
+        }
+        groupBy: {
+          args: Prisma.TicketTransferSeatGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketTransferSeatGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TicketTransferSeatCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketTransferSeatCountAggregateOutputType> | number
+        }
+      }
+    }
     Ticket: {
       payload: Prisma.$TicketPayload<ExtArgs>
       fields: Prisma.TicketFieldRefs
@@ -2667,7 +2742,7 @@ export const MovieScalarFieldEnum = {
   language: 'language',
   duration: 'duration',
   releaseDate: 'releaseDate',
-  ageRating: 'ageRating',
+  ageRatingId: 'ageRatingId',
   posterUrl: 'posterUrl',
   rating: 'rating',
   status: 'status',
@@ -2692,7 +2767,9 @@ export const GenreScalarFieldEnum = {
   name: 'name',
   nameVi: 'nameVi',
   isActive: 'isActive',
-  sortOrder: 'sortOrder'
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type GenreScalarFieldEnum = (typeof GenreScalarFieldEnum)[keyof typeof GenreScalarFieldEnum]
@@ -2755,7 +2832,8 @@ export const CinemaScalarFieldEnum = {
   name: 'name',
   address: 'address',
   badge: 'badge',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type CinemaScalarFieldEnum = (typeof CinemaScalarFieldEnum)[keyof typeof CinemaScalarFieldEnum]
@@ -2764,7 +2842,9 @@ export type CinemaScalarFieldEnum = (typeof CinemaScalarFieldEnum)[keyof typeof 
 export const RoomScalarFieldEnum = {
   id: 'id',
   cinemaId: 'cinemaId',
-  name: 'name'
+  name: 'name',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RoomScalarFieldEnum = (typeof RoomScalarFieldEnum)[keyof typeof RoomScalarFieldEnum]
@@ -2773,7 +2853,9 @@ export type RoomScalarFieldEnum = (typeof RoomScalarFieldEnum)[keyof typeof Room
 export const SeatTypeScalarFieldEnum = {
   id: 'id',
   name: 'name',
-  basePrice: 'basePrice'
+  basePrice: 'basePrice',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type SeatTypeScalarFieldEnum = (typeof SeatTypeScalarFieldEnum)[keyof typeof SeatTypeScalarFieldEnum]
@@ -2784,7 +2866,9 @@ export const SeatScalarFieldEnum = {
   roomId: 'roomId',
   seatTypeId: 'seatTypeId',
   rowLabel: 'rowLabel',
-  seatNumber: 'seatNumber'
+  seatNumber: 'seatNumber',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type SeatScalarFieldEnum = (typeof SeatScalarFieldEnum)[keyof typeof SeatScalarFieldEnum]
@@ -2796,7 +2880,9 @@ export const RoomSeatConfigScalarFieldEnum = {
   rowLabel: 'rowLabel',
   segmentStart: 'segmentStart',
   segmentEnd: 'segmentEnd',
-  seatTypeId: 'seatTypeId'
+  seatTypeId: 'seatTypeId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RoomSeatConfigScalarFieldEnum = (typeof RoomSeatConfigScalarFieldEnum)[keyof typeof RoomSeatConfigScalarFieldEnum]
@@ -2809,8 +2895,9 @@ export const ShowtimeScalarFieldEnum = {
   date: 'date',
   startTime: 'startTime',
   endTime: 'endTime',
-  format: 'format',
-  createdAt: 'createdAt'
+  formatId: 'formatId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ShowtimeScalarFieldEnum = (typeof ShowtimeScalarFieldEnum)[keyof typeof ShowtimeScalarFieldEnum]
@@ -2849,7 +2936,6 @@ export const SeatReservationScalarFieldEnum = {
   seatId: 'seatId',
   userId: 'userId',
   bookingId: 'bookingId',
-  expiresAt: 'expiresAt',
   createdAt: 'createdAt'
 } as const
 
@@ -2865,7 +2951,8 @@ export const ComboScalarFieldEnum = {
   tag: 'tag',
   nameVi: 'nameVi',
   descriptionVi: 'descriptionVi',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ComboScalarFieldEnum = (typeof ComboScalarFieldEnum)[keyof typeof ComboScalarFieldEnum]
@@ -2875,7 +2962,8 @@ export const BookingComboScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
   comboId: 'comboId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  price: 'price'
 } as const
 
 export type BookingComboScalarFieldEnum = (typeof BookingComboScalarFieldEnum)[keyof typeof BookingComboScalarFieldEnum]
@@ -2888,7 +2976,8 @@ export const FoodItemScalarFieldEnum = {
   price: 'price',
   image: 'image',
   nameVi: 'nameVi',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type FoodItemScalarFieldEnum = (typeof FoodItemScalarFieldEnum)[keyof typeof FoodItemScalarFieldEnum]
@@ -2898,7 +2987,8 @@ export const BookingFoodScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
   foodItemId: 'foodItemId',
-  quantity: 'quantity'
+  quantity: 'quantity',
+  price: 'price'
 } as const
 
 export type BookingFoodScalarFieldEnum = (typeof BookingFoodScalarFieldEnum)[keyof typeof BookingFoodScalarFieldEnum]
@@ -2913,7 +3003,8 @@ export const PaymentScalarFieldEnum = {
   reason: 'reason',
   transactionRef: 'transactionRef',
   kind: 'kind',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type PaymentScalarFieldEnum = (typeof PaymentScalarFieldEnum)[keyof typeof PaymentScalarFieldEnum]
@@ -2924,13 +3015,21 @@ export const TicketTransferScalarFieldEnum = {
   ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
-  transferredSeats: 'transferredSeats',
   transferSnacks: 'transferSnacks',
   status: 'status',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
+
+
+export const TicketTransferSeatScalarFieldEnum = {
+  transferId: 'transferId',
+  seatId: 'seatId'
+} as const
+
+export type TicketTransferSeatScalarFieldEnum = (typeof TicketTransferSeatScalarFieldEnum)[keyof typeof TicketTransferSeatScalarFieldEnum]
 
 
 export const TicketScalarFieldEnum = {
@@ -2941,7 +3040,8 @@ export const TicketScalarFieldEnum = {
   status: 'status',
   issuedAt: 'issuedAt',
   usedAt: 'usedAt',
-  revokedAt: 'revokedAt'
+  revokedAt: 'revokedAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
@@ -2953,7 +3053,8 @@ export const RefundScalarFieldEnum = {
   amount: 'amount',
   status: 'status',
   reason: 'reason',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type RefundScalarFieldEnum = (typeof RefundScalarFieldEnum)[keyof typeof RefundScalarFieldEnum]
@@ -2965,7 +3066,8 @@ export const ReviewScalarFieldEnum = {
   movieId: 'movieId',
   rating: 'rating',
   comment: 'comment',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
 } as const
 
 export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof ReviewScalarFieldEnum]
@@ -2973,7 +3075,8 @@ export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof 
 
 export const WishlistScalarFieldEnum = {
   userId: 'userId',
-  movieId: 'movieId'
+  movieId: 'movieId',
+  createdAt: 'createdAt'
 } as const
 
 export type WishlistScalarFieldEnum = (typeof WishlistScalarFieldEnum)[keyof typeof WishlistScalarFieldEnum]
@@ -3004,6 +3107,14 @@ export const SortOrder = {
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
 
 
+export const NullableJsonNullValueInput = {
+  DbNull: DbNull,
+  JsonNull: JsonNull
+} as const
+
+export type NullableJsonNullValueInput = (typeof NullableJsonNullValueInput)[keyof typeof NullableJsonNullValueInput]
+
+
 export const QueryMode = {
   default: 'default',
   insensitive: 'insensitive'
@@ -3018,6 +3129,15 @@ export const NullsOrder = {
 } as const
 
 export type NullsOrder = (typeof NullsOrder)[keyof typeof NullsOrder]
+
+
+export const JsonNullValueFilter = {
+  DbNull: DbNull,
+  JsonNull: JsonNull,
+  AnyNull: AnyNull
+} as const
+
+export type JsonNullValueFilter = (typeof JsonNullValueFilter)[keyof typeof JsonNullValueFilter]
 
 
 
@@ -3055,6 +3175,20 @@ export type ListDateTimeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaM
 
 
 /**
+ * Reference to a field of type 'UserRole'
+ */
+export type EnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole'>
+    
+
+
+/**
+ * Reference to a field of type 'UserRole[]'
+ */
+export type ListEnumUserRoleFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'UserRole[]'>
+    
+
+
+/**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
@@ -3086,6 +3220,160 @@ export type DecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel,
  * Reference to a field of type 'Decimal[]'
  */
 export type ListDecimalFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Decimal[]'>
+    
+
+
+/**
+ * Reference to a field of type 'MovieStatus'
+ */
+export type EnumMovieStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MovieStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'MovieStatus[]'
+ */
+export type ListEnumMovieStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'MovieStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BookingStatus'
+ */
+export type EnumBookingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BookingStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'BookingStatus[]'
+ */
+export type ListEnumBookingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BookingStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentMethod'
+ */
+export type EnumPaymentMethodFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentMethod'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentMethod[]'
+ */
+export type ListEnumPaymentMethodFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentMethod[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentStatus'
+ */
+export type EnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentStatus[]'
+ */
+export type ListEnumPaymentStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentFailReason'
+ */
+export type EnumPaymentFailReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentFailReason'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentFailReason[]'
+ */
+export type ListEnumPaymentFailReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentFailReason[]'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentKind'
+ */
+export type EnumPaymentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentKind'>
+    
+
+
+/**
+ * Reference to a field of type 'PaymentKind[]'
+ */
+export type ListEnumPaymentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'TransferStatus'
+ */
+export type EnumTransferStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TransferStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'TransferStatus[]'
+ */
+export type ListEnumTransferStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TransferStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'TicketStatus'
+ */
+export type EnumTicketStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TicketStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'TicketStatus[]'
+ */
+export type ListEnumTicketStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TicketStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundStatus'
+ */
+export type EnumRefundStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundStatus'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundStatus[]'
+ */
+export type ListEnumRefundStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundReason'
+ */
+export type EnumRefundReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundReason'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundReason[]'
+ */
+export type ListEnumRefundReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundReason[]'>
+    
+
+
+/**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 
@@ -3277,6 +3565,7 @@ export type GlobalOmitConfig = {
   bookingFood?: Prisma.BookingFoodOmit
   payment?: Prisma.PaymentOmit
   ticketTransfer?: Prisma.TicketTransferOmit
+  ticketTransferSeat?: Prisma.TicketTransferSeatOmit
   ticket?: Prisma.TicketOmit
   refund?: Prisma.RefundOmit
   review?: Prisma.ReviewOmit

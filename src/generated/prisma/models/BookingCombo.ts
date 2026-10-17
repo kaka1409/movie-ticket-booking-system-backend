@@ -28,10 +28,12 @@ export type AggregateBookingCombo = {
 
 export type BookingComboAvgAggregateOutputType = {
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingComboSumAggregateOutputType = {
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingComboMinAggregateOutputType = {
@@ -39,6 +41,7 @@ export type BookingComboMinAggregateOutputType = {
   bookingId: string | null
   comboId: string | null
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingComboMaxAggregateOutputType = {
@@ -46,6 +49,7 @@ export type BookingComboMaxAggregateOutputType = {
   bookingId: string | null
   comboId: string | null
   quantity: number | null
+  price: runtime.Decimal | null
 }
 
 export type BookingComboCountAggregateOutputType = {
@@ -53,16 +57,19 @@ export type BookingComboCountAggregateOutputType = {
   bookingId: number
   comboId: number
   quantity: number
+  price: number
   _all: number
 }
 
 
 export type BookingComboAvgAggregateInputType = {
   quantity?: true
+  price?: true
 }
 
 export type BookingComboSumAggregateInputType = {
   quantity?: true
+  price?: true
 }
 
 export type BookingComboMinAggregateInputType = {
@@ -70,6 +77,7 @@ export type BookingComboMinAggregateInputType = {
   bookingId?: true
   comboId?: true
   quantity?: true
+  price?: true
 }
 
 export type BookingComboMaxAggregateInputType = {
@@ -77,6 +85,7 @@ export type BookingComboMaxAggregateInputType = {
   bookingId?: true
   comboId?: true
   quantity?: true
+  price?: true
 }
 
 export type BookingComboCountAggregateInputType = {
@@ -84,6 +93,7 @@ export type BookingComboCountAggregateInputType = {
   bookingId?: true
   comboId?: true
   quantity?: true
+  price?: true
   _all?: true
 }
 
@@ -178,6 +188,7 @@ export type BookingComboGroupByOutputType = {
   bookingId: string
   comboId: string
   quantity: number
+  price: runtime.Decimal
   _count: BookingComboCountAggregateOutputType | null
   _avg: BookingComboAvgAggregateOutputType | null
   _sum: BookingComboSumAggregateOutputType | null
@@ -208,6 +219,7 @@ export type BookingComboWhereInput = {
   bookingId?: Prisma.UuidFilter<"BookingCombo"> | string
   comboId?: Prisma.UuidFilter<"BookingCombo"> | string
   quantity?: Prisma.IntFilter<"BookingCombo"> | number
+  price?: Prisma.DecimalFilter<"BookingCombo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   combo?: Prisma.XOR<Prisma.ComboScalarRelationFilter, Prisma.ComboWhereInput>
 }
@@ -217,6 +229,7 @@ export type BookingComboOrderByWithRelationInput = {
   bookingId?: Prisma.SortOrder
   comboId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
   combo?: Prisma.ComboOrderByWithRelationInput
 }
@@ -230,6 +243,7 @@ export type BookingComboWhereUniqueInput = Prisma.AtLeast<{
   bookingId?: Prisma.UuidFilter<"BookingCombo"> | string
   comboId?: Prisma.UuidFilter<"BookingCombo"> | string
   quantity?: Prisma.IntFilter<"BookingCombo"> | number
+  price?: Prisma.DecimalFilter<"BookingCombo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   combo?: Prisma.XOR<Prisma.ComboScalarRelationFilter, Prisma.ComboWhereInput>
 }, "id" | "bookingId_comboId">
@@ -239,6 +253,7 @@ export type BookingComboOrderByWithAggregationInput = {
   bookingId?: Prisma.SortOrder
   comboId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
   _count?: Prisma.BookingComboCountOrderByAggregateInput
   _avg?: Prisma.BookingComboAvgOrderByAggregateInput
   _max?: Prisma.BookingComboMaxOrderByAggregateInput
@@ -254,11 +269,13 @@ export type BookingComboScalarWhereWithAggregatesInput = {
   bookingId?: Prisma.UuidWithAggregatesFilter<"BookingCombo"> | string
   comboId?: Prisma.UuidWithAggregatesFilter<"BookingCombo"> | string
   quantity?: Prisma.IntWithAggregatesFilter<"BookingCombo"> | number
+  price?: Prisma.DecimalWithAggregatesFilter<"BookingCombo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   booking: Prisma.BookingCreateNestedOneWithoutCombosInput
   combo: Prisma.ComboCreateNestedOneWithoutBookingsInput
 }
@@ -268,11 +285,13 @@ export type BookingComboUncheckedCreateInput = {
   bookingId: string
   comboId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutCombosNestedInput
   combo?: Prisma.ComboUpdateOneRequiredWithoutBookingsNestedInput
 }
@@ -282,6 +301,7 @@ export type BookingComboUncheckedUpdateInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   comboId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateManyInput = {
@@ -289,11 +309,13 @@ export type BookingComboCreateManyInput = {
   bookingId: string
   comboId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUncheckedUpdateManyInput = {
@@ -301,6 +323,7 @@ export type BookingComboUncheckedUpdateManyInput = {
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   comboId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboListRelationFilter = {
@@ -323,10 +346,12 @@ export type BookingComboCountOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   comboId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingComboAvgOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingComboMaxOrderByAggregateInput = {
@@ -334,6 +359,7 @@ export type BookingComboMaxOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   comboId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingComboMinOrderByAggregateInput = {
@@ -341,10 +367,12 @@ export type BookingComboMinOrderByAggregateInput = {
   bookingId?: Prisma.SortOrder
   comboId?: Prisma.SortOrder
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingComboSumOrderByAggregateInput = {
   quantity?: Prisma.SortOrder
+  price?: Prisma.SortOrder
 }
 
 export type BookingComboCreateNestedManyWithoutBookingInput = {
@@ -434,6 +462,7 @@ export type BookingComboUncheckedUpdateManyWithoutComboNestedInput = {
 export type BookingComboCreateWithoutBookingInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   combo: Prisma.ComboCreateNestedOneWithoutBookingsInput
 }
 
@@ -441,6 +470,7 @@ export type BookingComboUncheckedCreateWithoutBookingInput = {
   id?: string
   comboId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateOrConnectWithoutBookingInput = {
@@ -477,11 +507,13 @@ export type BookingComboScalarWhereInput = {
   bookingId?: Prisma.UuidFilter<"BookingCombo"> | string
   comboId?: Prisma.UuidFilter<"BookingCombo"> | string
   quantity?: Prisma.IntFilter<"BookingCombo"> | number
+  price?: Prisma.DecimalFilter<"BookingCombo"> | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateWithoutComboInput = {
   id?: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
   booking: Prisma.BookingCreateNestedOneWithoutCombosInput
 }
 
@@ -489,6 +521,7 @@ export type BookingComboUncheckedCreateWithoutComboInput = {
   id?: string
   bookingId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateOrConnectWithoutComboInput = {
@@ -521,11 +554,13 @@ export type BookingComboCreateManyBookingInput = {
   id?: string
   comboId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   combo?: Prisma.ComboUpdateOneRequiredWithoutBookingsNestedInput
 }
 
@@ -533,23 +568,27 @@ export type BookingComboUncheckedUpdateWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   comboId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUncheckedUpdateManyWithoutBookingInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   comboId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboCreateManyComboInput = {
   id?: string
   bookingId: string
   quantity?: number
+  price: runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUpdateWithoutComboInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutCombosNestedInput
 }
 
@@ -557,12 +596,14 @@ export type BookingComboUncheckedUpdateWithoutComboInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 export type BookingComboUncheckedUpdateManyWithoutComboInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   bookingId?: Prisma.StringFieldUpdateOperationsInput | string
   quantity?: Prisma.IntFieldUpdateOperationsInput | number
+  price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
 }
 
 
@@ -572,6 +613,7 @@ export type BookingComboSelect<ExtArgs extends runtime.Types.Extensions.Internal
   bookingId?: boolean
   comboId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   combo?: boolean | Prisma.ComboDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingCombo"]>
@@ -581,6 +623,7 @@ export type BookingComboSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   bookingId?: boolean
   comboId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   combo?: boolean | Prisma.ComboDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingCombo"]>
@@ -590,6 +633,7 @@ export type BookingComboSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   bookingId?: boolean
   comboId?: boolean
   quantity?: boolean
+  price?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   combo?: boolean | Prisma.ComboDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["bookingCombo"]>
@@ -599,9 +643,10 @@ export type BookingComboSelectScalar = {
   bookingId?: boolean
   comboId?: boolean
   quantity?: boolean
+  price?: boolean
 }
 
-export type BookingComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "comboId" | "quantity", ExtArgs["result"]["bookingCombo"]>
+export type BookingComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "comboId" | "quantity" | "price", ExtArgs["result"]["bookingCombo"]>
 export type BookingComboInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   combo?: boolean | Prisma.ComboDefaultArgs<ExtArgs>
@@ -626,6 +671,7 @@ export type $BookingComboPayload<ExtArgs extends runtime.Types.Extensions.Intern
     bookingId: string
     comboId: string
     quantity: number
+    price: runtime.Decimal
   }, ExtArgs["result"]["bookingCombo"]>
   composites: {}
 }
@@ -1055,6 +1101,7 @@ export interface BookingComboFieldRefs {
   readonly bookingId: Prisma.FieldRef<"BookingCombo", 'String'>
   readonly comboId: Prisma.FieldRef<"BookingCombo", 'String'>
   readonly quantity: Prisma.FieldRef<"BookingCombo", 'Int'>
+  readonly price: Prisma.FieldRef<"BookingCombo", 'Decimal'>
 }
     
 

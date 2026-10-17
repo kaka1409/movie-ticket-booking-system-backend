@@ -38,18 +38,24 @@ export type SeatTypeMinAggregateOutputType = {
   id: string | null
   name: string | null
   basePrice: runtime.Decimal | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type SeatTypeMaxAggregateOutputType = {
   id: string | null
   name: string | null
   basePrice: runtime.Decimal | null
+  createdAt: Date | null
+  updatedAt: Date | null
 }
 
 export type SeatTypeCountAggregateOutputType = {
   id: number
   name: number
   basePrice: number
+  createdAt: number
+  updatedAt: number
   _all: number
 }
 
@@ -66,18 +72,24 @@ export type SeatTypeMinAggregateInputType = {
   id?: true
   name?: true
   basePrice?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type SeatTypeMaxAggregateInputType = {
   id?: true
   name?: true
   basePrice?: true
+  createdAt?: true
+  updatedAt?: true
 }
 
 export type SeatTypeCountAggregateInputType = {
   id?: true
   name?: true
   basePrice?: true
+  createdAt?: true
+  updatedAt?: true
   _all?: true
 }
 
@@ -171,6 +183,8 @@ export type SeatTypeGroupByOutputType = {
   id: string
   name: string
   basePrice: runtime.Decimal
+  createdAt: Date
+  updatedAt: Date
   _count: SeatTypeCountAggregateOutputType | null
   _avg: SeatTypeAvgAggregateOutputType | null
   _sum: SeatTypeSumAggregateOutputType | null
@@ -200,6 +214,8 @@ export type SeatTypeWhereInput = {
   id?: Prisma.UuidFilter<"SeatType"> | string
   name?: Prisma.StringFilter<"SeatType"> | string
   basePrice?: Prisma.DecimalFilter<"SeatType"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFilter<"SeatType"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"SeatType"> | Date | string
   seats?: Prisma.SeatListRelationFilter
   seatConfigs?: Prisma.RoomSeatConfigListRelationFilter
 }
@@ -208,6 +224,8 @@ export type SeatTypeOrderByWithRelationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   seats?: Prisma.SeatOrderByRelationAggregateInput
   seatConfigs?: Prisma.RoomSeatConfigOrderByRelationAggregateInput
 }
@@ -219,6 +237,8 @@ export type SeatTypeWhereUniqueInput = Prisma.AtLeast<{
   NOT?: Prisma.SeatTypeWhereInput | Prisma.SeatTypeWhereInput[]
   name?: Prisma.StringFilter<"SeatType"> | string
   basePrice?: Prisma.DecimalFilter<"SeatType"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFilter<"SeatType"> | Date | string
+  updatedAt?: Prisma.DateTimeFilter<"SeatType"> | Date | string
   seats?: Prisma.SeatListRelationFilter
   seatConfigs?: Prisma.RoomSeatConfigListRelationFilter
 }, "id">
@@ -227,6 +247,8 @@ export type SeatTypeOrderByWithAggregationInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
   _count?: Prisma.SeatTypeCountOrderByAggregateInput
   _avg?: Prisma.SeatTypeAvgOrderByAggregateInput
   _max?: Prisma.SeatTypeMaxOrderByAggregateInput
@@ -241,12 +263,16 @@ export type SeatTypeScalarWhereWithAggregatesInput = {
   id?: Prisma.UuidWithAggregatesFilter<"SeatType"> | string
   name?: Prisma.StringWithAggregatesFilter<"SeatType"> | string
   basePrice?: Prisma.DecimalWithAggregatesFilter<"SeatType"> | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeWithAggregatesFilter<"SeatType"> | Date | string
+  updatedAt?: Prisma.DateTimeWithAggregatesFilter<"SeatType"> | Date | string
 }
 
 export type SeatTypeCreateInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatCreateNestedManyWithoutSeatTypeInput
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutSeatTypeInput
 }
@@ -255,6 +281,8 @@ export type SeatTypeUncheckedCreateInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutSeatTypeInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutSeatTypeInput
 }
@@ -263,6 +291,8 @@ export type SeatTypeUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUpdateManyWithoutSeatTypeNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutSeatTypeNestedInput
 }
@@ -271,6 +301,8 @@ export type SeatTypeUncheckedUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutSeatTypeNestedInput
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutSeatTypeNestedInput
 }
@@ -279,24 +311,32 @@ export type SeatTypeCreateManyInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
 }
 
 export type SeatTypeUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type SeatTypeUncheckedUpdateManyInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type SeatTypeCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatTypeAvgOrderByAggregateInput = {
@@ -307,12 +347,16 @@ export type SeatTypeMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatTypeMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   name?: Prisma.SortOrder
   basePrice?: Prisma.SortOrder
+  createdAt?: Prisma.SortOrder
+  updatedAt?: Prisma.SortOrder
 }
 
 export type SeatTypeSumOrderByAggregateInput = {
@@ -356,6 +400,8 @@ export type SeatTypeCreateWithoutSeatsInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seatConfigs?: Prisma.RoomSeatConfigCreateNestedManyWithoutSeatTypeInput
 }
 
@@ -363,6 +409,8 @@ export type SeatTypeUncheckedCreateWithoutSeatsInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seatConfigs?: Prisma.RoomSeatConfigUncheckedCreateNestedManyWithoutSeatTypeInput
 }
 
@@ -386,6 +434,8 @@ export type SeatTypeUpdateWithoutSeatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seatConfigs?: Prisma.RoomSeatConfigUpdateManyWithoutSeatTypeNestedInput
 }
 
@@ -393,6 +443,8 @@ export type SeatTypeUncheckedUpdateWithoutSeatsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seatConfigs?: Prisma.RoomSeatConfigUncheckedUpdateManyWithoutSeatTypeNestedInput
 }
 
@@ -400,6 +452,8 @@ export type SeatTypeCreateWithoutSeatConfigsInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatCreateNestedManyWithoutSeatTypeInput
 }
 
@@ -407,6 +461,8 @@ export type SeatTypeUncheckedCreateWithoutSeatConfigsInput = {
   id?: string
   name: string
   basePrice: runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Date | string
+  updatedAt?: Date | string
   seats?: Prisma.SeatUncheckedCreateNestedManyWithoutSeatTypeInput
 }
 
@@ -430,6 +486,8 @@ export type SeatTypeUpdateWithoutSeatConfigsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUpdateManyWithoutSeatTypeNestedInput
 }
 
@@ -437,6 +495,8 @@ export type SeatTypeUncheckedUpdateWithoutSeatConfigsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   name?: Prisma.StringFieldUpdateOperationsInput | string
   basePrice?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   seats?: Prisma.SeatUncheckedUpdateManyWithoutSeatTypeNestedInput
 }
 
@@ -484,6 +544,8 @@ export type SeatTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   id?: boolean
   name?: boolean
   basePrice?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
   seats?: boolean | Prisma.SeatType$seatsArgs<ExtArgs>
   seatConfigs?: boolean | Prisma.SeatType$seatConfigsArgs<ExtArgs>
   _count?: boolean | Prisma.SeatTypeCountOutputTypeDefaultArgs<ExtArgs>
@@ -493,21 +555,27 @@ export type SeatTypeSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   id?: boolean
   name?: boolean
   basePrice?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }, ExtArgs["result"]["seatType"]>
 
 export type SeatTypeSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
   name?: boolean
   basePrice?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }, ExtArgs["result"]["seatType"]>
 
 export type SeatTypeSelectScalar = {
   id?: boolean
   name?: boolean
   basePrice?: boolean
+  createdAt?: boolean
+  updatedAt?: boolean
 }
 
-export type SeatTypeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "basePrice", ExtArgs["result"]["seatType"]>
+export type SeatTypeOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "basePrice" | "createdAt" | "updatedAt", ExtArgs["result"]["seatType"]>
 export type SeatTypeInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   seats?: boolean | Prisma.SeatType$seatsArgs<ExtArgs>
   seatConfigs?: boolean | Prisma.SeatType$seatConfigsArgs<ExtArgs>
@@ -526,6 +594,8 @@ export type $SeatTypePayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     id: string
     name: string
     basePrice: runtime.Decimal
+    createdAt: Date
+    updatedAt: Date
   }, ExtArgs["result"]["seatType"]>
   composites: {}
 }
@@ -954,6 +1024,8 @@ export interface SeatTypeFieldRefs {
   readonly id: Prisma.FieldRef<"SeatType", 'String'>
   readonly name: Prisma.FieldRef<"SeatType", 'String'>
   readonly basePrice: Prisma.FieldRef<"SeatType", 'Decimal'>
+  readonly createdAt: Prisma.FieldRef<"SeatType", 'DateTime'>
+  readonly updatedAt: Prisma.FieldRef<"SeatType", 'DateTime'>
 }
     
 
