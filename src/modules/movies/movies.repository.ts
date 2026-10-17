@@ -14,7 +14,7 @@ export class MoviesRepository {
     posterUrl: true,
     rating: true,
     duration: true,
-    ageRating: true,
+    ageRating: { select: { name: true } },
     genres: {
       select: { genre: { select: { name: true, nameVi: true } } },
     },
@@ -35,6 +35,7 @@ export class MoviesRepository {
   } as const satisfies Prisma.MovieSelect;
 
   private readonly FULL_MOVIE_FIELDS = {
+    ageRating: { select: { name: true } },
     genres: { include: { genre: true } },
     castMembers: { include: { castMember: true } },
   } satisfies Prisma.MovieInclude;
@@ -86,7 +87,9 @@ export class MoviesRepository {
     if (params.format) {
       filterConditions.showtimes = {
         some: {
-          format: { equals: params.format, mode: 'insensitive' },
+          format: {
+            name: { equals: params.format, mode: 'insensitive' },
+          },
         },
       };
     }
@@ -123,8 +126,9 @@ export class MoviesRepository {
 
     if (params.ageRating) {
       filterConditions.ageRating = {
-        equals: params.ageRating,
-        mode: 'insensitive',
+        is: {
+          name: { equals: params.ageRating, mode: 'insensitive' },
+        },
       };
     }
 

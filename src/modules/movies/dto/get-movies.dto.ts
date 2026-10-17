@@ -10,7 +10,7 @@ import {
   Max,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { MovieStatus } from '../enum/movie-status.enum';
+import { MovieStatus } from 'src/generated/prisma/client';
 import { SUPPORTED_LOCALES } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
@@ -36,7 +36,7 @@ export class GetMoviesDto {
   @ApiPropertyOptional({
     description: 'Movie status',
     enum: MovieStatus,
-    example: MovieStatus.NOW_SHOWING,
+    example: MovieStatus.now_showing,
   })
   @IsOptional()
   @IsEnum(MovieStatus)
