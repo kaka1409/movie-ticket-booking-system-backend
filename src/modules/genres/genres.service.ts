@@ -1,22 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { PrismaService } from 'src/database/prisma/prisma.service';
-import { pickLocaleText, resolveLocale } from 'src/common/utils/locale';
+import { GenresRepository } from './genres.repository';
+import { makeGenreResponseSchema } from './schemas/genre.response.schema';
+import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
 @Injectable()
 export class GenresService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly genresRepository: GenresRepository) {}
 
   async getActiveGenres(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.prisma.genre.findMany({
-      where: { isActive: true },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
-      select: { id: true, name: true, nameVi: true },
-    });
-    return rows.map((row) => ({
-      id: row.id,
-      name: pickLocaleText(row.name, row.nameVi, locale, row.name),
-    }));
+    const rows = await this.genresRepository.findActiveGenres();
+    return makeGenreResponseSchema(locale).array().parse(rows);
   }
 }
