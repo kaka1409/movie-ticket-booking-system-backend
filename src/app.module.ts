@@ -24,6 +24,7 @@ import { PaymentsModule } from './modules/payments/payments.module';
 import { SeatsModule } from './modules/seats/seats.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
+import { WishlistModule } from './modules/wishlist/wishlist.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { TicketsModule } from './modules/tickets/tickets.module';
     SeatsModule,
     BookingsModule,
     TicketsModule,
+    WishlistModule,
     HealthModule,
   ],
   providers: [
