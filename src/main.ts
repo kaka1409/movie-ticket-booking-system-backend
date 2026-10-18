@@ -15,6 +15,7 @@ import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter'
 import { UnknownExceptionFilter } from './common/filters/unknown-exception.filter';
 import { RequestIdMiddleware } from './common/middlewares/request-id.middleware';
 import { AccessLogMiddleware } from './common/middlewares/access-log.middleware';
+import { RedisIoAdapter } from './integrations/redis/redis-io.adapter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 /** Everything below `log` is per-request chatter — never wanted in production. */
@@ -64,6 +65,23 @@ async function bootstrap() {
     credentials: true,
     allowedHeaders: ['Content-Type', 'Authorization'],
   });
+
+  // Socket.IO over the same HTTP server + Redis pub/sub so notification pushes
+  // fan out across instances. CORS must be set here (the gateway decorator is
+  // evaluated before env is loaded). connectToRedis is best-effort: boot never
+  // hangs when Redis is down.
+  const redisIoAdapter = new RedisIoAdapter(
+    app,
+    {
+      host: config.get<string>('REDIS_HOST') ?? 'localhost',
+      port: config.get<number>('REDIS_PORT') ?? 6379,
+      password: config.get<string>('REDIS_PASSWORD') || undefined,
+      db: config.get<number>('REDIS_DB') ?? 0,
+    },
+    { origin: corsOrigins, credentials: true },
+  );
+  await redisIoAdapter.connectToRedis();
+  app.useWebSocketAdapter(redisIoAdapter);
 
   app.use(
     helmet({

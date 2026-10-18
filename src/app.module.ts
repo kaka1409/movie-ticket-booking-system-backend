@@ -25,6 +25,7 @@ import { SeatsModule } from './modules/seats/seats.module';
 import { BookingsModule } from './modules/bookings/bookings.module';
 import { TicketsModule } from './modules/tickets/tickets.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { WishlistModule } from './modules/wishlist/wishlist.module';
     BookingsModule,
     TicketsModule,
     WishlistModule,
+    NotificationsModule,
     HealthModule,
   ],
   providers: [

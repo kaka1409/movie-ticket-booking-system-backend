@@ -9,9 +9,13 @@ jest.mock('src/database/prisma/prisma.service', () => ({
 jest.mock('../tickets/services/tickets.service', () => ({
   TicketsService: class TicketsService {},
 }));
+// The catalog never produces notifications either.
+jest.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 
 describe('PaymentsService.getAllPaymentMethods', () => {
-  const service = new PaymentsService({} as never, {} as never);
+  const service = new PaymentsService({} as never, {} as never, {} as never);
 
   it('returns English labels by default', () => {
     expect(service.getAllPaymentMethods()).toEqual([

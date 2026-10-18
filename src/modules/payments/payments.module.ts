@@ -4,9 +4,10 @@ import { PaymentsController } from './payments.controller';
 import { PaymentsService } from './payments.service';
 import { PaymentsRepository } from './payments.repository';
 import { TicketsModule } from '../tickets/tickets.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [TicketsModule],
+  imports: [TicketsModule, NotificationsModule],
   controllers: [PaymentMethodsController, PaymentsController],
   providers: [PaymentsService, PaymentsRepository],
   exports: [PaymentsService],

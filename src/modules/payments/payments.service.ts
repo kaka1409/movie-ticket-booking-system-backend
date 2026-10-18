@@ -16,6 +16,7 @@ import type {
   PaymentFailReason,
 } from 'src/generated/prisma/client';
 import { TicketsService } from '../tickets/services/tickets.service';
+import { NotificationsService } from '../notifications/notifications.service';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
@@ -32,6 +33,7 @@ export class PaymentsService {
   constructor(
     private readonly paymentsRepository: PaymentsRepository,
     private readonly ticketsService: TicketsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /** Static payment-method catalog (contract §4.5). */
@@ -79,31 +81,39 @@ export class PaymentsService {
 
     if (isSuccess) {
       const transactionRef = this.generatePaymentTransactionRef();
-      await this.paymentsRepository.withTransaction(async (tx) => {
-        await this.recordPaymentAttempt(
-          bookingId,
-          {
-            method,
-            amount: Number(booking.totalPrice),
-            status: 'success',
-            transactionRef,
-            reason: null,
-          },
-          tx,
-        );
-        await this.paymentsRepository.markBookingPaid(bookingId, tx);
-        await this.ticketsService.issueTicketForPaidBooking(
-          bookingId,
-          userId,
-          tx,
-        );
-      });
+      const ticket = await this.paymentsRepository.withTransaction(
+        async (tx) => {
+          await this.recordPaymentAttempt(
+            bookingId,
+            {
+              method,
+              amount: Number(booking.totalPrice),
+              status: 'success',
+              transactionRef,
+              reason: null,
+            },
+            tx,
+          );
+          await this.paymentsRepository.markBookingPaid(bookingId, tx);
+          return this.ticketsService.issueTicketForPaidBooking(
+            bookingId,
+            userId,
+            tx,
+          );
+        },
+      );
       // Money moved: keep the transaction ref next to the actor, because a
       // later retry settles a *new* row and this ref would otherwise vanish
       // into the payment history unnoticed.
       this.logger.log(
         `payment success: booking=${booking.id} user=${userId} amount=${Number(booking.totalPrice)} method=${method} ref=${transactionRef}`,
       );
+      // Fire-and-forget, after commit: a notification failure must never
+      // affect the settled payment.
+      void this.notificationsService.notifyPaymentSuccess({
+        userId,
+        ticketId: ticket.id,
+      });
       return { status: 'success', transactionRef, reason: null };
     }
 

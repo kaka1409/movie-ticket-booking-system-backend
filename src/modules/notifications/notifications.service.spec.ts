@@ -1,0 +1,275 @@
+import { NotFoundException } from '@nestjs/common';
+import { NotificationsService } from './notifications.service';
+import { NotificationsRepository } from './notifications.repository';
+import type { NotificationPublisher } from './notification-publisher';
+import type { NotificationResponse } from './schemas/notification.response.schema';
+
+// PrismaService pulls the ESM-only pg adapter — mock it away (same trick as
+// ticket-refund.service.spec); these tests never touch the DB.
+jest.mock('src/database/prisma/prisma.service', () => ({
+  PrismaService: class PrismaService {},
+}));
+
+const createdAt = new Date('2026-10-17T08:00:00.000Z');
+
+const makeRow = (overrides: Record<string, unknown> = {}) => ({
+  id: 'n-1',
+  userId: 'u-1',
+  type: 'success',
+  title: 'Payment successful',
+  message: 'Your booking is confirmed.',
+  href: '/tickets/t-1',
+  actionLabel: 'View ticket',
+  isRead: false,
+  meta: { ticketId: 't-1' },
+  createdAt,
+  updatedAt: createdAt,
+  ...overrides,
+});
+
+// Plain typed stubs (not jest.fn()): @types/jest types every bare mock as `any`,
+// which trips the no-unsafe-* rules. Call logs are plain arrays instead.
+function harness() {
+  const state = {
+    rows: [] as Record<string, unknown>[],
+    total: 0,
+    unread: 0,
+    byId: null as Record<string, unknown> | null,
+    userName: { fullname: 'Minh' } as { fullname: string } | null,
+    movieTitle: {
+      booking: { showtime: { movie: { title: 'Dune: Part Two' } } },
+    } as { booking: { showtime: { movie: { title: string } } } } | null,
+    markAllCount: 0,
+    createThrows: false,
+  };
+
+  const createCalls: Record<string, unknown>[] = [];
+  const markReadCalls: string[] = [];
+  const findManyArgs: [string, number, number][] = [];
+  const publisherCalls: { userId: string; payload: NotificationResponse }[] =
+    [];
+
+  const repository = {
+    findManyByUserId: (
+      userId: string,
+      page: number,
+      limit: number,
+    ): Promise<Record<string, unknown>[]> => {
+      findManyArgs.push([userId, page, limit]);
+      return Promise.resolve(state.rows);
+    },
+    countByUserId: (): Promise<number> => Promise.resolve(state.total),
+    countUnreadByUserId: (): Promise<number> => Promise.resolve(state.unread),
+    findById: (): Promise<Record<string, unknown> | null> =>
+      Promise.resolve(state.byId),
+    create: (
+      data: Record<string, unknown>,
+    ): Promise<Record<string, unknown>> => {
+      createCalls.push(data);
+      if (state.createThrows) return Promise.reject(new Error('db down'));
+      return Promise.resolve(makeRow(data));
+    },
+    markRead: (id: string): Promise<null> => {
+      markReadCalls.push(id);
+      return Promise.resolve(null);
+    },
+    markAllRead: (): Promise<{ count: number }> =>
+      Promise.resolve({ count: state.markAllCount }),
+    findUserName: (): Promise<{ fullname: string } | null> =>
+      Promise.resolve(state.userName),
+    findMovieTitleByTicketId: (): Promise<{
+      booking: { showtime: { movie: { title: string } } };
+    } | null> => Promise.resolve(state.movieTitle),
+  };
+
+  const publisher: NotificationPublisher = {
+    emitToUser: (userId, payload) => {
+      publisherCalls.push({ userId, payload });
+    },
+  };
+
+  const service = new NotificationsService(
+    repository as unknown as NotificationsRepository,
+    publisher,
+  );
+
+  return {
+    service,
+    state,
+    createCalls,
+    markReadCalls,
+    findManyArgs,
+    publisherCalls,
+  };
+}
+
+describe('NotificationsService', () => {
+  describe('getNotifications', () => {
+    it('maps rows and reports pagination + unread count', async () => {
+      const { service, state } = harness();
+      state.rows = [makeRow()];
+      state.total = 21;
+      state.unread = 5;
+
+      const result = await service.getNotifications('u-1', {
+        page: 1,
+        limit: 20,
+      });
+
+      expect(result.items).toHaveLength(1);
+      expect(result.items[0]).toMatchObject({
+        id: 'n-1',
+        createdAt: createdAt.toISOString(),
+      });
+      expect(result.pagination).toEqual({
+        unreadCount: 5,
+        total: 21,
+        page: 1,
+        limit: 20,
+        hasNextPage: true,
+      });
+    });
+
+    it('defaults to page 1 / limit 20', async () => {
+      const { service, findManyArgs } = harness();
+
+      const result = await service.getNotifications('u-1', {});
+
+      expect(findManyArgs).toEqual([['u-1', 1, 20]]);
+      expect(result.pagination).toMatchObject({ page: 1, limit: 20 });
+    });
+  });
+
+  describe('markRead', () => {
+    it('throws 404 when the notification belongs to another user', async () => {
+      const { service, state, markReadCalls } = harness();
+      state.byId = makeRow({ userId: 'other' });
+
+      await expect(service.markRead('u-1', 'n-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(markReadCalls).toHaveLength(0);
+    });
+
+    it('persists the read flag for the owner', async () => {
+      const { service, state, markReadCalls } = harness();
+      state.byId = makeRow();
+
+      const result = await service.markRead('u-1', 'n-1');
+
+      expect(markReadCalls).toEqual(['n-1']);
+      expect(result).toEqual({ id: 'n-1', isRead: true });
+    });
+
+    it('skips the write when already read', async () => {
+      const { service, state, markReadCalls } = harness();
+      state.byId = makeRow({ isRead: true });
+
+      await service.markRead('u-1', 'n-1');
+
+      expect(markReadCalls).toHaveLength(0);
+    });
+  });
+
+  it('markAllRead returns the updated count', async () => {
+    const { service, state } = harness();
+    state.markAllCount = 3;
+
+    const result = await service.markAllRead('u-1');
+
+    expect(result).toEqual({ updated: 3 });
+  });
+
+  describe('producers', () => {
+    it('payment success persists text with the movie title and publishes', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyPaymentSuccess({ userId: 'u-1', ticketId: 't-1' });
+
+      expect(createCalls).toHaveLength(1);
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'success',
+        href: '/tickets/t-1',
+      });
+      expect(String(createCalls[0].message)).toContain('Dune: Part Two');
+      expect(publisherCalls).toHaveLength(1);
+      expect(publisherCalls[0].userId).toBe('u-1');
+      expect(publisherCalls[0].payload).toMatchObject({
+        id: 'n-1',
+        type: 'success',
+      });
+    });
+
+    it('transfer received notifies the recipient with the sender name', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyTransferReceived({
+        recipientId: 'u-2',
+        senderId: 'u-1',
+        ticketId: 't-1',
+      });
+
+      expect(createCalls[0]).toMatchObject({ userId: 'u-2', type: 'info' });
+      expect(String(createCalls[0].message)).toContain('Minh');
+      expect(publisherCalls[0].userId).toBe('u-2');
+    });
+
+    it('transfer accepted notifies the sender', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyTransferAccepted({
+        senderId: 'u-1',
+        recipientId: 'u-2',
+        ticketId: 't-1',
+      });
+
+      // The sender lost ownership: the CTA must not point at the ticket.
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'success',
+        href: '/tickets',
+        actionLabel: 'View my tickets',
+      });
+      expect(publisherCalls[0].userId).toBe('u-1');
+    });
+
+    it('transfer cancelled notifies the recipient without a dead ticket link', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyTransferCancelled({
+        recipientId: 'u-2',
+        senderId: 'u-1',
+        ticketId: 't-1',
+      });
+
+      // The recipient never owned the ticket — nothing to open.
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-2',
+        type: 'info',
+        href: null,
+        actionLabel: null,
+      });
+      expect(publisherCalls[0].userId).toBe('u-2');
+    });
+
+    it('falls back to placeholder text when the movie is missing', async () => {
+      const { service, state, createCalls } = harness();
+      state.movieTitle = null;
+
+      await service.notifyTicketCancelled({ userId: 'u-1', ticketId: 't-1' });
+
+      expect(String(createCalls[0].message)).toContain('your movie');
+    });
+
+    it('swallows persistence errors so a producer flow never fails', async () => {
+      const { service, state, publisherCalls } = harness();
+      state.createThrows = true;
+
+      await expect(
+        service.notifyPaymentSuccess({ userId: 'u-1', ticketId: 't-1' }),
+      ).resolves.toBeUndefined();
+      expect(publisherCalls).toHaveLength(0);
+    });
+  });
+});
