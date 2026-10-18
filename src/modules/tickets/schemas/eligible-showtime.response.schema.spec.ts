@@ -1,13 +1,14 @@
 import { EligibleShowtimeResponseSchema } from './eligible-showtime.response.schema';
 
 describe('EligibleShowtimeResponseSchema', () => {
-  it('renames id, slices date, and splits cinema/room refs', () => {
-    const startTime = new Date('2026-10-13T09:30:00.000Z');
-    const endTime = new Date('2026-10-13T11:30:00.000Z');
+  it('renames id, slices date, formats times, and splits cinema/room refs', () => {
+    // Local wall-clock dates so `formatTime` (server-local parts) is deterministic.
+    const startTime = new Date(2026, 9, 13, 9, 30);
+    const endTime = new Date(2026, 9, 13, 11, 30);
     const parsed = EligibleShowtimeResponseSchema.parse({
       id: 'st-9',
       movieId: 'm-1',
-      date: new Date('2026-10-13T00:00:00.000Z'),
+      date: new Date(Date.UTC(2026, 9, 13)),
       startTime,
       endTime,
       format: { name: '2D' },
@@ -21,8 +22,8 @@ describe('EligibleShowtimeResponseSchema', () => {
     expect(parsed).toEqual({
       showtimeId: 'st-9',
       date: '2026-10-13',
-      startTime,
-      endTime,
+      startTime: '09:30',
+      endTime: '11:30',
       format: '2D',
       cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
       room: { id: 'r-1', name: 'S1' },

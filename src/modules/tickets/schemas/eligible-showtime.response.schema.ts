@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { formatTime } from 'src/common/utils/format-time';
 
-/** Movable-to showtimes: same movie, different row, >1h out. start/end raw Dates (JSON→ISO); date sliced. */
+/** Movable-to showtimes: same movie, different row, >1h out. start/end formatted HH:mm; date sliced. */
 const EligibleCinemaRowSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -25,8 +26,8 @@ export const EligibleShowtimeResponseSchema =
   EligibleShowtimeRowSchema.transform((row) => ({
     showtimeId: row.id,
     date: row.date.toISOString().slice(0, 10),
-    startTime: row.startTime,
-    endTime: row.endTime,
+    startTime: formatTime(row.startTime),
+    endTime: formatTime(row.endTime),
     format: row.format.name,
     cinema: row.room.cinema,
     room: { id: row.room.id, name: row.room.name },
