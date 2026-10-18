@@ -112,9 +112,29 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
 
 ### C. Not demoable yet (be honest in the demo)
 
-- Ticket transfer/modify/accept/decline screens, ticket check-in, wishlist, notifications — FE still mocks these; backend ticket routes are live ([`api-contract.md`](api-contract.md) §6).
+- `cast` / `refunds` modules — empty placeholders; the ticket-cancel refund path (`POST /tickets/:id/cancel`) is live.
 - `format` / `age-rating` filter options — those tables are empty.
-- Standalone `refunds` / check-in endpoints — not built; the ticket-cancel refund path (`POST /tickets/:id/cancel`) is live.
+- Notifications — REST inbox + Socket.IO push are live and the FE renders them; real-time only fires on real activity (there is no SQL seed), so the demo needs a live payment/transfer to show a toast.
+
+### D. Gate check-in (ADMIN)
+
+1. Bootstrap an admin — `POST /auth/register` only creates `USER`, so promote a demo account directly:
+   ```sql
+   UPDATE "user" SET role = 'ADMIN' WHERE email = 'admin@primseat.com';
+   ```
+2. Log in as that account and copy `accessToken`.
+3. Buy a ticket for a showtime that is **running right now** (`showtimeStart ≤ now ≤ showtimeEnd`). Check-in is rejected outside that window (`CHECKIN_NOT_OPEN` / `TICKET_EXPIRED`).
+4. Open the ticket detail as the owner and copy the QR content (`qrCode`, or `ticketId.qrToken.signature`). The payload only exists for a **usable** ticket: a used/expired/refunded ticket (or one whose QR an open transfer revoked) returns `qrToken: null` / no `qrCode`, and the UI shows "QR Unavailable" instead of a dead code. Then post it to the gate:
+   ```bash
+   curl -X POST http://localhost:8080/api/v1/tickets/check-in \
+     -H "Authorization: Bearer <admin accessToken>" \
+     -H "Content-Type: application/json" \
+     -d "{\"payload\":\"<ticketId>.<qrToken>.<signature>\"}"
+   ```
+   → `201` with the staff payload (`ownerName`, movie, room, seats, `usedAt`).
+5. Scan the same payload again → `409 TICKET_ALREADY_USED` (the winner of a concurrent scan race gets the same answer). A non-admin token → `403`, no token → `401`, a tampered payload → `400 INVALID_QR`.
+
+> The expiry sweep runs every minute and flips `active → expired` after the showtime ends — that is why a past ticket shows **Expired** rather than a still-scannable QR.
 
 ## 7. Data pitfalls
 
@@ -124,7 +144,7 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
   ```
 - `format` and `age_rating` are seeded lookups (`showtime.format_id` / `movie.age_rating_id` FKs) → `GET /formats` / `GET /age-ratings` return `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; the `format` / `ageRating` fields are populated.
 - Timers: seat hold **600 s**, payment window **600 s**, max **8 seats**. If a demo runs slow, the hold/booking expires — re-hold and re-book (creation is last-write-wins by design).
-- A background sweep runs **every minute**: stale `pending` bookings → `expired`, their payments → `failed`, their seats freed. Seat **holds** are not part of it — each hold is a Redis key that expires on its own after 600 s. Expect it, don't fight it.
+- A background sweep runs **every minute**: stale `pending` bookings → `expired`, their payments → `failed`, their seats freed; also `active` tickets whose showtime ended → `expired` (so a past ticket stops being scannable). Seat **holds** are not part of it — each hold is a Redis key that expires on its own after 600 s. Expect it, don't fight it.
 - Payment simulation is random **50/50** — demo the failure path first, then the success path.
 
 ## 8. Troubleshooting

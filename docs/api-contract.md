@@ -35,7 +35,7 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 |---|---|---|
 | **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§9) | none |
 | **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§6) | `Authorization: Bearer <accessToken>` |
-| **Read auth** | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7) | Bearer **or** `refreshToken` cookie |
+| **Read auth** | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7), all `/notifications*` (§10) | Bearer **or** `refreshToken` cookie |
 
 Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh token travels only in an `HttpOnly` cookie. See [`docs/architecture.md`](architecture.md) §3 for the full session flow.
 
@@ -134,6 +134,19 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 - `200` → `{"data":<user shape>}` (updated)
 - `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR`
+
+### `GET /api/v1/user/search`
+
+Exact-email recipient lookup for ticket transfer — the transferor confirms who receives the ticket before `POST /tickets/:id/transfer`.
+
+| | |
+|---|---|
+| Auth | Bearer JWT **or** refresh cookie (`@Public()` + `ReadAuthGuard`) |
+| Query | `email` (valid email, required) |
+
+- `200` → `{"data":{"id":"…","name":"Nguyen Van B","email":"b@example.com","avatarUrl":null}}`
+- `404` → `NOT_FOUND` — no such email **or** the requester's own email (owner-or-404: never leaks account existence, blocks self-transfer)
+- `400` → `VALIDATION_ERROR` (missing/malformed email) · `401` → `UNAUTHORIZED`
 
 ---
 
@@ -473,22 +486,83 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 
 ## 7. Tickets
 
-Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`booking.userId`) owns the refund route. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) with owner-or-404 enforcement.
+Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`booking.userId`) owns the refund route. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) with owner-or-404 enforcement — except `GET /tickets/:id`, which is readable by the owner **or** the recipient of the ticket's one open transfer (a pending recipient needs the movie/seats/price to decide).
 
 | Endpoint | Auth | Notes |
 |---|---|---|
 | `GET /api/v1/tickets/upcoming` | Bearer/cookie | current user's upcoming tickets, paginated (`page`/`limit`) |
 | `GET /api/v1/tickets/past` | Bearer/cookie | past tickets, paginated |
-| `GET /api/v1/tickets/:id` | Bearer/cookie | detail + QR payload |
+| `GET /api/v1/tickets/:id` | Bearer/cookie | detail + QR payload; owner **or** pending transfer recipient |
 | `GET /api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie | same-movie future showtimes inside the mutation window |
-| `POST /api/v1/tickets/:id/transfer` | Bearer/cookie | body: recipient + seats (+ snacks flag); creates pending transfer |
+| `POST /api/v1/tickets/:id/transfer` | Bearer/cookie | body: recipient + seats (+ snacks flag); creates pending transfer (one open per ticket — DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) |
 | `DELETE /api/v1/tickets/:id/transfer` | Bearer/cookie | sender cancels the pending transfer |
-| `POST /api/v1/tickets/transfers/:transferId/accept` | Bearer/cookie | recipient only |
+| `POST /api/v1/tickets/transfers/:transferId/accept` | Bearer/cookie | recipient only; re-checks the mutation window |
 | `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | recipient only |
 | `PATCH /api/v1/tickets/:id/modify` | Bearer/cookie | new showtime and/or seats (window + availability enforced) |
 | `POST /api/v1/tickets/:id/cancel` | Bearer/cookie | cancel + refund against the original booking payment |
+| `POST /api/v1/tickets/check-in` | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below) |
 
-Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED` (see §8).
+`GET /tickets/:id` is view-dependent — the same ticket returns different transfer data depending on who asks:
+
+| Field | Owner | Pending recipient |
+|---|---|---|
+| `viewerRole` | `"owner"` | `"recipient"` |
+| `qrToken` (raw credential) | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null` |
+| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted | omitted |
+| `pendingTransfer` | `{id, recipientId, recipient, seatIds, transferSnacks, createdAt}` | `null` |
+| `incomingTransfer` | `null` | `{id, sender, seatIds, transferSnacks, createdAt}` |
+
+The scan credential is only issued when it could actually be scanned: owner **and** `status = 'active'` **and** `revokedAt IS NULL`. A `used`, `expired`, `refunded` or `cancelled` ticket — and one whose QR is revoked by an open transfer — returns `qrToken: null` and no `qrCode`, so the frontend never renders a dead QR the gate would reject.
+
+`recipient`/`sender` are `{id, name, email, avatarUrl}` (`fullname` renamed to `name`). Any other viewer gets a 404, so the ticket is never leaked.
+
+List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` row carries one badge field, `pendingTransfer: {id, recipientName} | null` — the ticket's single open transfer (the DB enforces at most one), or `null` when the ticket is free. It feeds the card's "transfer pending" pill without a follow-up request; only the recipient's name is exposed on a list.
+
+Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
+
+### 7.1 `POST /api/v1/tickets/check-in`
+
+Gate scanner endpoint. **Not** `@Public()`: the global auth guard requires a Bearer access token and `@Roles('ADMIN')` rejects non-staff callers (401 vs 403). The refresh cookie alone is not enough — check-in is the one ticket route that is JWT-only.
+
+Request:
+
+```json
+{ "payload": "c1f0….a9e2….8b71…" }
+```
+
+`payload` is the opaque QR content already rendered by the frontend: `ticketId.qrToken.signature` (HMAC-SHA256 with `TICKET_QR_SECRET`). The scanner never splits it; `TicketQrService.verifyQrScanPayload` authenticates the signature and the service timing-safe-compares the embedded token against the stored `qrToken`.
+
+201 payload (`data`):
+
+```json
+{
+  "ticketId": "…",
+  "bookingId": "…",
+  "status": "used",
+  "usedAt": "2026-10-18T12:34:56.000Z",
+  "ownerName": "Nguyen Van A",
+  "movieTitle": "Dune: Part Two",
+  "cinemaName": "PrimeSeat Landmark",
+  "roomName": "Room 3",
+  "format": "2D",
+  "date": "2026-10-18",
+  "startTime": "19:00",
+  "endTime": "21:00",
+  "seatLabels": ["H(7-8)", "H(7-8)"]
+}
+```
+
+Decision order: signature (`INVALID_QR`, 400) → ticket exists (404) → stored token matches (`INVALID_QR`) → booking `paid` (`INVALID_STATE`) → ticket `active` and not revoked (`TICKET_ALREADY_USED` / `TICKET_EXPIRED` / `TICKET_NOT_ACTIVE`) → `showtimeStart ≤ now ≤ showtimeEnd` (`CHECKIN_NOT_OPEN` before, `TICKET_EXPIRED` after) → conditional write `updateMany({ id, status: 'active', revokedAt: null })`. A `count === 0` means another scanner or the expiry sweep won the race; the service re-reads and reports the real status.
+
+Status lifecycle:
+
+| Transition | Trigger |
+|---|---|
+| `active → used` | this endpoint, only inside the showtime window |
+| `active → expired` | `TicketsService.expireOverdueTickets` (`@Cron(EVERY_MINUTE)`) once `showtimeEnd` passed; every transfer still open on the ticket is closed (`pending → cancelled`) in the same transaction, so a ticket is never `expired` while a transfer still claims it |
+| `active → refunded` | `POST /tickets/:id/cancel` (or modify downgrade) |
+
+`expired` is persisted, not derived: clients read `ticketStatus` directly. The `cancelled` enum member exists but nothing writes it (refunds use `refunded`).
 
 ---
 
@@ -518,6 +592,10 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `RECIPIENT_NOT_FOUND` | 422 | transfer to a nonexistent user (ticket exists, recipient does not) |
 | `REFUND_NOT_ALLOWED` | 409 | cancel/modify-downgrade with no original booking payment to refund against |
 | `TICKET_NOT_ISSUED` | — | defined in constants but **not currently thrown** (issuance shares the pay transaction, so the state cannot occur) |
+| `INVALID_QR` | 400 | `POST /tickets/check-in`: payload fails signature verification or the embedded token does not match the stored `qrToken` |
+| `TICKET_ALREADY_USED` | 409 | `POST /tickets/check-in` on a ticket already scanned (message carries `usedAt`); also the loser of a concurrent scan race |
+| `TICKET_EXPIRED` | 409 | `POST /tickets/check-in` after `showtimeEnd` (even inside the ≤1 min sweep lag) or on an `expired` ticket |
+| `CHECKIN_NOT_OPEN` | 409 | `POST /tickets/check-in` before `showtimeStart` |
 | `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§9) |
 | `UNKNOWN_ERROR` | other | any status not in the map |
 | `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | — | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead) |
@@ -541,6 +619,57 @@ The two dependencies are reported separately on purpose: the API stays up when R
 - **503** `SERVICE_UNAVAILABLE` — one or more checks failing. Terminus throws `ServiceUnavailableException`, so the body is the normal error envelope; the failing indicator's details are logged server-side (`Health Check has failed!`) rather than returned.
 
 Downstream semantics of `redis: down`: [`booking-api-contract.md`](booking-api-contract.md) §5.3 — seat holds fail fast with 503, the response cache degrades to a plain PostgreSQL query.
+
+---
+
+## 10. Notifications (3 endpoints)
+
+Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) and always scoped to the current user; the id route is owner-or-404 (no 403 path). Notification content is generated **server-side in English from real activity** (payment / transfer / cancel) with names and movie titles resolved at write time — there are no localized columns, the FE renders `title`/`message` verbatim.
+
+### `GET /api/v1/notifications`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+| Query | `page` (≥1, default 1) · `limit` (1–50, default 20) |
+
+- `200` → `{"data":[<notification>],"meta":{"unreadCount":2,"total":7,"page":1,"limit":20,"hasNextPage":false}}` (newest first)
+- `<notification>` = `{"id":"uuid","type":"success"|"error"|"warning"|"info","title":"…","message":"…"|null,"href":"/tickets/:id"|null,"actionLabel":"…"|null,"isRead":false,"meta":<object>|null,"createdAt":"2026-10-17T10:00:00.000Z"}`
+- `401` → `UNAUTHORIZED`
+
+### `PATCH /api/v1/notifications/read-all`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+
+- `200` → `{"data":{"updated":5}}` (idempotent; `updated` may be `0`)
+
+### `PATCH /api/v1/notifications/:id/read`
+
+| | |
+|---|---|
+| Auth | Bearer/cookie |
+| Path | `id` (UUID) |
+
+- `200` → `{"data":{"id":"uuid","isRead":true}}`
+- `404` → `NOT_FOUND` (missing **or** foreign) · `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR` (non-UUID)
+
+---
+
+## 11. Realtime (Socket.IO)
+
+A push layer sits **on top of** the REST inbox (§10). REST stays the source of truth (initial load + every reconnect resync); the socket only fan-outs *new* notifications.
+
+| | |
+|---|---|
+| Transport | Socket.IO on the same API origin, default path `/socket.io` (CORS allowlisted to `CORS_ORIGINS`, credentials on) |
+| Auth | Access token in the handshake: `io(BACKEND_URL, { auth: { token } })`. A missing/invalid token is disconnected immediately; a valid socket joins room `user:<id>` |
+| Event | `notification:new` → one `<notification>` (same shape as §10), delivered only to the owner's room |
+| Fan-out | Redis pub/sub adapter (`@socket.io/redis-adapter`) lets every API instance reach any instance's sockets — **no sticky sessions** required |
+| Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline |
+
+Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer accepted, transfer declined, transfer cancelled, ticket cancelled + refund.
 
 ---
 

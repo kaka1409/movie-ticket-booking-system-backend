@@ -56,7 +56,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | `booking_seat` | `BookingSeat` | Historical seat line items (`price` per seat) |
 | `seat_reservation` | `SeatReservation` | **Live availability arbiter** — committed rows only (`booking_id` required); soft holds moved to Redis (§7) |
 | `payment` | `Payment` | Row per attempt (`booking_id` **not** unique — retries + modification top-ups), `amount`, `status`, `kind` (`booking`/`modification_topup`/`modification_refund`), `transaction_ref` unique, `reason` |
-| `ticket` | `Ticket` | Entitlement per paid booking (`booking_id` unique): `owner_id`, `qr_token` unique, `status` (`TicketStatus`: `active`/`used`/`cancelled`/`refunded`), `revoked_at` kills transfer QR |
+| `ticket` | `Ticket` | Entitlement per paid booking (`booking_id` unique): `owner_id`, `qr_token` unique, `status` (`TicketStatus`: `active`/`used`/`expired`/`cancelled`/`refunded`), `used_at` (check-in stamp), `revoked_at` kills transfer QR |
 | `ticket_transfer` | `TicketTransfer` | Transfer records (`sender`, `recipient`), `status` (`TransferStatus`), `transfer_snacks` |
 | `ticket_transfer_seat` | `TicketTransferSeat` | transferred seat subset (`transfer_id` + `seat_id`, composite PK) |
 | `refund` | `Refund` | Refund rows — **1:N per payment** (`payment_id` indexed, not unique) |
@@ -134,6 +134,7 @@ movie ─┬─< movie_genre >─ genre
 | `booking_food` | `(booking_id, food_item_id)` | dedupe |
 | `payment` | `transaction_ref` | unique reference (`booking_id` is indexed, **not** unique — retries + top-ups) |
 | `ticket_transfer_seat` | `(transfer_id, seat_id)` | one row per transferred seat |
+| `ticket_transfer` | `ticket_id` **partial** (`WHERE status = 'pending'`) | one open transfer per ticket — raw SQL only, see §6 |
 | `refund` | — (`payment_id` indexed) | **1:N** — a payment can be refunded more than once (repeat downgrades) |
 | `review` | `(user_id, movie_id)` | one review per user per movie → `409 ALREADY_REVIEWED` |
 
@@ -154,7 +155,7 @@ Closed vocabularies are native PG `ENUM` types (DB-level validation + generated 
 | `PaymentFailReason` | `payment_declined` · `insufficient_funds` · `network_error` · `expired_card` | `payment.reason` |
 | `RefundStatus` | `pending` · `processing` · `succeeded` · `failed` | `refund.status` |
 | `RefundReason` | `user_cancelled` · `modification_downgrade` | `refund.reason` |
-| `TicketStatus` | `active` · `used` · `cancelled` · `refunded` | `ticket.status` |
+| `TicketStatus` | `active` · `used` · `expired` · `cancelled` · `refunded` | `ticket.status` |
 | `TransferStatus` | `pending` · `accepted` · `declined` · `cancelled` | `ticket_transfer.status` |
 
 Open catalogs stay plain strings: `notification.type`, `food_item.category`. `refresh_token.revoked` is boolean; showtime availability is *not stored* — computed as `start datetime > now` in `ShowtimesService`. Import generated enums from `src/generated/prisma/client` (e.g. `import { MovieStatus } from 'src/generated/prisma/client'`). DB-level `CHECK`/`EXCLUDE` constraints (listed only in raw SQL) are in §6.
@@ -172,7 +173,7 @@ Open catalogs stay plain strings: `notification.type`, `food_item.category`. `re
 
 ## 6. Database-level integrity constraints (raw SQL only)
 
-These live **only** in the migration SQL (`prisma/migrations/20261017094938_harden_schema_enums_and_constraints/`) — Prisma's schema language cannot express them, so `prisma migrate diff` ignores them (no drift). All present in the running DB:
+These live **only** in the migration SQL (`prisma/migrations/20261017094938_harden_schema_enums_and_constraints/` + `20261018085452_add_one_pending_transfer_per_ticket/`) — Prisma's schema language cannot express them, so `prisma migrate diff` ignores them (no drift). All present in the running DB:
 
 - **`CHECK` — numeric ranges / non-negativity**: `movie_rating_range` (0–10), `review_rating_range` (1–5), `seat_type_base_price_nonneg`, `combo_price_nonneg`, `food_item_price_nonneg`, `booking_total_price_nonneg`, `booking_seat_price_nonneg`, `booking_combo_price_nonneg`, `booking_food_price_nonneg`, `payment_amount_nonneg`, `refund_amount_nonneg`, `booking_combo_quantity_pos` (`> 0`), `booking_food_quantity_pos` (`> 0`).
 - **`EXCLUDE` — no double-booked room**: `showtime_room_no_overlap` uses `btree_gist` to forbid two showtimes in the same room whose `[start, end)` ranges overlap.
@@ -185,6 +186,13 @@ These live **only** in the migration SQL (`prisma/migrations/20261017094938_hard
   )
   ```
   The `CASE` makes **overnight** showtimes (end on the next day) span correctly.
+- **Partial `UNIQUE` — one open transfer per ticket**: `ticket_transfer_one_pending_per_ticket`
+  ```sql
+  CREATE UNIQUE INDEX "ticket_transfer_one_pending_per_ticket"
+    ON "ticket_transfer" ("ticket_id")
+    WHERE status = 'pending';
+  ```
+  The create path pre-checks `findPendingTransferByTicketId`, which is check-then-act; this index is the real arbiter (settled transfers stay unconstrained, so history is unaffected). A lost race raises `P2002`, mapped by `TicketTransferService` back to the same 409 `CONFLICT`.
 
 `btree_gist` is created by the migration (`CREATE EXTENSION IF NOT EXISTS btree_gist`).
 

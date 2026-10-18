@@ -38,7 +38,7 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 
 **File-placement rules**: `dto/` = request DTOs only; `schemas/` = zod response shaping; `mappers/` always holds mappers when the module has any; `services/` only when a module has more than one service (otherwise the service sits at the module root); specs stay co-located with the file under test (no separate `/spec` folder).
 
-**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings, Tickets, Wishlist — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `RedisModule` (global — connection only, §7), `ScheduleModule`, `HealthModule`, `ThrottlerModule`. Empty placeholder directories are kept for future work: `cast`, `notifications`, `refunds` (and the `checkin` module is not created yet).
+**Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings, Tickets, Wishlist, Notifications — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `RedisModule` (global — connection only, §7), `ScheduleModule`, `HealthModule`, `ThrottlerModule`. `NotificationsModule` also hosts the push-only `NotificationsGateway` (Socket.IO, §Realtime in `api-contract.md`), which is served by a `RedisIoAdapter` installed in `main.ts` (Redis pub/sub fan-out). Empty placeholder directories are kept for future work: `cast`, `refunds` (and the `checkin` module is not created yet).
 
 ---
 

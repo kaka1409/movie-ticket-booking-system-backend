@@ -128,13 +128,13 @@ src/
 └── modules/                   # one directory per feature (see Structure conventions)
     ├── auth/  users/  movies/  genres/  movie-formats/  age-ratings/
     ├── cinemas/  showtimes/  reviews/  wishlist/  combo/  food/
-    ├── seats/  bookings/  payments/  tickets/  health/
-    └── cast/  notifications/  refunds/   # ⬜ empty placeholders (kept for future)
+    ├── seats/  bookings/  payments/  tickets/  notifications/  health/
+    └── cast/  refunds/   # ⬜ empty placeholders (kept for future)
 ```
 
 > **Structure conventions**: each domain module is `controller → service → repository` and owns a `<feature>.repository.ts` (services never inject `PrismaService`; exceptions: `health`, `database/prisma`, `common/guards`). Request DTOs live in `dto/`, zod response schemas in `schemas/`, aggregate mappers in `mappers/` (always a folder when present), and multiple services in `services/` (single service sits at the module root). Specs are co-located with the file under test. See [`AGENTS.md`](AGENTS.md#key-conventions) and [`docs/architecture.md`](docs/architecture.md).
 
-> `checkin/` does not exist yet; `cast`, `notifications`, `refunds` are empty placeholder directories.
+> `cast` and `refunds` are empty placeholder directories. Check-in is not a separate module — the gate endpoint (`POST /api/v1/tickets/check-in`, ADMIN-only) lives in `tickets/`. `notifications/` also hosts the push-only Socket.IO gateway (served by a `RedisIoAdapter` in `main.ts`).
 
 ## Database
 
@@ -159,6 +159,7 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Auth | POST | `/api/v1/auth/logout` | No | Revoke refresh token, clear cookie |
 | User | GET | `/api/v1/user` | JWT | Get current user profile |
 | User | PATCH | `/api/v1/user` | JWT | Update current user profile |
+| User | GET | `/api/v1/user/search` | Bearer/cookie | Transfer recipient lookup by exact email (query: email) — 404 for unknown/self |
 | Movies | GET | `/api/v1/movies` | No | List movies (query: status, search, genres, rating, durationMin, durationMax, format, ageRating, releaseFrom, releaseTo, featured, page, limit) |
 | Movies | GET | `/api/v1/movies/:slug` | No | Movie detail (genres, cast) |
 | Genres | GET | `/api/v1/genres` | No | Active genres (filter options) |
@@ -194,17 +195,21 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Tickets | POST | `/api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | Decline transfer |
 | Tickets | PATCH | `/api/v1/tickets/:id/modify` | Bearer/cookie | Modify showtime/seats |
 | Tickets | POST | `/api/v1/tickets/:id/cancel` | Bearer/cookie | Cancel ticket + refund |
+| Tickets | POST | `/api/v1/tickets/check-in` | Bearer JWT + `ADMIN` | Gate scan: verify QR payload → `active → used` (contract §7) |
 | Wishlist | GET | `/api/v1/wishlist` | Bearer/cookie | User wishlist, newest first (contract §5) |
 | Wishlist | POST | `/api/v1/wishlist/:movieId` | Bearer/cookie | Add to wishlist (contract §5) |
 | Wishlist | DELETE | `/api/v1/wishlist/:movieId` | Bearer/cookie | Remove from wishlist (contract §5) |
+| Notifications | GET | `/api/v1/notifications` | Bearer/cookie | Inbox, newest first + `unreadCount` (contract §10) |
+| Notifications | PATCH | `/api/v1/notifications/read-all` | Bearer/cookie | Mark all read (contract §10) |
+| Notifications | PATCH | `/api/v1/notifications/:id/read` | Bearer/cookie | Mark one read (contract §10) |
+| Realtime | WS | `/socket.io` (`notification:new`) | Token in handshake | Socket.IO push of new notifications (contract §11) |
 | Health | GET | `/api/v1/health` | No | Readiness probe — `database` + `redis` checks; any failure → 503 |
 
 ### Planned (not implemented yet)
 
 | Module | Method | Path | Auth | Description |
 |--------|--------|------|------|-------------|
-| Check-in | POST | `/api/v1/checkin` | No | Verify QR token, mark used |
-| Notifications | GET | `/api/v1/notifications` | JWT | List notifications |
+| _none_ | — | — | — | Check-in is now implemented inside `tickets/` (`POST /tickets/check-in`) |
 
 > Booking-flow design (schema, concurrency, error codes, FE impact): [`docs/booking-api-contract.md`](docs/booking-api-contract.md).
 >

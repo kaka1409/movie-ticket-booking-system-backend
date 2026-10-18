@@ -69,13 +69,13 @@ src/
     ├── payments/              # ✅ methods catalog + simulated pay
     ├── seats/                 # ✅ seat map + seat holds
     ├── health/                # ✅ GET /health (Terminus: database + redis)
+    ├── notifications/         # ✅ inbox REST + Socket.IO gateway (push-only)
     ├── cast/                  # ⬜ planned (empty)
-    ├── notifications/         # ⬜ planned (empty)
     ├── refunds/               # ⬜ planned (empty)
     └── tickets/               # IMPLEMENTED: tickets.controller/service/repository + DTOs
 ```
 
-> `cast/`, `notifications/` and `refunds/` are empty placeholders. `tickets/` is IMPLEMENTED (controller + service + repository + DTOs, registered in `app.module.ts`). In `integrations/`, only `redis/` is implemented - `email/`, `momo/`, `qr/` and `vnpay/` are planned.
+> `cast/` and `refunds/` are empty placeholders. `tickets/` and `notifications/` are IMPLEMENTED (controller + service + repository + DTOs, registered in `app.module.ts`; `notifications/` additionally hosts the push-only `NotificationsGateway`, served by a `RedisIoAdapter` installed in `main.ts`). In `integrations/`, only `redis/` is implemented - `email/`, `momo/`, `qr/` and `vnpay/` are planned.
 
 ## Tech Stack
 
@@ -191,15 +191,16 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 | Tickets Transfer | `POST /api/v1/tickets/:id/transfer`, `DELETE /api/v1/tickets/:id/transfer`, `POST /api/v1/tickets/transfers/:transferId/accept`, `POST /api/v1/tickets/transfers/:transferId/decline` |
 | Tickets Modify | `PATCH /api/v1/tickets/:id/modify` |
 | Tickets Cancel | `POST /api/v1/tickets/:id/cancel` |
+| Tickets Check-in | `POST /api/v1/tickets/check-in` (Bearer JWT + `@Roles('ADMIN')`) |
 | Wishlist | `GET /api/v1/wishlist`, `POST /api/v1/wishlist/:movieId`, `DELETE /api/v1/wishlist/:movieId` (all Bearer **or** refresh cookie) |
+| Notifications | `GET /api/v1/notifications`, `PATCH /api/v1/notifications/read-all`, `PATCH /api/v1/notifications/:id/read` (all Bearer **or** refresh cookie) + realtime `notification:new` over `/socket.io` |
 | Health | `GET /api/v1/health` (public Terminus probe: `database` + `redis`) |
 
 ### Planned (not implemented yet)
 
 | Module | Endpoints |
 |--------|-----------|
-| Check-in | `POST /api/v1/checkin` |
-| Notifications | `GET /api/v1/notifications` |
+| _none — the last planned module (check-in) now lives in `tickets/`_ | — |
 
 > **Booking-flow contract**: [`docs/booking-api-contract.md`](docs/booking-api-contract.md) is the authoritative spec for the implemented Seats / Seat holds / Combo / Food / Bookings / Payments modules — schema (`SeatReservation`, booking contact + `expiresAt`, `Payment.reason`), auth modes (Bearer **or** refresh cookie for `GET /bookings/:id`), concurrency/transaction design, error codes, and FE impact.
 
@@ -223,7 +224,7 @@ Convention: `.env.example` (committed, template) and `.env.local` (gitignored, a
 - **Restore**: drop schema first (`DROP SCHEMA public CASCADE; CREATE SCHEMA public;`), then `psql -U postgres -d <db> -f prisma\sql\backup.sql` — full steps + expected counts: [`docs/demo-runbook.md`](docs/demo-runbook.md) §3 (plain-SQL dump contains `\restrict` meta-commands, so pgAdmin Query Tool fails)
 - **Demo data edits**: one-off SQL scripts live in `prisma/sql/` and are run manually in pgAdmin Query Tool
 
-## Step 3: Code Modules — IN PROGRESS (17/19 module dirs implemented)
+## Step 3: Code Modules — IN PROGRESS (19/19 module dirs implemented; check-in lives inside `tickets/`)
 
 ### Module Dependency Order
 
@@ -233,7 +234,7 @@ Common utilities (decorators, guards, filters)
                                                 ↓
 Bookings (8) ← Seats (5) ← Combo (6) ← Food (7)
      ↓
-Payments (9) → Tickets (10) → Check-in (11)
+Payments (9) → Tickets (10) → Check-in (11, inside `tickets/`)
                      ↓
               Reviews (12) ← Wishlist (13) ← Notifications (14)
 ```
@@ -475,33 +476,40 @@ src/modules/payments/
 src/modules/tickets/
 ├── tickets.module.ts
 ├── tickets.controller.ts          # upcoming/past/detail/transfer/modify/cancel
+├── checkin.controller.ts          # gate: POST /tickets/check-in (ADMIN only)
 ├── tickets.repository.ts          # Prisma queries + withTransaction for transfer/modify/refund writes
 ├── ticket-mutation-window.ts      # modification eligibility window
 ├── dto/
 │   ├── create-transfer.dto.ts
 │   ├── modify-ticket.dto.ts
+│   ├── checkin.dto.ts             # { payload } — raw QR content
 │   └── get-tickets.dto.ts         # page/limit (+ lang for uniformity)
 ├── schemas/
 │   ├── transfer.response.schema.ts
+│   ├── checkin.response.schema.ts
 │   └── eligible-showtime.response.schema.ts
 ├── mappers/
-│   └── ticket.mapper.ts           # row → response shaping
+│   ├── ticket.mapper.ts           # row → response shaping
+│   └── checkin.mapper.ts          # gate row → staff-facing response
 └── services/
-    ├── tickets.service.ts         # listing + detail + ownership (owner-or-404)
-    ├── ticket-qr.service.ts       # QR payload
+    ├── tickets.service.ts         # listing + detail + ownership (owner-or-404) + expiry cron
+    ├── ticket-qr.service.ts       # QR payload sign/verify
+    ├── ticket-checkin.service.ts  # gate decisions + race-safe active → used write
     ├── ticket-transfer.service.ts # create/cancel/accept/decline transfers
     ├── ticket-modify.service.ts   # showtime/seat modification
     └── ticket-refund.service.ts   # cancel + refund path
 ```
 
-All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie — not JWT-only). Ownership enforced owner-or-404 on every path.
+All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie — not JWT-only). Ownership enforced owner-or-404 on every path. Ticket detail is the one exception to owner-only: the recipient of the ticket's open transfer may also read it (`viewerRole: "owner" | "recipient"`), because they need movie/seats/price to decide. The QR credential is issued only for a usable ticket (owner + `active` + not revoked): a pending recipient never gets it, and neither does a used/expired/refunded ticket or one whose QR an open transfer revoked (`qrToken: null`, no `qrCode`) — no dead QR is ever rendered. The owner view embeds `pendingTransfer` ({recipient, seatIds, transferSnacks}), the recipient view embeds `incomingTransfer` ({sender, seatIds, transferSnacks}). List rows (`/upcoming`, `/past`) embed a single `pendingTransfer: {id, recipientName} | null` badge so a card can show a transfer-in-flight pill without a second request.
+
+One open transfer per ticket is enforced **in the database** (partial unique index `ticket_transfer_one_pending_per_ticket`, raw SQL — see [`database.md`](database.md) §6): the service pre-checks, and a lost race surfaces as `P2002` → mapped back to the same 409 `CONFLICT` ("This ticket already has a pending transfer").
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/api/v1/tickets/upcoming` | Bearer/cookie | Upcoming tickets for current user |
 | GET | `/api/v1/tickets/past` | Bearer/cookie | Past tickets for current user |
-| GET | `/api/v1/tickets/:id` | Bearer/cookie | Ticket detail + QR |
+| GET | `/api/v1/tickets/:id` | Bearer/cookie | Ticket detail + QR (owner **or** pending transfer recipient) |
 | GET | `/api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie | Showtimes available for modification |
 | POST | `/api/v1/tickets/:id/transfer` | Bearer/cookie | Create ticket transfer |
 | DELETE | `/api/v1/tickets/:id/transfer` | Bearer/cookie | Cancel pending transfer |
@@ -509,37 +517,50 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie —
 | POST | `/api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | Recipient declines transfer |
 | PATCH | `/api/v1/tickets/:id/modify` | Bearer/cookie | Modify showtime and/or seats |
 | POST | `/api/v1/tickets/:id/cancel` | Bearer/cookie | Cancel ticket + initiate refund |
+| POST | `/api/v1/tickets/check-in` | Bearer JWT (**ADMIN**) | Gate scan: verify the QR payload, mark the ticket `used` |
 
-### 3.12 Check-in Module ⬜ PLANNED (not created)
+**Status lifecycle:** `active → used` (check-in, only while `start ≤ now ≤ end`), `active → expired` (minute cron sweep after the showtime end), `active → refunded` (cancel/refund). `expired` is **persisted**, never derived by clients. `cancelled` still exists in the enum but no code path writes it (refunds use `refunded`) — do not rely on it.
+
+### 3.12 Check-in ⊆ Tickets Module ✅ IMPLEMENTED
+
+Check-in lives inside `tickets/` (no separate `checkin/` module dir) because it reads and writes the ticket entitlement the module already owns.
 
 ```
-src/modules/checkin/
-├── checkin.module.ts
-├── checkin.controller.ts        # POST /
-├── checkin.service.ts           # verifyToken (JWT), markBookingUsed
-├── dto/
-│   └── checkin.dto.ts           # { token: string }
+src/modules/tickets/
+├── checkin.controller.ts          # @Controller('tickets') + @Post('check-in') + @Roles('ADMIN')
+├── dto/checkin.dto.ts             # { payload: string } — opaque `ticketId.qrToken.signature`
+├── services/ticket-checkin.service.ts
+├── mappers/checkin.mapper.ts      # CHECKIN_INCLUDE + toCheckinResult
+└── schemas/checkin.response.schema.ts
 ```
 
-**QR Token Design:**
-- JWT payload: `{ sub: bookingId, iat, exp }`
-- `exp` = showtime end time (date + endTime)
-- Secret: `JWT_SECRET` from env
-- Frontend renders QR: `https://primseat.com/checkin?token={jwt}`
+**QR payload design** (already used by the FE `QRCode`): `ticketId.qrToken.signature`, HMAC-SHA256 with `TICKET_QR_SECRET` — signed/verified by `TicketQrService` (`signQrPayload` / `verifyQrScanPayload`), not a JWT.
+
+**Decision order** (`TicketCheckinService.checkIn`):
+1. Verify the signature (`INVALID_QR` 400 on failure)
+2. Load the ticket (`404` when unknown) and timing-safe-compare the stored `qrToken`
+3. Booking must be `paid` (`INVALID_STATE` 409)
+4. Ticket must be `active` and not revoked → else `TICKET_ALREADY_USED` / `TICKET_EXPIRED` / `TICKET_NOT_ACTIVE` (409)
+5. `now` must satisfy `showtimeStart ≤ now ≤ showtimeEnd` → `CHECKIN_NOT_OPEN` (before) / `TICKET_EXPIRED` (after, even before the sweep catches it)
+6. Single conditional write: `updateMany({ where: { id, status: 'active', revokedAt: null } })` → `count === 0` means another scanner (or the sweep) won the race; re-read and report the real status
+
+**Expiry sweep:** `TicketsService.expireOverdueTickets` (`@Cron(EVERY_MINUTE)`) flips `active → expired` once `showtimeEnd` passed. The same pass closes every transfer still open on those tickets (`pending → cancelled`) inside **one** transaction, so an expired ticket never keeps a live transfer. Check-in has its own window guard, so the ≤1 minute sweep lag never lets a late scan through; classic cancel/refund/modify are unaffected because their mutation window closes 1 hour before the start.
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/api/v1/checkin` | No | Scanner sends token → verify → mark booking as "used" → return ticket info |
+| POST | `/api/v1/tickets/check-in` | Bearer JWT + `@Roles('ADMIN')` | Scanner posts the raw QR payload → verify → `active → used` → staff response |
 
 **Error Cases:**
-| Case | Status | Message |
-|------|--------|---------|
-| Token expired | 401 | QR code has expired |
-| Token invalid | 401 | Invalid QR code |
-| Booking not found | 404 | Booking not found |
-| Already checked in | 409 | Ticket already checked in |
-| Booking cancelled | 403 | Ticket is no longer valid |
+| Case | Status | Code |
+|------|--------|------|
+| Bad/forged signature | 400 | `INVALID_QR` |
+| Unknown ticket | 404 | `NOT_FOUND` |
+| Booking not paid | 409 | `INVALID_STATE` |
+| Already used | 409 | `TICKET_ALREADY_USED` |
+| Showtime ended (or already expired) | 409 | `TICKET_EXPIRED` |
+| Before showtime start | 409 | `CHECKIN_NOT_OPEN` |
+| Refunded / cancelled / revoked | 409 | `TICKET_NOT_ACTIVE` |
 
 ### 3.13 Reviews Module ✅
 
@@ -590,32 +611,48 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie —
 | POST | `/api/v1/wishlist/:movieId` | Bearer/cookie | Add movie to wishlist |
 | DELETE | `/api/v1/wishlist/:movieId` | Bearer/cookie | Remove movie from wishlist |
 
-### 3.15 Notifications Module ⬜ PLANNED (dir empty)
+### 3.15 Notifications Module ✅ IMPLEMENTED
 
 ```
 src/modules/notifications/
 ├── notifications.module.ts
-├── notifications.controller.ts  # GET /
-├── notifications.service.ts     # findByUser
+├── notifications.controller.ts  # GET /, PATCH /read-all, PATCH /:id/read (@Public() + ReadAuthGuard)
+├── notifications.service.ts     # getNotifications, markRead/markAllRead + notify* producers (never throws)
+├── notifications.repository.ts  # inbox queries + display-data lookups (user name, movie title)
+├── notifications.gateway.ts     # push-only Socket.IO gateway (ZERO @SubscribeMessage)
+├── notification-publisher.ts    # NOTIFICATION_PUBLISHER token + interface (REST ↔ realtime seam)
+├── constants.ts                 # NOTIFICATION_TYPES + NOTIFICATION_EVENT 'notification:new'
+├── templates.ts                 # EN notice renderers (names/titles baked in)
+├── dto/
+│   └── get-notifications.dto.ts # page (≥1) + limit (1–50)
+└── schemas/
+    └── notification.response.schema.ts   # shaped inbox row (+ spec)
 ```
+
+All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), user-scoped with owner-or-404 on `:id`. **REST is the source of truth**; the gateway is an additive push layer. Producers live in `payments.service` / `ticket-transfer.service` / `ticket-refund.service`, emit **after** the DB transaction commits (fire-and-forget via `void`), pass **IDs only**, and let the repository resolve display data (name/movie title) into EN text via `templates.ts`. The gateway has no message handlers, so global guards/interceptors/filters never run on the socket context — auth is resolved once in `handleConnection` (`handshake.auth.token` → `JwtService.verify` → room `user:<id>`, else `disconnect`). Cross-instance fan-out uses a Redis pub/sub adapter (`RedisIoAdapter` in `main.ts`).
 
 **Endpoints:**
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/api/v1/notifications` | JWT | List notifications for current user |
+| GET | `/api/v1/notifications` | Bearer/cookie | Inbox (newest first) + `unreadCount` (query: page, limit) |
+| PATCH | `/api/v1/notifications/read-all` | Bearer/cookie | Mark all read → `{ updated }` |
+| PATCH | `/api/v1/notifications/:id/read` | Bearer/cookie | Mark one read (owner-or-404) |
+| WS | `/socket.io` (`notification:new`) | token in handshake | Push new notification to the owner's room |
 
 ### 3.16 Users Module ✅
 
 ```
 src/modules/users/
 ├── users.module.ts
-├── users.controller.ts          # GET /, PATCH / (JwtAuthGuard, prefix "user")
-├── users.service.ts             # getUserById, updateUserById
+├── users.controller.ts          # GET /, GET /search, PATCH / (JwtAuthGuard, prefix "user")
+├── users.service.ts             # getUserById, updateUserById, findRecipientByEmail
 ├── users.repository.ts          # Prisma queries
 ├── dto/
-│   └── update-user.dto.ts
+│   ├── update-user.dto.ts
+│   └── search-user.dto.ts        # exact-email transfer recipient lookup
 └── schemas/
-    └── user.response.schema.ts
+    ├── user.response.schema.ts
+    └── recipient.response.schema.ts
 ```
 
 **Endpoints:**
@@ -623,6 +660,7 @@ src/modules/users/
 |--------|------|------|-------------|
 | GET | `/api/v1/user` | JWT | Get current user profile |
 | PATCH | `/api/v1/user` | JWT | Update current user profile |
+| GET | `/api/v1/user/search` | Bearer/cookie | Transfer recipient lookup by exact email (query: email; owner-or-404 — unknown email or self) |
 
 ## Step 4: Production Readiness — PENDING
 
@@ -647,7 +685,7 @@ src/modules/users/
 
 - [x] Authentication — *JWT access + refresh rotation (DB table, revoked flag, daily cleanup cron)*
 - [x] Authorization — *`GlobalAuthGuard` registered as `APP_GUARD`: deny-by-default JWT; `@Public()` opts a route out*
-- [ ] RBAC — *`RolesGuard` + `@Roles()` are wired as `APP_GUARD`, but no route declares `@Roles()` yet — there are no admin-only endpoints to protect* `[now]`
+- [x] RBAC — *`RolesGuard` + `@Roles()` are wired as `APP_GUARD`; the gate endpoint `POST /tickets/check-in` is the first `@Roles('ADMIN')` route*
 - [x] Resource ownership — *reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`, bookings ownership enforced (foreign id → 404); tickets owner-scoped (`getTicketsByOwnerId`) + owner-or-404 on detail paths*
 - [x] Password hashing — *bcrypt, 10 rounds*
 - [x] JWT security — *secret/expiry from env, httpOnly+secure+sameSite cookie, rotation + revoke; refresh token still stored plaintext in DB*
@@ -668,11 +706,11 @@ src/modules/users/
 
 - [x] Database transactions — *interactive `$transaction` in booking create + seat holds; batch `$transaction([...])` in the cleanup cron (booking flow)*
 - [x] Unique constraints — *email, slug, seat, payment, review, refresh token — comprehensive*
-- [x] Concurrency control — *`SeatReservation` with `@@unique([showtimeId, seatId])` is the live-availability arbiter; `BookingSeat` stays history with no extra unique. Race on insert → P2002 → 409 `SEAT_TAKEN` — see `docs/booking-api-contract.md` §3/§5*
+- [x] Concurrency control — *`SeatReservation` with `@@unique([showtimeId, seatId])` is the live-availability arbiter; `BookingSeat` stays history with no extra unique. Race on insert → P2002 → 409 `SEAT_TAKEN` — see `docs/booking-api-contract.md` §3/§5. Transfer creation has its own in-DB arbiter, the partial unique index `ticket_transfer_one_pending_per_ticket` (raw SQL; [`database.md`](docs/database.md) §6) → P2002 → 409 `CONFLICT` (api-contract §7)*
 - [ ] Idempotency — *momo/vnpay webhooks + booking creation when the client retries* `[blocked]`
 - [ ] Payment webhook verification — *`src/integrations/` has only `redis/`; momo/vnpay/qr/email are still empty* `[blocked]`
 - [ ] Retry strategy — `[blocked]`
-- [x] Background jobs — *`ScheduleModule` enabled; refresh-token purge (daily 02:00) + booking sweep (every minute: stale `pending` bookings → `expired`, their payments → `failed`, seats freed). Seat holds are **not** swept — each is a Redis key that expires on its own after 600 s*
+- [x] Background jobs — *`ScheduleModule` enabled; refresh-token purge (daily 02:00) + booking sweep (every minute: stale `pending` bookings → `expired`, their payments → `failed`, seats freed) + ticket expiry sweep (every minute: `active` tickets whose showtime ended → `expired` and their still-open transfers → `cancelled`, one transaction). Seat holds are **not** swept — each is a Redis key that expires on its own after 600 s*
 - [x] Graceful shutdown — *`app.enableShutdownHooks()` plus `PrismaService`/`RedisService` `onModuleDestroy`*
 - [x] Health checks — *`GET /api/v1/health` (Terminus): `database` + `redis` separately, 503 on failure — api-contract §9*
 - [x] Hot-path indexes — *`Showtime @@index([movieId, date])`, `Review @@index([movieId])`, `Booking @@index([userId, showtimeId])` (+ `status/expiresAt`, ticket/token indexes) via `20261006153043_add_hot_path_indexes`*
@@ -688,7 +726,7 @@ src/modules/users/
 - [ ] Docker — *`docker-compose.dev.yml` runs local Postgres 18 + Redis (`pnpm infra:start/stop`); `Dockerfile` + `docker-compose.prod.yml` (api + postgres + redis + nginx, `migrate deploy` at boot, TLS via host certbot) cover VPS single-host deploy; no CI yet* `[before deploy]`
 - [ ] CI/CD — *no workflow* `[before deploy]`
 - [ ] Database backup — *include a restore drill: an untested backup is not a backup* `[before deploy]`
-- [x] Migration strategy — *7 migrations committed (through `20261013125059_add_vi_content_columns`); deploys use `migrate deploy` via `db:deploy` script (`db:migrate` still runs `migrate dev`)*
+- [x] Migration strategy — *13 migrations committed (through `20261018085452_add_one_pending_transfer_per_ticket`); deploys use `migrate deploy` via `db:deploy` script (`db:migrate` still runs `migrate dev`)*
 - [ ] Monitoring `[prod only]`
 - [ ] Alerting `[prod only]`
 - [ ] Staging environment + deploy runbook — *`docs/demo-runbook.md` covers local demo only; production needs a staging env, deploy steps (`migrate deploy`, env, HTTPS) and a rollback procedure (backup restore)* `[before deploy]`
@@ -696,6 +734,6 @@ src/modules/users/
 
 ### Tests
 
-- [x] Unit tests — *24 `*.spec.ts` files, all passing (`pnpm test`)*
+- [x] Unit tests — *33 `*.spec.ts` files / 128 tests, all passing (`pnpm test`)*
 - [ ] E2E tests — *`test/app.e2e-spec.ts` is still the Hello World template* `[before deploy]`
 - [ ] Tests pass in CI `[before deploy]`

@@ -1,7 +1,7 @@
 # Booking Flow — API Contract
 
 > **Status: IMPLEMENTED.** Scope: the booking flow only (seat map, catalogs, seat holds, booking creation, payment simulation, booking detail).
-> Tickets / transfer / modify / cancel are specified in [`api-contract.md`](api-contract.md) §6 (implemented); check-in / wishlist / notifications are separate contracts (see `AGENTS.md` planned endpoints).
+> Tickets / transfer / modify / cancel are specified in [`api-contract.md`](api-contract.md) §7 (implemented); wishlist (§5), notifications (§10), and the realtime push layer (§11) are separate contracts; check-in is not built yet (see `AGENTS.md` planned endpoints).
 > Source of truth for response shapes: frontend TypeScript types (`movie-ticket-booking-system-frontend/src/features/**`); the HTTP surface is mirrored in [`api-contract.md`](api-contract.md).
 
 ---
@@ -147,7 +147,7 @@ Closed vocabularies are native PostgreSQL enums (`prisma/schema.prisma`); member
 - **booking.status**: `pending | paid | expired | cancelled`
   - This contract only produces: `pending → paid`, `pending → expired`.
 - **payment.status**: `pending | success | failed`; **payment.kind**: `booking | modification_topup | modification_refund`
-- **ticket.status**: `active | used | cancelled | refunded`; **transfer.status**: `pending | accepted | declined | cancelled`
+- **ticket.status**: `active | used | expired | cancelled | refunded` (check-in writes `used`; the minute sweep writes `expired`; refunds write `refunded` — `cancelled` is never written today); **transfer.status**: `pending | accepted | declined | cancelled`
 - **refund.status**: `pending | processing | succeeded | failed`
 - Import the generated enums from `src/generated/prisma/client` — no hand-maintained unions.
 
@@ -546,4 +546,4 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 
 ## 10. Out of scope (separate contracts)
 
-Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §6. Still out of scope: check-in QR (`POST /checkin`), wishlist, notifications, admin CRUD, real VNPay/Momo gateway integration (only the slot in §4.10 is reserved).
+Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §7; wishlist (§5) and notifications (§10–§11) are live too. Still out of scope: check-in QR (`POST /checkin`), admin CRUD, real VNPay/Momo gateway integration (only the slot in §4.10 is reserved).
