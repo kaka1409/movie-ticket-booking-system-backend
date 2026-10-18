@@ -93,6 +93,7 @@ export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
 export const TicketStatus = {
   active: 'active',
   used: 'used',
+  expired: 'expired',
   cancelled: 'cancelled',
   refunded: 'refunded'
 } as const
