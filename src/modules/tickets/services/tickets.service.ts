@@ -1,4 +1,10 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import type { Prisma } from 'src/generated/prisma/client';
@@ -28,6 +34,8 @@ export interface TicketPage<T> {
 /** Reads + issuance. Ticket = entitlement (ownerId, transferable) ≠ payer (booking.userId, refund route) — never merge. */
 @Injectable()
 export class TicketsService {
+  private readonly logger = new Logger(TicketsService.name);
+
   constructor(
     private readonly repository: TicketsRepository,
     private readonly seatsService: SeatsService,
@@ -86,14 +94,28 @@ export class TicketsService {
     return this.paginateTicketPage(await this.toSummaries(past), page, limit);
   }
 
-  /** Detail — ownership enforced, missing/foreign → 404 (never leaked). */
+  /**
+   * Detail — readable by the owner OR the recipient of the open transfer (they
+   * need the movie/seats/price to decide). Everyone else → 404. The QR
+   * credential stays owner-only **and** requires a usable ticket: a pending
+   * recipient, a used/expired/refunded ticket or one mid-transfer gets
+   * `qrToken: null` (and no `qrCode`).
+   */
   async getTicketDetail(
     ticketId: string,
-    ownerId: string,
+    viewerId: string,
   ): Promise<TicketDetail> {
     const ticket = await this.repository.getTicketDetail(ticketId);
 
-    if (!ticket || ticket.ownerId !== ownerId) {
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    const isOwner = ticket.ownerId === viewerId;
+    const isPendingRecipient = ticket.transfers.some(
+      (transfer) => transfer.recipientId === viewerId,
+    );
+    if (!isOwner && !isPendingRecipient) {
       throw new NotFoundException('Ticket not found');
     }
 
@@ -102,13 +124,17 @@ export class TicketsService {
       ticket.booking.seats.map((row) => row.seat.rowLabel),
     );
 
-    const detail = toTicketDetail(ticket, segments);
+    const detail = toTicketDetail(ticket, segments, viewerId);
     // The signed scan payload needs the secret, so the pure mapper cannot
-    // build it — attached here, where Nest has resolved the config.
-    detail.qrCode = this.qrService.buildQrScanPayload(
-      ticket.id,
-      ticket.qrToken,
-    );
+    // build it — attached here, and only when the mapper kept the credential
+    // (owner view of a usable ticket). A used/expired/refunded ticket or a
+    // pending recipient gets no payload, so the FE renders no QR at all.
+    if (detail.viewerRole === 'owner' && detail.qrToken) {
+      detail.qrCode = this.qrService.buildQrScanPayload(
+        ticket.id,
+        detail.qrToken,
+      );
+    }
     return detail;
   }
 
@@ -127,6 +153,38 @@ export class TicketsService {
       });
     }
     return ticket;
+  }
+
+  /**
+   * Expiry sweep, every minute: an `active` ticket whose showtime ended becomes
+   * `expired`, and every transfer still open on it is closed in the same
+   * transaction — a ticket must never be `expired` while a transfer claims it.
+   *
+   * `expired` is stored (not derived) so every consumer of `ticket.status`
+   * agrees — listing split, mutation guards, gate endpoint.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async expireOverdueTickets() {
+    const candidates = await this.repository.findActiveTicketsUpTo(new Date());
+    const now = Date.now();
+
+    const ids = candidates
+      .filter(
+        (ticket) => getShowtimeEnd(ticket.booking.showtime).getTime() < now,
+      )
+      .map((ticket) => ticket.id);
+
+    if (ids.length === 0) return;
+
+    const [expired, closedTransfers] = await this.repository.withTransaction(
+      async (tx) => [
+        await this.repository.expireTickets(ids, tx),
+        await this.repository.cancelPendingTransfersForTickets(ids, tx),
+      ],
+    );
+    this.logger.log(
+      `cleanup: ${expired.count} expired tickets, ${closedTransfers.count} transfers closed`,
+    );
   }
 
   private async toSummaries(

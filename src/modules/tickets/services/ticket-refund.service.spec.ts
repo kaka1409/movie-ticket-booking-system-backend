@@ -14,6 +14,9 @@ jest.mock('src/database/prisma/prisma.service', () => ({
 jest.mock('./tickets.service', () => ({
   TicketsService: class TicketsService {},
 }));
+jest.mock('src/modules/notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 
 function futureShowtime(hoursOut: number) {
   const start = new Date(Date.now() + hoursOut * 3600_000);
@@ -81,9 +84,13 @@ function harness(totalPrice: number, hoursOut = 5) {
         },
       }),
   };
+  const notifications = {
+    notifyTicketCancelled: (): Promise<void> => Promise.resolve(),
+  };
   const service = new TicketRefundService(
     ticketsRepository as unknown as import('../tickets.repository').TicketsRepository,
     tickets as unknown as import('./tickets.service').TicketsService,
+    notifications as unknown as import('src/modules/notifications/notifications.service').NotificationsService,
   );
   return {
     service,

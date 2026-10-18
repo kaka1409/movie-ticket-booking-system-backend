@@ -4,6 +4,7 @@ import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
+import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { requireModificationWindow } from '../ticket-mutation-window';
 import {
   TransferDecisionResponseSchema,
@@ -16,6 +17,7 @@ export class TicketTransferService {
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async createTicketTransfer(
@@ -39,15 +41,15 @@ export class TicketTransferService {
       });
     }
 
-    const overlapping =
-      await this.ticketsRepository.findOverlappingPendingTransfer(
-        ticketId,
-        seatIds,
-      );
-    if (overlapping) {
+    // One open transfer per ticket: the detail include, cancel and accept all
+    // assume a single pending row. A seat-level overlap check would let two
+    // disjoint-seat transfers coexist and silently hide one of them.
+    const existingTransfer =
+      await this.ticketsRepository.findPendingTransferByTicketId(ticketId);
+    if (existingTransfer) {
       throw new AppException({
         code: ERROR_CODES.CONFLICT,
-        message: 'Some seats are already in a pending transfer',
+        message: 'This ticket already has a pending transfer',
         status: HttpStatus.CONFLICT,
       });
     }
@@ -62,8 +64,9 @@ export class TicketTransferService {
     }
 
     const now = new Date();
-    const transfer = await this.ticketsRepository.withTransaction(
-      async (tx) => {
+    let transfer: Awaited<ReturnType<TicketsRepository['createTransfer']>>;
+    try {
+      transfer = await this.ticketsRepository.withTransaction(async (tx) => {
         const created = await this.ticketsRepository.createTransfer(
           {
             ticket: { connect: { id: ticketId } },
@@ -85,8 +88,26 @@ export class TicketTransferService {
           tx,
         );
         return created;
-      },
-    );
+      });
+    } catch (error: unknown) {
+      // The pre-check above is check-then-act; the partial unique index on
+      // `ticket_transfer (ticket_id) WHERE status = 'pending'` is the real
+      // arbiter. A lost race must answer exactly like the pre-check did.
+      if (this.isUniqueConstraintError(error)) {
+        throw new AppException({
+          code: ERROR_CODES.CONFLICT,
+          message: 'This ticket already has a pending transfer',
+          status: HttpStatus.CONFLICT,
+        });
+      }
+      throw error;
+    }
+
+    void this.notificationsService.notifyTransferReceived({
+      recipientId: recipient.id,
+      senderId,
+      ticketId,
+    });
 
     return TransferDetailResponseSchema.parse(transfer);
   }
@@ -116,6 +137,12 @@ export class TicketTransferService {
       );
     });
 
+    void this.notificationsService.notifyTransferCancelled({
+      recipientId: transfer.recipientId,
+      senderId,
+      ticketId,
+    });
+
     return TransferDecisionResponseSchema.parse({
       id: transfer.id,
       status: 'cancelled',
@@ -133,6 +160,10 @@ export class TicketTransferService {
       });
     }
 
+    // The decision can land long after the sender opened the transfer — a
+    // ticket already inside the showtime cutoff is no longer transferable.
+    requireModificationWindow(transfer.ticket.booking.showtime, 'transfer');
+
     await this.ticketsRepository.withTransaction(async (tx) => {
       await this.ticketsRepository.updateTransfer(
         transfer.id,
@@ -144,6 +175,12 @@ export class TicketTransferService {
         { ownerId: recipientId, revokedAt: null },
         tx,
       );
+    });
+
+    void this.notificationsService.notifyTransferAccepted({
+      senderId: transfer.senderId,
+      recipientId: transfer.recipientId,
+      ticketId: transfer.ticketId,
     });
 
     return TransferDecisionResponseSchema.parse({
@@ -174,6 +211,12 @@ export class TicketTransferService {
         { revokedAt: null },
         tx,
       );
+    });
+
+    void this.notificationsService.notifyTransferDeclined({
+      senderId: transfer.senderId,
+      recipientId: transfer.recipientId,
+      ticketId: transfer.ticketId,
     });
 
     return TransferDecisionResponseSchema.parse({
@@ -233,5 +276,18 @@ export class TicketTransferService {
       });
     }
     return transfer;
+  }
+
+  /**
+   * Prisma's P2002 (unique violation), checked structurally so the service
+   * never imports the generated client — the transfer suite runs under jest,
+   * where that client cannot load.
+   */
+  private isUniqueConstraintError(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      (error as { code?: unknown }).code === 'P2002'
+    );
   }
 }

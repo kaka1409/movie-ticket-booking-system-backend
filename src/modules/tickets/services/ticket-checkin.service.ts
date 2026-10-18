@@ -1,0 +1,165 @@
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import * as crypto from 'crypto';
+import { AppException } from 'src/common/response/error.response';
+import { ERROR_CODES } from 'src/common/constants/error-codes';
+import {
+  getShowtimeEnd,
+  getShowtimeStart,
+} from 'src/common/utils/showtime-time';
+import { SeatsService } from '../../seats/services/seats.service';
+import { TicketsRepository } from '../tickets.repository';
+import { TicketQrService } from './ticket-qr.service';
+import { TicketWithCheckin, toCheckinResult } from '../mappers/checkin.mapper';
+import {
+  CheckinResponse,
+  CheckinResponseSchema,
+} from '../schemas/checkin.response.schema';
+
+/** Showtime window shape the gate needs (avoids leaking the full Prisma row into helpers). */
+type CheckinShowtime = {
+  date: Date;
+  startTime: Date;
+  endTime: Date;
+};
+
+/**
+ * Gate check-in: authenticate the QR signature, enforce the showtime window,
+ * and flip `active → used` in one conditional UPDATE (the DB wins the race, so
+ * two scanners cannot both report success).
+ */
+@Injectable()
+export class TicketCheckinService {
+  private readonly logger = new Logger(TicketCheckinService.name);
+
+  constructor(
+    private readonly repository: TicketsRepository,
+    private readonly qrService: TicketQrService,
+    private readonly seatsService: SeatsService,
+  ) {}
+
+  async checkIn(payload: string, staffId: string): Promise<CheckinResponse> {
+    const decoded = this.qrService.verifyQrScanPayload(payload);
+    if (!decoded) {
+      throw this.invalidQr();
+    }
+
+    const ticket = await this.repository.findTicketForCheckin(decoded.ticketId);
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+    // The signature already binds id↔token; comparing the stored token catches
+    // a rotated row (future payload format changes) without trusting the HMAC alone.
+    if (!this.tokensMatch(decoded.qrToken, ticket.qrToken)) {
+      throw this.invalidQr();
+    }
+
+    if (ticket.booking.status !== 'paid') {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_STATE,
+        message: 'Booking is not paid',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    this.assertCheckinable(ticket);
+    this.assertWithinShowtime(ticket.booking.showtime);
+
+    const usedAt = new Date();
+    const { count } = await this.repository.markTicketUsed(ticket.id, usedAt);
+    if (count === 0) {
+      // Lost the race to another scanner (or to the expiry sweep).
+      const current = await this.repository.findTicketForCheckin(ticket.id);
+      throw this.notCheckinable(current?.status, current?.usedAt ?? null);
+    }
+
+    const segments = await this.seatsService.loadSweetboxSegments(
+      ticket.booking.showtime.roomId,
+      ticket.booking.seats.map((row) => row.seat.rowLabel),
+    );
+
+    this.logger.log(
+      `checkin ticket=${ticket.id} booking=${ticket.bookingId} staff=${staffId}`,
+    );
+
+    return CheckinResponseSchema.parse(
+      toCheckinResult(ticket, segments, usedAt),
+    );
+  }
+
+  /** Status gate — a used/expired/revoked entitlement never reaches the window check. */
+  private assertCheckinable(ticket: TicketWithCheckin): void {
+    if (ticket.status === 'active' && !ticket.revokedAt) {
+      return;
+    }
+    throw this.notCheckinable(ticket.status, ticket.usedAt);
+  }
+
+  private assertWithinShowtime(showtime: CheckinShowtime): void {
+    const now = Date.now();
+    if (now < getShowtimeStart(showtime).getTime()) {
+      throw new AppException({
+        code: ERROR_CODES.CHECKIN_NOT_OPEN,
+        message: 'Check-in opens when the showtime starts',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+    // The sweep runs every minute, so a scan can land in the gap between the
+    // showtime end and the row flipping to `expired`.
+    if (now > getShowtimeEnd(showtime).getTime()) {
+      throw this.expired();
+    }
+  }
+
+  private notCheckinable(
+    status: TicketWithCheckin['status'] | undefined,
+    usedAt: Date | null,
+  ): AppException {
+    if (status === 'used') {
+      return new AppException({
+        code: ERROR_CODES.TICKET_ALREADY_USED,
+        message: usedAt
+          ? `Ticket was already used at ${usedAt.toISOString()}`
+          : 'Ticket was already used',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+    if (status === 'expired') {
+      return this.expired();
+    }
+    return new AppException({
+      code: ERROR_CODES.TICKET_NOT_ACTIVE,
+      message: 'Ticket is no longer valid',
+      status: HttpStatus.CONFLICT,
+    });
+  }
+
+  private expired(): AppException {
+    return new AppException({
+      code: ERROR_CODES.TICKET_EXPIRED,
+      message: 'Ticket expired — the showtime has ended',
+      status: HttpStatus.CONFLICT,
+    });
+  }
+
+  private invalidQr(): AppException {
+    return new AppException({
+      code: ERROR_CODES.INVALID_QR,
+      message: 'Invalid QR code',
+      status: HttpStatus.BAD_REQUEST,
+    });
+  }
+
+  private tokensMatch(expected: string, actual: string): boolean {
+    const expectedBuffer = Buffer.from(expected);
+    const actualBuffer = Buffer.from(actual);
+    return (
+      expectedBuffer.length === actualBuffer.length &&
+      crypto.timingSafeEqual(expectedBuffer, actualBuffer)
+    );
+  }
+}

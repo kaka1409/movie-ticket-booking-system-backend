@@ -4,6 +4,7 @@ import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CANCELLATION_FEE } from 'src/common/constants/booking';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
+import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { requireModificationWindow } from '../ticket-mutation-window';
 
 export interface CancelResult {
@@ -18,6 +19,7 @@ export class TicketRefundService {
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async cancelTicketWithRefund(
@@ -69,6 +71,11 @@ export class TicketRefundService {
           tx,
         );
       }
+    });
+
+    void this.notificationsService.notifyTicketCancelled({
+      userId: ownerId,
+      ticketId,
     });
 
     return {

@@ -5,6 +5,7 @@ import {
   TICKET_DETAIL_INCLUDE,
   TICKET_SUMMARY_INCLUDE,
 } from './mappers/ticket.mapper';
+import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
 
 /** Any Prisma client — the global one or a transaction client. */
 type Db = Prisma.TransactionClient | PrismaService;
@@ -67,22 +68,68 @@ export class TicketsRepository {
     return client.ticket.update({ where: { id: ticketId }, data });
   }
 
-  // ── Transfer ────────────────────────────────────────────────────────────
-  findOverlappingPendingTransfer(
-    ticketId: string,
-    seatIds: string[],
-    client: Db = this.prisma,
-  ) {
-    return client.ticketTransfer.findFirst({
-      where: {
-        ticketId,
-        status: 'pending',
-        seats: { some: { seatId: { in: seatIds } } },
-      },
-      select: { id: true },
+  // ── Check-in ────────────────────────────────────────────────────────────
+  /** Gate preamble: everything the staff response needs in one query. */
+  findTicketForCheckin(ticketId: string) {
+    return this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: CHECKIN_INCLUDE,
     });
   }
 
+  /**
+   * Conditional write — the DB decides the race, not a read-then-write. A
+   * scan that loses to another scan (or to the expiry sweep) matches 0 rows.
+   */
+  markTicketUsed(ticketId: string, usedAt: Date) {
+    return this.prisma.ticket.updateMany({
+      where: { id: ticketId, status: 'active', revokedAt: null },
+      data: { status: 'used', usedAt },
+    });
+  }
+
+  /** Sweep candidates — only showtimes dated today or earlier can have ended. */
+  findActiveTicketsUpTo(date: Date) {
+    return this.prisma.ticket.findMany({
+      where: {
+        status: 'active',
+        booking: { showtime: { date: { lte: date } } },
+      },
+      select: {
+        id: true,
+        booking: {
+          select: {
+            showtime: {
+              select: { date: true, startTime: true, endTime: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /** `status: 'active'` in the filter keeps a concurrent check-in's `used` intact. */
+  expireTickets(ids: string[], client: Db = this.prisma) {
+    return client.ticket.updateMany({
+      where: { id: { in: ids }, status: 'active' },
+      data: { status: 'expired' },
+    });
+  }
+
+  /**
+   * The showtime of an expired ticket is over, so every open transfer on it is
+   * dead too. Without this the row stays `pending` forever: the badge keeps
+   * claiming a transfer in flight and the detail panel offers an offer nobody
+   * can accept any more (`requireModificationWindow` rejects it).
+   */
+  cancelPendingTransfersForTickets(ids: string[], client: Db = this.prisma) {
+    return client.ticketTransfer.updateMany({
+      where: { ticketId: { in: ids }, status: 'pending' },
+      data: { status: 'cancelled' },
+    });
+  }
+
+  // ── Transfer ────────────────────────────────────────────────────────────
   findUserByIdOrEmail(
     where: { id: string } | { email: string },
     client: Db = this.prisma,
@@ -97,8 +144,16 @@ export class TicketsRepository {
     });
   }
 
+  /** Decision preamble — includes the showtime so accept can re-check the mutation window. */
   findTransferById(transferId: string, client: Db = this.prisma) {
-    return client.ticketTransfer.findUnique({ where: { id: transferId } });
+    return client.ticketTransfer.findUnique({
+      where: { id: transferId },
+      include: {
+        ticket: {
+          include: { booking: { include: { showtime: true } } },
+        },
+      },
+    });
   }
 
   createTransfer(

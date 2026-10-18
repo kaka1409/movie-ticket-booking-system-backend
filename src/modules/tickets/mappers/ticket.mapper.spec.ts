@@ -104,12 +104,14 @@ function ticket(overrides = {}): TicketWithDetail {
 
 describe('ticket.mapper', () => {
   it('extends the booking detail with the entitlement half', () => {
-    const result = toTicketDetail(ticket(), new Map());
+    const result = toTicketDetail(ticket(), new Map(), 'u-1');
 
     expect(result.ticketId).toBe('t-1');
     expect(result.ticketStatus).toBe('active');
+    expect(result.viewerRole).toBe('owner');
     expect(result.qrToken).toBe('raw-token');
     expect(result.pendingTransfer).toBeNull();
+    expect(result.incomingTransfer).toBeNull();
     // Booking half delegated untouched.
     expect(result.id).toBe('b-1');
     expect(result.totalPrice).toBe(150000);
@@ -124,6 +126,12 @@ describe('ticket.mapper', () => {
           {
             id: 'tr-1',
             recipientId: 'u-2',
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
             seats: [{ seatId: 'seat-1' }],
             transferSnacks: true,
             createdAt: new Date('2026-10-11T11:00:00Z'),
@@ -131,15 +139,110 @@ describe('ticket.mapper', () => {
         ],
       }),
       new Map(),
+      'u-1',
     );
 
+    expect(result.viewerRole).toBe('owner');
+    expect(result.incomingTransfer).toBeNull();
     expect(result.pendingTransfer).toEqual({
       id: 'tr-1',
       recipientId: 'u-2',
+      recipient: {
+        id: 'u-2',
+        name: 'Nguyen Van B',
+        email: 'b@example.com',
+        avatarUrl: null,
+      },
       seatIds: ['seat-1'],
       transferSnacks: true,
       createdAt: '2026-10-11T11:00:00.000Z',
     });
+  });
+
+  it('shapes the recipient view without leaking the credential', () => {
+    const result = toTicketDetail(
+      ticket({
+        transfers: [
+          {
+            id: 'tr-1',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: {
+              id: 'u-1',
+              fullname: 'Nguyen Van A',
+              email: 'a@example.com',
+              avatarUrl: null,
+            },
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            seats: [{ seatId: 'seat-1' }],
+            transferSnacks: true,
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-2',
+    );
+
+    expect(result.viewerRole).toBe('recipient');
+    // The pending recipient does not own the ticket yet — no QR credential.
+    expect(result.qrToken).toBeNull();
+    expect(result.pendingTransfer).toBeNull();
+    expect(result.incomingTransfer).toEqual({
+      id: 'tr-1',
+      sender: {
+        id: 'u-1',
+        name: 'Nguyen Van A',
+        email: 'a@example.com',
+        avatarUrl: null,
+      },
+      seatIds: ['seat-1'],
+      transferSnacks: true,
+      createdAt: '2026-10-11T11:00:00.000Z',
+    });
+  });
+
+  it('withholds the credential once the ticket is no longer usable', () => {
+    // Refunded: nothing scannable is left, so the owner must not get a QR.
+    const refunded = toTicketDetail(
+      ticket({ status: 'refunded' }),
+      new Map(),
+      'u-1',
+    );
+    expect(refunded.viewerRole).toBe('owner');
+    expect(refunded.qrToken).toBeNull();
+
+    // Mid-transfer: the open transfer revoked the QR; it comes back on cancel.
+    const midTransfer = toTicketDetail(
+      ticket({
+        revokedAt: new Date('2026-10-11T11:00:00Z'),
+        transfers: [
+          {
+            id: 'tr-1',
+            recipientId: 'u-2',
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            seats: [{ seatId: 'seat-1' }],
+            transferSnacks: false,
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+    expect(midTransfer.qrToken).toBeNull();
+    // The owner still sees where the ticket went.
+    expect(midTransfer.pendingTransfer?.id).toBe('tr-1');
   });
 
   it('summarises a ticket for list cards', () => {
@@ -163,6 +266,28 @@ describe('ticket.mapper', () => {
       seatLabels: ['A1', 'A2'],
       seatCount: 2,
       totalPrice: 150000,
+      pendingTransfer: null,
+    });
+  });
+
+  it('carries the open transfer as card badge data', () => {
+    const summary = toTicketSummary(
+      ticket({
+        transfers: [
+          {
+            id: 'tr-1',
+            recipient: { fullname: 'Nguyen Van B' },
+          },
+        ],
+      }),
+      new Map(),
+    );
+
+    // Only the badge fields leave the mapper — no recipient email/avatar and
+    // no seat detail on a list payload.
+    expect(summary.pendingTransfer).toEqual({
+      id: 'tr-1',
+      recipientName: 'Nguyen Van B',
     });
   });
 });
