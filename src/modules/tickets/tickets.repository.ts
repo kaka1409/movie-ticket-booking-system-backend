@@ -6,14 +6,13 @@ import {
   TICKET_SUMMARY_INCLUDE,
 } from './mappers/ticket.mapper';
 import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
-
-/** Any Prisma client — the global one or a transaction client. */
-type Db = Prisma.TransactionClient | PrismaService;
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 /**
  * Upcoming/past split is done in-memory: DATE+TIME showtime-end is not
- * comparable in a Prisma `where`, and per-owner sets are tiny, so one
- * `@@index([ownerId, status])` query + split beats raw SQL.
+ * comparable in a Prisma `where`, and per-user sets are tiny, so a single
+ * indexed query per tab + split beats raw SQL. Upcoming reads the owned set;
+ * past additionally pulls in the tickets I transferred away.
  */
 @Injectable()
 export class TicketsRepository {
@@ -30,6 +29,26 @@ export class TicketsRepository {
   getTicketsByOwnerId(ownerId: string) {
     return this.prisma.ticket.findMany({
       where: { ownerId },
+      include: TICKET_SUMMARY_INCLUDE,
+      orderBy: { issuedAt: 'desc' },
+    });
+  }
+
+  /**
+   * Past list = what I own **plus** every ticket I transferred away (a settled
+   * transfer moves `ownerId`, so the owned set no longer contains it). The
+   * transferred-away arm rides `TicketTransfer @@index([senderId])`, and `some`
+   * compiles to an `IN (subquery)` — a ticket matched by both arms still comes
+   * back exactly once.
+   */
+  getTicketsForPast(viewerId: string) {
+    return this.prisma.ticket.findMany({
+      where: {
+        OR: [
+          { ownerId: viewerId },
+          { transfers: { some: { senderId: viewerId, status: 'accepted' } } },
+        ],
+      },
       include: TICKET_SUMMARY_INCLUDE,
       orderBy: { issuedAt: 'desc' },
     });
@@ -63,9 +82,31 @@ export class TicketsRepository {
   updateTicket(
     ticketId: string,
     data: Prisma.TicketUncheckedUpdateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.ticket.update({ where: { id: ticketId }, data });
+  }
+
+  /**
+   * Re-arm the QR of a ticket whose open transfer just lapsed. The `none` guard
+   * matters: in the same instant the sender may have opened a *new* transfer
+   * (the old row flipped non-pending) and that transfer owns the revoke. Under
+   * READ COMMITTED Postgres re-checks the clause after waiting on the row lock,
+   * so an unconditional clear could otherwise wipe a newer revoke.
+   */
+  clearTicketRevokeIfNoPendingTransfer(
+    ticketId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticket.updateMany({
+      where: {
+        id: ticketId,
+        status: 'active',
+        revokedAt: { not: null },
+        transfers: { none: { status: 'pending' } },
+      },
+      data: { revokedAt: null },
+    });
   }
 
   // ── Check-in ────────────────────────────────────────────────────────────
@@ -88,12 +129,19 @@ export class TicketsRepository {
     });
   }
 
-  /** Sweep candidates — only showtimes dated today or earlier can have ended. */
+  /**
+   * Sweep candidates. The date bound is widened by one day on purpose: the
+   * `date` column is cinema wall-clock while `now` is a real instant, and the
+   * DB session runs in UTC (see PrismaService) — near local midnight the two
+   * can disagree by a day. The exact `showtimeEnd < now` check per row in the
+   * service remains the real gate.
+   */
   findActiveTicketsUpTo(date: Date) {
+    const bound = new Date(date.getTime() + 24 * 3600_000);
     return this.prisma.ticket.findMany({
       where: {
         status: 'active',
-        booking: { showtime: { date: { lte: date } } },
+        booking: { showtime: { date: { lte: bound } } },
       },
       select: {
         id: true,
@@ -109,7 +157,7 @@ export class TicketsRepository {
   }
 
   /** `status: 'active'` in the filter keeps a concurrent check-in's `used` intact. */
-  expireTickets(ids: string[], client: Db = this.prisma) {
+  expireTickets(ids: string[], client: DatabaseClient = this.prisma) {
     return client.ticket.updateMany({
       where: { id: { in: ids }, status: 'active' },
       data: { status: 'expired' },
@@ -121,23 +169,75 @@ export class TicketsRepository {
    * dead too. Without this the row stays `pending` forever: the badge keeps
    * claiming a transfer in flight and the detail panel offers an offer nobody
    * can accept any more (`requireModificationWindow` rejects it).
+   *
+   * The accept window closes an hour before the showtime starts, so the
+   * per-minute `TicketTransferService.expireLapsedTransfers` normally gets
+   * there first — this pass is the safety net for rows that outlived it
+   * (e.g. the API was down across the cutoff).
    */
-  cancelPendingTransfersForTickets(ids: string[], client: Db = this.prisma) {
+  expirePendingTransfersForTickets(
+    ids: string[],
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.ticketTransfer.updateMany({
       where: { ticketId: { in: ids }, status: 'pending' },
-      data: { status: 'cancelled' },
+      data: { status: 'expired' },
     });
   }
 
   // ── Transfer ────────────────────────────────────────────────────────────
   findUserByIdOrEmail(
     where: { id: string } | { email: string },
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.user.findUnique({ where, select: { id: true } });
   }
 
-  findPendingTransferByTicketId(ticketId: string, client: Db = this.prisma) {
+  /**
+   * Lapsed-transfer sweep candidates: every still-open transfer on an `active`
+   * ticket. The set is inherently tiny (≤1 per ticket, only while an offer is
+   * open) and the partial index `ticket_transfer_one_pending_per_ticket` covers
+   * `status = 'pending'` — so there is no date pre-filter to get wrong. The
+   * per-row cutoff (`start - 1 h`) is evaluated by the caller, which is the one
+   * place that knows the mutation-window policy.
+   */
+  findActivePendingTransfers(client: DatabaseClient = this.prisma) {
+    return client.ticketTransfer.findMany({
+      where: { status: 'pending', ticket: { status: 'active' } },
+      select: {
+        id: true,
+        senderId: true,
+        recipientId: true,
+        ticket: {
+          select: {
+            id: true,
+            booking: {
+              select: {
+                showtime: { select: { date: true, startTime: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Conditional close: only a still-`pending` row flips, so a concurrent
+   * accept/decline wins cleanly (the sweep reads `count === 0` and backs off)
+   * and two API instances can run the same tick without double-notifying.
+   */
+  expireTransfer(transferId: string, client: DatabaseClient = this.prisma) {
+    return client.ticketTransfer.updateMany({
+      where: { id: transferId, status: 'pending' },
+      data: { status: 'expired' },
+    });
+  }
+
+  findPendingTransferByTicketId(
+    ticketId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.ticketTransfer.findFirst({
       where: { ticketId, status: 'pending' },
       orderBy: { createdAt: 'desc' },
@@ -145,7 +245,7 @@ export class TicketsRepository {
   }
 
   /** Decision preamble — includes the showtime so accept can re-check the mutation window. */
-  findTransferById(transferId: string, client: Db = this.prisma) {
+  findTransferById(transferId: string, client: DatabaseClient = this.prisma) {
     return client.ticketTransfer.findUnique({
       where: { id: transferId },
       include: {
@@ -158,7 +258,7 @@ export class TicketsRepository {
 
   createTransfer(
     data: Prisma.TicketTransferCreateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.ticketTransfer.create({ data, include: { seats: true } });
   }
@@ -166,7 +266,7 @@ export class TicketsRepository {
   updateTransfer(
     transferId: string,
     data: Prisma.TicketTransferUncheckedUpdateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.ticketTransfer.update({
       where: { id: transferId },
@@ -178,7 +278,7 @@ export class TicketsRepository {
   findEligibleShowtimes(
     movieId: string,
     excludeShowtimeId: string,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.showtime.findMany({
       where: { movieId, id: { not: excludeShowtimeId } },
@@ -187,7 +287,10 @@ export class TicketsRepository {
     });
   }
 
-  findShowtimeForModify(showtimeId: string, client: Db = this.prisma) {
+  findShowtimeForModify(
+    showtimeId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.showtime.findUnique({
       where: { id: showtimeId },
       select: {
@@ -200,7 +303,11 @@ export class TicketsRepository {
     });
   }
 
-  findSeatsInRoom(roomId: string, seatIds: string[], client: Db = this.prisma) {
+  findSeatsInRoom(
+    roomId: string,
+    seatIds: string[],
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.seat.findMany({
       where: { roomId, id: { in: seatIds } },
       include: { seatType: true },
@@ -211,7 +318,7 @@ export class TicketsRepository {
     showtimeId: string,
     seatIds: string[],
     excludeBookingId: string,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.seatReservation.findMany({
       where: {
@@ -223,25 +330,31 @@ export class TicketsRepository {
     });
   }
 
-  getBookingSeatSnapshotTotal(bookingId: string, client: Db = this.prisma) {
+  getBookingSeatSnapshotTotal(
+    bookingId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.bookingSeat.findMany({
       where: { bookingId },
       select: { price: true },
     });
   }
 
-  deleteBookingSeats(bookingId: string, client: Db = this.prisma) {
+  deleteBookingSeats(bookingId: string, client: DatabaseClient = this.prisma) {
     return client.bookingSeat.deleteMany({ where: { bookingId } });
   }
 
   createBookingSeats(
     data: Prisma.BookingSeatCreateManyInput[],
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.bookingSeat.createMany({ data });
   }
 
-  findLatestBookingPayment(bookingId: string, client: Db = this.prisma) {
+  findLatestBookingPayment(
+    bookingId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.payment.findFirst({
       where: { bookingId, kind: 'booking' },
       orderBy: { createdAt: 'desc' },
@@ -251,25 +364,28 @@ export class TicketsRepository {
 
   createPayment(
     data: Prisma.PaymentUncheckedCreateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.payment.create({ data });
   }
 
   createRefund(
     data: Prisma.RefundUncheckedCreateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.refund.create({ data });
   }
 
-  deleteSeatReservations(bookingId: string, client: Db = this.prisma) {
+  deleteSeatReservations(
+    bookingId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.seatReservation.deleteMany({ where: { bookingId } });
   }
 
   createSeatReservations(
     data: Prisma.SeatReservationCreateManyInput[],
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.seatReservation.createMany({ data });
   }
@@ -277,7 +393,7 @@ export class TicketsRepository {
   updateBooking(
     bookingId: string,
     data: Prisma.BookingUncheckedUpdateInput,
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.booking.update({ where: { id: bookingId }, data });
   }

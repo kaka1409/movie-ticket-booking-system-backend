@@ -3,14 +3,13 @@ import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { getShowtimeStart } from 'src/common/utils/showtime-time';
+import type { TicketMutationAction } from '../types/ticket-mutation-action.type';
 
-const WINDOW_MESSAGES = {
+const WINDOW_MESSAGES: Record<TicketMutationAction, string> = {
   transfer: 'Ticket can no longer be transferred (inside 1 hour of showtime)',
   modify: 'Ticket can no longer be modified (inside 1 hour of showtime)',
   cancel: 'Cancellation is available until 1 hour before showtime',
-} as const;
-
-export type TicketMutationAction = keyof typeof WINDOW_MESSAGES;
+};
 
 export function requireModificationWindow(
   showtime: { date: Date; startTime: Date },

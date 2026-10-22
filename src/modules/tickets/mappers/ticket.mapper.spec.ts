@@ -1,4 +1,5 @@
 import type { Prisma } from 'src/generated/prisma/client';
+import { wallClockTime } from 'src/common/utils/showtime-fixture';
 import {
   TicketWithDetail,
   toTicketDetail,
@@ -16,10 +17,9 @@ function showtime() {
     movieId: 'm-1',
     roomId: 'room-1',
     date: new Date('2026-10-20T00:00:00Z'),
-    // Local construction — formatTime reads local hours, so UTC-string
-    // fixtures would shift by the machine timezone (e.g. +7 → 02:00).
-    startTime: new Date(1970, 0, 1, 19, 0),
-    endTime: new Date(1970, 0, 1, 21, 0),
+    // Wall clock in the UTC fields: that is how a `time` column decodes.
+    startTime: wallClockTime(19, 0),
+    endTime: wallClockTime(21, 0),
     format: { name: '2D' },
     createdAt: new Date(),
     movie: {
@@ -248,7 +248,7 @@ describe('ticket.mapper', () => {
   it('summarises a ticket for list cards', () => {
     // TicketWithDetail is a supertype of the summary shape (extra booking
     // relations are simply ignored), so the same fixture covers both.
-    const summary = toTicketSummary(ticket(), new Map());
+    const summary = toTicketSummary(ticket(), new Map(), 'u-1');
 
     expect(summary).toEqual({
       ticketId: 't-1',
@@ -267,6 +267,7 @@ describe('ticket.mapper', () => {
       seatCount: 2,
       totalPrice: 150000,
       pendingTransfer: null,
+      transfer: null,
     });
   });
 
@@ -276,11 +277,16 @@ describe('ticket.mapper', () => {
         transfers: [
           {
             id: 'tr-1',
+            status: 'pending',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: { fullname: 'Nguyen Van A' },
             recipient: { fullname: 'Nguyen Van B' },
           },
         ],
       }),
       new Map(),
+      'u-1',
     );
 
     // Only the badge fields leave the mapper — no recipient email/avatar and
@@ -289,5 +295,89 @@ describe('ticket.mapper', () => {
       id: 'tr-1',
       recipientName: 'Nguyen Van B',
     });
+    // A pending row is not settled provenance.
+    expect(summary.transfer).toBeNull();
+  });
+
+  it('names where a transferred ticket went, from the sender side', () => {
+    const summary = toTicketSummary(
+      ticket({
+        // Ownership already moved to u-2, so the row only reaches u-1's past
+        // list through the settled transfer.
+        ownerId: 'u-2',
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: { fullname: 'Nguyen Van A' },
+            recipient: { fullname: 'Nguyen Van B' },
+          },
+          // The new owner put the ticket back in flight — not the sender's badge.
+          {
+            id: 'tr-2',
+            status: 'pending',
+            senderId: 'u-2',
+            recipientId: 'u-3',
+            sender: { fullname: 'Nguyen Van B' },
+            recipient: { fullname: 'Nguyen Van C' },
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    expect(summary.pendingTransfer).toBeNull();
+    expect(summary.transfer).toEqual({
+      direction: 'sent',
+      counterpartyName: 'Nguyen Van B',
+    });
+  });
+
+  it('names where a ticket came from, from the recipient side', () => {
+    const summary = toTicketSummary(
+      ticket({
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-2',
+            recipientId: 'u-1',
+            sender: { fullname: 'Nguyen Van B' },
+            recipient: { fullname: 'Nguyen Van A' },
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    expect(summary.transfer).toEqual({
+      direction: 'received',
+      counterpartyName: 'Nguyen Van B',
+    });
+  });
+
+  it('ignores a settled transfer between two other people', () => {
+    const summary = toTicketSummary(
+      ticket({
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-2',
+            recipientId: 'u-3',
+            sender: { fullname: 'Nguyen Van B' },
+            recipient: { fullname: 'Nguyen Van C' },
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    expect(summary.transfer).toBeNull();
   });
 });

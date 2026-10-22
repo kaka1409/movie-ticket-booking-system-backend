@@ -3,9 +3,10 @@ import { SeatSegmentRange, buildSeatLabel } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import {
   BOOKING_DETAIL_INCLUDE,
-  BookingDetail,
   toBookingDetail,
 } from '../../bookings/mappers/booking-detail.mapper';
+import type { TicketDetail } from '../interfaces/ticket-detail.interface';
+import type { TicketSummary } from '../interfaces/ticket-summary.interface';
 
 /** Ticket include tree; booking subtree shared with GET /bookings/:id so same order renders identically (+≤1 pending transfer badge). */
 export const TICKET_DETAIL_INCLUDE = {
@@ -43,14 +44,22 @@ export const TICKET_SUMMARY_INCLUDE = {
       },
     },
   },
-  // Card badge: at most one open transfer per ticket (partial unique index
-  // ticket_transfer_one_pending_per_ticket). Prisma resolves a to-many include
-  // in one extra batched query for the whole page — never one per card.
+  // Card badge + provenance: the open transfer (at most one per ticket, enforced
+  // by the partial unique index ticket_transfer_one_pending_per_ticket) plus the
+  // settled transfer that moved ownership, so a past card can say where the
+  // ticket went / came from. Prisma resolves a to-many include in one extra
+  // batched query for the whole page — never one per card.
   transfers: {
-    where: { status: 'pending' },
+    where: { status: { in: ['pending', 'accepted'] } },
     orderBy: { createdAt: 'desc' },
-    take: 1,
-    select: { id: true, recipient: { select: { fullname: true } } },
+    select: {
+      id: true,
+      status: true,
+      senderId: true,
+      recipientId: true,
+      sender: { select: { fullname: true } },
+      recipient: { select: { fullname: true } },
+    },
   },
 } satisfies Prisma.TicketInclude;
 
@@ -59,82 +68,6 @@ export type TicketWithSummary = Prisma.TicketGetPayload<{
 }>;
 
 /** Person on either side of a transfer (`fullname` → `name` on the wire). */
-export interface TicketTransferParty {
-  id: string;
-  name: string;
-  email: string;
-  avatarUrl: string | null;
-}
-
-export interface TicketDetail extends BookingDetail {
-  ticketId: string;
-  ticketStatus: string;
-  issuedAt: string;
-  usedAt: string | null;
-  /**
-   * Which side of the ticket this payload was shaped for. A pending transfer is
-   * readable by its recipient (they need the movie/seats/price to decide), but
-   * the credential stays owner-only until they accept.
-   */
-  viewerRole: 'owner' | 'recipient';
-  /**
-   * Raw credential — present only when the viewer could actually scan it:
-   * owner **and** a usable ticket (`active`, not revoked). `null` for a pending
-   * recipient (not theirs yet) and for every dead entitlement (used / expired /
-   * refunded / cancelled / mid-transfer), so a dead QR can never be rendered —
-   * the gate would reject it anyway.
-   */
-  qrToken: string | null;
-  /**
-   * `ticketId.qrToken.signature` — what the frontend renders. Optional so the
-   * pure mapper stays secret-free; the service fills it in only when the mapper
-   * kept `qrToken` (the frontend falls back to `qrToken` when it is absent).
-   */
-  qrCode?: string;
-  /** Owner view — the open transfer this owner sent to someone else. */
-  pendingTransfer: {
-    id: string;
-    recipientId: string;
-    recipient: TicketTransferParty;
-    seatIds: string[];
-    transferSnacks: boolean;
-    createdAt: string;
-  } | null;
-  /** Recipient view — the open transfer this viewer has to accept/decline. */
-  incomingTransfer: {
-    id: string;
-    sender: TicketTransferParty;
-    seatIds: string[];
-    transferSnacks: boolean;
-    createdAt: string;
-  } | null;
-}
-
-export interface TicketSummary {
-  ticketId: string;
-  bookingId: string;
-  ticketStatus: string;
-  movieTitle: string;
-  movieSlug: string;
-  posterUrl: string | null;
-  cinemaName: string;
-  roomName: string;
-  showtimeDate: string;
-  showtimeStart: string;
-  showtimeEnd: string;
-  /** Screening format (2D/IMAX/4DX) — lives on the showtime, not the movie:
-   * one film plays in several formats across its showtimes. */
-  format: string;
-  seatLabels: string[];
-  seatCount: number;
-  totalPrice: number;
-  /**
-   * Badge data for the list card — the open transfer this ticket is currently
-   * in (≤1 by the partial unique index), `null` when the ticket is free.
-   */
-  pendingTransfer: { id: string; recipientName: string } | null;
-}
-
 /**
  * Ticket detail — the booking half is delegated, this function only adds the
  * entitlement half (status, credential, transfer view). `viewerId` picks the
@@ -200,8 +133,24 @@ export function toTicketDetail(
 export function toTicketSummary(
   ticket: TicketWithSummary,
   segments: Map<string, SeatSegmentRange>,
+  viewerId: string,
 ): TicketSummary {
   const { booking } = ticket;
+  // The badge is the viewer's own open transfer: a transferred-away row can now
+  // carry a pending transfer created by its *new* owner, which is not the
+  // viewer's business on a history card.
+  const pending =
+    ticket.ownerId === viewerId
+      ? ticket.transfers.find((row) => row.status === 'pending')
+      : undefined;
+  // Only a transfer the viewer was party to counts as provenance — a settled
+  // transfer between two other people says nothing about this viewer's relation
+  // to the ticket (it can only appear here through a re-acquired ticket).
+  const settled = ticket.transfers.find(
+    (row) =>
+      row.status === 'accepted' &&
+      (row.senderId === viewerId || row.recipientId === viewerId),
+  );
   return {
     ticketId: ticket.id,
     bookingId: booking.id,
@@ -224,11 +173,13 @@ export function toTicketSummary(
     ),
     seatCount: booking.seats.length,
     totalPrice: Number(booking.totalPrice),
-    pendingTransfer: ticket.transfers[0]
-      ? {
-          id: ticket.transfers[0].id,
-          recipientName: ticket.transfers[0].recipient.fullname,
-        }
+    pendingTransfer: pending
+      ? { id: pending.id, recipientName: pending.recipient.fullname }
+      : null,
+    transfer: settled
+      ? settled.senderId === viewerId
+        ? { direction: 'sent', counterpartyName: settled.recipient.fullname }
+        : { direction: 'received', counterpartyName: settled.sender.fullname }
       : null,
   };
 }

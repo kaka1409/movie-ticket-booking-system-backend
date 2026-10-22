@@ -7,19 +7,11 @@ import { Prisma } from 'src/generated/prisma/client';
 import { ModifyTicketDto } from '../dto/modify-ticket.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
+import { SweetboxPolicy } from 'src/modules/seats/services/sweetbox-policy';
 import { getShowtimeStart } from 'src/common/utils/showtime-time';
-import { requireModificationWindow } from '../ticket-mutation-window';
+import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
+import type { ModifyResult } from '../interfaces/modify-result.interface';
 import { EligibleShowtimeResponseSchema } from '../schemas/eligible-showtime.response.schema';
-
-export interface ModifyResult {
-  ticketId: string;
-  showtimeId: string;
-  seatIds: string[];
-  oldTotal: number;
-  newTotal: number;
-  delta: number;
-  refundStatus: 'none' | 'pending';
-}
 
 /** Modify showtime/seats post-purchase. Seats room-scoped (cross-room needs newSeats; same-room carries over). One tx: reservation swap (@@unique arbiter, P2002→409) → booking rows → money delta. */
 @Injectable()
@@ -27,6 +19,7 @@ export class TicketModifyService {
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
+    private readonly sweetboxPolicy: SweetboxPolicy,
   ) {}
 
   async getEligibleShowtimes(ticketId: string, ownerId: string) {
@@ -112,6 +105,9 @@ export class TicketModifyService {
         'Some seats do not belong to the target showtime room',
       );
     }
+
+    // Moving into a SweetBox cell must still take the whole pair.
+    await this.sweetboxPolicy.assertComplete(targetShowtime.roomId, newSeatIds);
 
     const blocking = await this.ticketsRepository.findBlockingReservations(
       targetShowtime.id,

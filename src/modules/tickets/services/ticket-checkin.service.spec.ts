@@ -2,6 +2,7 @@ import { HttpStatus, NotFoundException } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { formatTime } from 'src/common/utils/format-time';
+import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
 import { TicketCheckinService } from './ticket-checkin.service';
 
 // ESM-only (@nestjs/config) and the generated Prisma client cannot load under
@@ -18,11 +19,7 @@ jest.mock('../../seats/services/seats.service', () => ({
 
 /** Showtime whose start is `startOffsetMinutes` from now (negative = started). */
 function showtimeAt(startOffsetMinutes: number) {
-  const start = new Date(Date.now() + startOffsetMinutes * 60_000);
-  const date = new Date(start);
-  date.setHours(0, 0, 0, 0);
-  const end = new Date(start.getTime() + 120 * 60_000);
-  return { date, startTime: start, endTime: end };
+  return showtimeStartingInMinutes(startOffsetMinutes);
 }
 
 function showtime(overrides: Record<string, unknown> = {}) {

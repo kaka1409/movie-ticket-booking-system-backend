@@ -6,11 +6,11 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user';
-import type { AuthenticatedUser } from 'src/common/decorators/current-user';
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { SuccessResponse } from 'src/common/response/success.response';
-import { CheckinDto } from './dto/checkin.dto';
-import { TicketCheckinService } from './services/ticket-checkin.service';
+import { CheckinDto } from '../dto/checkin.dto';
+import { TicketCheckinService } from '../services/ticket-checkin.service';
 
 /**
  * Gate surface. Staff-only: the global auth guard requires a Bearer token and

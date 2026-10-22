@@ -1,12 +1,17 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
 import { TicketTransferService } from './ticket-transfer.service';
 
 // ESM-only (@nestjs/config) and the generated Prisma client cannot load under
 // jest — collaborators are injected fakes, so mock the modules away.
 jest.mock('@nestjs/config', () => ({
   ConfigService: class ConfigService {},
+}));
+jest.mock('@nestjs/schedule', () => ({
+  Cron: () => () => undefined,
+  CronExpression: { EVERY_MINUTE: '* * * * *' },
 }));
 jest.mock('src/database/prisma/prisma.service', () => ({
   PrismaService: class PrismaService {},
@@ -20,14 +25,7 @@ jest.mock('src/modules/notifications/notifications.service', () => ({
 
 /** Showtime starting `hoursOut` from now (must clear the 1 h mutation cutoff). */
 function showtime(hoursOut = 3) {
-  const start = new Date(Date.now() + hoursOut * 3600_000);
-  const date = new Date(start);
-  date.setHours(0, 0, 0, 0);
-  return {
-    date,
-    startTime: start,
-    endTime: new Date(start.getTime() + 7200_000),
-  };
+  return showtimeStartingInMinutes(hoursOut * 60);
 }
 
 function ticketFixture() {
@@ -89,6 +87,104 @@ function harness(options: { pending?: unknown; createError?: Error } = {}) {
 }
 
 const dto = { recipientEmail: 'b@example.com', seatIds: ['seat-1'] };
+
+/** Showtime starting `minutesFromNow` (the accept window closes 60 min before). */
+function showtimeStartingIn(minutesFromNow: number) {
+  const { date, startTime } = showtimeStartingInMinutes(minutesFromNow);
+  return { date, startTime };
+}
+
+/** One open transfer as `findActivePendingTransfers` returns it. */
+function openTransfer(id: string, minutesToStart: number) {
+  return {
+    id,
+    senderId: 'u-1',
+    recipientId: 'u-2',
+    ticket: {
+      id: `tk-${id}`,
+      booking: { showtime: showtimeStartingIn(minutesToStart) },
+    },
+  };
+}
+
+function sweepHarness(open: ReturnType<typeof openTransfer>[], closedRows = 1) {
+  const transitioned: string[] = [];
+  const cleared: string[] = [];
+  const notified: unknown[] = [];
+
+  const repository = {
+    findActivePendingTransfers: (): Promise<unknown[]> => Promise.resolve(open),
+    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    expireTransfer: (id: string): Promise<{ count: number }> => {
+      transitioned.push(id);
+      return Promise.resolve({ count: closedRows });
+    },
+    clearTicketRevokeIfNoPendingTransfer: (
+      ticketId: string,
+    ): Promise<{ count: number }> => {
+      cleared.push(ticketId);
+      return Promise.resolve({ count: 1 });
+    },
+  };
+  const notifications = {
+    notifyTransferExpired: (input: unknown): Promise<void> => {
+      notified.push(input);
+      return Promise.resolve();
+    },
+  };
+
+  const service = new TicketTransferService(
+    repository as unknown as import('../tickets.repository').TicketsRepository,
+    {} as unknown as import('./tickets.service').TicketsService,
+    notifications as unknown as import('src/modules/notifications/notifications.service').NotificationsService,
+  );
+
+  return { service, transitioned, cleared, notified };
+}
+
+describe('TicketTransferService.expireLapsedTransfers', () => {
+  it('closes a transfer whose accept window closed and re-arms the QR', async () => {
+    const transfer = openTransfer('tr-1', 30); // window closed 30 min ago
+    const { service, transitioned, cleared, notified } = sweepHarness([
+      transfer,
+    ]);
+
+    await service.expireLapsedTransfers();
+
+    expect(transitioned).toEqual(['tr-1']);
+    expect(cleared).toEqual(['tk-tr-1']);
+    expect(notified).toEqual([
+      { senderId: 'u-1', recipientId: 'u-2', ticketId: 'tk-tr-1' },
+    ]);
+  });
+
+  it('leaves a transfer alone while the accept window is still open', async () => {
+    const { service, transitioned, cleared, notified } = sweepHarness([
+      openTransfer('tr-1', 90),
+    ]);
+
+    await service.expireLapsedTransfers();
+
+    expect(transitioned).toHaveLength(0);
+    expect(cleared).toHaveLength(0);
+    expect(notified).toHaveLength(0);
+  });
+
+  it('backs off when a concurrent accept/decline already settled the row', async () => {
+    // The conditional write matched 0 rows: the decision won the race, so the
+    // sweep must not touch the QR (it may belong to the new owner) and must not
+    // notify anyone.
+    const { service, cleared, notified } = sweepHarness(
+      [openTransfer('tr-1', 10)],
+      0,
+    );
+
+    await service.expireLapsedTransfers();
+
+    expect(cleared).toHaveLength(0);
+    expect(notified).toHaveLength(0);
+  });
+});
 
 async function capture(promise: Promise<unknown>): Promise<AppException> {
   try {

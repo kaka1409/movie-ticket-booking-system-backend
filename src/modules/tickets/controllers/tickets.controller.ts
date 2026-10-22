@@ -18,16 +18,17 @@ import {
 } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
-import type { AuthenticatedUser } from 'src/common/decorators/current-user';
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { SuccessResponse } from 'src/common/response/success.response';
-import { GetTicketsDto } from './dto/get-tickets.dto';
-import { CreateTransferDto } from './dto/create-transfer.dto';
-import { ModifyTicketDto } from './dto/modify-ticket.dto';
-import { TicketsService } from './services/tickets.service';
-import { TicketTransferService } from './services/ticket-transfer.service';
-import { TicketModifyService } from './services/ticket-modify.service';
-import { TicketRefundService } from './services/ticket-refund.service';
+import { GetTicketsDto } from '../dto/get-tickets.dto';
+import { CreateTransferDto } from '../dto/create-transfer.dto';
+import { ModifyTicketDto } from '../dto/modify-ticket.dto';
+import { TicketsService } from '../services/tickets.service';
+import { TicketTransferService } from '../services/ticket-transfer.service';
+import { TicketModifyService } from '../services/ticket-modify.service';
+import { TicketRefundService } from '../services/ticket-refund.service';
+import { Idempotent } from '../../idempotency/idempotency.decorator';
 
 @ApiTags('Tickets')
 @ApiBearerAuth('JWT-auth')
@@ -192,6 +193,7 @@ export class TicketsController {
   @Post(':id/cancel')
   @Public()
   @UseGuards(ReadAuthGuard)
+  @Idempotent('tickets.cancel')
   @ApiOperation({
     summary: 'Cancel ticket + open refund (until 1h before show)',
   })

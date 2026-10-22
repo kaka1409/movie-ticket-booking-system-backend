@@ -1,6 +1,7 @@
 import type { Prisma } from 'src/generated/prisma/client';
 import { SeatSegmentRange, buildSeatLabel } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
+import type { CheckinResult } from '../interfaces/checkin-result.interface';
 
 /** Gate include tree — one query for the staff response (owner, show data, seats). */
 export const CHECKIN_INCLUDE = {
@@ -24,22 +25,6 @@ export type TicketWithCheckin = Prisma.TicketGetPayload<{
 }>;
 
 /** What the gate sees after a successful scan. */
-export interface CheckinResult {
-  ticketId: string;
-  bookingId: string;
-  status: 'used';
-  usedAt: string;
-  ownerName: string;
-  movieTitle: string;
-  cinemaName: string;
-  roomName: string;
-  format: string;
-  date: string;
-  startTime: string;
-  endTime: string;
-  seatLabels: string[];
-}
-
 /** Row → gate response. Seat labels use the same convention as ticket summaries. */
 export function toCheckinResult(
   ticket: TicketWithCheckin,

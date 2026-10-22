@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
 import { TicketRefundService } from './ticket-refund.service';
 
 // ESM-only (@nestjs/config) and the generated Prisma client cannot load
@@ -19,10 +20,7 @@ jest.mock('src/modules/notifications/notifications.service', () => ({
 }));
 
 function futureShowtime(hoursOut: number) {
-  const start = new Date(Date.now() + hoursOut * 3600_000);
-  const date = new Date(start);
-  date.setHours(0, 0, 0, 0);
-  return { date, startTime: start, endTime: start };
+  return showtimeStartingInMinutes(hoursOut * 60, 0);
 }
 
 function harness(totalPrice: number, hoursOut = 5) {

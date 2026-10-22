@@ -5,13 +5,8 @@ import { CANCELLATION_FEE } from 'src/common/constants/booking';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { NotificationsService } from 'src/modules/notifications/notifications.service';
-import { requireModificationWindow } from '../ticket-mutation-window';
-
-export interface CancelResult {
-  success: boolean;
-  refundStatus: 'processing' | 'none';
-  refundAmount: number;
-}
+import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
+import type { CancelResult } from '../interfaces/cancel-result.interface';
 
 /** Cancel kills entitlement (revokedAt), frees seats, refunds total−fee as processing (simulated gateway — never claim succeeded; shape matches FE cancel page). */
 @Injectable()

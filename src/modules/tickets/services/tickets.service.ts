@@ -13,23 +13,10 @@ import { TicketsRepository } from '../tickets.repository';
 import { TicketQrService } from './ticket-qr.service';
 import { SeatSegmentRange } from 'src/common/utils/seat-label';
 import { getShowtimeEnd } from 'src/common/utils/showtime-time';
-import {
-  TicketDetail,
-  TicketSummary,
-  toTicketDetail,
-  toTicketSummary,
-} from '../mappers/ticket.mapper';
-
-export interface TicketPage<T> {
-  items: T[];
-  pagination: {
-    total: number;
-    totalPages: number;
-    page: number;
-    limit: number;
-    hasNextPage: boolean;
-  };
-}
+import type { TicketPage } from '../interfaces/ticket-page.interface';
+import type { TicketDetail } from '../interfaces/ticket-detail.interface';
+import type { TicketSummary } from '../interfaces/ticket-summary.interface';
+import { toTicketDetail, toTicketSummary } from '../mappers/ticket.mapper';
 
 /** Reads + issuance. Ticket = entitlement (ownerId, transferable) ≠ payer (booking.userId, refund route) — never merge. */
 @Injectable()
@@ -73,25 +60,36 @@ export class TicketsService {
         getShowtimeEnd(ticket.booking.showtime).getTime() > now.getTime(),
     );
     return this.paginateTicketPage(
-      await this.toSummaries(upcoming),
+      await this.toSummaries(upcoming, ownerId),
       page,
       limit,
     );
   }
 
+  /**
+   * Past = history: my settled tickets **plus** the tickets I transferred away —
+   * ownership moved on accept, so they vanish from the upcoming query and would
+   * otherwise leave no trace. A transferred-away ticket is past the moment the
+   * recipient accepts, regardless of its showtime still being in the future.
+   */
   async getPastTickets(
     ownerId: string,
     page: number,
     limit: number,
   ): Promise<TicketPage<TicketSummary>> {
-    const rows = await this.repository.getTicketsByOwnerId(ownerId);
+    const rows = await this.repository.getTicketsForPast(ownerId);
     const now = new Date();
     const past = rows.filter(
       (ticket) =>
+        ticket.ownerId !== ownerId ||
         ticket.status !== 'active' ||
         getShowtimeEnd(ticket.booking.showtime).getTime() <= now.getTime(),
     );
-    return this.paginateTicketPage(await this.toSummaries(past), page, limit);
+    return this.paginateTicketPage(
+      await this.toSummaries(past, ownerId),
+      page,
+      limit,
+    );
   }
 
   /**
@@ -179,7 +177,7 @@ export class TicketsService {
     const [expired, closedTransfers] = await this.repository.withTransaction(
       async (tx) => [
         await this.repository.expireTickets(ids, tx),
-        await this.repository.cancelPendingTransfersForTickets(ids, tx),
+        await this.repository.expirePendingTransfersForTickets(ids, tx),
       ],
     );
     this.logger.log(
@@ -188,7 +186,8 @@ export class TicketsService {
   }
 
   private async toSummaries(
-    rows: Awaited<ReturnType<TicketsRepository['getTicketsByOwnerId']>>,
+    rows: Awaited<ReturnType<TicketsRepository['getTicketsForPast']>>,
+    viewerId: string,
   ): Promise<TicketSummary[]> {
     const byRoom = new Map<string, string[]>();
     for (const ticket of rows) {
@@ -208,6 +207,7 @@ export class TicketsService {
         ticket,
         segmentsByRoom.get(ticket.booking.showtime.roomId) ??
           new Map<string, SeatSegmentRange>(),
+        viewerId,
       ),
     );
   }

@@ -1,11 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
-
-export interface QrPayload {
-  ticketId: string;
-  qrToken: string;
-}
+import type { QrPayload } from '../interfaces/qr-payload.interface';
 
 /** QR credentials: (1) qrToken — 256-bit bearer on row, revocation = revokedAt state change; (2) scan payload ticketId.qrToken.HMAC(TICKET_QR_SECRET, timingSafeEqual) binding token to id. Secret ≠ JWT_SECRET so session rotation never kills printed QRs. */
 @Injectable()

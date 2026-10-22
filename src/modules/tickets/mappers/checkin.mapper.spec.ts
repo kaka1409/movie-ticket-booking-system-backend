@@ -1,4 +1,5 @@
 import { toCheckinResult, type TicketWithCheckin } from './checkin.mapper';
+import { wallClockTime } from 'src/common/utils/showtime-fixture';
 
 function showtime() {
   return {
@@ -6,10 +7,9 @@ function showtime() {
     movieId: 'm-1',
     roomId: 'room-1',
     date: new Date('2026-10-20T00:00:00Z'),
-    // Local construction — formatTime reads local hours, so UTC-string
-    // fixtures would shift by the machine timezone (e.g. +7 → 02:00).
-    startTime: new Date(1970, 0, 1, 19, 0),
-    endTime: new Date(1970, 0, 1, 21, 0),
+    // Wall clock in the UTC fields: that is how a `time` column decodes.
+    startTime: wallClockTime(19, 0),
+    endTime: wallClockTime(21, 0),
     format: { name: '2D' },
     movie: { title: 'Test Movie' },
     room: {

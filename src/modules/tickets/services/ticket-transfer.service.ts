@@ -1,11 +1,19 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { Cron, CronExpression } from '@nestjs/schedule';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
+import { getShowtimeStart } from 'src/common/utils/showtime-time';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { NotificationsService } from 'src/modules/notifications/notifications.service';
-import { requireModificationWindow } from '../ticket-mutation-window';
+import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
 import {
   TransferDecisionResponseSchema,
   TransferDetailResponseSchema,
@@ -14,6 +22,8 @@ import {
 /** Transfer moves entitlement, not payer. Invariant: ≤1 usable QR — open sets revokedAt (old QR dead while pending); accept/decline/cancel clears it, re-arming one QR under (new) owner. */
 @Injectable()
 export class TicketTransferService {
+  private readonly logger = new Logger(TicketTransferService.name);
+
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
@@ -223,6 +233,60 @@ export class TicketTransferService {
       id: transfer.id,
       status: 'declined',
     });
+  }
+
+  /**
+   * Lapsed-transfer sweep, every minute. The accept window closes one hour
+   * before the showtime starts (`requireModificationWindow`), so a still
+   * `pending` transfer past that point can never be accepted — and while it
+   * sits there it also keeps the sender's QR revoked, i.e. the owner cannot
+   * check in (`markTicketUsed` requires `revokedAt: null`).
+   *
+   * Each row is closed in its own transaction: the conditional flip decides the
+   * race against a concurrent accept/decline, and the QR is only re-armed when
+   * this pass actually closed the row. Notifications go out after commit.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async expireLapsedTransfers() {
+    const now = Date.now();
+    const open = await this.ticketsRepository.findActivePendingTransfers();
+    let expired = 0;
+
+    for (const transfer of open) {
+      const cutoff =
+        getShowtimeStart(transfer.ticket.booking.showtime).getTime() -
+        CANCELLATION_WINDOW_SECONDS * 1000;
+      if (now < cutoff) continue;
+
+      const closed = await this.ticketsRepository.withTransaction(
+        async (tx) => {
+          const result = await this.ticketsRepository.expireTransfer(
+            transfer.id,
+            tx,
+          );
+          if (result.count === 0) return false;
+          await this.ticketsRepository.clearTicketRevokeIfNoPendingTransfer(
+            transfer.ticket.id,
+            tx,
+          );
+          return true;
+        },
+      );
+      if (!closed) continue;
+
+      expired++;
+      void this.notificationsService.notifyTransferExpired({
+        senderId: transfer.senderId,
+        recipientId: transfer.recipientId,
+        ticketId: transfer.ticket.id,
+      });
+    }
+
+    if (expired > 0) {
+      this.logger.log(
+        `cleanup: ${expired} transfers expired (accept window closed)`,
+      );
+    }
   }
 
   private async resolveTransferRecipient(dto: CreateTransferDto) {

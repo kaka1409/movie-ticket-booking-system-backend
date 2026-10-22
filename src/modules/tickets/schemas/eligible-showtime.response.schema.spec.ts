@@ -1,10 +1,11 @@
 import { EligibleShowtimeResponseSchema } from './eligible-showtime.response.schema';
+import { wallClockTime } from 'src/common/utils/showtime-fixture';
 
 describe('EligibleShowtimeResponseSchema', () => {
   it('renames id, slices date, formats times, and splits cinema/room refs', () => {
-    // Local wall-clock dates so `formatTime` (server-local parts) is deterministic.
-    const startTime = new Date(2026, 9, 13, 9, 30);
-    const endTime = new Date(2026, 9, 13, 11, 30);
+    // Wall clock in the UTC fields: that is how a `time` column decodes.
+    const startTime = wallClockTime(9, 30);
+    const endTime = wallClockTime(11, 30);
     const parsed = EligibleShowtimeResponseSchema.parse({
       id: 'st-9',
       movieId: 'm-1',

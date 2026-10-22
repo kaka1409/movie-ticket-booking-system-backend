@@ -1,24 +1,7 @@
 import { Type } from 'class-transformer';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsIn,
-  IsOptional,
-  IsUUID,
-  ValidateNested,
-} from 'class-validator';
-
-export class NewShowtimeDto {
-  @IsUUID()
-  showtimeId: string;
-}
-
-export class NewSeatsDto {
-  @IsArray()
-  @ArrayMinSize(1)
-  @IsUUID(undefined, { each: true })
-  seatIds: string[];
-}
+import { IsIn, IsOptional, ValidateNested } from 'class-validator';
+import { NewSeatsDto } from './new-seats.dto';
+import { NewShowtimeDto } from './new-showtime.dto';
 
 /** Frontend sends showtimeId from eligible-showtimes (never display strings — ambiguous). Cross-room requires newSeats; same-room carries over. */
 export class ModifyTicketDto {
