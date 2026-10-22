@@ -7,13 +7,10 @@ import {
   WebSocketServer,
 } from '@nestjs/websockets';
 import type { Server, Socket } from 'socket.io';
+import type { JwtPayload } from 'src/common/types/jwt-payload.type';
 import { NOTIFICATION_EVENT } from './constants';
-import type { NotificationPublisher } from './notification-publisher';
+import type { NotificationPublisher } from './interfaces/notification-publisher.interface';
 import type { NotificationResponse } from './schemas/notification.response.schema';
-
-interface JwtPayload {
-  sub: string;
-}
 
 const userRoom = (userId: string) => `user:${userId}`;
 

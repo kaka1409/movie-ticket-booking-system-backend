@@ -1,13 +1,21 @@
 import { Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { NotificationsRepository } from './notifications.repository';
-import { NOTIFICATION_PUBLISHER } from './notification-publisher';
-import type { NotificationPublisher } from './notification-publisher';
-import { notificationResponseSchema } from './schemas/notification.response.schema';
+import { NOTIFICATION_PUBLISHER } from './constants';
+import type { NotificationPublisher } from './interfaces/notification-publisher.interface';
+import { makeNotificationResponseSchema } from './schemas/notification.response.schema';
 import type { NotificationResponse } from './schemas/notification.response.schema';
 import { GetNotificationsDto } from './dto/get-notifications.dto';
-import * as templates from './templates';
-import type { NotificationContent } from './templates';
+import type { NotificationParams } from './interfaces/notification-params.interface';
+import type { NotificationCode } from './types/notification-code.type';
+import { renderNotice } from './utils/templates.util';
+import { DEFAULT_LOCALE } from 'src/common/utils/locale';
 import type { Prisma } from 'src/generated/prisma/client';
+
+/** What a producer hands `deliver`: the notice code plus its display data. */
+interface NoticeDraft {
+  code: NotificationCode;
+  params: NotificationParams;
+}
 
 @Injectable()
 export class NotificationsService {
@@ -22,6 +30,9 @@ export class NotificationsService {
   async getNotifications(userId: string, query: GetNotificationsDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
+    // Rows store a code + params; the text is rendered in the requested locale
+    // here, so one inbox can be read in English or Vietnamese.
+    const schema = makeNotificationResponseSchema(query.lang ?? DEFAULT_LOCALE);
 
     const [rows, total, unreadCount] = await Promise.all([
       this.notificationsRepository.findManyByUserId(userId, page, limit),
@@ -30,7 +41,7 @@ export class NotificationsService {
     ]);
 
     return {
-      items: rows.map((row) => notificationResponseSchema.parse(row)),
+      items: rows.map((row) => schema.parse(row)),
       pagination: {
         unreadCount,
         total,
@@ -64,12 +75,13 @@ export class NotificationsService {
   // ── Producers — called after the owning transaction commits ──────────────
 
   async notifyPaymentSuccess(input: { userId: string; ticketId: string }) {
-    await this.deliver(input.userId, async () =>
-      templates.paymentSuccessNotice(
-        input.ticketId,
-        await this.resolveMovieTitle(input.ticketId),
-      ),
-    );
+    await this.deliver(input.userId, async () => ({
+      code: 'payment_success',
+      params: {
+        ticketId: input.ticketId,
+        movieTitle: await this.resolveMovieTitle(input.ticketId),
+      },
+    }));
   }
 
   async notifyTransferReceived(input: {
@@ -78,15 +90,14 @@ export class NotificationsService {
     ticketId: string;
   }) {
     await this.deliver(input.recipientId, async () => {
-      const [senderName, movieTitle] = await Promise.all([
+      const [personName, movieTitle] = await Promise.all([
         this.resolveUserName(input.senderId),
         this.resolveMovieTitle(input.ticketId),
       ]);
-      return templates.transferReceivedNotice(
-        senderName,
-        movieTitle,
-        input.ticketId,
-      );
+      return {
+        code: 'transfer_received',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
     });
   }
 
@@ -96,15 +107,14 @@ export class NotificationsService {
     ticketId: string;
   }) {
     await this.deliver(input.senderId, async () => {
-      const [recipientName, movieTitle] = await Promise.all([
+      const [personName, movieTitle] = await Promise.all([
         this.resolveUserName(input.recipientId),
         this.resolveMovieTitle(input.ticketId),
       ]);
-      return templates.transferAcceptedNotice(
-        recipientName,
-        movieTitle,
-        input.ticketId,
-      );
+      return {
+        code: 'transfer_accepted',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
     });
   }
 
@@ -114,15 +124,14 @@ export class NotificationsService {
     ticketId: string;
   }) {
     await this.deliver(input.senderId, async () => {
-      const [recipientName, movieTitle] = await Promise.all([
+      const [personName, movieTitle] = await Promise.all([
         this.resolveUserName(input.recipientId),
         this.resolveMovieTitle(input.ticketId),
       ]);
-      return templates.transferDeclinedNotice(
-        recipientName,
-        movieTitle,
-        input.ticketId,
-      );
+      return {
+        code: 'transfer_declined',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
     });
   }
 
@@ -132,47 +141,93 @@ export class NotificationsService {
     ticketId: string;
   }) {
     await this.deliver(input.recipientId, async () => {
-      const [senderName, movieTitle] = await Promise.all([
+      const [personName, movieTitle] = await Promise.all([
         this.resolveUserName(input.senderId),
         this.resolveMovieTitle(input.ticketId),
       ]);
-      return templates.transferCancelledNotice(
-        senderName,
-        movieTitle,
-        input.ticketId,
-      );
+      return {
+        code: 'transfer_cancelled',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
+    });
+  }
+
+  /**
+   * System-driven event, no human actor: both parties get their own notice —
+   * the sender still owns the ticket and needs the CTA, the recipient never
+   * owned it.
+   */
+  async notifyTransferExpired(input: {
+    senderId: string;
+    recipientId: string;
+    ticketId: string;
+  }) {
+    await this.deliver(input.senderId, async () => {
+      const [personName, movieTitle] = await Promise.all([
+        this.resolveUserName(input.recipientId),
+        this.resolveMovieTitle(input.ticketId),
+      ]);
+      return {
+        code: 'transfer_expired',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
+    });
+
+    await this.deliver(input.recipientId, async () => {
+      const [personName, movieTitle] = await Promise.all([
+        this.resolveUserName(input.senderId),
+        this.resolveMovieTitle(input.ticketId),
+      ]);
+      return {
+        code: 'transfer_offer_expired',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
     });
   }
 
   async notifyTicketCancelled(input: { userId: string; ticketId: string }) {
-    await this.deliver(input.userId, async () =>
-      templates.ticketCancelledNotice(
-        await this.resolveMovieTitle(input.ticketId),
-        input.ticketId,
-      ),
-    );
+    await this.deliver(input.userId, async () => ({
+      code: 'ticket_cancelled',
+      params: {
+        ticketId: input.ticketId,
+        movieTitle: await this.resolveMovieTitle(input.ticketId),
+      },
+    }));
   }
 
   /**
-   * Persist then push. Never throws: a notification failure must not roll back
-   * the booking/payment/transfer transaction that produced it.
+   * Persist then push. The row keeps the code + params (the source of the wire
+   * text) and the canonical English render, so an unreadable legacy code still
+   * has something to show. The push payload is canonical English too: the server
+   * has no locale for a socket, and the client re-reads the inbox after a push.
+   *
+   * Never throws: a notification failure must not roll back the
+   * booking/payment/transfer transaction that produced it.
    */
   private async deliver(
     userId: string,
-    build: () => Promise<NotificationContent>,
+    build: () => Promise<NoticeDraft>,
   ): Promise<void> {
     try {
-      const content = await build();
+      const { code, params } = await build();
+      const content = renderNotice(code, params, DEFAULT_LOCALE);
+
       const row = await this.notificationsRepository.create({
         userId,
         type: content.type,
+        code,
+        params: params as Prisma.InputJsonValue,
         title: content.title,
         message: content.message,
         href: content.href,
         actionLabel: content.actionLabel,
-        meta: content.meta as Prisma.InputJsonValue | undefined,
+        meta: params.ticketId ? { ticketId: params.ticketId } : undefined,
       });
-      this.publish(userId, notificationResponseSchema.parse(row));
+
+      this.publish(
+        userId,
+        makeNotificationResponseSchema(DEFAULT_LOCALE).parse(row),
+      );
     } catch (error) {
       this.logger.error(
         `Failed to create notification for user=${userId}: ${(error as Error).message}`,
@@ -190,17 +245,18 @@ export class NotificationsService {
     }
   }
 
-  private async resolveUserName(userId: string): Promise<string> {
+  /** Display name for a transfer notice — `undefined` lets the template fall back. */
+  private async resolveUserName(userId: string): Promise<string | undefined> {
     const user = await this.notificationsRepository.findUserName(userId);
-    return user?.fullname ?? templates.notificationText.unknownPerson;
+    return user?.fullname;
   }
 
-  private async resolveMovieTitle(ticketId: string): Promise<string> {
+  /** Movie title for the notice — `undefined` lets the template fall back. */
+  private async resolveMovieTitle(
+    ticketId: string,
+  ): Promise<string | undefined> {
     const ticket =
       await this.notificationsRepository.findMovieTitleByTicketId(ticketId);
-    return (
-      ticket?.booking.showtime.movie.title ??
-      templates.notificationText.unknownMovie
-    );
+    return ticket?.booking.showtime.movie.title;
   }
 }

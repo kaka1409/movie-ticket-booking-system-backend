@@ -1,8 +1,5 @@
-import {
-  NOTIFICATION_CODES,
-  isNotificationCode,
-  renderNotice,
-} from './templates';
+import { NOTIFICATION_CODES } from '../types/notification-code.type';
+import { isNotificationCode, renderNotice } from './templates.util';
 
 describe('renderNotice', () => {
   const params = {

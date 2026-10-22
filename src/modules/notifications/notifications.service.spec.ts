@@ -1,7 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { NotificationsService } from './notifications.service';
 import { NotificationsRepository } from './notifications.repository';
-import type { NotificationPublisher } from './notification-publisher';
+import type { NotificationPublisher } from './interfaces/notification-publisher.interface';
 import type { NotificationResponse } from './schemas/notification.response.schema';
 
 // PrismaService pulls the ESM-only pg adapter — mock it away (same trick as
@@ -16,6 +16,8 @@ const makeRow = (overrides: Record<string, unknown> = {}) => ({
   id: 'n-1',
   userId: 'u-1',
   type: 'success',
+  code: null,
+  params: null,
   title: 'Payment successful',
   message: 'Your booking is confirmed.',
   href: '/tickets/t-1',
@@ -138,6 +140,24 @@ describe('NotificationsService', () => {
       expect(findManyArgs).toEqual([['u-1', 1, 20]]);
       expect(result.pagination).toMatchObject({ page: 1, limit: 20 });
     });
+
+    it('renders the rows in the requested locale', async () => {
+      const { service, state } = harness();
+      state.rows = [
+        makeRow({
+          code: 'payment_success',
+          params: { ticketId: 't-1', movieTitle: 'Dune: Part Two' },
+        }),
+      ];
+
+      const result = await service.getNotifications('u-1', { lang: 'vn' });
+
+      expect(result.items[0]).toMatchObject({
+        title: 'Thanh toán thành công',
+        actionLabel: 'Xem vé',
+      });
+      expect(result.items[0].message).toContain('Dune: Part Two');
+    });
   });
 
   describe('markRead', () => {
@@ -190,6 +210,8 @@ describe('NotificationsService', () => {
       expect(createCalls[0]).toMatchObject({
         userId: 'u-1',
         type: 'success',
+        code: 'payment_success',
+        params: { ticketId: 't-1', movieTitle: 'Dune: Part Two' },
         href: '/tickets/t-1',
       });
       expect(String(createCalls[0].message)).toContain('Dune: Part Two');
@@ -251,6 +273,34 @@ describe('NotificationsService', () => {
         actionLabel: null,
       });
       expect(publisherCalls[0].userId).toBe('u-2');
+    });
+
+    it('transfer expired notifies both parties with their own framing', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyTransferExpired({
+        senderId: 'u-1',
+        recipientId: 'u-2',
+        ticketId: 't-1',
+      });
+
+      // The sender keeps the ticket, so the CTA opens it; the recipient never
+      // owned it, so it gets no dead link.
+      expect(createCalls).toHaveLength(2);
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'warning',
+        code: 'transfer_expired',
+        href: '/tickets/t-1',
+      });
+      expect(createCalls[1]).toMatchObject({
+        userId: 'u-2',
+        type: 'warning',
+        code: 'transfer_offer_expired',
+        href: null,
+        actionLabel: null,
+      });
+      expect(publisherCalls.map((call) => call.userId)).toEqual(['u-1', 'u-2']);
     });
 
     it('falls back to placeholder text when the movie is missing', async () => {

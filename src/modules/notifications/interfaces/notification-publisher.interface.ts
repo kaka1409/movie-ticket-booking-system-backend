@@ -1,4 +1,4 @@
-import type { NotificationResponse } from './schemas/notification.response.schema';
+import type { NotificationResponse } from '../schemas/notification.response.schema';
 
 /**
  * Transport-agnostic fan-out contract. `NotificationsService` depends on this
@@ -8,5 +8,3 @@ import type { NotificationResponse } from './schemas/notification.response.schem
 export interface NotificationPublisher {
   emitToUser(userId: string, notification: NotificationResponse): void;
 }
-
-export const NOTIFICATION_PUBLISHER = 'NOTIFICATION_PUBLISHER';

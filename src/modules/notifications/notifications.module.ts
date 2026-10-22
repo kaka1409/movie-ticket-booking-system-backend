@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { AuthModule } from '../auth/auth.module';
-import { NOTIFICATION_PUBLISHER } from './notification-publisher';
+import { NOTIFICATION_PUBLISHER } from './constants';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsGateway } from './notifications.gateway';
 import { NotificationsRepository } from './notifications.repository';
