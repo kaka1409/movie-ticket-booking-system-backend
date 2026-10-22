@@ -43,6 +43,14 @@ export type PaymentMinAggregateOutputType = {
   reason: $Enums.PaymentFailReason | null
   transactionRef: string | null
   kind: $Enums.PaymentKind | null
+  providerRequestId: string | null
+  providerTransactionId: string | null
+  payUrl: string | null
+  qrPayload: string | null
+  deeplink: string | null
+  expiresAt: Date | null
+  ipnReceivedAt: Date | null
+  paidAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -56,6 +64,14 @@ export type PaymentMaxAggregateOutputType = {
   reason: $Enums.PaymentFailReason | null
   transactionRef: string | null
   kind: $Enums.PaymentKind | null
+  providerRequestId: string | null
+  providerTransactionId: string | null
+  payUrl: string | null
+  qrPayload: string | null
+  deeplink: string | null
+  expiresAt: Date | null
+  ipnReceivedAt: Date | null
+  paidAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -69,6 +85,15 @@ export type PaymentCountAggregateOutputType = {
   reason: number
   transactionRef: number
   kind: number
+  providerRequestId: number
+  providerTransactionId: number
+  payUrl: number
+  qrPayload: number
+  deeplink: number
+  expiresAt: number
+  ipnReceivedAt: number
+  paidAt: number
+  rawIpn: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -92,6 +117,14 @@ export type PaymentMinAggregateInputType = {
   reason?: true
   transactionRef?: true
   kind?: true
+  providerRequestId?: true
+  providerTransactionId?: true
+  payUrl?: true
+  qrPayload?: true
+  deeplink?: true
+  expiresAt?: true
+  ipnReceivedAt?: true
+  paidAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -105,6 +138,14 @@ export type PaymentMaxAggregateInputType = {
   reason?: true
   transactionRef?: true
   kind?: true
+  providerRequestId?: true
+  providerTransactionId?: true
+  payUrl?: true
+  qrPayload?: true
+  deeplink?: true
+  expiresAt?: true
+  ipnReceivedAt?: true
+  paidAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -118,6 +159,15 @@ export type PaymentCountAggregateInputType = {
   reason?: true
   transactionRef?: true
   kind?: true
+  providerRequestId?: true
+  providerTransactionId?: true
+  payUrl?: true
+  qrPayload?: true
+  deeplink?: true
+  expiresAt?: true
+  ipnReceivedAt?: true
+  paidAt?: true
+  rawIpn?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -218,6 +268,15 @@ export type PaymentGroupByOutputType = {
   reason: $Enums.PaymentFailReason | null
   transactionRef: string | null
   kind: $Enums.PaymentKind
+  providerRequestId: string | null
+  providerTransactionId: string | null
+  payUrl: string | null
+  qrPayload: string | null
+  deeplink: string | null
+  expiresAt: Date | null
+  ipnReceivedAt: Date | null
+  paidAt: Date | null
+  rawIpn: runtime.JsonValue | null
   createdAt: Date
   updatedAt: Date
   _count: PaymentCountAggregateOutputType | null
@@ -254,6 +313,15 @@ export type PaymentWhereInput = {
   reason?: Prisma.EnumPaymentFailReasonNullableFilter<"Payment"> | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.StringNullableFilter<"Payment"> | string | null
   kind?: Prisma.EnumPaymentKindFilter<"Payment"> | $Enums.PaymentKind
+  providerRequestId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  providerTransactionId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  payUrl?: Prisma.StringNullableFilter<"Payment"> | string | null
+  qrPayload?: Prisma.StringNullableFilter<"Payment"> | string | null
+  deeplink?: Prisma.StringNullableFilter<"Payment"> | string | null
+  expiresAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  ipnReceivedAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  paidAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  rawIpn?: Prisma.JsonNullableFilter<"Payment">
   createdAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
@@ -269,6 +337,15 @@ export type PaymentOrderByWithRelationInput = {
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
   transactionRef?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
+  providerRequestId?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerTransactionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  payUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  qrPayload?: Prisma.SortOrderInput | Prisma.SortOrder
+  deeplink?: Prisma.SortOrderInput | Prisma.SortOrder
+  expiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  ipnReceivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  paidAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  rawIpn?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
@@ -287,6 +364,15 @@ export type PaymentWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumPaymentStatusFilter<"Payment"> | $Enums.PaymentStatus
   reason?: Prisma.EnumPaymentFailReasonNullableFilter<"Payment"> | $Enums.PaymentFailReason | null
   kind?: Prisma.EnumPaymentKindFilter<"Payment"> | $Enums.PaymentKind
+  providerRequestId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  providerTransactionId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  payUrl?: Prisma.StringNullableFilter<"Payment"> | string | null
+  qrPayload?: Prisma.StringNullableFilter<"Payment"> | string | null
+  deeplink?: Prisma.StringNullableFilter<"Payment"> | string | null
+  expiresAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  ipnReceivedAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  paidAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  rawIpn?: Prisma.JsonNullableFilter<"Payment">
   createdAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
@@ -302,6 +388,15 @@ export type PaymentOrderByWithAggregationInput = {
   reason?: Prisma.SortOrderInput | Prisma.SortOrder
   transactionRef?: Prisma.SortOrderInput | Prisma.SortOrder
   kind?: Prisma.SortOrder
+  providerRequestId?: Prisma.SortOrderInput | Prisma.SortOrder
+  providerTransactionId?: Prisma.SortOrderInput | Prisma.SortOrder
+  payUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  qrPayload?: Prisma.SortOrderInput | Prisma.SortOrder
+  deeplink?: Prisma.SortOrderInput | Prisma.SortOrder
+  expiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  ipnReceivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  paidAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  rawIpn?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.PaymentCountOrderByAggregateInput
@@ -323,6 +418,15 @@ export type PaymentScalarWhereWithAggregatesInput = {
   reason?: Prisma.EnumPaymentFailReasonNullableWithAggregatesFilter<"Payment"> | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
   kind?: Prisma.EnumPaymentKindWithAggregatesFilter<"Payment"> | $Enums.PaymentKind
+  providerRequestId?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
+  providerTransactionId?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
+  payUrl?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
+  qrPayload?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
+  deeplink?: Prisma.StringNullableWithAggregatesFilter<"Payment"> | string | null
+  expiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Payment"> | Date | string | null
+  ipnReceivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Payment"> | Date | string | null
+  paidAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Payment"> | Date | string | null
+  rawIpn?: Prisma.JsonNullableWithAggregatesFilter<"Payment">
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Payment"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Payment"> | Date | string
 }
@@ -335,6 +439,15 @@ export type PaymentCreateInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutPaymentsInput
@@ -350,6 +463,15 @@ export type PaymentUncheckedCreateInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   refunds?: Prisma.RefundUncheckedCreateNestedManyWithoutPaymentInput
@@ -363,6 +485,15 @@ export type PaymentUpdateInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutPaymentsNestedInput
@@ -378,6 +509,15 @@ export type PaymentUncheckedUpdateInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refunds?: Prisma.RefundUncheckedUpdateManyWithoutPaymentNestedInput
@@ -392,6 +532,15 @@ export type PaymentCreateManyInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -404,6 +553,15 @@ export type PaymentUpdateManyMutationInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -417,6 +575,15 @@ export type PaymentUncheckedUpdateManyInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -440,6 +607,15 @@ export type PaymentCountOrderByAggregateInput = {
   reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  providerRequestId?: Prisma.SortOrder
+  providerTransactionId?: Prisma.SortOrder
+  payUrl?: Prisma.SortOrder
+  qrPayload?: Prisma.SortOrder
+  deeplink?: Prisma.SortOrder
+  expiresAt?: Prisma.SortOrder
+  ipnReceivedAt?: Prisma.SortOrder
+  paidAt?: Prisma.SortOrder
+  rawIpn?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -457,6 +633,14 @@ export type PaymentMaxOrderByAggregateInput = {
   reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  providerRequestId?: Prisma.SortOrder
+  providerTransactionId?: Prisma.SortOrder
+  payUrl?: Prisma.SortOrder
+  qrPayload?: Prisma.SortOrder
+  deeplink?: Prisma.SortOrder
+  expiresAt?: Prisma.SortOrder
+  ipnReceivedAt?: Prisma.SortOrder
+  paidAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -470,6 +654,14 @@ export type PaymentMinOrderByAggregateInput = {
   reason?: Prisma.SortOrder
   transactionRef?: Prisma.SortOrder
   kind?: Prisma.SortOrder
+  providerRequestId?: Prisma.SortOrder
+  providerTransactionId?: Prisma.SortOrder
+  payUrl?: Prisma.SortOrder
+  qrPayload?: Prisma.SortOrder
+  deeplink?: Prisma.SortOrder
+  expiresAt?: Prisma.SortOrder
+  ipnReceivedAt?: Prisma.SortOrder
+  paidAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -563,6 +755,15 @@ export type PaymentCreateWithoutBookingInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   refunds?: Prisma.RefundCreateNestedManyWithoutPaymentInput
@@ -576,6 +777,15 @@ export type PaymentUncheckedCreateWithoutBookingInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   refunds?: Prisma.RefundUncheckedCreateNestedManyWithoutPaymentInput
@@ -619,6 +829,15 @@ export type PaymentScalarWhereInput = {
   reason?: Prisma.EnumPaymentFailReasonNullableFilter<"Payment"> | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.StringNullableFilter<"Payment"> | string | null
   kind?: Prisma.EnumPaymentKindFilter<"Payment"> | $Enums.PaymentKind
+  providerRequestId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  providerTransactionId?: Prisma.StringNullableFilter<"Payment"> | string | null
+  payUrl?: Prisma.StringNullableFilter<"Payment"> | string | null
+  qrPayload?: Prisma.StringNullableFilter<"Payment"> | string | null
+  deeplink?: Prisma.StringNullableFilter<"Payment"> | string | null
+  expiresAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  ipnReceivedAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  paidAt?: Prisma.DateTimeNullableFilter<"Payment"> | Date | string | null
+  rawIpn?: Prisma.JsonNullableFilter<"Payment">
   createdAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Payment"> | Date | string
 }
@@ -631,6 +850,15 @@ export type PaymentCreateWithoutRefundsInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutPaymentsInput
@@ -645,6 +873,15 @@ export type PaymentUncheckedCreateWithoutRefundsInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -673,6 +910,15 @@ export type PaymentUpdateWithoutRefundsInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutPaymentsNestedInput
@@ -687,6 +933,15 @@ export type PaymentUncheckedUpdateWithoutRefundsInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -699,6 +954,15 @@ export type PaymentCreateManyBookingInput = {
   reason?: $Enums.PaymentFailReason | null
   transactionRef?: string | null
   kind?: $Enums.PaymentKind
+  providerRequestId?: string | null
+  providerTransactionId?: string | null
+  payUrl?: string | null
+  qrPayload?: string | null
+  deeplink?: string | null
+  expiresAt?: Date | string | null
+  ipnReceivedAt?: Date | string | null
+  paidAt?: Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -711,6 +975,15 @@ export type PaymentUpdateWithoutBookingInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refunds?: Prisma.RefundUpdateManyWithoutPaymentNestedInput
@@ -724,6 +997,15 @@ export type PaymentUncheckedUpdateWithoutBookingInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refunds?: Prisma.RefundUncheckedUpdateManyWithoutPaymentNestedInput
@@ -737,6 +1019,15 @@ export type PaymentUncheckedUpdateManyWithoutBookingInput = {
   reason?: Prisma.NullableEnumPaymentFailReasonFieldUpdateOperationsInput | $Enums.PaymentFailReason | null
   transactionRef?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   kind?: Prisma.EnumPaymentKindFieldUpdateOperationsInput | $Enums.PaymentKind
+  providerRequestId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  providerTransactionId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  payUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  qrPayload?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deeplink?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  expiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  ipnReceivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  paidAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  rawIpn?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -781,6 +1072,15 @@ export type PaymentSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   reason?: boolean
   transactionRef?: boolean
   kind?: boolean
+  providerRequestId?: boolean
+  providerTransactionId?: boolean
+  payUrl?: boolean
+  qrPayload?: boolean
+  deeplink?: boolean
+  expiresAt?: boolean
+  ipnReceivedAt?: boolean
+  paidAt?: boolean
+  rawIpn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -797,6 +1097,15 @@ export type PaymentSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   reason?: boolean
   transactionRef?: boolean
   kind?: boolean
+  providerRequestId?: boolean
+  providerTransactionId?: boolean
+  payUrl?: boolean
+  qrPayload?: boolean
+  deeplink?: boolean
+  expiresAt?: boolean
+  ipnReceivedAt?: boolean
+  paidAt?: boolean
+  rawIpn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -811,6 +1120,15 @@ export type PaymentSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   reason?: boolean
   transactionRef?: boolean
   kind?: boolean
+  providerRequestId?: boolean
+  providerTransactionId?: boolean
+  payUrl?: boolean
+  qrPayload?: boolean
+  deeplink?: boolean
+  expiresAt?: boolean
+  ipnReceivedAt?: boolean
+  paidAt?: boolean
+  rawIpn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
@@ -825,11 +1143,20 @@ export type PaymentSelectScalar = {
   reason?: boolean
   transactionRef?: boolean
   kind?: boolean
+  providerRequestId?: boolean
+  providerTransactionId?: boolean
+  payUrl?: boolean
+  qrPayload?: boolean
+  deeplink?: boolean
+  expiresAt?: boolean
+  ipnReceivedAt?: boolean
+  paidAt?: boolean
+  rawIpn?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type PaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "method" | "amount" | "status" | "reason" | "transactionRef" | "kind" | "createdAt" | "updatedAt", ExtArgs["result"]["payment"]>
+export type PaymentOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "method" | "amount" | "status" | "reason" | "transactionRef" | "kind" | "providerRequestId" | "providerTransactionId" | "payUrl" | "qrPayload" | "deeplink" | "expiresAt" | "ipnReceivedAt" | "paidAt" | "rawIpn" | "createdAt" | "updatedAt", ExtArgs["result"]["payment"]>
 export type PaymentInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   refunds?: boolean | Prisma.Payment$refundsArgs<ExtArgs>
@@ -857,6 +1184,18 @@ export type $PaymentPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     reason: $Enums.PaymentFailReason | null
     transactionRef: string | null
     kind: $Enums.PaymentKind
+    providerRequestId: string | null
+    providerTransactionId: string | null
+    payUrl: string | null
+    qrPayload: string | null
+    deeplink: string | null
+    expiresAt: Date | null
+    ipnReceivedAt: Date | null
+    paidAt: Date | null
+    /**
+     * * Verbatim webhook body, kept for dispute/audit; never rendered.
+     */
+    rawIpn: runtime.JsonValue | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["payment"]>
@@ -1292,6 +1631,15 @@ export interface PaymentFieldRefs {
   readonly reason: Prisma.FieldRef<"Payment", 'PaymentFailReason'>
   readonly transactionRef: Prisma.FieldRef<"Payment", 'String'>
   readonly kind: Prisma.FieldRef<"Payment", 'PaymentKind'>
+  readonly providerRequestId: Prisma.FieldRef<"Payment", 'String'>
+  readonly providerTransactionId: Prisma.FieldRef<"Payment", 'String'>
+  readonly payUrl: Prisma.FieldRef<"Payment", 'String'>
+  readonly qrPayload: Prisma.FieldRef<"Payment", 'String'>
+  readonly deeplink: Prisma.FieldRef<"Payment", 'String'>
+  readonly expiresAt: Prisma.FieldRef<"Payment", 'DateTime'>
+  readonly ipnReceivedAt: Prisma.FieldRef<"Payment", 'DateTime'>
+  readonly paidAt: Prisma.FieldRef<"Payment", 'DateTime'>
+  readonly rawIpn: Prisma.FieldRef<"Payment", 'Json'>
   readonly createdAt: Prisma.FieldRef<"Payment", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Payment", 'DateTime'>
 }

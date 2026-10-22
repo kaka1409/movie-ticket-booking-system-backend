@@ -78,6 +78,7 @@ export const ModelName = {
   TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   Refund: 'Refund',
+  IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
   Wishlist: 'Wishlist',
   Notification: 'Notification'
@@ -397,6 +398,15 @@ export const PaymentScalarFieldEnum = {
   reason: 'reason',
   transactionRef: 'transactionRef',
   kind: 'kind',
+  providerRequestId: 'providerRequestId',
+  providerTransactionId: 'providerTransactionId',
+  payUrl: 'payUrl',
+  qrPayload: 'qrPayload',
+  deeplink: 'deeplink',
+  expiresAt: 'expiresAt',
+  ipnReceivedAt: 'ipnReceivedAt',
+  paidAt: 'paidAt',
+  rawIpn: 'rawIpn',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -447,11 +457,32 @@ export const RefundScalarFieldEnum = {
   amount: 'amount',
   status: 'status',
   reason: 'reason',
+  providerRequestId: 'providerRequestId',
+  providerRefundId: 'providerRefundId',
+  rawPayload: 'rawPayload',
+  completedAt: 'completedAt',
+  failureReason: 'failureReason',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type RefundScalarFieldEnum = (typeof RefundScalarFieldEnum)[keyof typeof RefundScalarFieldEnum]
+
+
+export const IdempotencyKeyScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  route: 'route',
+  key: 'key',
+  requestHash: 'requestHash',
+  status: 'status',
+  responseBody: 'responseBody',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  expiresAt: 'expiresAt'
+} as const
+
+export type IdempotencyKeyScalarFieldEnum = (typeof IdempotencyKeyScalarFieldEnum)[keyof typeof IdempotencyKeyScalarFieldEnum]
 
 
 export const ReviewScalarFieldEnum = {
@@ -481,6 +512,8 @@ export const NotificationScalarFieldEnum = {
   userId: 'userId',
   meta: 'meta',
   type: 'type',
+  code: 'code',
+  params: 'params',
   title: 'title',
   message: 'message',
   href: 'href',

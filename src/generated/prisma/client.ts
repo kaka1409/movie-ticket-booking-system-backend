@@ -175,6 +175,11 @@ export type Ticket = Prisma.TicketModel
  */
 export type Refund = Prisma.RefundModel
 /**
+ * Model IdempotencyKey
+ * 
+ */
+export type IdempotencyKey = Prisma.IdempotencyKeyModel
+/**
  * Model Review
  * 
  */

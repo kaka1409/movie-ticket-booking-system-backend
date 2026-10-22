@@ -424,6 +424,7 @@ export const ModelName = {
   TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   Refund: 'Refund',
+  IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
   Wishlist: 'Wishlist',
   Notification: 'Notification'
@@ -442,7 +443,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "refund" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2444,6 +2445,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    IdempotencyKey: {
+      payload: Prisma.$IdempotencyKeyPayload<ExtArgs>
+      fields: Prisma.IdempotencyKeyFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.IdempotencyKeyFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.IdempotencyKeyFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        findFirst: {
+          args: Prisma.IdempotencyKeyFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.IdempotencyKeyFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        findMany: {
+          args: Prisma.IdempotencyKeyFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>[]
+        }
+        create: {
+          args: Prisma.IdempotencyKeyCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        createMany: {
+          args: Prisma.IdempotencyKeyCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.IdempotencyKeyCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>[]
+        }
+        delete: {
+          args: Prisma.IdempotencyKeyDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        update: {
+          args: Prisma.IdempotencyKeyUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        deleteMany: {
+          args: Prisma.IdempotencyKeyDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.IdempotencyKeyUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.IdempotencyKeyUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>[]
+        }
+        upsert: {
+          args: Prisma.IdempotencyKeyUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$IdempotencyKeyPayload>
+        }
+        aggregate: {
+          args: Prisma.IdempotencyKeyAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateIdempotencyKey>
+        }
+        groupBy: {
+          args: Prisma.IdempotencyKeyGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IdempotencyKeyGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.IdempotencyKeyCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.IdempotencyKeyCountAggregateOutputType> | number
+        }
+      }
+    }
     Review: {
       payload: Prisma.$ReviewPayload<ExtArgs>
       fields: Prisma.ReviewFieldRefs
@@ -3003,6 +3078,15 @@ export const PaymentScalarFieldEnum = {
   reason: 'reason',
   transactionRef: 'transactionRef',
   kind: 'kind',
+  providerRequestId: 'providerRequestId',
+  providerTransactionId: 'providerTransactionId',
+  payUrl: 'payUrl',
+  qrPayload: 'qrPayload',
+  deeplink: 'deeplink',
+  expiresAt: 'expiresAt',
+  ipnReceivedAt: 'ipnReceivedAt',
+  paidAt: 'paidAt',
+  rawIpn: 'rawIpn',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3053,11 +3137,32 @@ export const RefundScalarFieldEnum = {
   amount: 'amount',
   status: 'status',
   reason: 'reason',
+  providerRequestId: 'providerRequestId',
+  providerRefundId: 'providerRefundId',
+  rawPayload: 'rawPayload',
+  completedAt: 'completedAt',
+  failureReason: 'failureReason',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type RefundScalarFieldEnum = (typeof RefundScalarFieldEnum)[keyof typeof RefundScalarFieldEnum]
+
+
+export const IdempotencyKeyScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  route: 'route',
+  key: 'key',
+  requestHash: 'requestHash',
+  status: 'status',
+  responseBody: 'responseBody',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  expiresAt: 'expiresAt'
+} as const
+
+export type IdempotencyKeyScalarFieldEnum = (typeof IdempotencyKeyScalarFieldEnum)[keyof typeof IdempotencyKeyScalarFieldEnum]
 
 
 export const ReviewScalarFieldEnum = {
@@ -3087,6 +3192,8 @@ export const NotificationScalarFieldEnum = {
   userId: 'userId',
   meta: 'meta',
   type: 'type',
+  code: 'code',
+  params: 'params',
   title: 'title',
   message: 'message',
   href: 'href',
@@ -3308,6 +3415,20 @@ export type ListEnumPaymentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$
 
 
 /**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
  * Reference to a field of type 'TransferStatus'
  */
 export type EnumTransferStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'TransferStatus'>
@@ -3364,16 +3485,16 @@ export type ListEnumRefundReasonFieldRefInput<$PrismaModel> = FieldRefInputType<
 
 
 /**
- * Reference to a field of type 'Json'
+ * Reference to a field of type 'IdempotencyStatus'
  */
-export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+export type EnumIdempotencyStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IdempotencyStatus'>
     
 
 
 /**
- * Reference to a field of type 'QueryMode'
+ * Reference to a field of type 'IdempotencyStatus[]'
  */
-export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+export type ListEnumIdempotencyStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'IdempotencyStatus[]'>
     
 
 
@@ -3568,6 +3689,7 @@ export type GlobalOmitConfig = {
   ticketTransferSeat?: Prisma.TicketTransferSeatOmit
   ticket?: Prisma.TicketOmit
   refund?: Prisma.RefundOmit
+  idempotencyKey?: Prisma.IdempotencyKeyOmit
   review?: Prisma.ReviewOmit
   wishlist?: Prisma.WishlistOmit
   notification?: Prisma.NotificationOmit

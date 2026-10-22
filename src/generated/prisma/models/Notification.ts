@@ -28,6 +28,7 @@ export type NotificationMinAggregateOutputType = {
   id: string | null
   userId: string | null
   type: string | null
+  code: string | null
   title: string | null
   message: string | null
   href: string | null
@@ -41,6 +42,7 @@ export type NotificationMaxAggregateOutputType = {
   id: string | null
   userId: string | null
   type: string | null
+  code: string | null
   title: string | null
   message: string | null
   href: string | null
@@ -55,6 +57,8 @@ export type NotificationCountAggregateOutputType = {
   userId: number
   meta: number
   type: number
+  code: number
+  params: number
   title: number
   message: number
   href: number
@@ -70,6 +74,7 @@ export type NotificationMinAggregateInputType = {
   id?: true
   userId?: true
   type?: true
+  code?: true
   title?: true
   message?: true
   href?: true
@@ -83,6 +88,7 @@ export type NotificationMaxAggregateInputType = {
   id?: true
   userId?: true
   type?: true
+  code?: true
   title?: true
   message?: true
   href?: true
@@ -97,6 +103,8 @@ export type NotificationCountAggregateInputType = {
   userId?: true
   meta?: true
   type?: true
+  code?: true
+  params?: true
   title?: true
   message?: true
   href?: true
@@ -184,6 +192,8 @@ export type NotificationGroupByOutputType = {
   userId: string
   meta: runtime.JsonValue | null
   type: string
+  code: string | null
+  params: runtime.JsonValue | null
   title: string
   message: string | null
   href: string | null
@@ -219,6 +229,8 @@ export type NotificationWhereInput = {
   userId?: Prisma.UuidFilter<"Notification"> | string
   meta?: Prisma.JsonNullableFilter<"Notification">
   type?: Prisma.StringFilter<"Notification"> | string
+  code?: Prisma.StringNullableFilter<"Notification"> | string | null
+  params?: Prisma.JsonNullableFilter<"Notification">
   title?: Prisma.StringFilter<"Notification"> | string
   message?: Prisma.StringNullableFilter<"Notification"> | string | null
   href?: Prisma.StringNullableFilter<"Notification"> | string | null
@@ -234,6 +246,8 @@ export type NotificationOrderByWithRelationInput = {
   userId?: Prisma.SortOrder
   meta?: Prisma.SortOrderInput | Prisma.SortOrder
   type?: Prisma.SortOrder
+  code?: Prisma.SortOrderInput | Prisma.SortOrder
+  params?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   message?: Prisma.SortOrderInput | Prisma.SortOrder
   href?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -252,6 +266,8 @@ export type NotificationWhereUniqueInput = Prisma.AtLeast<{
   userId?: Prisma.UuidFilter<"Notification"> | string
   meta?: Prisma.JsonNullableFilter<"Notification">
   type?: Prisma.StringFilter<"Notification"> | string
+  code?: Prisma.StringNullableFilter<"Notification"> | string | null
+  params?: Prisma.JsonNullableFilter<"Notification">
   title?: Prisma.StringFilter<"Notification"> | string
   message?: Prisma.StringNullableFilter<"Notification"> | string | null
   href?: Prisma.StringNullableFilter<"Notification"> | string | null
@@ -267,6 +283,8 @@ export type NotificationOrderByWithAggregationInput = {
   userId?: Prisma.SortOrder
   meta?: Prisma.SortOrderInput | Prisma.SortOrder
   type?: Prisma.SortOrder
+  code?: Prisma.SortOrderInput | Prisma.SortOrder
+  params?: Prisma.SortOrderInput | Prisma.SortOrder
   title?: Prisma.SortOrder
   message?: Prisma.SortOrderInput | Prisma.SortOrder
   href?: Prisma.SortOrderInput | Prisma.SortOrder
@@ -287,6 +305,8 @@ export type NotificationScalarWhereWithAggregatesInput = {
   userId?: Prisma.UuidWithAggregatesFilter<"Notification"> | string
   meta?: Prisma.JsonNullableWithAggregatesFilter<"Notification">
   type?: Prisma.StringWithAggregatesFilter<"Notification"> | string
+  code?: Prisma.StringNullableWithAggregatesFilter<"Notification"> | string | null
+  params?: Prisma.JsonNullableWithAggregatesFilter<"Notification">
   title?: Prisma.StringWithAggregatesFilter<"Notification"> | string
   message?: Prisma.StringNullableWithAggregatesFilter<"Notification"> | string | null
   href?: Prisma.StringNullableWithAggregatesFilter<"Notification"> | string | null
@@ -300,6 +320,8 @@ export type NotificationCreateInput = {
   id?: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -315,6 +337,8 @@ export type NotificationUncheckedCreateInput = {
   userId: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -328,6 +352,8 @@ export type NotificationUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -343,6 +369,8 @@ export type NotificationUncheckedUpdateInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -357,6 +385,8 @@ export type NotificationCreateManyInput = {
   userId: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -370,6 +400,8 @@ export type NotificationUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -384,6 +416,8 @@ export type NotificationUncheckedUpdateManyInput = {
   userId?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -408,6 +442,8 @@ export type NotificationCountOrderByAggregateInput = {
   userId?: Prisma.SortOrder
   meta?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  code?: Prisma.SortOrder
+  params?: Prisma.SortOrder
   title?: Prisma.SortOrder
   message?: Prisma.SortOrder
   href?: Prisma.SortOrder
@@ -421,6 +457,7 @@ export type NotificationMaxOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  code?: Prisma.SortOrder
   title?: Prisma.SortOrder
   message?: Prisma.SortOrder
   href?: Prisma.SortOrder
@@ -434,6 +471,7 @@ export type NotificationMinOrderByAggregateInput = {
   id?: Prisma.SortOrder
   userId?: Prisma.SortOrder
   type?: Prisma.SortOrder
+  code?: Prisma.SortOrder
   title?: Prisma.SortOrder
   message?: Prisma.SortOrder
   href?: Prisma.SortOrder
@@ -489,6 +527,8 @@ export type NotificationCreateWithoutUserInput = {
   id?: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -502,6 +542,8 @@ export type NotificationUncheckedCreateWithoutUserInput = {
   id?: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -545,6 +587,8 @@ export type NotificationScalarWhereInput = {
   userId?: Prisma.UuidFilter<"Notification"> | string
   meta?: Prisma.JsonNullableFilter<"Notification">
   type?: Prisma.StringFilter<"Notification"> | string
+  code?: Prisma.StringNullableFilter<"Notification"> | string | null
+  params?: Prisma.JsonNullableFilter<"Notification">
   title?: Prisma.StringFilter<"Notification"> | string
   message?: Prisma.StringNullableFilter<"Notification"> | string | null
   href?: Prisma.StringNullableFilter<"Notification"> | string | null
@@ -558,6 +602,8 @@ export type NotificationCreateManyUserInput = {
   id?: string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type: string
+  code?: string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title: string
   message?: string | null
   href?: string | null
@@ -571,6 +617,8 @@ export type NotificationUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -584,6 +632,8 @@ export type NotificationUncheckedUpdateWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -597,6 +647,8 @@ export type NotificationUncheckedUpdateManyWithoutUserInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   meta?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   type?: Prisma.StringFieldUpdateOperationsInput | string
+  code?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  params?: Prisma.NullableJsonNullValueInput | runtime.InputJsonValue
   title?: Prisma.StringFieldUpdateOperationsInput | string
   message?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   href?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
@@ -613,6 +665,8 @@ export type NotificationSelect<ExtArgs extends runtime.Types.Extensions.Internal
   userId?: boolean
   meta?: boolean
   type?: boolean
+  code?: boolean
+  params?: boolean
   title?: boolean
   message?: boolean
   href?: boolean
@@ -628,6 +682,8 @@ export type NotificationSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   userId?: boolean
   meta?: boolean
   type?: boolean
+  code?: boolean
+  params?: boolean
   title?: boolean
   message?: boolean
   href?: boolean
@@ -643,6 +699,8 @@ export type NotificationSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   userId?: boolean
   meta?: boolean
   type?: boolean
+  code?: boolean
+  params?: boolean
   title?: boolean
   message?: boolean
   href?: boolean
@@ -658,6 +716,8 @@ export type NotificationSelectScalar = {
   userId?: boolean
   meta?: boolean
   type?: boolean
+  code?: boolean
+  params?: boolean
   title?: boolean
   message?: boolean
   href?: boolean
@@ -667,7 +727,7 @@ export type NotificationSelectScalar = {
   createdAt?: boolean
 }
 
-export type NotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "meta" | "type" | "title" | "message" | "href" | "actionLabel" | "isRead" | "updatedAt" | "createdAt", ExtArgs["result"]["notification"]>
+export type NotificationOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "meta" | "type" | "code" | "params" | "title" | "message" | "href" | "actionLabel" | "isRead" | "updatedAt" | "createdAt", ExtArgs["result"]["notification"]>
 export type NotificationInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
 }
@@ -688,6 +748,8 @@ export type $NotificationPayload<ExtArgs extends runtime.Types.Extensions.Intern
     userId: string
     meta: runtime.JsonValue | null
     type: string
+    code: string | null
+    params: runtime.JsonValue | null
     title: string
     message: string | null
     href: string | null
@@ -1123,6 +1185,8 @@ export interface NotificationFieldRefs {
   readonly userId: Prisma.FieldRef<"Notification", 'String'>
   readonly meta: Prisma.FieldRef<"Notification", 'Json'>
   readonly type: Prisma.FieldRef<"Notification", 'String'>
+  readonly code: Prisma.FieldRef<"Notification", 'String'>
+  readonly params: Prisma.FieldRef<"Notification", 'Json'>
   readonly title: Prisma.FieldRef<"Notification", 'String'>
   readonly message: Prisma.FieldRef<"Notification", 'String'>
   readonly href: Prisma.FieldRef<"Notification", 'String'>

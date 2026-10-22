@@ -47,7 +47,8 @@ export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]
 export const PaymentStatus = {
   pending: 'pending',
   success: 'success',
-  failed: 'failed'
+  failed: 'failed',
+  expired: 'expired'
 } as const
 
 export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
@@ -66,7 +67,9 @@ export const PaymentFailReason = {
   payment_declined: 'payment_declined',
   insufficient_funds: 'insufficient_funds',
   network_error: 'network_error',
-  expired_card: 'expired_card'
+  expired_card: 'expired_card',
+  user_cancelled: 'user_cancelled',
+  gateway_error: 'gateway_error'
 } as const
 
 export type PaymentFailReason = (typeof PaymentFailReason)[keyof typeof PaymentFailReason]
@@ -84,7 +87,9 @@ export type RefundStatus = (typeof RefundStatus)[keyof typeof RefundStatus]
 
 export const RefundReason = {
   user_cancelled: 'user_cancelled',
-  modification_downgrade: 'modification_downgrade'
+  modification_downgrade: 'modification_downgrade',
+  payment_after_expiry: 'payment_after_expiry',
+  duplicate_payment: 'duplicate_payment'
 } as const
 
 export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
@@ -105,7 +110,16 @@ export const TransferStatus = {
   pending: 'pending',
   accepted: 'accepted',
   declined: 'declined',
-  cancelled: 'cancelled'
+  cancelled: 'cancelled',
+  expired: 'expired'
 } as const
 
 export type TransferStatus = (typeof TransferStatus)[keyof typeof TransferStatus]
+
+
+export const IdempotencyStatus = {
+  in_progress: 'in_progress',
+  completed: 'completed'
+} as const
+
+export type IdempotencyStatus = (typeof IdempotencyStatus)[keyof typeof IdempotencyStatus]

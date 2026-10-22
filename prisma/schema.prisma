@@ -47,6 +47,7 @@ enum PaymentStatus {
   pending
   success
   failed
+  expired
 }
 
 enum PaymentKind {
@@ -60,6 +61,8 @@ enum PaymentFailReason {
   insufficient_funds
   network_error
   expired_card
+  user_cancelled
+  gateway_error
 }
 
 enum RefundStatus {
@@ -72,6 +75,9 @@ enum RefundStatus {
 enum RefundReason {
   user_cancelled
   modification_downgrade
+  payment_after_expiry
+  /// Money arrived for an order that another attempt had already paid.
+  duplicate_payment
 }
 
 enum TicketStatus {
@@ -87,6 +93,12 @@ enum TransferStatus {
   accepted
   declined
   cancelled
+  expired
+}
+
+enum IdempotencyStatus {
+  in_progress
+  completed
 }
 
 // ─── User ──────────────────────────────────────────
@@ -112,6 +124,7 @@ model User {
   sentTransfers     TicketTransfer[]  @relation("SentTransfer")
   receivedTransfers TicketTransfer[]  @relation("ReceivedTransfer")
   ownedTickets      Ticket[]          @relation("TicketOwner")
+  idempotencyKeys   IdempotencyKey[]
 
   @@map("user")
 }
@@ -549,13 +562,28 @@ model Payment {
   reason         PaymentFailReason? // failure reason
   transactionRef String?            @unique @map("transaction_ref")
   kind           PaymentKind        @default(booking)
-  createdAt      DateTime           @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  // Provider handles. A pending row only becomes a payable intent once these
+  // are written, so "intent" is derived, never a second column.
+  providerRequestId     String?   @map("provider_request_id")
+  providerTransactionId String?   @map("provider_transaction_id")
+  payUrl                String?   @map("pay_url") @db.Text
+  qrPayload             String?   @map("qr_payload") @db.Text
+  deeplink              String?   @db.Text
+  expiresAt             DateTime? @map("expires_at") @db.Timestamptz
+  ipnReceivedAt         DateTime? @map("ipn_received_at") @db.Timestamptz
+  paidAt                DateTime? @map("paid_at") @db.Timestamptz
+  /** Verbatim webhook body, kept for dispute/audit; never rendered. */
+  rawIpn                Json?     @map("raw_ipn")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   refunds Refund[]
 
   @@index([bookingId, status])
+  @@index([status, expiresAt])
   @@map("payment")
 }
 
@@ -634,13 +662,47 @@ model Refund {
   amount    Decimal       @db.Decimal(12, 2)
   status    RefundStatus  @default(pending)
   reason    RefundReason?
-  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  // The row is the outbox: HTTP to the provider happens after commit and the
+  // request id makes a retried call the same refund on the provider side.
+  providerRequestId String?   @map("provider_request_id")
+  providerRefundId  String?   @map("provider_refund_id")
+  rawPayload        Json?     @map("raw_payload")
+  completedAt       DateTime? @map("completed_at") @db.Timestamptz
+  failureReason     String?   @map("failure_reason")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
 
   @@index([paymentId])
+  @@index([status])
   @@map("refund")
+}
+
+// ─── Idempotency ───────────────────────────────────
+
+model IdempotencyKey {
+  id          String            @id @default(uuid()) @db.Uuid
+  userId      String            @map("user_id") @db.Uuid
+  /** Stable route label (`bookings.create`), not the raw URL. */
+  route       String
+  key         String
+  /** sha256 of the canonical request body: a reused key with a new body is a bug. */
+  requestHash String            @map("request_hash")
+  status      IdempotencyStatus @default(in_progress)
+  /** Replayed verbatim on a retry. The HTTP status comes from the route itself. */
+  responseBody Json?           @map("response_body")
+  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  expiresAt    DateTime        @map("expires_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, route, key])
+  @@index([expiresAt])
+  @@map("idempotency_key")
 }
 
 // ─── Review ────────────────────────────────────────
@@ -685,6 +747,12 @@ model Notification {
   userId      String   @map("user_id") @db.Uuid
   meta        Json?
   type        String
+  // Notice code + its params: the wire text is rendered from these at read time
+  // (`?lang=`), so an inbox can switch language without rewriting rows. `title`
+  // / `message` keep the canonical English render as the fallback for rows
+  // written before codes existed.
+  code        String?
+  params      Json?
   title       String
   message     String?  @db.Text
   href        String?
