@@ -1,12 +1,5 @@
 import type { SupportedLocale } from 'src/common/utils/locale';
-
-export interface ShowtimeDateOptionView {
-  date: string;
-  dayOfWeek: string;
-  day: number;
-  month: number;
-  hasShowtimes: boolean;
-}
+import type { ShowtimeDateOptionView } from '../interfaces/showtime-date-option-view.interface';
 
 /**
  * Distinct-date record → date-strip option. The weekday token is localized

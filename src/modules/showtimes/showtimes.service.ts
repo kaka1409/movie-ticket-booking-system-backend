@@ -9,22 +9,8 @@ import {
 import { toShowtimeDateOption } from './mappers/showtimes.mapper';
 import { resolveLocale } from 'src/common/utils/locale';
 import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
-
-export interface GroupedShowtimeCinema {
-  id: string;
-  name: string;
-  address: string;
-  badge: string;
-  showtimes: {
-    id: string;
-    startTime: string;
-    endTime: string;
-    format: string;
-    roomId: string;
-    roomName: string;
-    isAvailable: boolean;
-  }[];
-}
+import { todayInZone } from 'src/common/utils/time-zone';
+import type { GroupedShowtimeCinema } from './interfaces/grouped-showtime-cinema.interface';
 
 @Injectable()
 export class ShowtimesService {
@@ -95,8 +81,7 @@ export class ShowtimesService {
       );
     }
 
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    const today = todayInZone();
 
     const records = await this.showtimesRepository.getShowtimeDatesByMovie(
       movie.id,

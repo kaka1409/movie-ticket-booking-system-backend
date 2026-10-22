@@ -3,14 +3,15 @@ import {
   ShowtimeSlotResponseSchema,
 } from './showtime.response.schema';
 import { toShowtimeDateOption } from '../mappers/showtimes.mapper';
+import { wallClockTime } from 'src/common/utils/showtime-fixture';
 
 function detailRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'st-1',
     date: new Date('2026-10-13T00:00:00.000Z'),
-    // Local wall-clock parts: formatTime reads local time, so build local.
-    startTime: new Date(1970, 0, 1, 9, 30),
-    endTime: new Date(1970, 0, 1, 11, 30),
+    // Wall clock in the UTC fields: that is how a `time` column decodes.
+    startTime: wallClockTime(9, 30),
+    endTime: wallClockTime(11, 30),
     format: { name: '2D' },
     movie: {
       id: 'm-1',
@@ -66,8 +67,8 @@ describe('ShowtimeSlotResponseSchema', () => {
     expect(
       ShowtimeSlotResponseSchema.parse({
         id: 'st-2',
-        startTime: new Date(1970, 0, 1, 13, 0),
-        endTime: new Date(1970, 0, 1, 15, 0),
+        startTime: wallClockTime(13, 0),
+        endTime: wallClockTime(15, 0),
         format: { name: 'IMAX' },
         room: { id: 'r-2', name: 'S2' },
       }),
