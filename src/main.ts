@@ -1,4 +1,4 @@
-import { NestFactory } from '@nestjs/core';
+import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, Logger, type LogLevel } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -10,6 +10,8 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { AppModule } from './app.module';
 import { TransformInterceptor } from './common/interceptors/transform.interceptor';
+import { IdempotencyInterceptor } from './modules/idempotency/idempotency.interceptor';
+import { IdempotencyService } from './modules/idempotency/idempotency.service';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { UnknownExceptionFilter } from './common/filters/unknown-exception.filter';
@@ -63,7 +65,8 @@ async function bootstrap() {
   app.enableCors({
     origin: corsOrigins,
     credentials: true,
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key'],
+    exposedHeaders: ['X-Request-Id', 'Idempotency-Replayed'],
   });
 
   // Socket.IO over the same HTTP server + Redis pub/sub so notification pushes
@@ -103,7 +106,12 @@ async function bootstrap() {
   const requestIdMiddleware = new RequestIdMiddleware();
   app.use(requestIdMiddleware.use.bind(requestIdMiddleware));
 
-  app.useGlobalInterceptors(new TransformInterceptor());
+  // Idempotency is the outer interceptor: it must capture (and replay) the
+  // envelope TransformInterceptor produces, not the raw handler value.
+  app.useGlobalInterceptors(
+    new IdempotencyInterceptor(app.get(IdempotencyService), app.get(Reflector)),
+    new TransformInterceptor(app.get(Reflector)),
+  );
   // Order matters: Nest reverses the list, so catch-all runs last
   app.useGlobalFilters(
     new UnknownExceptionFilter(),

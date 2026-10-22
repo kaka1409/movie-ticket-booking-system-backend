@@ -4,7 +4,7 @@ import { Reflector } from '@nestjs/core';
 import { firstValueFrom, of, throwError, type Observable } from 'rxjs';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 import { Idempotent } from './idempotency.decorator';
-import { hashRequest } from './request-hash';
+import { hashRequest } from './utils/request-hash.util';
 
 jest.mock('@nestjs/schedule', () => ({
   Cron: () => () => undefined,

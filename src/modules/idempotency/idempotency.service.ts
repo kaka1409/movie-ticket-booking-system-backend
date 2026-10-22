@@ -9,12 +9,7 @@ import {
   IDEMPOTENCY_TTL_SECONDS,
 } from './constants';
 import { IdempotencyRepository } from './idempotency.repository';
-
-export type IdempotencyClaim =
-  /** This request owns the key: run the handler, then `complete()` or `release()`. */
-  | { kind: 'fresh'; id: string }
-  /** A previous run of the same request already answered: replay it verbatim. */
-  | { kind: 'replay'; response: unknown };
+import type { IdempotencyClaim } from './types/idempotency-claim.type';
 
 /**
  * Three-layer idempotency (the third, after the provider's request id and the

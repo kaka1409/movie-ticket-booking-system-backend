@@ -1,4 +1,4 @@
-import { hashRequest } from './request-hash';
+import { hashRequest } from './request-hash.util';
 
 describe('hashRequest', () => {
   const base = {

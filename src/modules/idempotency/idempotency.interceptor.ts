@@ -10,7 +10,7 @@ import { Observable, firstValueFrom, of } from 'rxjs';
 import { IDEMPOTENCY_HEADER } from './constants';
 import { IDEMPOTENT_ROUTE_KEY } from './idempotency.decorator';
 import { IdempotencyService } from './idempotency.service';
-import { hashRequest } from './request-hash';
+import { hashRequest } from './utils/request-hash.util';
 
 /** Signed-in request as it looks once the guards have run. */
 interface IdempotentRequest {

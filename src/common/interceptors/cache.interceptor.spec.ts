@@ -49,6 +49,9 @@ const createContext = (
 ): ExecutionContext =>
   ({
     getHandler: () => handler,
+    // Reflector reads metadata off the class too; a bare undefined is not a
+    // valid metadata target.
+    getClass: () => class SpecController {},
     switchToHttp: () => ({ getRequest: () => request }),
   }) as unknown as ExecutionContext;
 
@@ -133,7 +136,7 @@ describe('CacheInterceptor', () => {
     // The global interceptor sits outside this one — a plain object here
     // would come back as { data: { data, meta } }.
     const transformed = await firstValueFrom(
-      new TransformInterceptor<unknown>().intercept(
+      new TransformInterceptor<unknown>(new Reflector()).intercept(
         createContext(LIST, { originalUrl: '/movies' }),
         createNext(out).next,
       ),
