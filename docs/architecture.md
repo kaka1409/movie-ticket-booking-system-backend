@@ -27,16 +27,21 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 ```
 <feature>/
 ├── <feature>.module.ts       # providers (services, guards with deps)
-├── <feature>.controller.ts   # routes + @ApiTags/@ApiOperation
+├── <feature>.controller.ts   # routes + @ApiTags/@ApiOperation (root when it is the only one)
+├── controllers/              # only when the module has >1 controller
 ├── <feature>.repository.ts   # Prisma queries (every domain module)
 ├── <feature>.service.ts      # business logic (one service → module root)
 ├── services/                 # only when the module has >1 service
-├── dto/                      # class-validator request DTOs
+├── dto/                      # class-validator request DTOs (one class per file)
 ├── schemas/                  # zod response schemas (*.response.schema.ts)
-└── mappers/                  # aggregate/derived mappers (*.mapper.ts)
+├── mappers/                  # aggregate/derived mappers (*.mapper.ts)
+├── interfaces/               # one interface per file (*.interface.ts)
+├── types/                    # one type alias per file (*.type.ts, with the const array it derives from)
+├── utils/                    # pure functions (*.util.ts, spec co-located)
+└── errors/                   # one error class per file (*.error.ts)
 ```
 
-**File-placement rules**: `dto/` = request DTOs only; `schemas/` = zod response shaping; `mappers/` always holds mappers when the module has any; `services/` only when a module has more than one service (otherwise the service sits at the module root); specs stay co-located with the file under test (no separate `/spec` folder).
+**File-placement rules**: **one declaration per file** — a file that holds a class (controller, service, repository, DTO, error) holds nothing else. Shapes are grouped by kind: `interfaces/` (`*.interface.ts`, one interface each), `types/` (`*.type.ts`, one type alias each; a union derived from a const array ships together with that array), `utils/` (`*.util.ts`, pure functions grouped by concern, never stateful), `errors/` (`*.error.ts`, one error class each). `dto/` = request DTOs only (one class per file); `schemas/` = zod response shaping (a schema and its `z.infer` alias stay together — they are one declaration); `mappers/` = aggregate/derived pure functions, and they keep their Prisma `*_INCLUDE` const plus the payload alias it types (`BookingWithDetail`, `TicketWithDetail`, …) because splitting those would create import cycles; `services/` only when a module has more than one service; `controllers/` only when a module has more than one controller. Shared cross-domain aliases (`DatabaseClient`, `AuthenticatedUser`, `JwtPayload`, `JsonRecord`) live in `src/common/types/`. Specs stay co-located with the file under test (no separate `/spec` folder) and follow its name (`momo-signature.util.spec.ts`).
 
 **Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings, Tickets, Wishlist, Notifications — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `RedisModule` (global — connection only, §7), `ScheduleModule`, `HealthModule`, `ThrottlerModule`. `NotificationsModule` also hosts the push-only `NotificationsGateway` (Socket.IO, §Realtime in `api-contract.md`), which is served by a `RedisIoAdapter` installed in `main.ts` (Redis pub/sub fan-out). Empty placeholder directories are kept for future work: `cast`, `refunds` (and the `checkin` module is not created yet).
 
@@ -57,6 +62,10 @@ request
   │     ├─ ReadAuthGuard       Bearer OR refreshToken cookie
   │     └─ OptionalReadAuthGuard  Bearer OR cookie, no failure if absent
   ▼
+interceptor (inbound, global)  IdempotencyInterceptor      ← only on @Idempotent routes with the header
+  │     claims (user, route, Idempotency-Key) → 409 IDEMPOTENCY_IN_PROGRESS while a twin runs,
+  │     replays the stored envelope once the first finished, 422 if the body changed
+  ▼
 interceptor (inbound, per route)  CacheInterceptor          ← only where @Cache is set
   │     Redis hit  → cached payload, handler never runs
   │     Redis miss/error → handler; result written through with a TTL
@@ -69,6 +78,13 @@ interceptor (outbound)  TransformInterceptor                ← global, therefor
 response
 ```
 
+> `IdempotencyInterceptor` is registered **outside** `TransformInterceptor`
+> (`main.ts` passes them in that order — the first global interceptor is the
+> outermost), so it stores and replays the finished `{ data }` envelope and the
+> retry answers with the route's own status code. Its store is the
+> `idempotency_key` table (`modules/idempotency/`), claimed by insert so the
+> unique `(user_id, route, key)` — not a read-then-write — decides who runs.
+
 > `CacheInterceptor` must restore a real `SuccessResponse` on a hit, otherwise
 > `TransformInterceptor` (which runs after it, because global interceptors are
 > registered outside route ones) would wrap the plain object a second time.
@@ -76,16 +92,40 @@ response
 
 **Errors** — any throw flows through the global filters (registered in `main.ts:25`), each covering its own family:
 
-| Filter | Catches | Behaviour |
-|---|---|---|
-| `PrismaExceptionFilter` | Prisma known errors | `P2002` → `409 CONFLICT` (email target → `EMAIL_EXISTS`), `P2025` → `404 NOT_FOUND` |
-| `HttpExceptionFilter` | `HttpException` (incl. `AppException`) | `AppException` passes through with its explicit `error.code`; everything else maps status → code (`400→VALIDATION_ERROR`, `401→UNAUTHORIZED`, `403→FORBIDDEN`, `404→NOT_FOUND`, `409→CONFLICT`, `429→RATE_LIMITED`, `500→INTERNAL_SERVER_ERROR`, `503→SERVICE_UNAVAILABLE`) |
+| Filter                  | Catches                                | Behaviour                                                                                                                                                                                                                                                                                               |
+| ----------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PrismaExceptionFilter` | Prisma known errors                    | `P2002` → `409 CONFLICT` (email target → `EMAIL_EXISTS`), `P2025` → `404 NOT_FOUND`                                                                                                                                                                                                                     |
+| `HttpExceptionFilter`   | `HttpException` (incl. `AppException`) | `AppException` passes through with its explicit `error.code`; everything else maps status → code (`400→VALIDATION_ERROR`, `401→UNAUTHORIZED`, `403→FORBIDDEN`, `404→NOT_FOUND`, `409→CONFLICT`, `422→VALIDATION_ERROR`, `429→RATE_LIMITED`, `500→INTERNAL_SERVER_ERROR`, `502/503→SERVICE_UNAVAILABLE`) |
 
 Response shapes: see [`api-contract.md`](api-contract.md) §0 (success/error envelopes).
 
-**Decorators**: `@CurrentUser()` (`src/common/decorators/current-user.ts`, exports the `AuthenticatedUser` shape) reads `req.user` populated by `JwtStrategy.validate` / `ReadAuthGuard`.
+**Decorators**: `@CurrentUser()` (`src/common/decorators/current-user.ts`) reads `req.user` populated by `JwtStrategy.validate` / `ReadAuthGuard`; the `AuthenticatedUser` shape it returns is declared once in `src/common/types/authenticated-user.type.ts`.
 
-> **RBAC**: `RolesGuard` is wired as `APP_GUARD`, but no route declares `@Roles()` yet — there are no admin-only endpoints to protect (tracked in the Production Readiness audit in `AGENTS.md`).
+> **RBAC**: `RolesGuard` is wired as `APP_GUARD`; `POST /tickets/check-in` is the one route declaring `@Roles('ADMIN')` (the gate scan).
+
+> `@RawResponse()` opts a handler out of `TransformInterceptor`: the handler's
+> return value becomes the whole body. Provider webhooks need that — they must
+> answer their own ack shape (MoMo: empty `204`), and a `{ data }` envelope reads
+> as a failed ack, making the provider retry a payment we already settled.
+
+### Payments: adapter per provider, one settle path
+
+```
+payments.controller ──► PaymentIntentService ──► PaymentGatewayRegistry ──► PaymentGateway adapter
+   (JWT)                    createIntent / getIntent     mode: simulated | sandbox | live
+        └──────────────► PaymentIpnService ─────────────► the same adapter (verify / queryStatus / refund)
+   payments-ipn.controller        handleIpn / simulate / sync
+   (signature, public, raw 204)
+```
+
+- **One port, one adapter per provider.** `PaymentGateway` (`createPayment`, `verifyIpn`, `queryStatus`, `refund`) lives in `modules/payments/interfaces/`; the registry maps the _wire method_ the user picked onto an adapter, because a method is not a provider — demo mode funnels every method through `simulated`. Nothing else in the app imports an adapter class, so a real gateway never touches the payment flow.
+- **The attempt is the unit, not the booking.** Every attempt is its own `payment` row (`transaction_ref` unique, provider ids, `qr_payload`/`pay_url`, `expires_at`), so history is append-only and a retry never overwrites an outcome. `payment_one_pending_intent_per_booking` (partial unique index) allows exactly one live intent; the loser of a create race replays the winner.
+- **The webhook is the only place money is recognised.** `handleIpn` verifies the signature _before_ reading anything, looks the attempt up by our own order id, guards the amount, then runs **one** transaction: capture (`pending|expired → success`) → `settlePendingBooking` (status + window decided in SQL) → mint the ticket. A settle that cannot happen — the window closed, or a twin attempt already paid — writes a `refund` row **in the same transaction**, so a captured charge is never left undecided and no later reader has to guess.
+- **No provider HTTP inside a transaction.** `createIntent` commits the row first, calls the provider after the lock is released, then attaches the handle with a conditional `updateMany` (an attempt expired meanwhile is not resurrected).
+- **The demo does not fake the settle.** `POST /payments/:bookingId/simulate` mints a _signed_ payload with the `simulated` adapter (same HMAC scheme and field order as MoMo) and feeds it through `handleIpn`, so what a demo exercises is the production webhook path.
+- **Reachable is not the same question as sellable.** `find`/`findProvider` answer "can an adapter handle this method/provider right now" from the **credentials** alone; `isEnabled`/`forMethod` additionally honour the sales switch (`MOMO_ENABLED`). Webhooks and `/sync` resolve through the first pair, so switching a method off stops new charges without orphaning the ones already open — otherwise their callbacks would answer `404` and the money would never be recognised.
+- **A webhook says three things, not two.** `GatewayIpn.outcome` is `success | failure | pending`: MoMo reports intermediate states (`1000` waiting for the user, `8000`/`9000` authorised) and may add codes nobody has seen yet. `pending` is acked with `204` and writes **nothing** — recording a decline for a charge that may still be captured is the one wrong answer that costs money. `failed` stays reserved for codes the adapter can classify as terminal.
+- **Signatures follow the provider's template, not a generic payload.** MoMo signs a _different field order per endpoint_ and includes `accessKey` (not in the body) while excluding `partnerName`/`storeId`/`lang`/`autoCapture`; empty optional fields still emit `key=`. `modules/payments/utils/momo-signature.util.ts` holds one immutable field list per surface (`create`, `createResponse`, `ipn`, `query`, `refund`), and the create **response** is verified too, so a swapped `payUrl`/`qrCodeUrl` cannot become the QR the app renders.
 
 ---
 
@@ -149,12 +189,20 @@ Read the booking flow's concurrency/transaction design in [`booking-api-contract
 
 `ScheduleModule.forRoot()`; jobs live inside their feature services:
 
-| Job | Schedule | What it does |
-|---|---|---|
-| `BookingsService.expireOverduePendingBookings` | every minute | flip `pending` bookings past `expires_at` → `expired`, their `pending` payments → `failed`, and delete their seat reservations (batched `$transaction`) — frees the seats |
-| `AuthService.cleanupExpiredRefreshTokens` | daily 02:00 | delete expired `refresh_token` rows |
+| Job                                            | Schedule     | What it does                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BookingsService.expireOverduePendingBookings` | every minute | flip `pending` bookings past `expires_at` → `expired`, their still-`pending` payments → `expired` (a late success webhook then captures the attempt and queues a refund instead of losing the money), and delete their seat reservations — one transaction **per candidate row**, and the flip is conditional (`where status = 'pending'`), so a booking paid in the same tick keeps its payment and reservations — frees the seats |
+| `TicketsService.expireOverdueTickets`          | every minute | flip `active` tickets past `showtimeEnd` → `expired`, closing every transfer still open on them (`pending → expired`) in the same transaction                                                                                                                                                                                                                                                                                       |
+| `TicketTransferService.expireLapsedTransfers`  | every minute | close a `pending` transfer once the accept window closed (`showtimeStart − 1 h`) → `expired`, re-arm the ticket's QR (`revoked_at = NULL`, guarded on no other pending transfer) and notify both parties — a lapsed offer must not keep the owner locked out of the gate                                                                                                                                                            |
+| `AuthService.cleanupExpiredRefreshTokens`      | daily 02:00  | delete expired `refresh_token` rows                                                                                                                                                                                                                                                                                                                                                                                                 |
 
-There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL that remove themselves. `POST /bookings` still lazily replaces the caller's own pending booking as a safety net when the cron lags (booking contract §5.3).
+There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL that remove themselves. `POST /bookings` still lazily replaces the caller's own pending booking as a safety net when the cron lags (booking contract §5.3), using the same conditional flip.
+
+### Time & timezone convention
+
+- **`timestamptz` columns** (`createdAt`, `expiresAt`, `usedAt`, `issuedAt`, …) are real instants. The pg pool pins its session to UTC (`options: '-c timezone=UTC'` in `PrismaService`) because `@prisma/adapter-pg` drops the offset while parsing PG's text form — with a Bangkok session every read came back 7 h ahead. Comparisons that matter (`expiresAt > now`) are therefore made **in SQL**, never against the Node clock.
+- **`date` / `time` columns** (showtimes) carry no zone and are _cinema wall clock_. The adapter decodes them into UTC-encoded Dates (`2026-10-06` → `2026-10-06T00:00:00.000Z`, `09:05:00` → `1970-01-01T09:05:00.000Z`), so the clock is read with **UTC getters** (`formatTime`) and a `date` + `time` pair is resolved into an instant against an explicit zone, `CINEMA_TIME_ZONE = 'Asia/Ho_Chi_Minh'` (`common/utils/time-zone.ts`) - never against the host timezone (a production container runs in UTC). Reading those columns with local getters/setters shifted every showtime by the host offset (+7 h on the Bangkok dev machine). `todayInZone()` yields the UTC-midnight Date a `date` filter expects.
+- Wall-clock-aware sweeps widen their date pre-filter by one day and let the exact per-row check decide (e.g. `findActiveTicketsUpTo`).
 
 ---
 
@@ -163,16 +211,16 @@ There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL
 - `ConfigModule` (global) loads **`.env.local`** (gitignored; `.env.example` is the committed template).
 - `prisma7.config.ts` reads `DATABASE_URL` via `env()` for migrations.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `PORT` | HTTP port | `8080` |
-| `DATABASE_URL` | PostgreSQL connection string | — |
-| `JWT_SECRET` | access-token signing key | — |
-| `JWT_EXPIRES_IN` | access-token TTL | `7d` |
-| `REFRESH_TOKEN_SECRET` | *dead config* (see §3) | — |
-| `REFRESH_TOKEN_EXPIRES_IN` | refresh-cookie/DB TTL | `30d` |
+| Variable                                 | Purpose                                        | Default                    |
+| ---------------------------------------- | ---------------------------------------------- | -------------------------- |
+| `PORT`                                   | HTTP port                                      | `8080`                     |
+| `DATABASE_URL`                           | PostgreSQL connection string                   | —                          |
+| `JWT_SECRET`                             | access-token signing key                       | —                          |
+| `JWT_EXPIRES_IN`                         | access-token TTL                               | `7d`                       |
+| `REFRESH_TOKEN_SECRET`                   | _dead config_ (see §3)                         | —                          |
+| `REFRESH_TOKEN_EXPIRES_IN`               | refresh-cookie/DB TTL                          | `30d`                      |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` | Redis connection (seat holds + response cache) | `localhost` / `6379` / `0` |
-| `REDIS_PASSWORD` | optional, sent only when set | — |
+| `REDIS_PASSWORD`                         | optional, sent only when set                   | —                          |
 
 - **Env is validated at boot** by `src/config/env.validation.ts` (zod) via `ConfigModule.validate` — a missing/malformed `DATABASE_URL`, short `JWT_SECRET`, or a bad duration fails startup with the offending key named.
 - **CORS**: origin comes from `CORS_ORIGINS` (comma-separated allowlist, default `http://localhost:3000`), `credentials: true`.
@@ -185,10 +233,10 @@ There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL
 
 Two very different relationships to the same server:
 
-| Consumer | Contract when Redis is down |
-|---|---|
+| Consumer                                                            | Contract when Redis is down                                                                                                                                                                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | **Seat holds** (`seat:{showtimeId}:{seatId}` → `userId`, TTL 600 s) | **hard dependency** — `PUT/GET/DELETE /seat-holds` answer `503 SERVICE_UNAVAILABLE` immediately (`enableOfflineQueue: false`, `maxRetriesPerRequest: 1`). No DB fallback by design: a hold without its TTL would leak blocked seats. |
-| **Response cache** (`CacheInterceptor`) | **soft dependency** — read/write failures are swallowed and the query falls through to PostgreSQL. |
+| **Response cache** (`CacheInterceptor`)                             | **soft dependency** — read/write failures are swallowed and the query falls through to PostgreSQL.                                                                                                                                   |
 
 Other properties worth knowing:
 

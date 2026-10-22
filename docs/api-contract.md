@@ -19,23 +19,29 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 { "data": <payload>, "meta": { "…": "optional, only when the controller passes it" } }
 ```
 
-  `meta` currently only carries pagination on `GET /movies` (and is `{}` for the `featured=true` variant). Most endpoints return only `data`.
+`meta` currently only carries pagination on `GET /movies` (and is `{}` for the `featured=true` variant). Most endpoints return only `data`.
 
 - **Error**: 4xx/5xx with the error envelope — never both keys:
 
 ```json
-{ "error": { "code": "ERROR_CODE", "message": "human readable", "details": "optional (AppException only)" } }
+{
+  "error": {
+    "code": "ERROR_CODE",
+    "message": "human readable",
+    "details": "optional (AppException only)"
+  }
+}
 ```
 
-  Produced by `HttpExceptionFilter` (generic `HttpException` → code mapped from status) and `PrismaExceptionFilter` (`P2002` → 409, `P2025` → 404). `AppException` carries an explicit domain code (see §6).
+Produced by `HttpExceptionFilter` (generic `HttpException` → code mapped from status) and `PrismaExceptionFilter` (`P2002` → 409, `P2025` → 404). `AppException` carries an explicit domain code (see §6).
 
 ### Authentication modes
 
-| Mode | Endpoints | Credentials |
-|---|---|---|
-| **Public** | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§9) | none |
-| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§6) | `Authorization: Bearer <accessToken>` |
-| **Read auth** | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7), all `/notifications*` (§10) | Bearer **or** `refreshToken` cookie |
+| Mode           | Endpoints                                                                                          | Credentials                           |
+| -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Public**     | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§9)                           | none                                  |
+| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§6)                           | `Authorization: Bearer <accessToken>` |
+| **Read auth**  | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7), all `/notifications*` (§10) | Bearer **or** `refreshToken` cookie   |
 
 Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh token travels only in an `HttpOnly` cookie. See [`docs/architecture.md`](architecture.md) §3 for the full session flow.
 
@@ -45,16 +51,27 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 - Failure → `400` with `code: "VALIDATION_ERROR"`, `message` = constraint messages joined by `", "`.
 - Path params typed with `ParseUUIDPipe` → invalid UUID is `400 VALIDATION_ERROR` (e.g. `GET /cinemas/:id`).
 
+### Idempotency (`Idempotency-Key`)
+
+Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `POST /payments/:bookingId/create`, `POST /tickets/:id/cancel`. Without the header they behave exactly as before.
+
+- The client generates **one key per user intent** (`crypto.randomUUID()` on the checkout/pay/cancel click) and reuses it for every retry of that intent — never per HTTP attempt.
+- The first request stores the finished `{ data }` envelope for **24 h**, scoped to the user + route. A retry with the same key and the same request (route params, query and body, canonicalised by key order) replays that envelope with the route's own status code (a replayed create is still `201`) and the response header `Idempotency-Replayed: true`.
+- Same key, different request body/params → `422 IDEMPOTENCY_KEY_REUSED` (a client bug: the key must identify exactly one intent).
+- A duplicate that arrives while the first is still running → `409 IDEMPOTENCY_IN_PROGRESS`; retrying after it finishes replays the stored result. A key whose owner died (crash/timeout) is released for takeover after 30 s.
+- A request that fails releases the key, so the client may retry the same intent (4xx business answers are not stored — they are cheap to reproduce).
+- Keys are printable ASCII, 8–255 chars (`400 VALIDATION_ERROR` otherwise) and are purged by an hourly cron once expired. Provider webhooks are the exception by design: they carry the provider's signature and transaction id, so no client header is involved.
+
 ### Dates and times
 
-- Responses: dates as ISO-8601 strings; showtime `date` as `YYYY-MM-DD`; times as `HH:MM` (24h, local).
-- Requests: date query params are `YYYY-MM-DD`.
+- Responses: dates as ISO-8601 strings; showtime `date` as `YYYY-MM-DD`; times as `HH:MM` (24h) in the **cinema wall clock** (`Asia/Ho_Chi_Minh`) — `19:00` means 19:00 at the cinema, not a UTC instant. Real instants (`createdAt`, `expiresAt`, `usedAt`, …) are ISO-8601 UTC (`2026-10-18T12:34:56.000Z`).
+- Requests: date query params are `YYYY-MM-DD` and mean the cinema calendar day (today's filter thresholds use the cinema zone, not the host timezone).
 
 ### Localization (`?lang=`)
 
 - Catalog endpoints accept `?lang=en|vn` (optional, default `en`); unknown codes → `400 VALIDATION_ERROR`. Locale codes match the frontend (`en|vn` — note `vn`, not ISO `vi`).
 - Translatable content lives in nullable `*_vi` columns; canonical columns are English. Reads fall back `requested → the other locale → canonical`, so untranslated content degrades to English instead of vanishing (`src/common/utils/locale.ts` `pickLocaleText`).
-- Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`.
+- Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`, and notification notices (§10 — those are rendered from a stored `code` + params rather than `*_vi` columns).
 - NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §7), proper nouns (titles, people, cinemas, rooms), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
 - `?lang=` is part of the URL, so the response cache partitions per language with no extra work.
 
@@ -64,9 +81,9 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 ### `POST /api/v1/auth/register`
 
-| | |
-|---|---|
-| Auth | public |
+|      |                                                                                                                        |
+| ---- | ---------------------------------------------------------------------------------------------------------------------- |
+| Auth | public                                                                                                                 |
 | Body | `fullname` (string, min 2) · `email` (valid email) · `password` (min 8, ≥1 uppercase, ≥1 digit, ≥1 special `!@#$%^&*`) |
 
 - `201` → `{"data":{"message":"User registered successfully"}}`
@@ -75,9 +92,9 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 ### `POST /api/v1/auth/login`
 
-| | |
-|---|---|
-| Auth | public |
+|      |                                             |
+| ---- | ------------------------------------------- |
+| Auth | public                                      |
 | Body | `email` (valid email) · `password` (string) |
 
 - `200` → `{"data":{"accessToken":"<jwt>","user":{…user shape below…}}}` plus `Set-Cookie: refreshToken=…; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000`
@@ -99,27 +116,27 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 ### `POST /api/v1/auth/refresh`
 
-| | |
-|---|---|
+|      |                            |
+| ---- | -------------------------- |
 | Auth | `refreshToken` cookie only |
-| Body | none |
+| Body | none                       |
 
 - `200` → same payload as login **plus rotation**: old DB token is revoked, a new refresh token is issued and re-set as cookie.
 - `401` → `UNAUTHORIZED` — missing cookie, unknown token, `revoked`, or expired.
 
 ### `POST /api/v1/auth/logout`
 
-| | |
-|---|---|
+|      |                                                           |
+| ---- | --------------------------------------------------------- |
 | Auth | `refreshToken` cookie (optional — logout always succeeds) |
-| Body | none |
+| Body | none                                                      |
 
 - `200` → `{"data":{"message":"Logged out successfully"}}` + cookie cleared. Revokes the DB token.
 
 ### `GET /api/v1/user`
 
-| | |
-|---|---|
+|      |            |
+| ---- | ---------- |
 | Auth | Bearer JWT |
 
 - `200` → `{"data":<user shape>}`
@@ -127,9 +144,9 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 ### `PATCH /api/v1/user`
 
-| | |
-|---|---|
-| Auth | Bearer JWT |
+|      |                                                                                                           |
+| ---- | --------------------------------------------------------------------------------------------------------- |
+| Auth | Bearer JWT                                                                                                |
 | Body | all optional: `fullname` (min 2) · `phone` (string) · `dob` (`YYYY-MM-DD`) — omitted fields are untouched |
 
 - `200` → `{"data":<user shape>}` (updated)
@@ -139,10 +156,10 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 
 Exact-email recipient lookup for ticket transfer — the transferor confirms who receives the ticket before `POST /tickets/:id/transfer`.
 
-| | |
-|---|---|
-| Auth | Bearer JWT **or** refresh cookie (`@Public()` + `ReadAuthGuard`) |
-| Query | `email` (valid email, required) |
+|       |                                                                  |
+| ----- | ---------------------------------------------------------------- |
+| Auth  | Bearer JWT **or** refresh cookie (`@Public()` + `ReadAuthGuard`) |
+| Query | `email` (valid email, required)                                  |
 
 - `200` → `{"data":{"id":"…","name":"Nguyen Van B","email":"b@example.com","avatarUrl":null}}`
 - `404` → `NOT_FOUND` — no such email **or** the requester's own email (owner-or-404: never leaks account existence, blocks self-transfer)
@@ -154,26 +171,28 @@ Exact-email recipient lookup for ticket transfer — the transferor confirms who
 
 ### `GET /api/v1/movies`
 
-| | |
-|---|---|
+|      |        |
+| ---- | ------ |
 | Auth | public |
 
 Query parameters (all optional):
 
-| Param | Type | Notes |
-|---|---|---|
-| `lang` | `en` \| `vn`, default `en` | response language for localizable content (§0 Localization) |
-| `featured` | boolean-ish | only the exact string `"true"` enables it; returns the featured list with `meta: {}` |
-| `status` | `now_showing` \| `coming_soon` \| `ended` | |
-| `search` | string | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive |
-| `genres` | string | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match |
-| `rating` | string/number | minimum rating (e.g. `4.5`) |
-| `ageRating` | string | e.g. `PG-13` |
-| `durationMin` / `durationMax` | int ≥ 0 | inclusive minutes |
-| `format` | string | movie must have ≥1 showtime with this format (e.g. `IMAX`) |
-| `releaseFrom` / `releaseTo` | `YYYY-MM-DD` | inclusive release window |
-| `page` | int 1–50, default `1` | |
-| `limit` | int ≥ 1, default `12` | |
+| Param                         | Type                                      | Notes                                                                                                 |
+| ----------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `lang`                        | `en` \| `vn`, default `en`                | response language for localizable content (§0 Localization)                                           |
+| `featured`                    | boolean-ish                               | only the exact string `"true"` enables it; returns the featured list with `meta: {}`                  |
+| `status`                      | `now_showing` \| `coming_soon` \| `ended` |                                                                                                       |
+| `search`                      | string                                    | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive       |
+| `genres`                      | string                                    | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match                |
+| `ratingMin` / `ratingMax`     | number 0–10                               | inclusive rating window (e.g. `ratingMin=4.5&ratingMax=9`); `0` and `10` are real bounds, not "unset" |
+| `ageRating`                   | string                                    | e.g. `PG-13`                                                                                          |
+| `durationMin` / `durationMax` | int ≥ 0                                   | inclusive minutes                                                                                     |
+| `format`                      | string                                    | movie must have ≥1 showtime with this format (e.g. `IMAX`)                                            |
+| `releaseFrom` / `releaseTo`   | `YYYY-MM-DD`                              | inclusive release window                                                                              |
+| `page`                        | int 1–50, default `1`                     |                                                                                                       |
+| `limit`                       | int ≥ 1, default `12`                     |                                                                                                       |
+
+Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `releaseFrom`/`releaseTo`) is an inclusive range: both bounds are optional, and a lower bound **greater than** its upper bound is a `400` (`ratingMax must be greater than or equal to ratingMin`). The old single-bound `?rating=` param was removed — unknown query params are rejected by `forbidNonWhitelisted`, so a client still sending `rating` gets a `400`.
 
 - `200` → `{"data":[<movie item>…],"meta":{"total":42,"totalPages":4,"page":1,"limit":12,"hasNextPage":true}}` (`meta` is `{}` when `featured=true`)
 - `400` → `VALIDATION_ERROR`
@@ -206,10 +225,10 @@ Query parameters (all optional):
 
 ### `GET /api/v1/movies/:slug`
 
-| | |
-|---|---|
-| Auth | public |
-| Path | `slug` — unique movie slug |
+|       |                                    |
+| ----- | ---------------------------------- |
+| Auth  | public                             |
+| Path  | `slug` — unique movie slug         |
 | Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":<movie item>}` with `synopsis`/`director`/`language`/`cast` populated
@@ -217,9 +236,9 @@ Query parameters (all optional):
 
 ### `GET /api/v1/genres` · `GET /api/v1/formats` · `GET /api/v1/age-ratings`
 
-| | |
-|---|---|
-| Auth | public |
+|       |                                    |
+| ----- | ---------------------------------- |
+| Auth  | public                             |
 | Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":[{"id":"uuid","name":"Action"}, …]}` — active rows, ordered by `sortOrder` then `name`; `name` resolves per `lang`.
@@ -231,8 +250,8 @@ Query parameters (all optional):
 
 ### `GET /api/v1/cinemas`
 
-| | |
-|---|---|
+|      |        |
+| ---- | ------ |
 | Auth | public |
 
 - `200` →
@@ -254,9 +273,9 @@ Query parameters (all optional):
 
 ### `GET /api/v1/cinemas/:id`
 
-| | |
-|---|---|
-| Auth | public |
+|      |             |
+| ---- | ----------- |
+| Auth | public      |
 | Path | `id` (UUID) |
 
 - `200` → `{"data":<cinema object above>}`
@@ -264,15 +283,15 @@ Query parameters (all optional):
 
 ### `GET /api/v1/showtimes`
 
-| | |
-|---|---|
+|      |        |
+| ---- | ------ |
 | Auth | public |
 
-| Param | Required | Notes |
-|---|---|---|
-| `movieSlug` | ✅ | unknown slug → `404` |
-| `date` | ✅ | `YYYY-MM-DD` |
-| `cinemaId` | — | UUID filter |
+| Param       | Required | Notes                |
+| ----------- | -------- | -------------------- |
+| `movieSlug` | ✅       | unknown slug → `404` |
+| `date`      | ✅       | `YYYY-MM-DD`         |
+| `cinemaId`  | —        | UUID filter          |
 
 - `200` → grouped by cinema:
 
@@ -280,12 +299,30 @@ Query parameters (all optional):
 {
   "data": {
     "date": "2026-10-07",
-    "movie": { "id": "uuid", "title": "…", "slug": "…", "posterUrl": "…", "duration": 149, "ageRating": "PG-13" },
+    "movie": {
+      "id": "uuid",
+      "title": "…",
+      "slug": "…",
+      "posterUrl": "…",
+      "duration": 149,
+      "ageRating": "PG-13"
+    },
     "cinemas": [
       {
-        "id": "uuid", "name": "…", "address": "…", "badge": "…",
+        "id": "uuid",
+        "name": "…",
+        "address": "…",
+        "badge": "…",
         "showtimes": [
-          { "id": "uuid", "startTime": "13:30", "endTime": "16:00", "format": "2D", "roomId": "uuid", "roomName": "Room 1", "isAvailable": true }
+          {
+            "id": "uuid",
+            "startTime": "13:30",
+            "endTime": "16:00",
+            "format": "2D",
+            "roomId": "uuid",
+            "roomName": "Room 1",
+            "isAvailable": true
+          }
         ]
       }
     ]
@@ -293,25 +330,25 @@ Query parameters (all optional):
 }
 ```
 
-  `isAvailable` = start time is still in the future (computed, not stored).
+`isAvailable` = start time is still in the future (computed, not stored).
 
 - `404` → `NOT_FOUND` (movie) · `400` → `VALIDATION_ERROR`
 
 ### `GET /api/v1/showtimes/dates`
 
-| | |
-|---|---|
-| Auth | public |
+|        |                                                            |
+| ------ | ---------------------------------------------------------- |
+| Auth   | public                                                     |
 | Params | `movieSlug` (required), `lang` (optional, §0 Localization) |
 
-- `200` → `{"data":[{"date":"2026-10-07","dayOfWeek":"Wed","day":7,"month":10,"hasShowtimes":true}, …]}` — only dates **≥ today** that have showtimes. `dayOfWeek` is the locale short token, uppercased by the client (`FRI` / `TH 6`).
+- `200` → `{"data":[{"date":"2026-10-07","dayOfWeek":"Wed","day":7,"month":10,"hasShowtimes":true}, …]}` — only dates **≥ today** (cinema zone) that have showtimes. `dayOfWeek` is the locale short token, uppercased by the client (`FRI` / `TH 6`).
 - `404` → `NOT_FOUND` (movie)
 
 ### `GET /api/v1/showtimes/:id`
 
-| | |
-|---|---|
-| Auth | public |
+|      |             |
+| ---- | ----------- |
+| Auth | public      |
 | Path | `id` (UUID) |
 
 - `200` →
@@ -319,9 +356,20 @@ Query parameters (all optional):
 ```json
 {
   "data": {
-    "id": "uuid", "date": "2026-10-07", "startTime": "13:30", "endTime": "16:00",
-    "format": "2D", "isAvailable": true,
-    "movie": { "id": "uuid", "title": "…", "slug": "…", "posterUrl": "…", "duration": 149, "ageRating": "…" },
+    "id": "uuid",
+    "date": "2026-10-07",
+    "startTime": "13:30",
+    "endTime": "16:00",
+    "format": "2D",
+    "isAvailable": true,
+    "movie": {
+      "id": "uuid",
+      "title": "…",
+      "slug": "…",
+      "posterUrl": "…",
+      "duration": 149,
+      "ageRating": "…"
+    },
     "cinema": { "id": "uuid", "name": "…", "address": "…", "badge": "…" },
     "room": { "id": "uuid", "name": "Room 1" }
   }
@@ -336,35 +384,35 @@ Query parameters (all optional):
 
 ### `GET /api/v1/reviews/me`
 
-| | |
-|---|---|
-| Auth | Bearer/cookie (always the current user's rows) |
+|       |                                                                                                                  |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| Auth  | Bearer/cookie (always the current user's rows)                                                                   |
 | Query | `skip` (default `0`) · `limit` 1–20 (default `10`) · `sort` (`recent` default \| `highest` \| `lowest`) · `lang` |
 
 - `200` → `{"data":{"reviews":[{"id":"uuid","rating":5,"comment":"…","createdAt":"2026-10-01T10:00:00.000Z","movie":{"id":"uuid","slug":"…","title":"…","genre":"Sci-Fi","src":"https://…","posterUrl":"https://…"}}],"total":3}}` (`genre` localized per `lang` with EN fallback)
 
 ### `GET /api/v1/reviews/filters`
 
-| | |
-|---|---|
-| Auth | public |
+|       |                                    |
+| ----- | ---------------------------------- |
+| Auth  | public                             |
 | Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":[{"key":"recent","label":"Recent"},{"key":"highest","label":"Highest Rated"},{"key":"lowest","label":"Lowest Rated"}]}` (labels resolve per `lang`)
 
 ### `GET /api/v1/reviews`
 
-| | |
-|---|---|
+|      |        |
+| ---- | ------ |
 | Auth | public |
 
-| Param | Required | Notes |
-|---|---|---|
-| `movieSlug` | ✅ | unknown slug → `404` |
-| `skip` | — | int ≥ 0, default `0` |
-| `limit` | — | int 1–20, default `10` |
-| `sort` | — | `recent` (default) \| `highest` \| `lowest` |
-| `lang` | — | `en` (default) \| `vn`; accepted for catalog-wide uniformity, the review payload itself is not localized |
+| Param       | Required | Notes                                                                                                    |
+| ----------- | -------- | -------------------------------------------------------------------------------------------------------- |
+| `movieSlug` | ✅       | unknown slug → `404`                                                                                     |
+| `skip`      | —        | int ≥ 0, default `0`                                                                                     |
+| `limit`     | —        | int 1–20, default `10`                                                                                   |
+| `sort`      | —        | `recent` (default) \| `highest` \| `lowest`                                                              |
+| `lang`      | —        | `en` (default) \| `vn`; accepted for catalog-wide uniformity, the review payload itself is not localized |
 
 - `200` →
 
@@ -373,8 +421,11 @@ Query parameters (all optional):
   "data": {
     "reviews": [
       {
-        "id": "uuid", "userId": "uuid", "rating": 5,
-        "comment": "…", "createdAt": "2026-10-01T09:00:00.000Z",
+        "id": "uuid",
+        "userId": "uuid",
+        "rating": 5,
+        "comment": "…",
+        "createdAt": "2026-10-01T09:00:00.000Z",
         "user": { "id": "uuid", "name": "…", "avatarUrl": "https://… | \"\"" }
       }
     ],
@@ -383,21 +434,24 @@ Query parameters (all optional):
       "average": 4.5,
       "total": 12,
       "ratingSummary": [
-        { "stars": 5, "count": 6 }, { "stars": 4, "count": 4 },
-        { "stars": 3, "count": 1 }, { "stars": 2, "count": 1 }, { "stars": 1, "count": 0 }
+        { "stars": 5, "count": 6 },
+        { "stars": 4, "count": 4 },
+        { "stars": 3, "count": 1 },
+        { "stars": 2, "count": 1 },
+        { "stars": 1, "count": 0 }
       ]
     }
   }
 }
 ```
 
-  (`comment` and `avatarUrl` are `""` when the DB value is null; `ratingSummary` has exactly 5 entries, stars 5→1.)
+(`comment` and `avatarUrl` are `""` when the DB value is null; `ratingSummary` has exactly 5 entries, stars 5→1.)
 
 ### `POST /api/v1/reviews`
 
-| | |
-|---|---|
-| Auth | Bearer JWT |
+|      |                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------- |
+| Auth | Bearer JWT                                                                                  |
 | Body | `movieSlug` (string) · `rating` (int 1–5) · `comment` (string, trimmed, non-empty, max 500) |
 
 - `201` → `{"data":<review object>}`
@@ -406,10 +460,10 @@ Query parameters (all optional):
 
 ### `PATCH /api/v1/reviews/:reviewId`
 
-| | |
-|---|---|
-| Auth | Bearer JWT, **owner only** |
-| Path | `reviewId` (UUID) |
+|      |                                                                              |
+| ---- | ---------------------------------------------------------------------------- |
+| Auth | Bearer JWT, **owner only**                                                   |
+| Path | `reviewId` (UUID)                                                            |
 | Body | at least one of `rating` (int 1–5) · `comment` (trimmed, non-empty, max 500) |
 
 - `200` → `{"data":<review object>}`
@@ -418,10 +472,10 @@ Query parameters (all optional):
 
 ### `DELETE /api/v1/reviews/:reviewId`
 
-| | |
-|---|---|
+|      |                            |
+| ---- | -------------------------- |
 | Auth | Bearer JWT, **owner only** |
-| Path | `reviewId` (UUID) |
+| Path | `reviewId` (UUID)          |
 
 - `200` → `{"data":{"id":"<reviewId>","deleted":true}}`
 - `403` → `FORBIDDEN` · `404` → `NOT_FOUND` · `401` → `UNAUTHORIZED`
@@ -434,18 +488,18 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), a
 
 ### `GET /api/v1/wishlist`
 
-| | |
-|---|---|
-| Auth | Bearer/cookie |
+|       |                                    |
+| ----- | ---------------------------------- |
+| Auth  | Bearer/cookie                      |
 | Query | `lang` (optional, §0 Localization) |
 
 - `200` → `{"data":[{ "movieId":"uuid", "addedAt":"2026-10-01T10:00:00.000Z", "movie":{ "id":"uuid", "slug":"…", "title":"…", "genre":"Sci-Fi", "genres":["Sci-Fi"], "rating":8.7, "duration":169, "src":"https://…", "posterUrl":"https://…", "status":"now_showing", "ageRating":"PG-13", "releaseDate":"2014-11-07" } }]}` (newest first; `genre` localized per `lang` with EN fallback, `status` ∈ `now_showing` | `coming_soon` | `ended`)
 
 ### `POST /api/v1/wishlist/:movieId`
 
-| | |
-|---|---|
-| Auth | Bearer/cookie |
+|      |                  |
+| ---- | ---------------- |
+| Auth | Bearer/cookie    |
 | Path | `movieId` (UUID) |
 
 - `201` → `{"data":<wishlist item>}`
@@ -454,9 +508,9 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), a
 
 ### `DELETE /api/v1/wishlist/:movieId`
 
-| | |
-|---|---|
-| Auth | Bearer/cookie |
+|      |                  |
+| ---- | ---------------- |
+| Auth | Bearer/cookie    |
 | Path | `movieId` (UUID) |
 
 - `200` → `{"data":{"movieId":"<movieId>","deleted":true}}`
@@ -468,19 +522,24 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), a
 
 The 11 booking-flow endpoints are specified in full (payloads, concurrency, transactions) in [`booking-api-contract.md`](booking-api-contract.md) §4:
 
-| Endpoint | Auth | Contract section |
-|---|---|---|
-| `GET /api/v1/seats?showtimeId=` | public | §4.1 seat map |
-| `PUT /api/v1/seat-holds` | Bearer JWT | §4.6 upsert hold (TTL 600 s) |
-| `GET /api/v1/seat-holds?showtimeId=` | Bearer JWT | §4.7 restore own hold |
-| `DELETE /api/v1/seat-holds?showtimeId=` | Bearer JWT | §4.8 release hold |
-| `GET /api/v1/combos` | public | §4.2 |
-| `GET /api/v1/food-items?category=` | public | §4.3 |
-| `GET /api/v1/food-categories` | public | §4.4 |
-| `GET /api/v1/payment-methods` | public | §4.5 static catalog |
-| `POST /api/v1/bookings` | Bearer JWT | §4.9 server-priced transaction |
-| `GET /api/v1/bookings/:id` | Bearer **or** refresh cookie | §4.11 |
-| `POST /api/v1/payments/:bookingId/pay` | Bearer JWT | §4.10 simulation |
+| Endpoint                                    | Auth                                     | Contract section                                                                                        |
+| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/seats?showtimeId=`             | public                                   | §4.1 seat map                                                                                           |
+| `PUT /api/v1/seat-holds`                    | Bearer JWT                               | §4.6 upsert hold (TTL 600 s; a partial SweetBox cell → `400 VALIDATION_ERROR`)                          |
+| `GET /api/v1/seat-holds?showtimeId=`        | Bearer JWT                               | §4.7 restore own hold                                                                                   |
+| `DELETE /api/v1/seat-holds?showtimeId=`     | Bearer JWT                               | §4.8 release hold                                                                                       |
+| `GET /api/v1/combos`                        | public                                   | §4.2                                                                                                    |
+| `GET /api/v1/food-items?category=`          | public                                   | §4.3                                                                                                    |
+| `GET /api/v1/food-categories`               | public                                   | §4.4                                                                                                    |
+| `GET /api/v1/payment-methods`               | public                                   | §4.5 static catalog                                                                                     |
+| `POST /api/v1/bookings`                     | Bearer JWT                               | §4.9 server-priced transaction (`Idempotency-Key` supported)                                            |
+| `GET /api/v1/bookings/:id`                  | Bearer **or** refresh cookie             | §4.11                                                                                                   |
+| `POST /api/v1/payments/:bookingId/create`   | Bearer JWT                               | open a payment intent — returns the QR the app renders itself (`Idempotency-Key` supported) — §4.12     |
+| `GET /api/v1/payments/:bookingId/intent`    | Bearer JWT                               | current intent (survives a reload; never mints a charge) — §4.13                                        |
+| `POST /api/v1/payments/:bookingId/sync`     | Bearer JWT                               | reconcile the attempt with the provider when the webhook never arrived — §4.15                          |
+| `POST /api/v1/payments/:bookingId/simulate` | Bearer JWT                               | **demo only** — mint a _signed_ provider IPN for the open intent and run the real webhook path — §4.14  |
+| `POST /api/v1/payments/ipn/:provider`       | provider signature (public, unthrottled) | webhook: verify → capture → settle **or** refund; answers `204` with **no** `{ data }` envelope — §4.16 |
+| `POST /api/v1/payments/:bookingId/pay`      | Bearer JWT                               | §4.10 legacy 50/50 simulation — single-settle, a repeated submit replays the settled result             |
 
 ---
 
@@ -488,35 +547,37 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 
 Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`booking.userId`) owns the refund route. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) with owner-or-404 enforcement — except `GET /tickets/:id`, which is readable by the owner **or** the recipient of the ticket's one open transfer (a pending recipient needs the movie/seats/price to decide).
 
-| Endpoint | Auth | Notes |
-|---|---|---|
-| `GET /api/v1/tickets/upcoming` | Bearer/cookie | current user's upcoming tickets, paginated (`page`/`limit`) |
-| `GET /api/v1/tickets/past` | Bearer/cookie | past tickets, paginated |
-| `GET /api/v1/tickets/:id` | Bearer/cookie | detail + QR payload; owner **or** pending transfer recipient |
-| `GET /api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie | same-movie future showtimes inside the mutation window |
-| `POST /api/v1/tickets/:id/transfer` | Bearer/cookie | body: recipient + seats (+ snacks flag); creates pending transfer (one open per ticket — DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) |
-| `DELETE /api/v1/tickets/:id/transfer` | Bearer/cookie | sender cancels the pending transfer |
-| `POST /api/v1/tickets/transfers/:transferId/accept` | Bearer/cookie | recipient only; re-checks the mutation window |
-| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie | recipient only |
-| `PATCH /api/v1/tickets/:id/modify` | Bearer/cookie | new showtime and/or seats (window + availability enforced) |
-| `POST /api/v1/tickets/:id/cancel` | Bearer/cookie | cancel + refund against the original booking payment |
-| `POST /api/v1/tickets/check-in` | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below) |
+| Endpoint                                             | Auth                           | Notes                                                                                                                                                                       |
+| ---------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                 |
+| `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                     |
+| `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner **or** pending transfer recipient                                                                                                                |
+| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie future showtimes inside the mutation window                                                                                                                      |
+| `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: recipient + seats (+ snacks flag); creates pending transfer (one open per ticket — DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) |
+| `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender cancels the pending transfer                                                                                                                                         |
+| `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window                                                                                                                               |
+| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only                                                                                                                                                              |
+| `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | new showtime and/or seats (window + availability enforced)                                                                                                                  |
+| `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund against the original booking payment (`Idempotency-Key` supported)                                                                                          |
+| `POST /api/v1/tickets/check-in`                      | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below)                                                                                                    |
 
 `GET /tickets/:id` is view-dependent — the same ticket returns different transfer data depending on who asks:
 
-| Field | Owner | Pending recipient |
-|---|---|---|
-| `viewerRole` | `"owner"` | `"recipient"` |
-| `qrToken` (raw credential) | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null` |
-| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted | omitted |
-| `pendingTransfer` | `{id, recipientId, recipient, seatIds, transferSnacks, createdAt}` | `null` |
-| `incomingTransfer` | `null` | `{id, sender, seatIds, transferSnacks, createdAt}` |
+| Field                          | Owner                                                                         | Pending recipient                                  |
+| ------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- |
+| `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                      |
+| `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                             |
+| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                            |
+| `pendingTransfer`              | `{id, recipientId, recipient, seatIds, transferSnacks, createdAt}`            | `null`                                             |
+| `incomingTransfer`             | `null`                                                                        | `{id, sender, seatIds, transferSnacks, createdAt}` |
 
 The scan credential is only issued when it could actually be scanned: owner **and** `status = 'active'` **and** `revokedAt IS NULL`. A `used`, `expired`, `refunded` or `cancelled` ticket — and one whose QR is revoked by an open transfer — returns `qrToken: null` and no `qrCode`, so the frontend never renders a dead QR the gate would reject.
 
 `recipient`/`sender` are `{id, name, email, avatarUrl}` (`fullname` renamed to `name`). Any other viewer gets a 404, so the ticket is never leaked.
 
-List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` row carries one badge field, `pendingTransfer: {id, recipientName} | null` — the ticket's single open transfer (the DB enforces at most one), or `null` when the ticket is free. It feeds the card's "transfer pending" pill without a follow-up request; only the recipient's name is exposed on a list.
+List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` row carries two transfer fields — `pendingTransfer: {id, recipientName} | null`, the **viewer's own** open transfer on the ticket (the DB enforces at most one; `null` when the ticket is free or the row is one the viewer transferred away, whose new owner's transfers are none of the viewer's business), and `transfer: {direction: "sent" | "received", counterpartyName} | null`, a **settled** transfer the viewer was party to (`null` when the ticket was never transferred for them). They feed the card's "transfer pending" pill and the past-card provenance without a follow-up request; only the counterparty's name is exposed on a list.
+
+Because a settled transfer moves `Ticket.ownerId`, `GET /tickets/past` is not owner-only: it returns the viewer's own tickets **plus** every ticket they transferred away (an accepted transfer with `senderId = viewer` — indexed by `TicketTransfer @@index([senderId])`, and `some` compiles to an `IN (subquery)`, so a ticket matched by both arms comes back once). Those rows answer with `transfer.direction = "sent"` from the moment the recipient accepts, before the showtime ends. The detail page stays owner-or-pending-recipient only, so `GET /tickets/:id` answers 404 for the sender — the list card shows where the ticket went instead of a link. `GET /tickets/upcoming` stays the owned set: a ticket you gave away is not yours to use.
 
 Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
 
@@ -556,13 +617,15 @@ Decision order: signature (`INVALID_QR`, 400) → ticket exists (404) → stored
 
 Status lifecycle:
 
-| Transition | Trigger |
-|---|---|
-| `active → used` | this endpoint, only inside the showtime window |
-| `active → expired` | `TicketsService.expireOverdueTickets` (`@Cron(EVERY_MINUTE)`) once `showtimeEnd` passed; every transfer still open on the ticket is closed (`pending → cancelled`) in the same transaction, so a ticket is never `expired` while a transfer still claims it |
-| `active → refunded` | `POST /tickets/:id/cancel` (or modify downgrade) |
+| Transition          | Trigger                                                                                                                                                                                                                                                   |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `active → used`     | this endpoint, only inside the showtime window                                                                                                                                                                                                            |
+| `active → expired`  | `TicketsService.expireOverdueTickets` (`@Cron(EVERY_MINUTE)`) once `showtimeEnd` passed; every transfer still open on the ticket is closed (`pending → expired`) in the same transaction, so a ticket is never `expired` while a transfer still claims it |
+| `active → refunded` | `POST /tickets/:id/cancel` (or modify downgrade)                                                                                                                                                                                                          |
 
 `expired` is persisted, not derived: clients read `ticketStatus` directly. The `cancelled` enum member exists but nothing writes it (refunds use `refunded`).
+
+Transfer lifecycle (`ticket_transfer.status`) is separate: `pending → accepted | declined | cancelled` are human decisions, and `pending → expired` is the system closing an offer nobody answered. The accept window is the **same one-hour-before-start cutoff** as modify/cancel (`requireModificationWindow`), so a `pending` offer past it can never be accepted. `TicketTransferService.expireLapsedTransfers` (`@Cron(EVERY_MINUTE)`) flips it, re-arms the sender's QR (`revoked_at = NULL` — the ticket is unusable while an offer is open, so a lapsed offer must not keep the owner locked out) and notifies both parties. The list/detail payloads only ever expose a `pending` (open) or `accepted` (settled) transfer, so the FE never sees `expired`.
 
 ---
 
@@ -570,35 +633,39 @@ Status lifecycle:
 
 Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in `src/common/constants/error-codes.ts`.
 
-| Code | HTTP | Thrown when |
-|---|---|---|
-| `VALIDATION_ERROR` | 400 | DTO validation failure (global filter) or domain pre-check in `POST /bookings` |
-| `UNAUTHORIZED` | 401 | missing/invalid/expired JWT; bad refresh token; wrong email/password on login (Nest `UnauthorizedException` → mapped) |
-| `FORBIDDEN` | 403 | reviewing someone else's review (`ForbiddenException` → mapped) |
-| `NOT_FOUND` | 404 | unknown resource (`NotFoundException` → mapped) or Prisma `P2025` (via `PrismaExceptionFilter`); foreign booking on `GET /bookings/:id` |
-| `CONFLICT` | 409 | generic 409 without a domain code (status → code map) |
-| `EMAIL_EXISTS` | 409 | `POST /auth/register` duplicate email |
-| `ALREADY_REVIEWED` | 409 | second review for the same movie |
-| `ALREADY_WISHLISTED` | 409 | second wishlist entry for the same movie (§5) |
-| `SEAT_TAKEN` | 409 | seat-hold conflict or booking-create seat conflict (§6) |
-| `BOOKING_EXPIRED` | 409 | pay attempt after the 10-minute payment window |
-| `INVALID_STATE` | 409 | paying a non-`pending` booking; other illegal state transitions (§6) |
-| `INTERNAL_SERVER_ERROR` | 500 | unexpected errors (status → code map) |
-| `RATE_LIMITED` | 429 | throttler rejection (global 100 req/60 s/IP; stricter on `login`/`register`/`refresh`) |
-| `TICKET_NOT_ACTIVE` | 409 | transfer/modify/cancel on a non-`active` or QR-revoked ticket |
-| `TRANSFER_NOT_PENDING` | 409/404 | no pending transfer (cancel/accept/decline on settled or missing transfer) |
-| `NOT_TRANSFER_RECIPIENT` | 403 | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family) |
-| `MODIFICATION_NOT_ALLOWED` | 409 | transfer/modify/cancel inside 1 h of showtime; cross-movie modify |
-| `RECIPIENT_NOT_FOUND` | 422 | transfer to a nonexistent user (ticket exists, recipient does not) |
-| `REFUND_NOT_ALLOWED` | 409 | cancel/modify-downgrade with no original booking payment to refund against |
-| `TICKET_NOT_ISSUED` | — | defined in constants but **not currently thrown** (issuance shares the pay transaction, so the state cannot occur) |
-| `INVALID_QR` | 400 | `POST /tickets/check-in`: payload fails signature verification or the embedded token does not match the stored `qrToken` |
-| `TICKET_ALREADY_USED` | 409 | `POST /tickets/check-in` on a ticket already scanned (message carries `usedAt`); also the loser of a concurrent scan race |
-| `TICKET_EXPIRED` | 409 | `POST /tickets/check-in` after `showtimeEnd` (even inside the ≤1 min sweep lag) or on an `expired` ticket |
-| `CHECKIN_NOT_OPEN` | 409 | `POST /tickets/check-in` before `showtimeStart` |
-| `SERVICE_UNAVAILABLE` | 503 | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§9) |
-| `UNKNOWN_ERROR` | other | any status not in the map |
-| `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | — | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead) |
+| Code                                    | HTTP    | Thrown when                                                                                                                                                                                                                                                                                                                        |
+| --------------------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VALIDATION_ERROR`                      | 400     | DTO validation failure (global filter) or domain pre-check in `POST /bookings`                                                                                                                                                                                                                                                     |
+| `UNAUTHORIZED`                          | 401     | missing/invalid/expired JWT; bad refresh token; wrong email/password on login (Nest `UnauthorizedException` → mapped)                                                                                                                                                                                                              |
+| `FORBIDDEN`                             | 403     | reviewing someone else's review (`ForbiddenException` → mapped)                                                                                                                                                                                                                                                                    |
+| `NOT_FOUND`                             | 404     | unknown resource (`NotFoundException` → mapped) or Prisma `P2025` (via `PrismaExceptionFilter`); foreign booking on `GET /bookings/:id`                                                                                                                                                                                            |
+| `CONFLICT`                              | 409     | generic 409 without a domain code (status → code map)                                                                                                                                                                                                                                                                              |
+| `EMAIL_EXISTS`                          | 409     | `POST /auth/register` duplicate email                                                                                                                                                                                                                                                                                              |
+| `ALREADY_REVIEWED`                      | 409     | second review for the same movie                                                                                                                                                                                                                                                                                                   |
+| `ALREADY_WISHLISTED`                    | 409     | second wishlist entry for the same movie (§5)                                                                                                                                                                                                                                                                                      |
+| `SEAT_TAKEN`                            | 409     | seat-hold conflict or booking-create seat conflict (§6)                                                                                                                                                                                                                                                                            |
+| `BOOKING_EXPIRED`                       | 409     | pay attempt after the 10-minute payment window (decided in SQL, not by the app clock)                                                                                                                                                                                                                                              |
+| `INVALID_STATE`                         | 409     | paying a non-`pending` booking, paying once the showtime has started, or another payment attempt in flight (§6)                                                                                                                                                                                                                    |
+| `INTERNAL_SERVER_ERROR`                 | 500     | unexpected errors (status → code map)                                                                                                                                                                                                                                                                                              |
+| `RATE_LIMITED`                          | 429     | throttler rejection (global 100 req/60 s/IP; stricter on `login`/`register`/`refresh`)                                                                                                                                                                                                                                             |
+| `TICKET_NOT_ACTIVE`                     | 409     | transfer/modify/cancel on a non-`active` or QR-revoked ticket                                                                                                                                                                                                                                                                      |
+| `TRANSFER_NOT_PENDING`                  | 409/404 | no pending transfer (cancel/accept/decline on settled or missing transfer)                                                                                                                                                                                                                                                         |
+| `NOT_TRANSFER_RECIPIENT`                | 403     | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family)                                                                                                                                                                                                                                      |
+| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 1 h of showtime; cross-movie modify                                                                                                                                                                                                                                                                  |
+| `RECIPIENT_NOT_FOUND`                   | 422     | transfer to a nonexistent user (ticket exists, recipient does not)                                                                                                                                                                                                                                                                 |
+| `REFUND_NOT_ALLOWED`                    | 409     | cancel/modify-downgrade with no original booking payment to refund against                                                                                                                                                                                                                                                         |
+| `IDEMPOTENCY_IN_PROGRESS`               | 409     | `Idempotency-Key` still held by an in-flight twin of the same request (§0)                                                                                                                                                                                                                                                         |
+| `IDEMPOTENCY_KEY_REUSED`                | 422     | the same `Idempotency-Key` sent with a different body/params (§0)                                                                                                                                                                                                                                                                  |
+| `INVALID_SIGNATURE`                     | 400     | `POST /payments/ipn/:provider`: the payload signature does not verify — nothing is read or written (§4.16)                                                                                                                                                                                                                         |
+| `PAYMENT_AMOUNT_MISMATCH`               | 400     | a signed webhook (or provider status poll) reports an amount that is not the attempt's amount — never settled (§4.16)                                                                                                                                                                                                              |
+| `TICKET_NOT_ISSUED`                     | —       | defined in constants but **not currently thrown** (issuance shares the pay transaction, so the state cannot occur)                                                                                                                                                                                                                 |
+| `INVALID_QR`                            | 400     | `POST /tickets/check-in`: payload fails signature verification or the embedded token does not match the stored `qrToken`                                                                                                                                                                                                           |
+| `TICKET_ALREADY_USED`                   | 409     | `POST /tickets/check-in` on a ticket already scanned (message carries `usedAt`); also the loser of a concurrent scan race                                                                                                                                                                                                          |
+| `TICKET_EXPIRED`                        | 409     | `POST /tickets/check-in` after `showtimeEnd` (even inside the ≤1 min sweep lag) or on an `expired` ticket                                                                                                                                                                                                                          |
+| `CHECKIN_NOT_OPEN`                      | 409     | `POST /tickets/check-in` before `showtimeStart`                                                                                                                                                                                                                                                                                    |
+| `SERVICE_UNAVAILABLE`                   | 503     | Redis unreachable — every `/seat-holds*` endpoint fails fast with no DB fallback (`RedisService.run`); also `GET /health` when a probe fails (§9); also `POST /payments/:bookingId/create` when the chosen method has no adapter in the running mode (§4.12 — the provider call itself failing answers **502** with the same code) |
+| `UNKNOWN_ERROR`                         | other   | any status not in the map                                                                                                                                                                                                                                                                                                          |
+| `INVALID_CREDENTIALS`, `USER_NOT_FOUND` | —       | defined in constants but **not currently thrown** (login/users use `UNAUTHORIZED`/`NOT_FOUND` instead)                                                                                                                                                                                                                             |
 
 ---
 
@@ -608,10 +675,10 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 
 Public liveness/readiness probe (Terminus). `@Public()` by design so a load balancer can reach it without a token.
 
-| Check | Probe |
-|---|---|
+| Check      | Probe                                          |
+| ---------- | ---------------------------------------------- |
 | `database` | `PrismaHealthIndicator.pingCheck` (`SELECT 1`) |
-| `redis` | `RedisService.ping()` (`PING`, 3 s timeout) |
+| `redis`    | `RedisService.ping()` (`PING`, 3 s timeout)    |
 
 The two dependencies are reported separately on purpose: the API stays up when Redis is down — only `/seat-holds*` and the response cache stop working — so a consumer that depends on those routes can watch `redis` on its own.
 
@@ -624,14 +691,14 @@ Downstream semantics of `redis: down`: [`booking-api-contract.md`](booking-api-c
 
 ## 10. Notifications (3 endpoints)
 
-Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) and always scoped to the current user; the id route is owner-or-404 (no 403 path). Notification content is generated **server-side in English from real activity** (payment / transfer / cancel) with names and movie titles resolved at write time — there are no localized columns, the FE renders `title`/`message` verbatim.
+Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) and always scoped to the current user; the id route is owner-or-404 (no 403 path). Notification content is generated **server-side from real activity** (payment / transfer / cancel). Each row stores a stable `code` plus its display `params` (ids + canonical names — titles and user names are the same in both languages), and the wire text is rendered from them **at read time**, so `?lang=vn` reads the same inbox in Vietnamese without any row being rewritten. `title`/`message`/`href`/`actionLabel` keep the canonical English render as the fallback for rows written before the codes existed.
 
 ### `GET /api/v1/notifications`
 
-| | |
-|---|---|
-| Auth | Bearer/cookie |
-| Query | `page` (≥1, default 1) · `limit` (1–50, default 20) |
+|       |                                                                                         |
+| ----- | --------------------------------------------------------------------------------------- |
+| Auth  | Bearer/cookie                                                                           |
+| Query | `lang` (`en`\|`vn`, default `en`) · `page` (≥1, default 1) · `limit` (1–50, default 20) |
 
 - `200` → `{"data":[<notification>],"meta":{"unreadCount":2,"total":7,"page":1,"limit":20,"hasNextPage":false}}` (newest first)
 - `<notification>` = `{"id":"uuid","type":"success"|"error"|"warning"|"info","title":"…","message":"…"|null,"href":"/tickets/:id"|null,"actionLabel":"…"|null,"isRead":false,"meta":<object>|null,"createdAt":"2026-10-17T10:00:00.000Z"}`
@@ -639,18 +706,18 @@ Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** re
 
 ### `PATCH /api/v1/notifications/read-all`
 
-| | |
-|---|---|
+|      |               |
+| ---- | ------------- |
 | Auth | Bearer/cookie |
 
 - `200` → `{"data":{"updated":5}}` (idempotent; `updated` may be `0`)
 
 ### `PATCH /api/v1/notifications/:id/read`
 
-| | |
-|---|---|
+|      |               |
+| ---- | ------------- |
 | Auth | Bearer/cookie |
-| Path | `id` (UUID) |
+| Path | `id` (UUID)   |
 
 - `200` → `{"data":{"id":"uuid","isRead":true}}`
 - `404` → `NOT_FOUND` (missing **or** foreign) · `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR` (non-UUID)
@@ -659,17 +726,17 @@ Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** re
 
 ## 11. Realtime (Socket.IO)
 
-A push layer sits **on top of** the REST inbox (§10). REST stays the source of truth (initial load + every reconnect resync); the socket only fan-outs *new* notifications.
+A push layer sits **on top of** the REST inbox (§10). REST stays the source of truth (initial load + every reconnect resync); the socket only fan-outs _new_ notifications.
 
-| | |
-|---|---|
-| Transport | Socket.IO on the same API origin, default path `/socket.io` (CORS allowlisted to `CORS_ORIGINS`, credentials on) |
-| Auth | Access token in the handshake: `io(BACKEND_URL, { auth: { token } })`. A missing/invalid token is disconnected immediately; a valid socket joins room `user:<id>` |
-| Event | `notification:new` → one `<notification>` (same shape as §10), delivered only to the owner's room |
-| Fan-out | Redis pub/sub adapter (`@socket.io/redis-adapter`) lets every API instance reach any instance's sockets — **no sticky sessions** required |
-| Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline |
+|           |                                                                                                                                                                                                                                                                                                 |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Transport | Socket.IO on the same API origin, default path `/socket.io` (CORS allowlisted to `CORS_ORIGINS`, credentials on)                                                                                                                                                                                |
+| Auth      | Access token in the handshake: `io(BACKEND_URL, { auth: { token } })`. A missing/invalid token is disconnected immediately; a valid socket joins room `user:<id>`                                                                                                                               |
+| Event     | `notification:new` → one `<notification>` (same shape as §10), delivered only to the owner's room. The payload is rendered in the **canonical locale (English)**: a socket has no `?lang=`. Clients re-read the inbox (§10) after a push, which is where the row lands in the reader's language |
+| Fan-out   | Redis pub/sub adapter (`@socket.io/redis-adapter`) lets every API instance reach any instance's sockets — **no sticky sessions** required                                                                                                                                                       |
+| Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline                                                                                                                                                                                         |
 
-Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer accepted, transfer declined, transfer cancelled, ticket cancelled + refund.
+Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer accepted, transfer declined, transfer cancelled, transfer expired (both parties — see §7), ticket cancelled + refund.
 
 ---
 
