@@ -5,66 +5,135 @@ const DURATION_REGEX = /^\d+[dhms]$/;
 const invalidDurationMessage = (name: string) =>
   `${name} must be a compact duration like "7d", "12h", "30m" or "45s"`;
 
+/** Credentials a real gateway needs; demo mode requires none of them. */
+const REAL_GATEWAY_REQUIRED_KEYS = [
+  'PUBLIC_API_BASE_URL',
+  'MOMO_PARTNER_CODE',
+  'MOMO_ACCESS_KEY',
+  'MOMO_SECRET_KEY',
+] as const;
+
 /**
  * Environment schema — the app fails fast at boot when a required variable is
  * missing or malformed (instead of crashing mid-request in production).
  */
-const envSchema = z.object({
-  NODE_ENV: z
-    .enum(['development', 'test', 'production'])
-    .optional()
-    .default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).optional().default(8080),
-  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
-  JWT_SECRET: z
-    .string()
-    .min(
-      32,
-      'JWT_SECRET must be at least 32 characters (use a random 64-hex string)',
-    ),
-  JWT_EXPIRES_IN: z
-    .string()
-    .regex(DURATION_REGEX, invalidDurationMessage('JWT_EXPIRES_IN'))
-    .optional()
-    .default('7d'),
-  REFRESH_TOKEN_EXPIRES_IN: z
-    .string()
-    .regex(DURATION_REGEX, invalidDurationMessage('REFRESH_TOKEN_EXPIRES_IN'))
-    .optional()
-    .default('30d'),
-  CORS_ORIGINS: z.string().optional().default('http://localhost:3000'),
-  TRUST_PROXY: z.enum(['true', 'false']).optional().default('false'),
-  COOKIE_SECURE: z.enum(['true', 'false']).optional().default('true'),
-  COOKIE_SAMESITE: z
-    .enum(['strict', 'lax', 'none'])
-    .optional()
-    .default('strict'),
-  ENABLE_SWAGGER: z.enum(['true', 'false']).optional(),
-  DB_POOL_MAX: z.coerce.number().int().min(1).max(100).optional().default(10),
-  DB_CONNECT_TIMEOUT_MS: z.coerce
-    .number()
-    .int()
-    .min(0)
-    .optional()
-    .default(5000),
-  DB_IDLE_TIMEOUT_MS: z.coerce.number().int().min(0).optional().default(30000),
-  REDIS_HOST: z.string().optional().default('localhost'),
-  REDIS_PORT: z.coerce
-    .number()
-    .int()
-    .min(1)
-    .max(65535)
-    .optional()
-    .default(6379),
-  REDIS_PASSWORD: z.string().optional(),
-  REDIS_DB: z.coerce.number().int().min(0).max(15).optional().default(0),
-  TICKET_QR_SECRET: z
-    .string()
-    .min(
-      32,
-      'TICKET_QR_SECRET must be at least 32 characters (use a random 64-hex string)',
-    ),
-});
+const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .optional()
+      .default('development'),
+    PORT: z.coerce.number().int().min(1).max(65535).optional().default(8080),
+    DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+    JWT_SECRET: z
+      .string()
+      .min(
+        32,
+        'JWT_SECRET must be at least 32 characters (use a random 64-hex string)',
+      ),
+    JWT_EXPIRES_IN: z
+      .string()
+      .regex(DURATION_REGEX, invalidDurationMessage('JWT_EXPIRES_IN'))
+      .optional()
+      .default('7d'),
+    REFRESH_TOKEN_EXPIRES_IN: z
+      .string()
+      .regex(DURATION_REGEX, invalidDurationMessage('REFRESH_TOKEN_EXPIRES_IN'))
+      .optional()
+      .default('30d'),
+    CORS_ORIGINS: z.string().optional().default('http://localhost:3000'),
+    TRUST_PROXY: z.enum(['true', 'false']).optional().default('false'),
+    COOKIE_SECURE: z.enum(['true', 'false']).optional().default('true'),
+    COOKIE_SAMESITE: z
+      .enum(['strict', 'lax', 'none'])
+      .optional()
+      .default('strict'),
+    ENABLE_SWAGGER: z.enum(['true', 'false']).optional(),
+    DB_POOL_MAX: z.coerce.number().int().min(1).max(100).optional().default(10),
+    DB_CONNECT_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .default(5000),
+    DB_IDLE_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .optional()
+      .default(30000),
+    REDIS_HOST: z.string().optional().default('localhost'),
+    REDIS_PORT: z.coerce
+      .number()
+      .int()
+      .min(1)
+      .max(65535)
+      .optional()
+      .default(6379),
+    REDIS_PASSWORD: z.string().optional(),
+    REDIS_DB: z.coerce.number().int().min(0).max(15).optional().default(0),
+    TICKET_QR_SECRET: z
+      .string()
+      .min(
+        32,
+        'TICKET_QR_SECRET must be at least 32 characters (use a random 64-hex string)',
+      ),
+    PAYMENT_GATEWAY_MODE: z
+      .enum(['simulated', 'sandbox', 'live'])
+      .optional()
+      .default('simulated'),
+    /** Public base URL of this API: gateways call it back, so it must be reachable. */
+    PUBLIC_API_BASE_URL: z.url().optional(),
+    FE_BASE_URL: z.url().optional().default('http://localhost:3000'),
+    /** Demo provider secret — not a real credential, it only signs simulated payloads. */
+    SIMULATED_GATEWAY_SECRET: z.string().min(16).optional(),
+    MOMO_API_BASE_URL: z
+      .url()
+      .optional()
+      .default('https://test-payment.momo.vn'),
+    MOMO_PARTNER_CODE: z.string().optional(),
+    MOMO_ACCESS_KEY: z.string().optional(),
+    MOMO_SECRET_KEY: z.string().optional(),
+    /** Sales switch: credentials may exist while the method stays unsellable. */
+    MOMO_ENABLED: z.enum(['true', 'false']).optional().default('false'),
+    /** Not part of the signature — display metadata MoMo echoes in the app. */
+    MOMO_PARTNER_NAME: z.string().optional().default('PrimeSeat'),
+    MOMO_STORE_ID: z.string().optional().default('PrimeSeatStore'),
+    /** `captureWallet` returns `qrCodeUrl` + `deeplink` + `payUrl` in one call. */
+    MOMO_REQUEST_TYPE: z.string().optional().default('captureWallet'),
+    MOMO_HTTP_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(60_000)
+      .optional()
+      .default(10_000),
+  })
+  .superRefine((env, ctx) => {
+    // A "live" deployment pointed at the sandbox host would look healthy while
+    // charging nothing: catch it at boot, not on the first booking.
+    if (
+      env.PAYMENT_GATEWAY_MODE === 'live' &&
+      env.MOMO_API_BASE_URL.includes('test-payment')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MOMO_API_BASE_URL'],
+        message:
+          'MOMO_API_BASE_URL is the sandbox host but PAYMENT_GATEWAY_MODE is "live" (use https://payment.momo.vn)',
+      });
+    }
+
+    if (env.PAYMENT_GATEWAY_MODE === 'simulated') return;
+    for (const key of REAL_GATEWAY_REQUIRED_KEYS) {
+      if (env[key]) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} is required when PAYMENT_GATEWAY_MODE is not "simulated"`,
+      });
+    }
+  });
 
 /**
  * `validate` hook for `ConfigModule.forRoot`.

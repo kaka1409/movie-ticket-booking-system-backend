@@ -3,58 +3,67 @@ import {
   getShowtimeStart,
   isShowtimeInFuture,
 } from './showtime-time';
+import { wallClockDate, wallClockTime } from './showtime-fixture';
 
 /**
- * Local construction — `formatTime` reads local hours, so UTC-string fixtures
- * would shift by the machine timezone (e.g. +7 → 02:00).
+ * Fixtures carry the cinema wall clock in the UTC fields (see `time-zone.ts`)
+ * and assertions are absolute instants, so these specs hold on any host
+ * timezone (dev runs in Asia/Bangkok, prod containers run in UTC).
  */
-function showtime(date = new Date(2026, 9, 20)) {
+function showtime() {
   return {
-    date,
-    startTime: new Date(1970, 0, 1, 19, 0),
-    endTime: new Date(1970, 0, 1, 21, 0),
+    date: wallClockDate(2026, 10, 20),
+    startTime: wallClockTime(19, 0),
+    endTime: wallClockTime(21, 0),
   };
 }
 
 describe('showtime-time', () => {
-  it('combines date + clock time into real timestamps', () => {
-    const st = showtime();
+  it('combines date + clock time into a cinema-zone instant', () => {
+    // 2026-10-20 19:00 / 21:00 in Vietnam = 12:00 / 14:00 UTC.
+    expect(getShowtimeStart(showtime()).toISOString()).toBe(
+      '2026-10-20T12:00:00.000Z',
+    );
+    expect(getShowtimeEnd(showtime()).toISOString()).toBe(
+      '2026-10-20T14:00:00.000Z',
+    );
+  });
 
-    // 2026-10-20 19:00 and 21:00 local — the date part must survive.
-    expect(getShowtimeStart(st).getFullYear()).toBe(2026);
-    expect(getShowtimeStart(st).getHours()).toBe(19);
-    expect(getShowtimeEnd(st).getHours()).toBe(21);
+  it('reports a showtime in the future', () => {
+    const before = new Date('2026-10-20T11:59:00.000Z');
+
+    expect(isShowtimeInFuture(showtime(), before)).toBe(true);
+  });
+
+  it('reports a showtime in the past', () => {
+    const after = new Date('2026-10-20T12:01:00.000Z');
+
+    expect(isShowtimeInFuture(showtime(), after)).toBe(false);
+  });
+
+  it('rolls an overnight showtime end over to the next day', () => {
+    const st = {
+      date: wallClockDate(2026, 10, 20),
+      startTime: wallClockTime(22, 0),
+      endTime: wallClockTime(1, 15),
+    };
+
+    // Starts 2026-10-20 22:00 +07 = 15:00Z → ends 2026-10-21 01:15 +07 = 18:15Z.
+    expect(getShowtimeEnd(st).toISOString()).toBe('2026-10-20T18:15:00.000Z');
     expect(getShowtimeEnd(st).getTime()).toBeGreaterThan(
       getShowtimeStart(st).getTime(),
     );
   });
 
-  it('reports a showtime in the future', () => {
-    const st = showtime();
-    const before = new Date(2026, 9, 20, 18, 0);
-
-    expect(isShowtimeInFuture(st, before)).toBe(true);
-  });
-
-  it('reports a showtime in the past', () => {
-    const st = showtime();
-    const after = new Date(2026, 9, 20, 20, 0);
-
-    expect(isShowtimeInFuture(st, after)).toBe(false);
-  });
-
-  it('rolls an overnight showtime end over to the next day', () => {
+  it('treats an end clock equal to the start clock as the next day', () => {
     const st = {
-      date: new Date(2026, 9, 20),
-      startTime: new Date(1970, 0, 1, 22, 0),
-      endTime: new Date(1970, 0, 1, 1, 15),
+      date: wallClockDate(2026, 10, 20),
+      startTime: wallClockTime(23, 0),
+      endTime: wallClockTime(23, 0),
     };
 
-    const end = getShowtimeEnd(st);
-
-    // Starts 2026-10-20 22:00 → ends 2026-10-21 01:15 (after the start).
-    expect(end.getDate()).toBe(21);
-    expect(end.getHours()).toBe(1);
-    expect(end.getTime()).toBeGreaterThan(getShowtimeStart(st).getTime());
+    expect(getShowtimeEnd(st).getTime() - getShowtimeStart(st).getTime()).toBe(
+      24 * 3_600_000,
+    );
   });
 });
