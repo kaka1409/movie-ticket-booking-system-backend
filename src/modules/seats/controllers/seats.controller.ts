@@ -4,8 +4,8 @@ import { OptionalReadAuthGuard } from 'src/common/guards/optional-read-auth.guar
 import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
-import { GetSeatMapDto } from './dto/get-seat-map.dto';
-import { SeatsService } from './services/seats.service';
+import { GetSeatMapDto } from '../dto/get-seat-map.dto';
+import { SeatsService } from '../services/seats.service';
 
 @ApiTags('Seats')
 @Public()

@@ -6,33 +6,9 @@ import {
   SEAT_HOLD_TTL_SECONDS,
 } from 'src/common/constants/booking';
 import { SeatHoldsService } from './seat-holds.service';
-
-export type SeatMapCellKind = 'standard' | 'vip' | 'sweetbox';
-export type SeatMapCellStatus = 'idle' | 'occupied';
-
-export interface SeatMapCell {
-  id: string;
-  seatIds: string[];
-  label: string;
-  col: number;
-  kind: SeatMapCellKind;
-  status: SeatMapCellStatus;
-  price: number;
-  pairId?: string;
-}
-
-export interface SeatMapRow {
-  label: string;
-  segments: SeatMapCell[][];
-}
-
-export interface SeatMapResponse {
-  showtimeId: string;
-  rows: SeatMapRow[];
-  seatPrices: { standard: number; vip: number; sweetbox: number };
-  maxSeatsPerBooking: number;
-  holdTtlSeconds: number;
-}
+import type { SeatMapResponse } from '../interfaces/seat-map-response.interface';
+import type { SeatMapRow } from '../interfaces/seat-map-row.interface';
+import type { SeatMapCellKind } from '../types/seat-map-cell-kind.type';
 
 @Injectable()
 export class SeatsService {

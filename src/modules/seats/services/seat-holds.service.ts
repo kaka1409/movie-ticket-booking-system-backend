@@ -7,15 +7,11 @@ import {
 import { SeatsRepository } from '../seats.repository';
 import { RedisService } from '../../../integrations/redis/redis.service';
 import { KeyedMutex } from '../keyed-mutex';
+import { SweetboxPolicy } from './sweetbox-policy';
 import { AppException } from '../../../common/response/error.response';
 import { ERROR_CODES } from '../../../common/constants/error-codes';
 import { SEAT_HOLD_TTL_SECONDS } from '../../../common/constants/booking';
-
-export interface SeatHoldResponse {
-  seatIds: string[];
-  expiresAt: string;
-  ttlSeconds: number;
-}
+import type { SeatHoldResponse } from '../interfaces/seat-hold-response.interface';
 
 /**
  * Holds: `seat:{showtimeId}:{seatId}` → userId, TTL 600s. One key per seat
@@ -33,6 +29,7 @@ export class SeatHoldsService {
     private readonly seatsRepository: SeatsRepository,
     private readonly redis: RedisService,
     private readonly mutex: KeyedMutex,
+    private readonly sweetboxPolicy: SweetboxPolicy,
   ) {}
 
   /**
@@ -157,6 +154,9 @@ export class SeatHoldsService {
     if (uniqueSeatIds.some((id) => !roomSeatIds.has(id))) {
       throw new NotFoundException('Some seats do not belong to this showtime');
     }
+
+    // A SweetBox cell is sold as a pair: hold the whole cell or none of it.
+    await this.sweetboxPolicy.assertComplete(showtime.roomId, uniqueSeatIds);
 
     const committed = await this.seatsRepository.findCommittedReservations(
       showtimeId,

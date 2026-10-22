@@ -1,4 +1,4 @@
-import { findIncompleteSweetboxSegments } from './sweetbox-policy';
+import { findIncompleteSweetboxSegments } from './sweetbox-policy.util';
 
 // ESM-only @nestjs/config and the generated Prisma client cannot load under
 // jest; this spec only exercises the pure rule.

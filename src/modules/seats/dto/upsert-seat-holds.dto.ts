@@ -25,10 +25,3 @@ export class UpsertSeatHoldsDto {
   @ArrayMaxSize(MAX_SEATS_PER_BOOKING)
   seatIds: string[];
 }
-
-export class GetSeatHoldDto {
-  @ApiProperty({ format: 'uuid', description: 'Showtime id' })
-  @IsUUID()
-  @IsNotEmpty()
-  showtimeId: string;
-}

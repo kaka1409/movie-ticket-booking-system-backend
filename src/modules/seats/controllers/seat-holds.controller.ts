@@ -14,10 +14,11 @@ import {
   ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
-import { CurrentUser } from '../../common/decorators/current-user';
-import { SuccessResponse } from '../../common/response/success.response';
-import { GetSeatHoldDto, UpsertSeatHoldsDto } from './dto/seat-holds.dto';
-import { SeatHoldsService } from './services/seat-holds.service';
+import { CurrentUser } from '../../../common/decorators/current-user';
+import { SuccessResponse } from '../../../common/response/success.response';
+import { GetSeatHoldDto } from '../dto/get-seat-hold.dto';
+import { UpsertSeatHoldsDto } from '../dto/upsert-seat-holds.dto';
+import { SeatHoldsService } from '../services/seat-holds.service';
 
 @ApiTags('Seat holds')
 @ApiBearerAuth('JWT-auth')

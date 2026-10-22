@@ -1,9 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import type { Prisma } from 'src/generated/prisma/client';
-
-/** Any Prisma client — the global one or a transaction client. */
-type Db = Prisma.TransactionClient | PrismaService;
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 @Injectable()
 export class SeatsRepository {
@@ -40,7 +37,7 @@ export class SeatsRepository {
     });
   }
 
-  findRoomSeatIds(roomId: string, client: Db = this.prisma) {
+  findRoomSeatIds(roomId: string, client: DatabaseClient = this.prisma) {
     return client.seat.findMany({
       where: { roomId },
       select: { id: true },
@@ -55,7 +52,7 @@ export class SeatsRepository {
   findCommittedReservations(
     showtimeId: string,
     seatIds?: string[],
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.seatReservation.findMany({
       where: {
