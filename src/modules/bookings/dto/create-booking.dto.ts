@@ -4,15 +4,10 @@ import {
   ArrayMaxSize,
   ArrayNotEmpty,
   IsArray,
-  IsEmail,
   IsEnum,
-  IsInt,
   IsNotEmpty,
   IsOptional,
-  IsString,
   IsUUID,
-  Max,
-  Min,
   ValidateNested,
 } from 'class-validator';
 import {
@@ -21,46 +16,9 @@ import {
   MAX_SEATS_PER_BOOKING,
 } from 'src/common/constants/booking';
 import { PaymentMethod } from 'src/generated/prisma/client';
-
-export class ContactDto {
-  @ApiProperty({ example: 'Alex Rivers' })
-  @IsString()
-  @IsNotEmpty()
-  name: string;
-
-  @ApiProperty({ example: 'alex@example.com' })
-  @IsEmail()
-  email: string;
-
-  @ApiProperty({ example: '0901234567' })
-  @IsString()
-  @IsNotEmpty()
-  phone: string;
-}
-
-export class ComboSelectionDto {
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  comboId: string;
-
-  @ApiProperty({ example: 1, minimum: 1, maximum: 10 })
-  @IsInt()
-  @Min(1)
-  @Max(10)
-  quantity: number;
-}
-
-export class FoodSelectionDto {
-  @ApiProperty({ format: 'uuid' })
-  @IsUUID()
-  foodItemId: string;
-
-  @ApiProperty({ example: 2, minimum: 1, maximum: 10 })
-  @IsInt()
-  @Min(1)
-  @Max(10)
-  quantity: number;
-}
+import { ComboSelectionDto } from './combo-selection.dto';
+import { ContactDto } from './contact.dto';
+import { FoodSelectionDto } from './food-selection.dto';
 
 export class CreateBookingDto {
   @ApiProperty({ format: 'uuid' })

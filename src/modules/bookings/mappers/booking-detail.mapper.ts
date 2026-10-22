@@ -1,6 +1,7 @@
 import type { Prisma } from 'src/generated/prisma/client';
 import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
+import type { BookingDetail } from '../interfaces/booking-detail.interface';
 
 /** Booking detail include = single source of truth: mapper type-checks against it so query/mapper can't drift. */
 export const BOOKING_DETAIL_INCLUDE = {
@@ -27,41 +28,6 @@ export const BOOKING_DETAIL_INCLUDE = {
 export type BookingWithDetail = Prisma.BookingGetPayload<{
   include: typeof BOOKING_DETAIL_INCLUDE;
 }>;
-
-export interface BookingDetail {
-  id: string;
-  status: string;
-  totalPrice: number;
-  createdAt: string;
-  expiresAt: string | null;
-  transactionRef: string | null;
-  payment: {
-    method: string;
-    status: string;
-    reason: string | null;
-  } | null;
-  showtime: {
-    id: string;
-    date: string;
-    startTime: string;
-    endTime: string;
-    format: string;
-    movie: {
-      id: string;
-      title: string;
-      slug: string;
-      posterUrl: string | null;
-      duration: number | null;
-      ageRating: string | null;
-    };
-    cinema: { id: string; name: string; address: string };
-    room: { id: string; name: string };
-  };
-  seats: { id: string; label: string; type: string; price: number }[];
-  combos: { id: string; name: string; quantity: number; price: number }[];
-  foods: { id: string; name: string; quantity: number; price: number }[];
-  contact: { name: string; email: string; phone: string } | null;
-}
 
 /**
  * Map a booking row (plus the SweetBox segment index) to the API shape

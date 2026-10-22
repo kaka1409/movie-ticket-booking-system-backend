@@ -14,10 +14,9 @@ import { Prisma } from 'src/generated/prisma/client';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { SeatHoldsService } from '../seats/services/seat-holds.service';
 import { SeatsService } from '../seats/services/seats.service';
-import {
-  BookingDetail,
-  toBookingDetail,
-} from './mappers/booking-detail.mapper';
+import { SweetboxPolicy } from '../seats/services/sweetbox-policy';
+import type { BookingDetail } from './interfaces/booking-detail.interface';
+import { toBookingDetail } from './mappers/booking-detail.mapper';
 
 @Injectable()
 export class BookingsService {
@@ -27,6 +26,7 @@ export class BookingsService {
     private readonly bookingsRepository: BookingsRepository,
     private readonly seatHoldsService: SeatHoldsService,
     private readonly seatsService: SeatsService,
+    private readonly sweetboxPolicy: SweetboxPolicy,
   ) {}
 
   /**
@@ -77,15 +77,39 @@ export class BookingsService {
               tx,
             );
           if (ownPending) {
-            await this.bookingsRepository.expireBooking(ownPending.id, tx);
-            await this.bookingsRepository.failPendingPaymentsForBooking(
-              ownPending.id,
-              tx,
-            );
-            await this.bookingsRepository.deleteReservationsForBooking(
-              ownPending.id,
-              tx,
-            );
+            // Conditional replace: if the old booking was paid in the
+            // meantime, its reservations are still live and deleting them
+            // would double-sell the seats.
+            const replaced =
+              await this.bookingsRepository.expireBookingIfPending(
+                ownPending.id,
+                tx,
+              );
+            if (replaced.count === 0) {
+              const current = await this.bookingsRepository.findBookingStatus(
+                ownPending.id,
+                tx,
+              );
+              if (current?.status === 'paid') {
+                throw new AppException({
+                  code: ERROR_CODES.INVALID_STATE,
+                  message:
+                    'This booking has already been paid — open it instead of booking again',
+                  status: HttpStatus.CONFLICT,
+                });
+              }
+              // Already expired: the sweep removed its reservations, so there
+              // is nothing left to clean up.
+            } else {
+              await this.bookingsRepository.expirePendingPaymentsForBooking(
+                ownPending.id,
+                tx,
+              );
+              await this.bookingsRepository.deleteReservationsForBooking(
+                ownPending.id,
+                tx,
+              );
+            }
           }
 
           const showtime = await this.bookingsRepository.findShowtime(
@@ -114,6 +138,9 @@ export class BookingsService {
               'Some seats do not belong to this showtime',
             );
           }
+
+          // A SweetBox cell is sold as a pair — half a cell is not bookable.
+          await this.sweetboxPolicy.assertComplete(showtime.roomId, seatIds);
 
           const blocking =
             await this.bookingsRepository.findCommittedReservations(
@@ -292,26 +319,38 @@ export class BookingsService {
 
   /**
    * Expiry sweep (§5.3), every minute: pending past window → expired
-   * (+payments→failed, seats freed). Holds expire via Redis TTL.
+   * (+payments→expired, seats freed). One transaction per row: only the row
+   * that actually flipped may free seats, so a booking paid in the race is
+   * never expired with its reservations deleted. A failed row is retried on
+   * the next tick. Holds expire via Redis TTL.
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireOverduePendingBookings() {
     const now = new Date();
 
-    const expiredBookings =
+    const candidates =
       await this.bookingsRepository.findExpiredPendingBookingIds(now);
+    if (candidates.length === 0) return;
 
-    if (expiredBookings.length > 0) {
-      const ids = expiredBookings.map((b) => b.id);
-      await this.bookingsRepository.withTransaction(async (tx) => {
-        await this.bookingsRepository.expireBookings(ids, tx);
-        await this.bookingsRepository.failPendingPaymentsForBookings(ids, tx);
-        await this.bookingsRepository.deleteReservationsForBookings(ids, tx);
-      });
+    let expired = 0;
+    for (const { id } of candidates) {
+      const closed = await this.bookingsRepository.withTransaction(
+        async (tx) => {
+          const flipped = await this.bookingsRepository.expireBookingIfPending(
+            id,
+            tx,
+          );
+          if (flipped.count === 0) return false;
+          await this.bookingsRepository.expirePendingPaymentsForBooking(id, tx);
+          await this.bookingsRepository.deleteReservationsForBooking(id, tx);
+          return true;
+        },
+      );
+      if (closed) expired++;
     }
 
-    if (expiredBookings.length > 0) {
-      this.logger.log(`cleanup: ${expiredBookings.length} expired bookings`);
+    if (expired > 0) {
+      this.logger.log(`cleanup: ${expired} expired bookings`);
     }
   }
 

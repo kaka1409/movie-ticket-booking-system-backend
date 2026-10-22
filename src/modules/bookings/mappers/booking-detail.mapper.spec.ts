@@ -69,8 +69,8 @@ function booking(
       id: 'showtime-1',
       roomId: 'room-1',
       date: new Date('2026-10-11T00:00:00.000Z'),
-      startTime: new Date('2026-10-11T19:30:00'),
-      endTime: new Date('2026-10-11T21:45:00'),
+      startTime: new Date('2026-10-11T19:30:00.000Z'),
+      endTime: new Date('2026-10-11T21:45:00.000Z'),
       format: { name: '2D' },
       movie: {
         id: 'movie-1',
