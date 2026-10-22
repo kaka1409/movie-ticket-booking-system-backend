@@ -132,13 +132,11 @@ export class MoviesRepository {
       };
     }
 
-    if (params.rating) {
-      const minRating = Number(params.rating);
-      if (!isNaN(minRating)) {
-        filterConditions.rating = {
-          gte: minRating,
-        };
-      }
+    if (params.ratingMin !== undefined || params.ratingMax !== undefined) {
+      const rating: Prisma.DecimalFilter = {};
+      if (params.ratingMin !== undefined) rating.gte = params.ratingMin;
+      if (params.ratingMax !== undefined) rating.lte = params.ratingMax;
+      filterConditions.rating = rating;
     }
 
     return filterConditions;

@@ -1,4 +1,5 @@
-import { mapMovie, type MovieViewInput } from './movies.mapper';
+import type { MovieViewInput } from '../interfaces/movie-view-input.interface';
+import { mapMovie } from './movies.mapper';
 
 describe('movies.mapper', () => {
   const base: MovieViewInput = {

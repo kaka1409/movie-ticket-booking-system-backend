@@ -6,12 +6,14 @@ import {
   IsInt,
   IsBoolean,
   IsDateString,
+  IsNumber,
   Min,
   Max,
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieStatus } from 'src/generated/prisma/client';
 import { SUPPORTED_LOCALES } from 'src/common/utils/locale';
+import { IsInclusiveRangeAfter } from 'src/common/validators/inclusive-range.validator';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
 export class GetMoviesDto {
@@ -61,12 +63,31 @@ export class GetMoviesDto {
   search?: string;
 
   @ApiPropertyOptional({
-    description: 'Minimum rating filter',
-    example: '8.0',
+    description: 'Minimum rating (inclusive, 0–10)',
+    example: 4.5,
+    minimum: 0,
+    maximum: 10,
   })
   @IsOptional()
-  @IsString()
-  rating?: string;
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  ratingMin?: number;
+
+  @ApiPropertyOptional({
+    description: 'Maximum rating (inclusive, 0–10)',
+    example: 9,
+    minimum: 0,
+    maximum: 10,
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(10)
+  @IsInclusiveRangeAfter('ratingMin')
+  ratingMax?: number;
 
   @ApiPropertyOptional({
     description: 'Age rating filter (e.g. PG-13, R,...)',
@@ -96,6 +117,7 @@ export class GetMoviesDto {
   @Type(() => Number)
   @IsInt()
   @Min(0)
+  @IsInclusiveRangeAfter('durationMin')
   durationMax?: number;
 
   @ApiPropertyOptional({
@@ -121,6 +143,7 @@ export class GetMoviesDto {
   })
   @IsOptional()
   @IsDateString()
+  @IsInclusiveRangeAfter('releaseFrom')
   releaseTo?: string;
 
   @ApiPropertyOptional({

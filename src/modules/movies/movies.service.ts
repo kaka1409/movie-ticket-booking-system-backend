@@ -4,7 +4,8 @@ import { MoviesRepository } from './movies.repository';
 import { NotFoundException } from '@nestjs/common';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
-import { mapMovie, type MovieViewInput } from './mappers/movies.mapper';
+import type { MovieViewInput } from './interfaces/movie-view-input.interface';
+import { mapMovie } from './mappers/movies.mapper';
 
 @Injectable()
 export class MoviesService {
