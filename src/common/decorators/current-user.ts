@@ -1,11 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-
-export interface AuthenticatedUser {
-  id: string;
-  role: string;
-  fullname: string;
-  email: string;
-}
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 
 export const CurrentUser = createParamDecorator(
   (data: unknown, context: ExecutionContext) => {

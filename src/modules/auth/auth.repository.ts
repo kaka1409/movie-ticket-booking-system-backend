@@ -1,9 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { Prisma } from 'src/generated/prisma/client';
-
-/** Any Prisma client — the global one or a transaction client. */
-type Db = Prisma.TransactionClient | PrismaService;
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 @Injectable()
 export class AuthRepository {
@@ -30,7 +28,7 @@ export class AuthRepository {
 
   createRefreshToken(
     data: { token: string; userId: string; expiresAt: Date },
-    client: Db = this.prisma,
+    client: DatabaseClient = this.prisma,
   ) {
     return client.refreshToken.create({ data });
   }
@@ -48,14 +46,17 @@ export class AuthRepository {
   }
 
   /** Reuse detection: kill every still-live token of a user. */
-  revokeAllActiveTokensForUser(userId: string, client: Db = this.prisma) {
+  revokeAllActiveTokensForUser(
+    userId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.refreshToken.updateMany({
       where: { userId, revoked: false },
       data: { revoked: true },
     });
   }
 
-  markTokenRevoked(token: string, client: Db = this.prisma) {
+  markTokenRevoked(token: string, client: DatabaseClient = this.prisma) {
     return client.refreshToken.update({
       where: { token },
       data: { revoked: true },

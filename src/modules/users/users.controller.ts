@@ -11,11 +11,7 @@ import { UsersService } from './users.service';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { SearchUserDto } from './dto/search-user.dto';
 import { CurrentUser } from 'src/common/decorators/current-user';
-
-type AuthenticatedUser = {
-  id: string;
-  role?: string;
-};
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')

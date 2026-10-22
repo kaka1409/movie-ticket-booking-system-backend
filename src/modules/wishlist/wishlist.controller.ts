@@ -17,7 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
-import type { AuthenticatedUser } from 'src/common/decorators/current-user';
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
