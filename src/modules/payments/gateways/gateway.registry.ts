@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { PaymentMethod } from 'src/generated/prisma/client';
-import { GatewayNotConfiguredError } from './gateway.errors';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
 import { MoMoGateway } from './momo.gateway';
-import type { PaymentGateway } from './payment-gateway.port';
+import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
+import type { PaymentGatewayMode } from '../types/payment-gateway-mode.type';
 import { SimulatedGateway } from './simulated.gateway';
-
-export type PaymentGatewayMode = 'simulated' | 'sandbox' | 'live';
 
 /**
  * Single place that answers "which adapter serves this method right now".

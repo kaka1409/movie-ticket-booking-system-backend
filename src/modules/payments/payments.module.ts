@@ -1,15 +1,35 @@
 import { Module } from '@nestjs/common';
-import { PaymentMethodsController } from './payment-methods.controller';
-import { PaymentsController } from './payments.controller';
-import { PaymentsService } from './payments.service';
+import { PaymentMethodsController } from './controllers/payment-methods.controller';
+import { PaymentsController } from './controllers/payments.controller';
+import { PaymentsIpnController } from './controllers/payments-ipn.controller';
+import { PaymentsService } from './services/payments.service';
+import { PaymentIntentService } from './services/payment-intent.service';
+import { PaymentIpnService } from './services/payment-ipn.service';
 import { PaymentsRepository } from './payments.repository';
+import { PaymentGatewayRegistry } from './gateways/gateway.registry';
+import { MoMoGateway } from './gateways/momo.gateway';
+import { SimulatedGateway } from './gateways/simulated.gateway';
 import { TicketsModule } from '../tickets/tickets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [TicketsModule, NotificationsModule],
-  controllers: [PaymentMethodsController, PaymentsController],
-  providers: [PaymentsService, PaymentsRepository],
-  exports: [PaymentsService],
+  // The IPN controller is registered before PaymentsController so the literal
+  // `payments/ipn/:provider` route is matched before `payments/:bookingId/...`.
+  controllers: [
+    PaymentMethodsController,
+    PaymentsIpnController,
+    PaymentsController,
+  ],
+  providers: [
+    PaymentsService,
+    PaymentIntentService,
+    PaymentIpnService,
+    PaymentsRepository,
+    SimulatedGateway,
+    MoMoGateway,
+    PaymentGatewayRegistry,
+  ],
+  exports: [PaymentsService, PaymentIntentService, PaymentGatewayRegistry],
 })
 export class PaymentsModule {}

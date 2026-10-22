@@ -1,22 +1,25 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { PaymentFailReason } from 'src/generated/prisma/client';
-import { GatewaySignatureError } from './gateway.errors';
+import type { JsonRecord } from 'src/common/types/json-record.type';
+import { GatewaySignatureError } from '../errors/gateway-signature.error';
+import type { CreateGatewayPaymentInput } from '../interfaces/create-gateway-payment-input.interface';
+import type { GatewayIpn } from '../interfaces/gateway-ipn.interface';
+import type { GatewayRefund } from '../interfaces/gateway-refund.interface';
+import type { GatewayRefundRequest } from '../interfaces/gateway-refund-request.interface';
+import type { GatewayStatus } from '../interfaces/gateway-status.interface';
+import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
+import type { GatewayPayment } from '../types/gateway-payment.type';
 import {
   buildMomoRawSignature,
   signMomo,
   verifyMomoSignature,
-} from './momo.signature';
-import type {
-  CreateGatewayPaymentInput,
-  GatewayIpn,
-  GatewayIpnOutcome,
-  GatewayPayment,
-  GatewayRefund,
-  GatewayRefundRequest,
-  GatewayStatus,
-  PaymentGateway,
-} from './payment-gateway.port';
+} from '../utils/momo-signature.util';
+import {
+  isIntermediateMomoCode,
+  isKnownMomoFailure,
+  resolveMomoFailReason,
+  resolveMomoIpnOutcome,
+} from '../utils/momo-result-code.util';
 
 /** AIOv2 surface we use. `confirm`/two-step capture is deliberately not wired. */
 const ENDPOINTS = {
@@ -28,45 +31,6 @@ const ENDPOINTS = {
 /** MoMo's accepted range for one payment, in VND. */
 const MIN_AMOUNT = 1_000;
 const MAX_AMOUNT = 20_000_000;
-
-/**
- * Codes that mean "not decided yet": waiting for the user (`1000`), waiting to
- * be captured (`8000`) or authorised for a two-step capture (`9000`).
- */
-const INTERMEDIATE_CODES = new Set([1000, 8000, 9000]);
-
-/** Terminal refusals MoMo documents. Anything else is not a decline. */
-const FAILURE_REASONS: Record<number, PaymentFailReason> = {
-  1001: 'insufficient_funds',
-  1002: 'payment_declined',
-  1003: 'user_cancelled',
-  1004: 'expired_card',
-  1005: 'payment_declined',
-  1006: 'payment_declined',
-  1007: 'network_error',
-  1017: 'user_cancelled',
-};
-
-export function resolveMomoFailReason(resultCode: number): PaymentFailReason {
-  return FAILURE_REASONS[resultCode] ?? 'gateway_error';
-}
-
-export function isKnownMomoFailure(resultCode: number): boolean {
-  return resultCode in FAILURE_REASONS;
-}
-
-/**
- * A webhook says "success", "refused", or nothing we can act on yet. Unknown
- * codes are treated as undecided on purpose: recording a decline for a charge
- * the provider may have captured would lose money silently.
- */
-export function resolveMomoIpnOutcome(resultCode: number): GatewayIpnOutcome {
-  if (resultCode === 0) return 'success';
-  if (INTERMEDIATE_CODES.has(resultCode)) return 'pending';
-  return isKnownMomoFailure(resultCode) ? 'failure' : 'pending';
-}
-
-type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -289,7 +253,7 @@ export class MoMoGateway implements PaymentGateway {
     }
 
     const outcome = resolveMomoIpnOutcome(parsed.resultCode);
-    if (outcome === 'pending' && !INTERMEDIATE_CODES.has(parsed.resultCode)) {
+    if (outcome === 'pending' && !isIntermediateMomoCode(parsed.resultCode)) {
       this.logger.error(
         `momo webhook with an unclassified code: code=${parsed.resultCode} order=${parsed.orderId}`,
       );
@@ -301,9 +265,7 @@ export class MoMoGateway implements PaymentGateway {
       amount: parsed.amount,
       outcome,
       failReason:
-        outcome === 'failure'
-          ? resolveMomoFailReason(parsed.resultCode)
-          : null,
+        outcome === 'failure' ? resolveMomoFailReason(parsed.resultCode) : null,
       occurredAt: new Date(Number(parsed.responseTimeText)),
       raw: { ...payload },
     };

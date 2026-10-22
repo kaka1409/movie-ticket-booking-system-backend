@@ -10,7 +10,7 @@ import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
 import { Public } from 'src/common/decorators/public';
 import { RawResponse } from 'src/common/decorators/raw-response';
-import { PaymentIpnService } from './services/payment-ipn.service';
+import { PaymentIpnService } from '../services/payment-ipn.service';
 
 /**
  * Provider webhooks. A separate controller on purpose: the route is public,

@@ -3,7 +3,7 @@ import { IsIn, IsNotEmpty } from 'class-validator';
 import {
   SIMULATED_OUTCOMES,
   type SimulatedOutcome,
-} from '../gateways/simulated.gateway';
+} from '../types/simulated-outcome.type';
 
 /** Demo-only: which answer the fake provider should give for the live intent. */
 export class SimulatePaymentDto {

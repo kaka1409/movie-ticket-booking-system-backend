@@ -4,7 +4,7 @@ import { Public } from 'src/common/decorators/public';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
 import { resolveLocale } from 'src/common/utils/locale';
-import { PaymentsService } from './payments.service';
+import { PaymentsService } from '../services/payments.service';
 
 @ApiTags('Payments')
 @Public()

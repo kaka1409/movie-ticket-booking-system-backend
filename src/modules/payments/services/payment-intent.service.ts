@@ -13,16 +13,12 @@ import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 import type { PaymentMethod } from 'src/generated/prisma/client';
 import { PaymentsRepository } from '../payments.repository';
 import { PaymentGatewayRegistry } from '../gateways/gateway.registry';
-import { GatewayNotConfiguredError } from '../gateways/gateway.errors';
-import type {
-  GatewayPayment,
-  PaymentGateway,
-} from '../gateways/payment-gateway.port';
-import {
-  PaymentIntent,
-  PaymentIntentSource,
-  toPaymentIntent,
-} from '../mappers/payment-intent.mapper';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
+import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
+import type { GatewayPayment } from '../types/gateway-payment.type';
+import type { PaymentIntent } from '../interfaces/payment-intent.interface';
+import type { PaymentIntentSource } from '../interfaces/payment-intent-source.interface';
+import { toPaymentIntent } from '../mappers/payment-intent.mapper';
 
 /**
  * What an intent attempt needs after it is written: the wire shape plus the

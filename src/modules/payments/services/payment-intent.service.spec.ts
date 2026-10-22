@@ -3,11 +3,9 @@ import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
 import { PaymentIntentService } from './payment-intent.service';
-import { GatewayNotConfiguredError } from '../gateways/gateway.errors';
-import type {
-  CreateGatewayPaymentInput,
-  GatewayPayment,
-} from '../gateways/payment-gateway.port';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
+import type { CreateGatewayPaymentInput } from '../interfaces/create-gateway-payment-input.interface';
+import type { GatewayPayment } from '../types/gateway-payment.type';
 
 // ESM-only modules cannot load under jest; collaborators are injected fakes.
 jest.mock('@nestjs/config', () => ({

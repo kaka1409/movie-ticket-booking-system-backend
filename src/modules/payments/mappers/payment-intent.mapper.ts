@@ -1,40 +1,6 @@
-import type {
-  PaymentFailReason,
-  PaymentMethod,
-  PaymentStatus,
-} from 'src/generated/prisma/client';
-
-/** How the client pays a live intent. `null` = this attempt has no handle yet. */
-export type PaymentIntentKind = 'qr' | 'redirect';
-
-export interface PaymentIntentSource {
-  id: string;
-  bookingId: string;
-  method: PaymentMethod;
-  amount: unknown; // Prisma.Decimal | number | string
-  status: PaymentStatus;
-  reason: PaymentFailReason | null;
-  transactionRef: string | null;
-  qrPayload: string | null;
-  deeplink: string | null;
-  payUrl: string | null;
-  expiresAt: Date | null;
-}
-
-export interface PaymentIntent {
-  paymentId: string;
-  bookingId: string;
-  method: PaymentMethod;
-  status: PaymentStatus;
-  amount: number;
-  reason: PaymentFailReason | null;
-  transactionRef: string | null;
-  kind: PaymentIntentKind | null;
-  qrPayload: string | null;
-  deeplink: string | null;
-  payUrl: string | null;
-  expiresAt: string | null;
-}
+import type { PaymentIntent } from '../interfaces/payment-intent.interface';
+import type { PaymentIntentSource } from '../interfaces/payment-intent-source.interface';
+import type { PaymentIntentKind } from '../types/payment-intent-kind.type';
 
 /**
  * The kind is derived from which handle the adapter returned, so a settled or

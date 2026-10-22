@@ -1,8 +1,6 @@
-import { GatewaySignatureError } from './gateway.errors';
-import {
-  resolveSimulatedFailReason,
-  SimulatedGateway,
-} from './simulated.gateway';
+import { GatewaySignatureError } from '../errors/gateway-signature.error';
+import { resolveSimulatedFailReason } from '../utils/simulated-result-code.util';
+import { SimulatedGateway } from './simulated.gateway';
 
 // ESM-only module: only the type shape matters here.
 jest.mock('@nestjs/config', () => ({

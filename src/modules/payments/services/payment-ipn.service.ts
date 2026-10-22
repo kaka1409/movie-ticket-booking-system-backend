@@ -16,19 +16,14 @@ import type {
 } from 'src/generated/prisma/client';
 import { PaymentsRepository } from '../payments.repository';
 import { PaymentGatewayRegistry } from '../gateways/gateway.registry';
-import {
-  GatewayNotConfiguredError,
-  GatewaySignatureError,
-} from '../gateways/gateway.errors';
-import type {
-  GatewayIpn,
-  GatewayStatus,
-  PaymentGateway,
-} from '../gateways/payment-gateway.port';
-import {
-  SimulatedGateway,
-  type SimulatedOutcome,
-} from '../gateways/simulated.gateway';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
+import { GatewaySignatureError } from '../errors/gateway-signature.error';
+import type { GatewayIpn } from '../interfaces/gateway-ipn.interface';
+import type { GatewayStatus } from '../interfaces/gateway-status.interface';
+import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
+import type { PaymentOutcome } from '../interfaces/payment-outcome.interface';
+import { SimulatedGateway } from '../gateways/simulated.gateway';
+import type { SimulatedOutcome } from '../types/simulated-outcome.type';
 import { TicketsService } from '../../tickets/services/tickets.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 
@@ -49,21 +44,6 @@ interface DeclineInput {
   providerTransactionId: string;
   reason: PaymentFailReason;
   raw: Record<string, unknown>;
-}
-
-/**
- * What *this call* did to the charge — the attempt's own state travels in
- * `PaymentIntent.status`, so this stays an action log, not a second status.
- */
-export type PaymentSettlement =
-  'settled' | 'declined' | 'late_success' | 'duplicate_charge' | 'no_change';
-
-export interface PaymentOutcome {
-  settlement: PaymentSettlement;
-  paymentId: string;
-  refundId: string | null;
-  ticketId: string | null;
-  bookingStatus: BookingStatus;
 }
 
 /**

@@ -2,16 +2,12 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { PaymentIpnService } from './payment-ipn.service';
-import { GatewayNotConfiguredError } from '../gateways/gateway.errors';
-import {
-  SimulatedGateway,
-  type SimulatedOutcome,
-} from '../gateways/simulated.gateway';
-import type {
-  GatewayIpnOutcome,
-  GatewayStatus,
-  PaymentGateway,
-} from '../gateways/payment-gateway.port';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
+import { SimulatedGateway } from '../gateways/simulated.gateway';
+import type { GatewayStatus } from '../interfaces/gateway-status.interface';
+import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
+import type { GatewayIpnOutcome } from '../types/gateway-ipn-outcome.type';
+import type { SimulatedOutcome } from '../types/simulated-outcome.type';
 
 // ESM-only modules cannot load under jest; collaborators are injected fakes.
 jest.mock('@nestjs/config', () => ({

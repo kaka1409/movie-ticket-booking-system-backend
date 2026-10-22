@@ -1,4 +1,4 @@
-import { GatewayNotConfiguredError } from './gateway.errors';
+import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
 import { PaymentGatewayRegistry } from './gateway.registry';
 import { MoMoGateway } from './momo.gateway';
 import { SimulatedGateway } from './simulated.gateway';

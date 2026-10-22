@@ -20,19 +20,8 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import { PaymentGatewayRegistry } from '../gateways/gateway.registry';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
-
-export interface PayResult {
-  status: 'success' | 'failed';
-  transactionRef: string | null;
-  reason: string | null;
-}
-
-/**
- * Internal signal only — never surfaces as a response. It rolls the attempt
- * back when the settle guard refuses, so the caller can re-read the booking
- * and answer from the real state (paid → replay, pending → window closed).
- */
-class NotPayableError extends Error {}
+import { NotPayableError } from '../errors/not-payable.error';
+import type { PayResult } from '../interfaces/pay-result.interface';
 
 type SettleAttempt =
   | { kind: 'success'; transactionRef: string; ticketId: string }

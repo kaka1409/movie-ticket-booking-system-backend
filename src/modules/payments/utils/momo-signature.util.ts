@@ -12,11 +12,7 @@ import * as crypto from 'crypto';
  * 3. The template is per endpoint, not global.
  */
 export type MomoSignatureTarget =
-  | 'create'
-  | 'createResponse'
-  | 'ipn'
-  | 'query'
-  | 'refund';
+  'create' | 'createResponse' | 'ipn' | 'query' | 'refund';
 
 export const MOMO_SIGNATURE_FIELDS: Record<
   MomoSignatureTarget,

@@ -3,7 +3,7 @@ import {
   MOMO_SIGNATURE_FIELDS,
   signMomo,
   verifyMomoSignature,
-} from './momo.signature';
+} from './momo-signature.util';
 
 /**
  * Golden vectors: the raw string and the digest are written out by hand from
@@ -171,18 +171,20 @@ describe('verifyMomoSignature', () => {
   });
 
   it('accepts the matching digest only', () => {
-    expect(verifyMomoSignature(raw, signMomo(raw, SECRET_KEY), SECRET_KEY)).toBe(
-      true,
-    );
-    expect(verifyMomoSignature(raw, signMomo(raw, 'other-secret'), SECRET_KEY)).toBe(
-      false,
-    );
+    expect(
+      verifyMomoSignature(raw, signMomo(raw, SECRET_KEY), SECRET_KEY),
+    ).toBe(true);
+    expect(
+      verifyMomoSignature(raw, signMomo(raw, 'other-secret'), SECRET_KEY),
+    ).toBe(false);
   });
 
   it('never verifies a truncated or non-hex value', () => {
     const valid = signMomo(raw, SECRET_KEY);
 
-    expect(verifyMomoSignature(raw, valid.slice(0, 32), SECRET_KEY)).toBe(false);
+    expect(verifyMomoSignature(raw, valid.slice(0, 32), SECRET_KEY)).toBe(
+      false,
+    );
     expect(verifyMomoSignature(raw, '', SECRET_KEY)).toBe(false);
     expect(verifyMomoSignature(raw, 'z'.repeat(64), SECRET_KEY)).toBe(false);
   });

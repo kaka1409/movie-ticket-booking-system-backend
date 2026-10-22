@@ -1,10 +1,10 @@
-import { GatewaySignatureError } from './gateway.errors';
+import { GatewaySignatureError } from '../errors/gateway-signature.error';
+import { MoMoGateway } from './momo.gateway';
+import { buildMomoRawSignature, signMomo } from '../utils/momo-signature.util';
 import {
-  MoMoGateway,
   resolveMomoFailReason,
   resolveMomoIpnOutcome,
-} from './momo.gateway';
-import { buildMomoRawSignature, signMomo } from './momo.signature';
+} from '../utils/momo-result-code.util';
 
 // ESM-only module: only the type shape matters here.
 jest.mock('@nestjs/config', () => ({
@@ -72,8 +72,11 @@ function mockFetch(
 }
 
 function sentBody(mock: FetchMock): Record<string, unknown> {
-  const call = mock.mock.calls[0];
-  const parsed: unknown = JSON.parse(String(call[1].body));
+  const body = mock.mock.calls[0][1].body;
+  if (typeof body !== 'string') {
+    throw new Error('request body was not a JSON string');
+  }
+  const parsed: unknown = JSON.parse(body);
   if (typeof parsed !== 'object' || parsed === null) {
     throw new Error('request body was not a JSON object');
   }
@@ -244,9 +247,9 @@ describe('MoMoGateway.verifyIpn', () => {
   });
 
   it('rejects a payload whose amount was tampered with', () => {
-    expect(() =>
-      gateway().verifyIpn(ipnPayload({ amount: 1 })),
-    ).toThrow(GatewaySignatureError);
+    expect(() => gateway().verifyIpn(ipnPayload({ amount: 1 }))).toThrow(
+      GatewaySignatureError,
+    );
   });
 
   it('rejects a payload for another partner, even when signed', () => {
