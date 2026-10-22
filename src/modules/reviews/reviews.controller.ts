@@ -28,8 +28,7 @@ import { GetReviewsDto } from './dto/get-reviews.dto';
 import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsService } from './reviews.service';
-
-type AuthenticatedUser = { id: string };
+import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 
 @ApiTags('Reviews')
 @Controller('reviews')

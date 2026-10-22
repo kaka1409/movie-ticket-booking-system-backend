@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import type { ReviewSort } from './dto/get-reviews.dto';
+import type { ReviewSort } from './types/review-sort.type';
 const REVIEW_USER_SELECT = {
   id: true,
   fullname: true,

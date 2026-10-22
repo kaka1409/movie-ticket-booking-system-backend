@@ -3,9 +3,10 @@ import { IsEnum, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { SUPPORTED_LOCALES } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
-
-export const REVIEW_SORT_OPTIONS = ['recent', 'highest', 'lowest'] as const;
-export type ReviewSort = (typeof REVIEW_SORT_OPTIONS)[number];
+import {
+  REVIEW_SORT_OPTIONS,
+  type ReviewSort,
+} from '../types/review-sort.type';
 
 /**
  * Shared query surface for the review list endpoints (`?lang`/`skip`/`limit`/
