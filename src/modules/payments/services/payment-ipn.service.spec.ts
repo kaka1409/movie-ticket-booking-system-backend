@@ -68,7 +68,7 @@ function harness(options: HarnessOptions = {}) {
     options.payment === undefined ? paymentRow() : options.payment;
 
   const billing = {
-    findPaymentByTransactionRef: jest.fn<
+    getPaymentByTransactionRef: jest.fn<
       Promise<ReturnType<typeof paymentRow> | null>,
       [string]
     >(() => Promise.resolve(payment)),
@@ -83,18 +83,18 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ count: number }>,
       [string, Date, unknown]
     >(() => Promise.resolve({ count: options.settledCount ?? 1 })),
-    findBookingStatus: jest.fn<
+    getBookingStatus: jest.fn<
       Promise<{ status: string } | null>,
       [string, unknown?]
     >(() => Promise.resolve({ status: options.bookingStatus ?? 'paid' })),
-    findTicketByBookingId: jest.fn<Promise<{ id: string } | null>, [string]>(
+    getTicketByBookingId: jest.fn<Promise<{ id: string } | null>, [string]>(
       () => Promise.resolve({ id: 't-1' }),
     ),
     createRefund: jest.fn<
       Promise<{ id: string }>,
       [Record<string, unknown>, unknown]
     >(() => Promise.resolve({ id: 'r-1' })),
-    findBookingForOwner: jest.fn<
+    getBookingForOwner: jest.fn<
       Promise<{ id: string } | null>,
       [string, string]
     >(() =>
@@ -102,7 +102,7 @@ function harness(options: HarnessOptions = {}) {
         options.booking === undefined ? { id: 'b-1' } : options.booking,
       ),
     ),
-    findLiveBookingIntent: jest.fn<
+    getLiveBookingIntent: jest.fn<
       Promise<ReturnType<typeof paymentRow> | null>,
       [string, Date]
     >(() =>
@@ -110,7 +110,7 @@ function harness(options: HarnessOptions = {}) {
         options.liveIntent === undefined ? paymentRow() : options.liveIntent,
       ),
     ),
-    findLatestBookingPayment: jest.fn<
+    getLatestBookingPayment: jest.fn<
       Promise<ReturnType<typeof paymentRow> | null>,
       [string]
     >(() => Promise.resolve(payment)),
@@ -142,7 +142,7 @@ function harness(options: HarnessOptions = {}) {
 
   const registry = {
     isSimulated: options.isSimulated ?? true,
-    find: jest.fn((): PaymentGateway | null => gateway),
+    getGateway: jest.fn((): PaymentGateway | null => gateway),
     forProvider: jest.fn((providerId: string): PaymentGateway => {
       if (providerId !== simulated.provider) {
         throw new GatewayNotConfiguredError(providerId);
@@ -368,7 +368,7 @@ describe('PaymentIpnService.handleIpn', () => {
       status: HttpStatus.BAD_REQUEST,
       code: ERROR_CODES.INVALID_SIGNATURE,
     });
-    expect(h.billing.findPaymentByTransactionRef).not.toHaveBeenCalled();
+    expect(h.billing.getPaymentByTransactionRef).not.toHaveBeenCalled();
     expect(h.billing.capturePayment).not.toHaveBeenCalled();
   });
 

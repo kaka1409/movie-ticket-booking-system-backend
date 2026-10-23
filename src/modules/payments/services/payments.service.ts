@@ -9,7 +9,6 @@ import { PaymentsRepository } from '../payments.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { randomPaymentFailReason } from 'src/common/constants/booking';
-import { PAYMENT_METHODS } from 'src/common/constants/payment-methods';
 import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 import type {
   PaymentMethod,
@@ -18,7 +17,7 @@ import type {
 import { TicketsService } from '../../tickets/services/tickets.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { PaymentGatewayRegistry } from '../gateways/gateway.registry';
-import { resolveLocale } from 'src/common/utils/locale';
+import { pickLocaleText, resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import { NotPayableError } from '../errors/not-payable.error';
 import type { PayResult } from '../interfaces/pay-result.interface';
@@ -52,16 +51,29 @@ export class PaymentsService {
     private readonly gatewayRegistry: PaymentGatewayRegistry,
   ) {}
 
-  /** Static payment-method catalog (contract §4.5). */
-  getAllPaymentMethods(lang: SupportedLocale = 'en') {
+  /**
+   * Display catalog (contract §4.5), ordered by `sort_order`. A row only exists
+   * for a method the contract knows; `enabled` is decided at runtime — the DB
+   * switch can take a method off sale but never put an absent adapter on it.
+   */
+  async getAllPaymentMethods(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    return PAYMENT_METHODS.map((method) => ({
-      id: method.id,
-      name: method.name[locale],
-      description: method.description[locale],
-      // A method with no adapter in this mode is hidden, not shown broken.
-      enabled: this.gatewayRegistry.isEnabled(method.id),
+    const rows = await this.paymentsRepository.getPaymentMethodOptions();
+    return rows.map((row) => ({
+      id: row.id,
+      name: pickLocaleText(row.nameEn, row.nameVi, locale),
+      description: pickLocaleText(row.descriptionEn, row.descriptionVi, locale),
+      // `false` means "coming soon": still listed, never selectable.
+      enabled: row.isActive && this.gatewayRegistry.isEnabled(row.id),
     }));
+  }
+
+  /**
+   * True while the simulated adapter serves charges. The app uses it to decide
+   * whether the demo controls are offered, instead of probing `/simulate`.
+   */
+  get isDemoMode(): boolean {
+    return this.gatewayRegistry.isSimulated;
   }
 
   /**
@@ -175,7 +187,7 @@ export class PaymentsService {
     try {
       return await this.paymentsRepository.withTransaction(async (tx) => {
         const pending =
-          (await this.paymentsRepository.findLatestPendingBookingPayment(
+          (await this.paymentsRepository.getLatestPendingBookingPayment(
             bookingId,
             tx,
           )) ??
@@ -252,7 +264,7 @@ export class PaymentsService {
   /** Replay the settled payment so a retried submit is not an error. */
   private async replaySettled(bookingId: string): Promise<PayResult> {
     const settled =
-      await this.paymentsRepository.findLatestSuccessfulBookingPayment(
+      await this.paymentsRepository.getLatestSuccessfulBookingPayment(
         bookingId,
       );
     return {

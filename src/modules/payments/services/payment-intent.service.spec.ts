@@ -65,7 +65,7 @@ interface HarnessOptions {
   payable?: ReturnType<typeof bookingRow> | null;
   liveIntent?: ReturnType<typeof paymentRow> | null;
   latestPayment?: ReturnType<typeof paymentRow> | null;
-  /** Rows returned by successive calls to `findLiveBookingIntent`. */
+  /** Rows returned by successive calls to `getLiveBookingIntent`. */
   liveIntentQueue?: Array<ReturnType<typeof paymentRow> | null>;
   attachCount?: number;
   registryThrows?: boolean;
@@ -76,11 +76,11 @@ function harness(options: HarnessOptions = {}) {
 
   const queue = [...(options.liveIntentQueue ?? [])];
   const billing = {
-    findBookingForOwner: jest.fn<
+    getBookingForOwner: jest.fn<
       Promise<ReturnType<typeof bookingRow>>,
       [string, string]
     >(() => Promise.resolve(options.booking ?? bookingRow())),
-    findPayableBooking: jest.fn<
+    getPayableBooking: jest.fn<
       Promise<ReturnType<typeof bookingRow> | null>,
       [string, string, Date]
     >(() =>
@@ -88,7 +88,7 @@ function harness(options: HarnessOptions = {}) {
         options.payable === undefined ? bookingRow() : options.payable,
       ),
     ),
-    findLiveBookingIntent: jest.fn<
+    getLiveBookingIntent: jest.fn<
       Promise<ReturnType<typeof paymentRow> | null>,
       [string, Date, string?]
     >(() =>
@@ -96,7 +96,7 @@ function harness(options: HarnessOptions = {}) {
         queue.length > 0 ? queue.shift()! : (options.liveIntent ?? null),
       ),
     ),
-    findLatestBookingPayment: jest.fn<
+    getLatestBookingPayment: jest.fn<
       Promise<ReturnType<typeof paymentRow> | null>,
       [string]
     >(() => Promise.resolve(options.latestPayment ?? paymentRow())),
@@ -288,7 +288,7 @@ describe('PaymentIntentService.createIntent', () => {
 
   it('returns 404 for a foreign booking', async () => {
     const h = harness();
-    h.billing.findBookingForOwner.mockImplementation(() =>
+    h.billing.getBookingForOwner.mockImplementation(() =>
       Promise.resolve(null as never),
     );
 
@@ -314,7 +314,7 @@ describe('PaymentIntentService.getIntent', () => {
     const intent = await h.service.getIntent('u-1', 'b-1');
 
     expect(intent.paymentId).toBe('p-live');
-    expect(h.billing.findLatestBookingPayment).not.toHaveBeenCalled();
+    expect(h.billing.getLatestBookingPayment).not.toHaveBeenCalled();
   });
 
   it('falls back to the newest attempt so the page survives a reload', async () => {

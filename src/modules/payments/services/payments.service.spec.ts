@@ -62,7 +62,7 @@ function harness(options: HarnessOptions = {}) {
       reads++;
       return Promise.resolve(value);
     },
-    findLatestPendingBookingPayment: () => Promise.resolve({ id: 'p-1' }),
+    getLatestPendingBookingPayment: () => Promise.resolve({ id: 'p-1' }),
     createPayment: () => Promise.resolve({ id: 'p-new' }),
     claimPendingPayment: (_id: string, data: Record<string, unknown>) => {
       claimCalls.push({ data });
@@ -72,7 +72,7 @@ function harness(options: HarnessOptions = {}) {
       settleCalls.push({ id, now });
       return Promise.resolve({ count: options.settleCount ?? 1 });
     },
-    findLatestSuccessfulBookingPayment: () =>
+    getLatestSuccessfulBookingPayment: () =>
       Promise.resolve({
         transactionRef:
           options.settledRef === undefined ? 'PS-SETTLED' : options.settledRef,
@@ -237,14 +237,14 @@ describe('PaymentsService.payBooking — single settle (F2/F4/F7a)', () => {
       withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> =>
         fn({}),
       getBookingById: () => Promise.resolve(pendingBooking()),
-      findLatestPendingBookingPayment: () => Promise.resolve({ id: 'p-1' }),
+      getLatestPendingBookingPayment: () => Promise.resolve({ id: 'p-1' }),
       createPayment: () => Promise.resolve({ id: 'p-2' }),
       claimPendingPayment: jest
         .fn()
         .mockResolvedValueOnce({ count: 0 })
         .mockResolvedValueOnce({ count: 1 }),
       settlePendingBooking: jest.fn().mockResolvedValue({ count: 1 }),
-      findLatestSuccessfulBookingPayment: jest.fn(),
+      getLatestSuccessfulBookingPayment: jest.fn(),
     };
     const service = new PaymentsService(
       repository as never,

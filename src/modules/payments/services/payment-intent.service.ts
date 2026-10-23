@@ -65,7 +65,7 @@ export class PaymentIntentService {
     const gateway = this.resolveGateway(method);
     const now = new Date();
 
-    const booking = await this.paymentsRepository.findBookingForOwner(
+    const booking = await this.paymentsRepository.getBookingForOwner(
       bookingId,
       userId,
     );
@@ -90,7 +90,7 @@ export class PaymentIntentService {
 
     // Authoritative window check: in SQL, so a sweep that just expired the
     // booking is never ignored.
-    const payable = await this.paymentsRepository.findPayableBooking(
+    const payable = await this.paymentsRepository.getPayableBooking(
       bookingId,
       userId,
       now,
@@ -103,7 +103,7 @@ export class PaymentIntentService {
       });
     }
 
-    const live = await this.paymentsRepository.findLiveBookingIntent(
+    const live = await this.paymentsRepository.getLiveBookingIntent(
       bookingId,
       now,
       method,
@@ -137,7 +137,7 @@ export class PaymentIntentService {
       // The partial unique index refused a second live intent: reuse the one
       // that won instead of surfacing a 409 the user cannot act on.
       if (this.isUniqueConstraintError(error)) {
-        const winner = await this.paymentsRepository.findLiveBookingIntent(
+        const winner = await this.paymentsRepository.getLiveBookingIntent(
           bookingId,
           new Date(),
           method,
@@ -161,7 +161,7 @@ export class PaymentIntentService {
 
   /** Read-only view for the QR page: survives a refresh, never mints a charge. */
   async getIntent(userId: string, bookingId: string): Promise<PaymentIntent> {
-    const booking = await this.paymentsRepository.findBookingForOwner(
+    const booking = await this.paymentsRepository.getBookingForOwner(
       bookingId,
       userId,
     );
@@ -227,14 +227,14 @@ export class PaymentIntentService {
 
   private async latestIntent(bookingId: string): Promise<PaymentIntent> {
     const now = new Date();
-    const live = await this.paymentsRepository.findLiveBookingIntent(
+    const live = await this.paymentsRepository.getLiveBookingIntent(
       bookingId,
       now,
     );
     if (live) return toPaymentIntent(live);
 
     const latest =
-      await this.paymentsRepository.findLatestBookingPayment(bookingId);
+      await this.paymentsRepository.getLatestBookingPayment(bookingId);
     if (!latest) throw new NotFoundException('No payment attempt found');
 
     return toPaymentIntent(latest);

@@ -13,11 +13,15 @@ import { SimulatedGateway } from './simulated.gateway';
  * never touches the payment flow.
  *
  * Two different questions are answered here, and conflating them loses money:
- * - **Can an adapter handle this method?** (`find`, `findProvider`) — follows
- *   the credentials only. Webhooks and reconciliation must still reach an
- *   adapter for charges opened before the method was switched off.
+ * - **Can an adapter handle this method?** (`getGateway`, `getProvider`) —
+ *   follows the credentials only. Webhooks and reconciliation must still reach
+ *   an adapter for charges opened before the method was switched off.
  * - **May a new charge be opened?** (`isEnabled`, `forMethod`) — also honours
- *   the sales switch (`MOMO_ENABLED`).
+ *   the sales switch (`MOMO_ENABLED`) and the demo mode.
+ *
+ * Demo mode sells exactly one method: `simulated`. It never dresses a real
+ * method in the demo adapter — a charge that never reached MoMo must not be
+ * recorded as one.
  */
 @Injectable()
 export class PaymentGatewayRegistry {
@@ -41,14 +45,19 @@ export class PaymentGatewayRegistry {
   }
 
   /** The adapter for a method, independent of whether it may be sold today. */
-  find(method: PaymentMethod): PaymentGateway | null {
-    if (this.mode === 'simulated') return this.simulatedGateway;
+  getGateway(method: PaymentMethod): PaymentGateway | null {
+    if (this.mode === 'simulated') {
+      return method === 'simulated' ? this.simulatedGateway : null;
+    }
 
     switch (method) {
       case 'momo':
         return this.momoGateway.isConfigured ? this.momoGateway : null;
       case 'vnpay':
         // No adapter written yet: unavailable instead of a silent demo fallback.
+        return null;
+      case 'simulated':
+        // The demo adapter is never reachable outside demo mode.
         return null;
     }
   }
@@ -58,7 +67,7 @@ export class PaymentGatewayRegistry {
    * in this mode or switched off, which the caller maps to 503.
    */
   forMethod(method: PaymentMethod): PaymentGateway {
-    const gateway = this.find(method);
+    const gateway = this.getGateway(method);
     if (!gateway || !this.isSalesSwitchOn(method)) {
       throw new GatewayNotConfiguredError(method);
     }
@@ -70,7 +79,7 @@ export class PaymentGatewayRegistry {
    * not the method the user picked, and demo mode has exactly one provider —
    * so a callback claiming somebody else is not ours to trust.
    */
-  findProvider(providerId: string): PaymentGateway | null {
+  getProvider(providerId: string): PaymentGateway | null {
     if (this.mode === 'simulated') {
       return providerId === this.simulatedGateway.provider
         ? this.simulatedGateway
@@ -86,24 +95,26 @@ export class PaymentGatewayRegistry {
   }
 
   forProvider(providerId: string): PaymentGateway {
-    const gateway = this.findProvider(providerId);
+    const gateway = this.getProvider(providerId);
     if (!gateway) throw new GatewayNotConfiguredError(providerId);
     return gateway;
   }
 
   /** May a new charge be opened with this method right now? */
   isEnabled(method: PaymentMethod): boolean {
-    if (!this.find(method)) return false;
+    if (!this.getGateway(method)) return false;
     return this.isSalesSwitchOn(method);
   }
 
   private isSalesSwitchOn(method: PaymentMethod): boolean {
-    // Demo mode is inherently "on": the operator drives the outcome.
-    if (this.mode === 'simulated') return true;
-
     switch (method) {
+      case 'simulated':
+        // Demo mode is inherently "on": the operator drives the outcome.
+        return this.mode === 'simulated';
       case 'momo':
-        return this.momoEnabled;
+        // A real MoMo charge is only sellable outside demo mode, and only when
+        // the operator opens the sales switch.
+        return !this.isSimulated && this.momoEnabled;
       case 'vnpay':
         return false;
     }

@@ -74,7 +74,7 @@ export class PaymentIpnService {
     const gateway = this.resolveProvider(providerId);
     const ipn = this.verify(gateway, payload);
 
-    const payment = await this.paymentsRepository.findPaymentByTransactionRef(
+    const payment = await this.paymentsRepository.getPaymentByTransactionRef(
       ipn.orderId,
     );
     if (!payment) {
@@ -128,13 +128,13 @@ export class PaymentIpnService {
       });
     }
 
-    const booking = await this.paymentsRepository.findBookingForOwner(
+    const booking = await this.paymentsRepository.getBookingForOwner(
       bookingId,
       userId,
     );
     if (!booking) throw new NotFoundException('Booking not found');
 
-    const live = await this.paymentsRepository.findLiveBookingIntent(
+    const live = await this.paymentsRepository.getLiveBookingIntent(
       bookingId,
       new Date(),
     );
@@ -165,14 +165,14 @@ export class PaymentIpnService {
    * same way a signed body is, because the call is authenticated outbound.
    */
   async sync(userId: string, bookingId: string): Promise<PaymentOutcome> {
-    const booking = await this.paymentsRepository.findBookingForOwner(
+    const booking = await this.paymentsRepository.getBookingForOwner(
       bookingId,
       userId,
     );
     if (!booking) throw new NotFoundException('Booking not found');
 
     const latest =
-      await this.paymentsRepository.findLatestBookingPayment(bookingId);
+      await this.paymentsRepository.getLatestBookingPayment(bookingId);
     if (!latest) throw new NotFoundException('No payment attempt found');
 
     const orderId = latest.transactionRef;
@@ -182,7 +182,7 @@ export class PaymentIpnService {
       (latest.status === 'pending' || latest.status === 'expired');
     if (!canStillMove || !orderId) return this.currentOutcome(latest);
 
-    const gateway = this.gatewayRegistry.find(latest.method);
+    const gateway = this.gatewayRegistry.getGateway(latest.method);
     if (!gateway) return this.currentOutcome(latest);
 
     const status = await gateway.queryStatus(orderId);
@@ -194,7 +194,7 @@ export class PaymentIpnService {
     }
 
     const payment =
-      await this.paymentsRepository.findPaymentByTransactionRef(orderId);
+      await this.paymentsRepository.getPaymentByTransactionRef(orderId);
     if (!payment) return this.currentOutcome(latest);
 
     return this.applyStatus(payment, status);
@@ -275,7 +275,7 @@ export class PaymentIpnService {
       // attempt paid it first, or the payment window closed meanwhile. Refund
       // in the same transaction that captured the charge — the row is the
       // outbox the refund worker drains.
-      const booking = await this.paymentsRepository.findBookingStatus(
+      const booking = await this.paymentsRepository.getBookingStatus(
         payment.bookingId,
         tx,
       );
@@ -375,8 +375,8 @@ export class PaymentIpnService {
     method: PaymentMethod;
   }): Promise<PaymentOutcome> {
     const [booking, ticket] = await Promise.all([
-      this.paymentsRepository.findBookingStatus(payment.bookingId),
-      this.paymentsRepository.findTicketByBookingId(payment.bookingId),
+      this.paymentsRepository.getBookingStatus(payment.bookingId),
+      this.paymentsRepository.getTicketByBookingId(payment.bookingId),
     ]);
 
     return {
@@ -391,7 +391,7 @@ export class PaymentIpnService {
   private async readBookingStatus(
     payment: PaymentWithBooking,
   ): Promise<BookingStatus> {
-    const booking = await this.paymentsRepository.findBookingStatus(
+    const booking = await this.paymentsRepository.getBookingStatus(
       payment.bookingId,
     );
     return booking?.status ?? payment.booking.status;

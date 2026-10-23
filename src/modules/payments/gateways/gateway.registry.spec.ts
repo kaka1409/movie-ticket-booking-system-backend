@@ -47,20 +47,25 @@ function registry(
 }
 
 describe('PaymentGatewayRegistry', () => {
-  it('defaults to demo mode', () => {
+  it('defaults to demo mode, where only the simulated method is sellable', () => {
     const subject = registry();
 
     expect(subject.isSimulated).toBe(true);
-    expect(subject.forMethod('momo')).toBe(simulated);
+    expect(subject.getGateway('simulated')).toBe(simulated);
+    expect(subject.isEnabled('simulated')).toBe(true);
+    expect(subject.forMethod('simulated')).toBe(simulated);
   });
 
-  it('routes every method through the demo provider', () => {
-    const subject = registry('simulated');
+  it('never dresses a real method in the demo adapter', () => {
+    // A charge that never reached MoMo must not be recorded as one.
+    const subject = registry('simulated', { momoEnabled: true });
 
-    expect(subject.find('momo')).toBe(simulated);
-    expect(subject.find('vnpay')).toBe(simulated);
-    expect(subject.isEnabled('momo')).toBe(true);
-    expect(subject.isEnabled('vnpay')).toBe(true);
+    expect(subject.getGateway('momo')).toBeNull();
+    expect(subject.getGateway('vnpay')).toBeNull();
+    expect(subject.isEnabled('momo')).toBe(false);
+    expect(subject.isEnabled('vnpay')).toBe(false);
+    expect(() => subject.forMethod('momo')).toThrow(GatewayNotConfiguredError);
+    expect(() => subject.forMethod('vnpay')).toThrow(GatewayNotConfiguredError);
   });
 
   it('keeps the real adapter reachable while the method is switched off', () => {
@@ -69,8 +74,8 @@ describe('PaymentGatewayRegistry', () => {
     const subject = registry('sandbox', { momoEnabled: false });
 
     expect(subject.isSimulated).toBe(false);
-    expect(subject.find('momo')).toBeInstanceOf(MoMoGateway);
-    expect(subject.findProvider('momo')).toBeInstanceOf(MoMoGateway);
+    expect(subject.getGateway('momo')).toBeInstanceOf(MoMoGateway);
+    expect(subject.getProvider('momo')).toBeInstanceOf(MoMoGateway);
     expect(subject.isEnabled('momo')).toBe(false);
     expect(() => subject.forMethod('momo')).toThrow(GatewayNotConfiguredError);
   });
@@ -88,7 +93,7 @@ describe('PaymentGatewayRegistry', () => {
       momoConfigured: false,
     });
 
-    expect(subject.find('momo')).toBeNull();
+    expect(subject.getGateway('momo')).toBeNull();
     expect(subject.isEnabled('momo')).toBe(false);
     expect(() => subject.forMethod('momo')).toThrow(GatewayNotConfiguredError);
     expect(() => subject.forProvider('momo')).toThrow(
@@ -99,22 +104,34 @@ describe('PaymentGatewayRegistry', () => {
   it('has no adapter for a method that was not implemented', () => {
     const subject = registry('sandbox', { momoEnabled: true });
 
-    expect(subject.find('vnpay')).toBeNull();
+    expect(subject.getGateway('vnpay')).toBeNull();
     expect(subject.isEnabled('vnpay')).toBe(false);
     expect(() => subject.forMethod('vnpay')).toThrow(GatewayNotConfiguredError);
+  });
+
+  it('is never sellable outside demo mode', () => {
+    for (const mode of ['sandbox', 'live']) {
+      const subject = registry(mode, { momoEnabled: true });
+
+      expect(subject.getGateway('simulated')).toBeNull();
+      expect(subject.isEnabled('simulated')).toBe(false);
+      expect(() => subject.forMethod('simulated')).toThrow(
+        GatewayNotConfiguredError,
+      );
+    }
   });
 
   it('resolves a webhook by provider id, not by the picked method', () => {
     const subject = registry('simulated');
 
     expect(subject.forProvider('simulated')).toBe(simulated);
-    expect(subject.findProvider('simulated')).toBe(simulated);
+    expect(subject.getProvider('simulated')).toBe(simulated);
   });
 
   it('refuses a webhook from a provider this mode does not run', () => {
     const subject = registry('simulated');
 
-    expect(subject.findProvider('momo')).toBeNull();
+    expect(subject.getProvider('momo')).toBeNull();
     expect(() => subject.forProvider('momo')).toThrow(
       GatewayNotConfiguredError,
     );

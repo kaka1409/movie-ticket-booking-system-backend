@@ -14,6 +14,13 @@ export class PaymentsRepository {
     return this.prisma.$transaction(fn);
   }
 
+  /** Catalog rows in display order — the wire shape is shaped by the service. */
+  getPaymentMethodOptions(client: DatabaseClient = this.prisma) {
+    return client.paymentMethodOption.findMany({
+      orderBy: { sortOrder: 'asc' },
+    });
+  }
+
   getBookingById(id: string, client: DatabaseClient = this.prisma) {
     return client.booking.findUnique({
       where: { id },
@@ -22,7 +29,7 @@ export class PaymentsRepository {
   }
 
   /** Owner-or-404 read: a foreign booking is indistinguishable from a missing one. */
-  findBookingForOwner(
+  getBookingForOwner(
     id: string,
     userId: string,
     client: DatabaseClient = this.prisma,
@@ -37,7 +44,7 @@ export class PaymentsRepository {
    * The window is decided in SQL: a booking that has just been paid or swept no
    * longer matches, so intent creation can never resurrect a closed order.
    */
-  findPayableBooking(
+  getPayableBooking(
     id: string,
     userId: string,
     now: Date,
@@ -59,7 +66,7 @@ export class PaymentsRepository {
    * whose own deadline has not passed — the only state worth re-showing the
    * user. `method` omitted = any method (the read path).
    */
-  findLiveBookingIntent(
+  getLiveBookingIntent(
     bookingId: string,
     now: Date,
     method?: PaymentMethod,
@@ -79,7 +86,7 @@ export class PaymentsRepository {
   }
 
   /** Newest attempt of any outcome: what the QR page renders when nothing is live. */
-  findLatestBookingPayment(
+  getLatestBookingPayment(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -122,7 +129,7 @@ export class PaymentsRepository {
     });
   }
 
-  findLatestPendingBookingPayment(
+  getLatestPendingBookingPayment(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -133,7 +140,7 @@ export class PaymentsRepository {
     });
   }
 
-  findLatestSuccessfulBookingPayment(
+  getLatestSuccessfulBookingPayment(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -190,7 +197,7 @@ export class PaymentsRepository {
    * A provider echoes the order id we gave it, so the attempt is the lookup
    * key. The booking comes along because settling needs its owner and status.
    */
-  findPaymentByTransactionRef(
+  getPaymentByTransactionRef(
     transactionRef: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -218,14 +225,14 @@ export class PaymentsRepository {
     });
   }
 
-  findBookingStatus(id: string, client: DatabaseClient = this.prisma) {
+  getBookingStatus(id: string, client: DatabaseClient = this.prisma) {
     return client.booking.findUnique({
       where: { id },
       select: { status: true },
     });
   }
 
-  findTicketByBookingId(
+  getTicketByBookingId(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
