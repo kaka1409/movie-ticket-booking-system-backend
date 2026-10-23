@@ -23,7 +23,7 @@ import { PaymentIpnService } from '../services/payment-ipn.service';
 import { PayDto } from '../dto/pay.dto';
 import { CreatePaymentIntentDto } from '../dto/create-payment-intent.dto';
 import { SimulatePaymentDto } from '../dto/simulate-payment.dto';
-import { Idempotent } from '../../idempotency/idempotency.decorator';
+import { Idempotent } from '../../../common/decorators/idempotent.decorator';
 
 @ApiTags('Payments')
 @ApiBearerAuth('JWT-auth')

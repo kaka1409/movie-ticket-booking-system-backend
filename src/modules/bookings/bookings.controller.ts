@@ -19,7 +19,7 @@ import { CurrentUser } from 'src/common/decorators/current-user';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { BookingsService } from './bookings.service';
-import { Idempotent } from '../idempotency/idempotency.decorator';
+import { Idempotent } from '../../common/decorators/idempotent.decorator';
 
 @ApiTags('Bookings')
 @Controller('bookings')
