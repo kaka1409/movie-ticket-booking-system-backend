@@ -717,10 +717,6 @@ export type PaymentUncheckedUpdateManyWithoutBookingNestedInput = {
   deleteMany?: Prisma.PaymentScalarWhereInput | Prisma.PaymentScalarWhereInput[]
 }
 
-export type EnumPaymentMethodFieldUpdateOperationsInput = {
-  set?: $Enums.PaymentMethod
-}
-
 export type EnumPaymentStatusFieldUpdateOperationsInput = {
   set?: $Enums.PaymentStatus
 }
@@ -1193,7 +1189,8 @@ export type $PaymentPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     ipnReceivedAt: Date | null
     paidAt: Date | null
     /**
-     * * Verbatim webhook body, kept for dispute/audit; never rendered.
+     * *
+     *    * Verbatim webhook body, kept for dispute/audit; never rendered.
      */
     rawIpn: runtime.JsonValue | null
     createdAt: Date

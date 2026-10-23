@@ -665,17 +665,20 @@ export type $IdempotencyKeyPayload<ExtArgs extends runtime.Types.Extensions.Inte
     id: string
     userId: string
     /**
-     * * Stable route label (`bookings.create`), not the raw URL.
+     * *
+     *    * Stable route label (`bookings.create`), not the raw URL.
      */
     route: string
     key: string
     /**
-     * * sha256 of the canonical request body: a reused key with a new body is a bug.
+     * *
+     *    * sha256 of the canonical request body: a reused key with a new body is a bug.
      */
     requestHash: string
     status: $Enums.IdempotencyStatus
     /**
-     * * Replayed verbatim on a retry. The HTTP status comes from the route itself.
+     * *
+     *    * Replayed verbatim on a retry. The HTTP status comes from the route itself.
      */
     responseBody: runtime.JsonValue | null
     createdAt: Date

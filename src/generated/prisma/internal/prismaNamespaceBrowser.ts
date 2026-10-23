@@ -73,10 +73,12 @@ export const ModelName = {
   BookingCombo: 'BookingCombo',
   FoodItem: 'FoodItem',
   BookingFood: 'BookingFood',
+  PaymentMethodOption: 'PaymentMethodOption',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
   TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
+  TicketModification: 'TicketModification',
   Refund: 'Refund',
   IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
@@ -389,6 +391,21 @@ export const BookingFoodScalarFieldEnum = {
 export type BookingFoodScalarFieldEnum = (typeof BookingFoodScalarFieldEnum)[keyof typeof BookingFoodScalarFieldEnum]
 
 
+export const PaymentMethodOptionScalarFieldEnum = {
+  id: 'id',
+  nameEn: 'nameEn',
+  nameVi: 'nameVi',
+  descriptionEn: 'descriptionEn',
+  descriptionVi: 'descriptionVi',
+  sortOrder: 'sortOrder',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PaymentMethodOptionScalarFieldEnum = (typeof PaymentMethodOptionScalarFieldEnum)[keyof typeof PaymentMethodOptionScalarFieldEnum]
+
+
 export const PaymentScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
@@ -449,6 +466,20 @@ export const TicketScalarFieldEnum = {
 } as const
 
 export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
+
+
+export const TicketModificationScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  actorId: 'actorId',
+  fromShowtimeId: 'fromShowtimeId',
+  toShowtimeId: 'toShowtimeId',
+  fromSeatIds: 'fromSeatIds',
+  toSeatIds: 'toSeatIds',
+  createdAt: 'createdAt'
+} as const
+
+export type TicketModificationScalarFieldEnum = (typeof TicketModificationScalarFieldEnum)[keyof typeof TicketModificationScalarFieldEnum]
 
 
 export const RefundScalarFieldEnum = {

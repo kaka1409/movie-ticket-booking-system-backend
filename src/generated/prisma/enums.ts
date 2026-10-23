@@ -38,7 +38,8 @@ export type BookingStatus = (typeof BookingStatus)[keyof typeof BookingStatus]
 
 export const PaymentMethod = {
   vnpay: 'vnpay',
-  momo: 'momo'
+  momo: 'momo',
+  simulated: 'simulated'
 } as const
 
 export type PaymentMethod = (typeof PaymentMethod)[keyof typeof PaymentMethod]

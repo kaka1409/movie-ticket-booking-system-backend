@@ -128,6 +128,15 @@ export type FoodItem = Prisma.FoodItemModel
  */
 export type BookingFood = Prisma.BookingFoodModel
 /**
+ * Model PaymentMethodOption
+ * Display catalog of payment methods (contract §4.5). Existence of a row is
+ * what makes a method visible; whether it is *sellable* is runtime state
+ * (`row.isActive && PaymentGatewayRegistry.isEnabled(row.id)`), never a column.
+ * The `id` doubles as the `PaymentMethod` vocabulary, so a row cannot name a
+ * method the API would reject.
+ */
+export type PaymentMethodOption = Prisma.PaymentMethodOptionModel
+/**
  * Model Payment
  * 
  */
@@ -147,6 +156,11 @@ export type TicketTransferSeat = Prisma.TicketTransferSeatModel
  * 
  */
 export type Ticket = Prisma.TicketModel
+/**
+ * Model TicketModification
+ * 
+ */
+export type TicketModification = Prisma.TicketModificationModel
 /**
  * Model Refund
  * 

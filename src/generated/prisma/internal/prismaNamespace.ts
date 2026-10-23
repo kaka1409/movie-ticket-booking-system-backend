@@ -419,10 +419,12 @@ export const ModelName = {
   BookingCombo: 'BookingCombo',
   FoodItem: 'FoodItem',
   BookingFood: 'BookingFood',
+  PaymentMethodOption: 'PaymentMethodOption',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
   TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
+  TicketModification: 'TicketModification',
   Refund: 'Refund',
   IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
@@ -443,7 +445,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "paymentMethodOption" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "ticketModification" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2075,6 +2077,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    PaymentMethodOption: {
+      payload: Prisma.$PaymentMethodOptionPayload<ExtArgs>
+      fields: Prisma.PaymentMethodOptionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.PaymentMethodOptionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.PaymentMethodOptionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        findFirst: {
+          args: Prisma.PaymentMethodOptionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.PaymentMethodOptionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        findMany: {
+          args: Prisma.PaymentMethodOptionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>[]
+        }
+        create: {
+          args: Prisma.PaymentMethodOptionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        createMany: {
+          args: Prisma.PaymentMethodOptionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.PaymentMethodOptionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>[]
+        }
+        delete: {
+          args: Prisma.PaymentMethodOptionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        update: {
+          args: Prisma.PaymentMethodOptionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        deleteMany: {
+          args: Prisma.PaymentMethodOptionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.PaymentMethodOptionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.PaymentMethodOptionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>[]
+        }
+        upsert: {
+          args: Prisma.PaymentMethodOptionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$PaymentMethodOptionPayload>
+        }
+        aggregate: {
+          args: Prisma.PaymentMethodOptionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregatePaymentMethodOption>
+        }
+        groupBy: {
+          args: Prisma.PaymentMethodOptionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaymentMethodOptionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.PaymentMethodOptionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.PaymentMethodOptionCountAggregateOutputType> | number
+        }
+      }
+    }
     Payment: {
       payload: Prisma.$PaymentPayload<ExtArgs>
       fields: Prisma.PaymentFieldRefs
@@ -2368,6 +2444,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.TicketCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.TicketCountAggregateOutputType> | number
+        }
+      }
+    }
+    TicketModification: {
+      payload: Prisma.$TicketModificationPayload<ExtArgs>
+      fields: Prisma.TicketModificationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TicketModificationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TicketModificationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        findFirst: {
+          args: Prisma.TicketModificationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TicketModificationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        findMany: {
+          args: Prisma.TicketModificationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>[]
+        }
+        create: {
+          args: Prisma.TicketModificationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        createMany: {
+          args: Prisma.TicketModificationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TicketModificationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>[]
+        }
+        delete: {
+          args: Prisma.TicketModificationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        update: {
+          args: Prisma.TicketModificationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        deleteMany: {
+          args: Prisma.TicketModificationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TicketModificationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TicketModificationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>[]
+        }
+        upsert: {
+          args: Prisma.TicketModificationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketModificationPayload>
+        }
+        aggregate: {
+          args: Prisma.TicketModificationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTicketModification>
+        }
+        groupBy: {
+          args: Prisma.TicketModificationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketModificationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TicketModificationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TicketModificationCountAggregateOutputType> | number
         }
       }
     }
@@ -3069,6 +3219,21 @@ export const BookingFoodScalarFieldEnum = {
 export type BookingFoodScalarFieldEnum = (typeof BookingFoodScalarFieldEnum)[keyof typeof BookingFoodScalarFieldEnum]
 
 
+export const PaymentMethodOptionScalarFieldEnum = {
+  id: 'id',
+  nameEn: 'nameEn',
+  nameVi: 'nameVi',
+  descriptionEn: 'descriptionEn',
+  descriptionVi: 'descriptionVi',
+  sortOrder: 'sortOrder',
+  isActive: 'isActive',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type PaymentMethodOptionScalarFieldEnum = (typeof PaymentMethodOptionScalarFieldEnum)[keyof typeof PaymentMethodOptionScalarFieldEnum]
+
+
 export const PaymentScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
@@ -3129,6 +3294,20 @@ export const TicketScalarFieldEnum = {
 } as const
 
 export type TicketScalarFieldEnum = (typeof TicketScalarFieldEnum)[keyof typeof TicketScalarFieldEnum]
+
+
+export const TicketModificationScalarFieldEnum = {
+  id: 'id',
+  ticketId: 'ticketId',
+  actorId: 'actorId',
+  fromShowtimeId: 'fromShowtimeId',
+  toShowtimeId: 'toShowtimeId',
+  fromSeatIds: 'fromSeatIds',
+  toSeatIds: 'toSeatIds',
+  createdAt: 'createdAt'
+} as const
+
+export type TicketModificationScalarFieldEnum = (typeof TicketModificationScalarFieldEnum)[keyof typeof TicketModificationScalarFieldEnum]
 
 
 export const RefundScalarFieldEnum = {
@@ -3684,10 +3863,12 @@ export type GlobalOmitConfig = {
   bookingCombo?: Prisma.BookingComboOmit
   foodItem?: Prisma.FoodItemOmit
   bookingFood?: Prisma.BookingFoodOmit
+  paymentMethodOption?: Prisma.PaymentMethodOptionOmit
   payment?: Prisma.PaymentOmit
   ticketTransfer?: Prisma.TicketTransferOmit
   ticketTransferSeat?: Prisma.TicketTransferSeatOmit
   ticket?: Prisma.TicketOmit
+  ticketModification?: Prisma.TicketModificationOmit
   refund?: Prisma.RefundOmit
   idempotencyKey?: Prisma.IdempotencyKeyOmit
   review?: Prisma.ReviewOmit

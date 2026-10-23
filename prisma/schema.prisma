@@ -41,6 +41,7 @@ enum BookingStatus {
 enum PaymentMethod {
   vnpay
   momo
+  simulated
 }
 
 enum PaymentStatus {
@@ -116,15 +117,16 @@ model User {
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  bookings          Booking[]
-  reviews           Review[]
-  wishlists         Wishlist[]
-  notifications     Notification[]
-  seatReservations  SeatReservation[]
-  sentTransfers     TicketTransfer[]  @relation("SentTransfer")
-  receivedTransfers TicketTransfer[]  @relation("ReceivedTransfer")
-  ownedTickets      Ticket[]          @relation("TicketOwner")
-  idempotencyKeys   IdempotencyKey[]
+  bookings            Booking[]
+  reviews             Review[]
+  wishlists           Wishlist[]
+  notifications       Notification[]
+  seatReservations    SeatReservation[]
+  sentTransfers       TicketTransfer[]     @relation("SentTransfer")
+  receivedTransfers   TicketTransfer[]     @relation("ReceivedTransfer")
+  ownedTickets        Ticket[]             @relation("TicketOwner")
+  idempotencyKeys     IdempotencyKey[]
+  ticketModifications TicketModification[] @relation("TicketModifier")
 
   @@map("user")
 }
@@ -553,6 +555,29 @@ model BookingFood {
 
 // ─── Payment ───────────────────────────────────────
 
+/// Display catalog of payment methods (contract §4.5). Existence of a row is
+/// what makes a method visible; whether it is *sellable* is runtime state
+/// (`row.isActive && PaymentGatewayRegistry.isEnabled(row.id)`), never a column.
+/// The `id` doubles as the `PaymentMethod` vocabulary, so a row cannot name a
+/// method the API would reject.
+model PaymentMethodOption {
+  id            PaymentMethod @id
+  nameEn        String        @map("name_en")
+  // Vietnamese label; null until translated (reads fall back to `name_en`).
+  nameVi        String?       @map("name_vi")
+  descriptionEn String        @map("description_en")
+  descriptionVi String?       @map("description_vi")
+
+  sortOrder Int     @default(0) @map("sort_order")
+  // Operator kill-switch: can only take a method off sale, never put one on it.
+  isActive  Boolean @default(true) @map("is_active")
+
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@map("payment_method")
+}
+
 model Payment {
   id             String             @id @default(uuid()) @db.Uuid
   bookingId      String             @map("booking_id") @db.Uuid
@@ -573,7 +598,9 @@ model Payment {
   expiresAt             DateTime? @map("expires_at") @db.Timestamptz
   ipnReceivedAt         DateTime? @map("ipn_received_at") @db.Timestamptz
   paidAt                DateTime? @map("paid_at") @db.Timestamptz
-  /** Verbatim webhook body, kept for dispute/audit; never rendered. */
+  /**
+   * Verbatim webhook body, kept for dispute/audit; never rendered.
+   */
   rawIpn                Json?     @map("raw_ipn")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
@@ -646,12 +673,34 @@ model Ticket {
   revokedAt DateTime?    @map("revoked_at") @db.Timestamptz
   updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  booking   Booking          @relation(fields: [bookingId], references: [id], onDelete: Restrict)
-  owner     User             @relation("TicketOwner", fields: [ownerId], references: [id], onDelete: Restrict)
-  transfers TicketTransfer[]
+  booking      Booking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  owner        User                @relation("TicketOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  transfers    TicketTransfer[]
+  modification TicketModification?
 
   @@index([ownerId, status])
   @@map("ticket")
+}
+
+// ─── Ticket Modification (audit + one-change-per-ticket lock) ──
+// The unique index is the policy, not a note: a second change loses the insert
+// and answers 409, so two concurrent requests can never both succeed.
+
+model TicketModification {
+  id             String   @id @default(uuid()) @db.Uuid
+  ticketId       String   @map("ticket_id") @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  fromShowtimeId String   @map("from_showtime_id") @db.Uuid
+  toShowtimeId   String   @map("to_showtime_id") @db.Uuid
+  fromSeatIds    String[] @map("from_seat_ids")
+  toSeatIds      String[] @map("to_seat_ids")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  User   @relation("TicketModifier", fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@unique([ticketId])
+  @@map("ticket_modification")
 }
 
 // ─── Refund ────────────────────────────────────────
@@ -684,19 +733,25 @@ model Refund {
 // ─── Idempotency ───────────────────────────────────
 
 model IdempotencyKey {
-  id          String            @id @default(uuid()) @db.Uuid
-  userId      String            @map("user_id") @db.Uuid
-  /** Stable route label (`bookings.create`), not the raw URL. */
-  route       String
-  key         String
-  /** sha256 of the canonical request body: a reused key with a new body is a bug. */
-  requestHash String            @map("request_hash")
-  status      IdempotencyStatus @default(in_progress)
-  /** Replayed verbatim on a retry. The HTTP status comes from the route itself. */
-  responseBody Json?           @map("response_body")
-  createdAt    DateTime        @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt    DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
-  expiresAt    DateTime        @map("expires_at") @db.Timestamptz
+  id           String            @id @default(uuid()) @db.Uuid
+  userId       String            @map("user_id") @db.Uuid
+  /**
+   * Stable route label (`bookings.create`), not the raw URL.
+   */
+  route        String
+  key          String
+  /**
+   * sha256 of the canonical request body: a reused key with a new body is a bug.
+   */
+  requestHash  String            @map("request_hash")
+  status       IdempotencyStatus @default(in_progress)
+  /**
+   * Replayed verbatim on a retry. The HTTP status comes from the route itself.
+   */
+  responseBody Json?             @map("response_body")
+  createdAt    DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt    DateTime          @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  expiresAt    DateTime          @map("expires_at") @db.Timestamptz
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
