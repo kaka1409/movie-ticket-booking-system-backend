@@ -5,14 +5,14 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class FoodRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findItems(category?: string) {
+  getItems(category?: string) {
     return this.prisma.foodItem.findMany({
       where: category ? { category } : undefined,
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
     });
   }
 
-  findCategories() {
+  getCategories() {
     return this.prisma.foodItem.findMany({
       distinct: ['category'],
       select: { category: true },

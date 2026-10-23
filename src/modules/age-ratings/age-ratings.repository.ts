@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class AgeRatingsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findActiveAgeRatings() {
+  getActiveAgeRatings() {
     return this.prisma.ageRating.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],

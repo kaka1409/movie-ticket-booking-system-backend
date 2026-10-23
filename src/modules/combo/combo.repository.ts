@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class ComboRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findAll() {
+  getCombos() {
     return this.prisma.combo.findMany({
       orderBy: { createdAt: 'asc' },
     });

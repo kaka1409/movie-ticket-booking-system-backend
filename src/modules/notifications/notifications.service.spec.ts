@@ -52,7 +52,7 @@ function harness() {
     [];
 
   const repository = {
-    findManyByUserId: (
+    getByUserId: (
       userId: string,
       page: number,
       limit: number,
@@ -62,7 +62,7 @@ function harness() {
     },
     countByUserId: (): Promise<number> => Promise.resolve(state.total),
     countUnreadByUserId: (): Promise<number> => Promise.resolve(state.unread),
-    findById: (): Promise<Record<string, unknown> | null> =>
+    getById: (): Promise<Record<string, unknown> | null> =>
       Promise.resolve(state.byId),
     create: (
       data: Record<string, unknown>,
@@ -77,9 +77,9 @@ function harness() {
     },
     markAllRead: (): Promise<{ count: number }> =>
       Promise.resolve({ count: state.markAllCount }),
-    findUserName: (): Promise<{ fullname: string } | null> =>
+    getUserName: (): Promise<{ fullname: string } | null> =>
       Promise.resolve(state.userName),
-    findMovieTitleByTicketId: (): Promise<{
+    getMovieTitleByTicketId: (): Promise<{
       booking: { showtime: { movie: { title: string } } };
     } | null> => Promise.resolve(state.movieTitle),
   };

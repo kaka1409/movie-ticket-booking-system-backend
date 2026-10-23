@@ -12,7 +12,7 @@ export class MovieFormatsService {
 
   async getActiveFormats(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.movieFormatsRepository.findActiveFormats();
+    const rows = await this.movieFormatsRepository.getActiveFormats();
     return makeMovieFormatResponseSchema(locale).array().parse(rows);
   }
 }

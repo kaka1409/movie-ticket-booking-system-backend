@@ -9,7 +9,7 @@ export class ComboService {
   constructor(private readonly comboRepository: ComboRepository) {}
 
   async getAllCombos(query: LangQueryDto) {
-    const combos = await this.comboRepository.findAll();
+    const combos = await this.comboRepository.getCombos();
     return makeComboResponseSchema(resolveLocale(query.lang))
       .array()
       .parse(combos);

@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class MovieFormatsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findActiveFormats() {
+  getActiveFormats() {
     return this.prisma.format.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],

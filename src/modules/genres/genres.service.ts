@@ -10,7 +10,7 @@ export class GenresService {
 
   async getActiveGenres(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.genresRepository.findActiveGenres();
+    const rows = await this.genresRepository.getActiveGenres();
     return makeGenreResponseSchema(locale).array().parse(rows);
   }
 }

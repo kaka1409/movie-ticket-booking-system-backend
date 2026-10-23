@@ -21,7 +21,7 @@ export class FoodService {
   constructor(private readonly foodRepository: FoodRepository) {}
 
   async getAllFoodItems(query: GetFoodItemsDto) {
-    const items = await this.foodRepository.findItems(query.category);
+    const items = await this.foodRepository.getItems(query.category);
     return makeFoodItemResponseSchema(resolveLocale(query.lang))
       .array()
       .parse(items);
@@ -29,7 +29,7 @@ export class FoodService {
 
   async getAllFoodCategories(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.foodRepository.findCategories();
+    const rows = await this.foodRepository.getCategories();
 
     return FoodCategoryResponseSchema.array().parse(
       rows

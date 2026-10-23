@@ -2,7 +2,7 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { SeatsRepository } from '../seats.repository';
 import { AppException } from '../../../common/response/error.response';
 import { ERROR_CODES } from '../../../common/constants/error-codes';
-import { findIncompleteSweetboxSegments } from '../utils/sweetbox-policy.util';
+import { getIncompleteSweetboxSegments } from '../utils/sweetbox-policy.util';
 
 /**
  * Server-side half of the SweetBox pair rule (the seat map only draws the
@@ -14,7 +14,7 @@ export class SweetboxPolicy {
   constructor(private readonly seatsRepository: SeatsRepository) {}
 
   async assertComplete(roomId: string, seatIds: string[]): Promise<void> {
-    const seats = await this.seatsRepository.findRoomSeatsWithType(roomId);
+    const seats = await this.seatsRepository.getRoomSeatsWithType(roomId);
     const selected = new Set(seatIds);
     const rows = [
       ...new Set(
@@ -26,11 +26,11 @@ export class SweetboxPolicy {
     // Unknown/foreign ids are the caller's 404 to report, not this rule's.
     if (rows.length === 0) return;
 
-    const configs = await this.seatsRepository.findRoomSeatConfigsByRows(
+    const configs = await this.seatsRepository.getRoomSeatConfigsByRows(
       roomId,
       rows,
     );
-    const incomplete = findIncompleteSweetboxSegments(configs, seats, selected);
+    const incomplete = getIncompleteSweetboxSegments(configs, seats, selected);
     if (incomplete.length === 0) return;
 
     const cells = incomplete

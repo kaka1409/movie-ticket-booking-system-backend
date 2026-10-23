@@ -8,7 +8,7 @@ import type { SweetboxSegment } from '../interfaces/sweetbox-segment.interface';
  * part of that cell (but not all of it) is incomplete. Returns the offending
  * segments so callers can report them.
  */
-export function findIncompleteSweetboxSegments(
+export function getIncompleteSweetboxSegments(
   configs: SweetboxConfigRow[],
   seats: SweetboxSeatRow[],
   selectedSeatIds: ReadonlySet<string>,

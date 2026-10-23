@@ -20,14 +20,14 @@ export class BookingsRepository {
     return this.prisma.$transaction(fn, options);
   }
 
-  findBookingDetail(bookingId: string) {
+  getBookingDetail(bookingId: string) {
     return this.prisma.booking.findUnique({
       where: { id: bookingId },
       include: BOOKING_DETAIL_INCLUDE,
     });
   }
 
-  findOwnPendingBooking(
+  getOwnPendingBooking(
     userId: string,
     showtimeId: string,
     client: DatabaseClient = this.prisma,
@@ -38,7 +38,7 @@ export class BookingsRepository {
     });
   }
 
-  findBookingStatus(bookingId: string, client: DatabaseClient = this.prisma) {
+  getBookingStatus(bookingId: string, client: DatabaseClient = this.prisma) {
     return client.booking.findUnique({
       where: { id: bookingId },
       select: { status: true },
@@ -81,14 +81,14 @@ export class BookingsRepository {
     return client.seatReservation.deleteMany({ where: { bookingId } });
   }
 
-  findShowtime(showtimeId: string, client: DatabaseClient = this.prisma) {
+  getShowtime(showtimeId: string, client: DatabaseClient = this.prisma) {
     return client.showtime.findUnique({
       where: { id: showtimeId },
       select: { id: true, roomId: true, date: true, startTime: true },
     });
   }
 
-  findSeatsInRoom(
+  getSeatsInRoom(
     roomId: string,
     seatIds: string[],
     client: DatabaseClient = this.prisma,
@@ -99,7 +99,7 @@ export class BookingsRepository {
     });
   }
 
-  findCommittedReservations(
+  getCommittedReservations(
     showtimeId: string,
     seatIds: string[],
     client: DatabaseClient = this.prisma,
@@ -113,14 +113,14 @@ export class BookingsRepository {
     });
   }
 
-  findComboPrices(comboIds: string[], client: DatabaseClient = this.prisma) {
+  getComboPrices(comboIds: string[], client: DatabaseClient = this.prisma) {
     return client.combo.findMany({
       where: { id: { in: comboIds } },
       select: { id: true, price: true },
     });
   }
 
-  findFoodPrices(foodItemIds: string[], client: DatabaseClient = this.prisma) {
+  getFoodPrices(foodItemIds: string[], client: DatabaseClient = this.prisma) {
     return client.foodItem.findMany({
       where: { id: { in: foodItemIds } },
       select: { id: true, price: true },
@@ -169,7 +169,7 @@ export class BookingsRepository {
     return client.seatReservation.createMany({ data });
   }
 
-  findExpiredPendingBookingIds(now: Date) {
+  getExpiredPendingBookingIds(now: Date) {
     return this.prisma.booking.findMany({
       where: { status: 'pending', expiresAt: { lte: now } },
       select: { id: true },

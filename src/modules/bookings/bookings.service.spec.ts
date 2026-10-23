@@ -35,7 +35,7 @@ function sweepHarness(options: SweepOptions = {}) {
   let transactions = 0;
 
   const repository = {
-    findExpiredPendingBookingIds: () =>
+    getExpiredPendingBookingIds: () =>
       Promise.resolve((options.candidates ?? []).map((id) => ({ id }))),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
       transactions++;
@@ -88,9 +88,9 @@ function replaceHarness(options: ReplaceOptions) {
 
   const repository = {
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
-    findOwnPendingBooking: () => Promise.resolve({ id: 'b-old' }),
+    getOwnPendingBooking: () => Promise.resolve({ id: 'b-old' }),
     expireBookingIfPending: () => Promise.resolve({ count: options.flipCount }),
-    findBookingStatus: () => Promise.resolve({ status: options.status }),
+    getBookingStatus: () => Promise.resolve({ status: options.status }),
     expirePendingPaymentsForBooking: (bookingId: string) => {
       expiredPayments.push(bookingId);
       return Promise.resolve({ count: 1 });
@@ -99,7 +99,7 @@ function replaceHarness(options: ReplaceOptions) {
       deletedReservations.push(bookingId);
       return Promise.resolve({ count: 1 });
     },
-    findShowtime: () => Promise.resolve(null),
+    getShowtime: () => Promise.resolve(null),
   };
 
   const seatHoldsService = {

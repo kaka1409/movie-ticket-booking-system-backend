@@ -10,7 +10,7 @@ export class AgeRatingsService {
 
   async getActiveAgeRatings(lang: SupportedLocale = 'en') {
     const locale = resolveLocale(lang);
-    const rows = await this.ageRatingsRepository.findActiveAgeRatings();
+    const rows = await this.ageRatingsRepository.getActiveAgeRatings();
     return makeAgeRatingResponseSchema(locale).array().parse(rows);
   }
 }

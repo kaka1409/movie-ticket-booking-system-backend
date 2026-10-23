@@ -6,7 +6,7 @@ import type { DatabaseClient } from 'src/common/types/database-client.type';
 export class SeatsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findShowtimeRoom(showtimeId: string) {
+  getShowtimeRoom(showtimeId: string) {
     return this.prisma.showtime.findUnique({
       where: { id: showtimeId },
       select: { id: true, roomId: true },
@@ -14,7 +14,7 @@ export class SeatsRepository {
   }
 
   /** Room segments for the given rows (sweetbox label lookup). */
-  findRoomSeatConfigsByRows(roomId: string, rowLabels: string[]) {
+  getRoomSeatConfigsByRows(roomId: string, rowLabels: string[]) {
     return this.prisma.roomSeatConfig.findMany({
       where: { roomId, rowLabel: { in: rowLabels } },
       include: { seatType: true },
@@ -22,14 +22,14 @@ export class SeatsRepository {
   }
 
   /** All room segments for the seat map, ordered for deterministic rows. */
-  findRoomSeatConfigs(roomId: string) {
+  getRoomSeatConfigs(roomId: string) {
     return this.prisma.roomSeatConfig.findMany({
       where: { roomId },
       orderBy: [{ rowLabel: 'asc' }, { segmentStart: 'asc' }],
     });
   }
 
-  findRoomSeatsWithType(roomId: string) {
+  getRoomSeatsWithType(roomId: string) {
     return this.prisma.seat.findMany({
       where: { roomId },
       include: { seatType: true },
@@ -37,19 +37,19 @@ export class SeatsRepository {
     });
   }
 
-  findRoomSeatIds(roomId: string, client: DatabaseClient = this.prisma) {
+  getRoomSeatIds(roomId: string, client: DatabaseClient = this.prisma) {
     return client.seat.findMany({
       where: { roomId },
       select: { id: true },
     });
   }
 
-  findSeatTypes() {
+  getSeatTypes() {
     return this.prisma.seatType.findMany();
   }
 
   /** Committed reservations for a showtime; optionally narrowed to seat ids. */
-  findCommittedReservations(
+  getCommittedReservations(
     showtimeId: string,
     seatIds?: string[],
     client: DatabaseClient = this.prisma,

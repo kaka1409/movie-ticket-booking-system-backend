@@ -5,7 +5,7 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 export class GenresRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findActiveGenres() {
+  getActiveGenres() {
     return this.prisma.genre.findMany({
       where: { isActive: true },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],

@@ -14,11 +14,11 @@ export class AuthRepository {
     return this.prisma.$transaction(fn);
   }
 
-  findUserByEmail(email: string) {
+  getUserByEmail(email: string) {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
-  findUserById(id: string) {
+  getUserById(id: string) {
     return this.prisma.user.findUnique({ where: { id } });
   }
 
@@ -33,7 +33,7 @@ export class AuthRepository {
     return client.refreshToken.create({ data });
   }
 
-  findRefreshToken(token: string) {
+  getRefreshToken(token: string) {
     return this.prisma.refreshToken.findUnique({ where: { token } });
   }
 

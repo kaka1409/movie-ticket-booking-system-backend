@@ -35,7 +35,7 @@ export class NotificationsService {
     const schema = makeNotificationResponseSchema(query.lang ?? DEFAULT_LOCALE);
 
     const [rows, total, unreadCount] = await Promise.all([
-      this.notificationsRepository.findManyByUserId(userId, page, limit),
+      this.notificationsRepository.getByUserId(userId, page, limit),
       this.notificationsRepository.countByUserId(userId),
       this.notificationsRepository.countUnreadByUserId(userId),
     ]);
@@ -54,7 +54,7 @@ export class NotificationsService {
 
   async markRead(userId: string, notificationId: string) {
     const notification =
-      await this.notificationsRepository.findById(notificationId);
+      await this.notificationsRepository.getById(notificationId);
 
     if (!notification || notification.userId !== userId) {
       throw new NotFoundException('Notification not found');
@@ -247,7 +247,7 @@ export class NotificationsService {
 
   /** Display name for a transfer notice — `undefined` lets the template fall back. */
   private async resolveUserName(userId: string): Promise<string | undefined> {
-    const user = await this.notificationsRepository.findUserName(userId);
+    const user = await this.notificationsRepository.getUserName(userId);
     return user?.fullname;
   }
 
@@ -256,7 +256,7 @@ export class NotificationsService {
     ticketId: string,
   ): Promise<string | undefined> {
     const ticket =
-      await this.notificationsRepository.findMovieTitleByTicketId(ticketId);
+      await this.notificationsRepository.getMovieTitleByTicketId(ticketId);
     return ticket?.booking.showtime.movie.title;
   }
 }

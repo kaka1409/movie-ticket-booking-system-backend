@@ -9,7 +9,7 @@ export class UsersService {
   constructor(private readonly usersRepository: UsersRepository) {}
 
   async getUserById(id: string) {
-    const user = await this.usersRepository.findById(id);
+    const user = await this.usersRepository.getById(id);
 
     if (!user) throw new NotFoundException('User not found');
     return UserResponseSchema.parse(user);
@@ -20,8 +20,8 @@ export class UsersService {
    * and the requester's own email both answer 404 so the endpoint never leaks
    * account existence or enables self-transfer.
    */
-  async findRecipientByEmail(email: string, requesterId: string) {
-    const recipient = await this.usersRepository.findRecipientByEmail(email);
+  async getRecipientByEmail(email: string, requesterId: string) {
+    const recipient = await this.usersRepository.getRecipientByEmail(email);
 
     if (!recipient || recipient.id === requesterId) {
       throw new NotFoundException('Recipient not found');
@@ -30,7 +30,7 @@ export class UsersService {
   }
 
   async updateUserById(id: string, updateUserDto: UpdateUserDto) {
-    const user = await this.usersRepository.findById(id);
+    const user = await this.usersRepository.getById(id);
 
     if (!user) throw new NotFoundException('User not found');
 

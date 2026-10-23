@@ -70,12 +70,11 @@ export class BookingsService {
         async (tx) => {
           const now = new Date();
 
-          const ownPending =
-            await this.bookingsRepository.findOwnPendingBooking(
-              userId,
-              dto.showtimeId,
-              tx,
-            );
+          const ownPending = await this.bookingsRepository.getOwnPendingBooking(
+            userId,
+            dto.showtimeId,
+            tx,
+          );
           if (ownPending) {
             // Conditional replace: if the old booking was paid in the
             // meantime, its reservations are still live and deleting them
@@ -86,7 +85,7 @@ export class BookingsService {
                 tx,
               );
             if (replaced.count === 0) {
-              const current = await this.bookingsRepository.findBookingStatus(
+              const current = await this.bookingsRepository.getBookingStatus(
                 ownPending.id,
                 tx,
               );
@@ -112,7 +111,7 @@ export class BookingsService {
             }
           }
 
-          const showtime = await this.bookingsRepository.findShowtime(
+          const showtime = await this.bookingsRepository.getShowtime(
             dto.showtimeId,
             tx,
           );
@@ -128,7 +127,7 @@ export class BookingsService {
           }
 
           // Seats must belong to the showtime room
-          const seats = await this.bookingsRepository.findSeatsInRoom(
+          const seats = await this.bookingsRepository.getSeatsInRoom(
             showtime.roomId,
             seatIds,
             tx,
@@ -143,7 +142,7 @@ export class BookingsService {
           await this.sweetboxPolicy.assertComplete(showtime.roomId, seatIds);
 
           const blocking =
-            await this.bookingsRepository.findCommittedReservations(
+            await this.bookingsRepository.getCommittedReservations(
               dto.showtimeId,
               seatIds,
               tx,
@@ -302,7 +301,7 @@ export class BookingsService {
     bookingId: string,
     userId: string,
   ): Promise<BookingDetail> {
-    const booking = await this.bookingsRepository.findBookingDetail(bookingId);
+    const booking = await this.bookingsRepository.getBookingDetail(bookingId);
 
     if (!booking || booking.userId !== userId) {
       // Never leak other users' bookings (contract §4.11)
@@ -329,7 +328,7 @@ export class BookingsService {
     const now = new Date();
 
     const candidates =
-      await this.bookingsRepository.findExpiredPendingBookingIds(now);
+      await this.bookingsRepository.getExpiredPendingBookingIds(now);
     if (candidates.length === 0) return;
 
     let expired = 0;
@@ -361,7 +360,7 @@ export class BookingsService {
     if (!combos || combos.length === 0) return new Map();
 
     const uniqueIds = [...new Set(combos.map((c) => c.comboId))];
-    const rows = await this.bookingsRepository.findComboPrices(uniqueIds, tx);
+    const rows = await this.bookingsRepository.getComboPrices(uniqueIds, tx);
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Combo not found');
     }
@@ -375,7 +374,7 @@ export class BookingsService {
     if (!foods || foods.length === 0) return new Map();
 
     const uniqueIds = [...new Set(foods.map((f) => f.foodItemId))];
-    const rows = await this.bookingsRepository.findFoodPrices(uniqueIds, tx);
+    const rows = await this.bookingsRepository.getFoodPrices(uniqueIds, tx);
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Food item not found');
     }

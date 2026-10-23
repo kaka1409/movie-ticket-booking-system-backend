@@ -1,4 +1,4 @@
-import { findIncompleteSweetboxSegments } from './sweetbox-policy.util';
+import { getIncompleteSweetboxSegments } from './sweetbox-policy.util';
 
 // ESM-only @nestjs/config and the generated Prisma client cannot load under
 // jest; this spec only exercises the pure rule.
@@ -29,28 +29,24 @@ function seat(
 
 const pairConfig = { rowLabel: 'J', segmentStart: 7, segmentEnd: 8 };
 
-describe('findIncompleteSweetboxSegments (F6)', () => {
+describe('getIncompleteSweetboxSegments (F6)', () => {
   const seats = [seat('J', 7), seat('J', 8), seat('A', 1, 'Standard')];
 
   it('accepts a fully selected pair', () => {
     expect(
-      findIncompleteSweetboxSegments(
-        [pairConfig],
-        seats,
-        new Set(['J7', 'J8']),
-      ),
+      getIncompleteSweetboxSegments([pairConfig], seats, new Set(['J7', 'J8'])),
     ).toEqual([]);
   });
 
   it('reports a half-selected pair', () => {
     expect(
-      findIncompleteSweetboxSegments([pairConfig], seats, new Set(['J7'])),
+      getIncompleteSweetboxSegments([pairConfig], seats, new Set(['J7'])),
     ).toEqual([pairConfig]);
   });
 
   it('ignores a pair nobody selected', () => {
     expect(
-      findIncompleteSweetboxSegments([pairConfig], seats, new Set(['A1'])),
+      getIncompleteSweetboxSegments([pairConfig], seats, new Set(['A1'])),
     ).toEqual([]);
   });
 
@@ -62,11 +58,7 @@ describe('findIncompleteSweetboxSegments (F6)', () => {
     const room = [...seats, seat('K', 1), seat('K', 2)];
 
     expect(
-      findIncompleteSweetboxSegments(
-        configs,
-        room,
-        new Set(['J7', 'J8', 'K1']),
-      ),
+      getIncompleteSweetboxSegments(configs, room, new Set(['J7', 'J8', 'K1'])),
     ).toEqual([{ rowLabel: 'K', segmentStart: 1, segmentEnd: 2 }]);
   });
 
@@ -74,7 +66,7 @@ describe('findIncompleteSweetboxSegments (F6)', () => {
     const configs = [{ rowLabel: 'A', segmentStart: 1, segmentEnd: 1 }];
 
     expect(
-      findIncompleteSweetboxSegments(configs, seats, new Set(['A1'])),
+      getIncompleteSweetboxSegments(configs, seats, new Set(['A1'])),
     ).toEqual([]);
   });
 
@@ -83,14 +75,10 @@ describe('findIncompleteSweetboxSegments (F6)', () => {
     const room = [seat('L', 1), seat('L', 2), seat('L', 3), seat('L', 4)];
 
     expect(
-      findIncompleteSweetboxSegments(
-        configs,
-        room,
-        new Set(['L1', 'L2', 'L3']),
-      ),
+      getIncompleteSweetboxSegments(configs, room, new Set(['L1', 'L2', 'L3'])),
     ).toEqual(configs);
     expect(
-      findIncompleteSweetboxSegments(
+      getIncompleteSweetboxSegments(
         configs,
         room,
         new Set(['L1', 'L2', 'L3', 'L4']),

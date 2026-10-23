@@ -7,12 +7,12 @@ import type { DatabaseClient } from 'src/common/types/database-client.type';
 export class UsersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findById(id: string, client: DatabaseClient = this.prisma) {
+  getById(id: string, client: DatabaseClient = this.prisma) {
     return client.user.findUnique({ where: { id } });
   }
 
   /** Exact-email lookup for transfer recipients — only the display fields. */
-  findRecipientByEmail(email: string, client: DatabaseClient = this.prisma) {
+  getRecipientByEmail(email: string, client: DatabaseClient = this.prisma) {
     return client.user.findUnique({
       where: { email },
       select: { id: true, fullname: true, email: true, avatarUrl: true },

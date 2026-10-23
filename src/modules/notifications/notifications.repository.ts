@@ -6,7 +6,7 @@ import type { Prisma } from 'src/generated/prisma/client';
 export class NotificationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findManyByUserId(userId: string, page: number, limit: number) {
+  getByUserId(userId: string, page: number, limit: number) {
     return this.prisma.notification.findMany({
       where: { userId },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -25,7 +25,7 @@ export class NotificationsRepository {
     });
   }
 
-  findById(id: string) {
+  getById(id: string) {
     return this.prisma.notification.findUnique({ where: { id } });
   }
 
@@ -48,7 +48,7 @@ export class NotificationsRepository {
   }
 
   /** Display-name lookup for transfer notifications (sender/recipient). */
-  findUserName(id: string) {
+  getUserName(id: string) {
     return this.prisma.user.findUnique({
       where: { id },
       select: { fullname: true },
@@ -56,7 +56,7 @@ export class NotificationsRepository {
   }
 
   /** Movie title of the ticket's booking — used to render notification text. */
-  findMovieTitleByTicketId(ticketId: string) {
+  getMovieTitleByTicketId(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },
       select: {

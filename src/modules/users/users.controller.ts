@@ -31,7 +31,7 @@ export class UsersController {
     @CurrentUser() user: AuthenticatedUser,
     @Query() query: SearchUserDto,
   ) {
-    return this.usersService.findRecipientByEmail(query.email, user.id);
+    return this.usersService.getRecipientByEmail(query.email, user.id);
   }
 
   @Get()

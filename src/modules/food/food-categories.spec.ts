@@ -6,7 +6,7 @@ jest.mock('src/database/prisma/prisma.service', () => ({
 
 function service(categories: string[]) {
   const foodRepository = {
-    findCategories: (): Promise<{ category: string }[]> =>
+    getCategories: (): Promise<{ category: string }[]> =>
       Promise.resolve(categories.map((category) => ({ category }))),
   };
   return new FoodService(foodRepository as never);

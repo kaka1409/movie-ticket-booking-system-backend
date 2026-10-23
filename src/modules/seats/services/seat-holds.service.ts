@@ -144,10 +144,10 @@ export class SeatHoldsService {
     const ttl = SEAT_HOLD_TTL_SECONDS;
     const expiresAt = new Date(Date.now() + ttl * 1000);
 
-    const showtime = await this.seatsRepository.findShowtimeRoom(showtimeId);
+    const showtime = await this.seatsRepository.getShowtimeRoom(showtimeId);
     if (!showtime) throw new NotFoundException('Showtime not found');
 
-    const roomSeats = await this.seatsRepository.findRoomSeatIds(
+    const roomSeats = await this.seatsRepository.getRoomSeatIds(
       showtime.roomId,
     );
     const roomSeatIds = new Set(roomSeats.map((seat) => seat.id));
@@ -158,7 +158,7 @@ export class SeatHoldsService {
     // A SweetBox cell is sold as a pair: hold the whole cell or none of it.
     await this.sweetboxPolicy.assertComplete(showtime.roomId, uniqueSeatIds);
 
-    const committed = await this.seatsRepository.findCommittedReservations(
+    const committed = await this.seatsRepository.getCommittedReservations(
       showtimeId,
       uniqueSeatIds,
     );

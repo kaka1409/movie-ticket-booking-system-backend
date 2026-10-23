@@ -34,7 +34,7 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
-    const existingEmail = await this.authRepository.findUserByEmail(dto.email);
+    const existingEmail = await this.authRepository.getUserByEmail(dto.email);
 
     if (existingEmail)
       throw new AppException({
@@ -56,7 +56,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.authRepository.findUserByEmail(dto.email);
+    const user = await this.authRepository.getUserByEmail(dto.email);
 
     if (!user) {
       this.logger.warn(`login failed: email=${dto.email} reason=unknown_email`);
@@ -111,7 +111,7 @@ export class AuthService {
 
     // DB holds SHA-256 hashes only; hash the presented cookie first
     const hashedToken = sha256Hex(refreshToken);
-    const token = await this.authRepository.findRefreshToken(hashedToken);
+    const token = await this.authRepository.getRefreshToken(hashedToken);
 
     if (!token) throw new UnauthorizedException('Invalid refresh token');
 
@@ -146,7 +146,7 @@ export class AuthService {
       );
     });
 
-    const user = await this.authRepository.findUserById(token.userId);
+    const user = await this.authRepository.getUserById(token.userId);
 
     if (!user) throw new UnauthorizedException('User not found');
 

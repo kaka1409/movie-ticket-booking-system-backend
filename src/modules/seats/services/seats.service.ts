@@ -28,7 +28,7 @@ export class SeatsService {
     rowLabels: string[],
   ): Promise<Map<string, SeatSegmentRange>> {
     const labels = [...new Set(rowLabels)];
-    const configs = await this.seatsRepository.findRoomSeatConfigsByRows(
+    const configs = await this.seatsRepository.getRoomSeatConfigsByRows(
       roomId,
       labels,
     );
@@ -55,16 +55,16 @@ export class SeatsService {
     showtimeId: string,
     userId?: string,
   ): Promise<SeatMapResponse> {
-    const showtime = await this.seatsRepository.findShowtimeRoom(showtimeId);
+    const showtime = await this.seatsRepository.getShowtimeRoom(showtimeId);
     if (!showtime) {
       throw new NotFoundException('Showtime not found');
     }
 
     const [configs, seats, seatTypes, reservations] = await Promise.all([
-      this.seatsRepository.findRoomSeatConfigs(showtime.roomId),
-      this.seatsRepository.findRoomSeatsWithType(showtime.roomId),
-      this.seatsRepository.findSeatTypes(),
-      this.seatsRepository.findCommittedReservations(showtimeId),
+      this.seatsRepository.getRoomSeatConfigs(showtime.roomId),
+      this.seatsRepository.getRoomSeatsWithType(showtime.roomId),
+      this.seatsRepository.getSeatTypes(),
+      this.seatsRepository.getCommittedReservations(showtimeId),
     ]);
 
     // Holds best-effort here (committed rows still block; PUT /seat-holds
