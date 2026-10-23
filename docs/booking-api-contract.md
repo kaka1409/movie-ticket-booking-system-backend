@@ -150,7 +150,7 @@ Closed vocabularies are native PostgreSQL enums (`prisma/schema.prisma`); member
 
 - **booking.status**: `pending | paid | expired | cancelled`
   - This contract only produces: `pending → paid`, `pending → expired`.
-- **payment.status**: `pending | success | failed`; **payment.kind**: `booking | modification_topup | modification_refund`
+- **payment.status**: `pending | success | failed`; **payment.kind**: `booking | modification_topup | modification_refund` — the two `modification_*` members are reserved and unused: a modification is same-price only (`api-contract.md` §7.2), so it writes no payment row
 - **ticket.status**: `active | used | expired | cancelled | refunded` (check-in writes `used`; the minute sweep writes `expired`; refunds write `refunded` — `cancelled` is never written today); **transfer.status**: `pending | accepted | declined | cancelled`
 - **refund.status**: `pending | processing | succeeded | failed`
 - Import the generated enums from `src/generated/prisma/client` — no hand-maintained unions.
@@ -162,7 +162,7 @@ Closed vocabularies are native PostgreSQL enums (`prisma/schema.prisma`); member
 | `SEAT_HOLD_TTL_SECONDS`          | `600`               | returned as `holdTtlSeconds`; frontend shows a static 10:00 until the hold is created, then counts down to `expiresAt` |
 | `BOOKING_PAYMENT_WINDOW_SECONDS` | `600`               | `Booking.expiresAt = now + 10 min`                                                                                     |
 | `MAX_SEATS_PER_BOOKING`          | `8`                 | counted in **individual seats** (a sweetbox pair = 2)                                                                  |
-| `PAYMENT_METHODS`                | `["vnpay", "momo"]` | static catalog, see §4.5                                                                                               |
+| `PAYMENT_METHODS`                | —                   | retired: the display catalog is the `payment_method` table (`GET /payment-methods`, §4.5)                               |
 
 ---
 
@@ -257,19 +257,41 @@ interface FoodItem {
 
 ### 4.5 `GET /payment-methods`
 
-- **Auth:** public. Static service constant (no table). Optional `?lang=en|vn` (default `en`) — `name`/`description` resolve per locale.
-- **Response** (FE adds `imageSrc` from its own `/public/images` by `id`):
+- **Auth:** public. Ordered read of the `payment_method` table (`docs/database.md` §7) — the display catalog is data, not a code constant, so order, labels and translations move without a deploy. Optional `?lang=en|vn` (default `en`); `name`/`description` come from the matching locale column with `pickLocaleText` fallback to English.
+- **Response:**
 
 ```ts
 interface PaymentMethodOption {
-  id: 'vnpay' | 'momo';
-  name: string; // "VNPAY" | "MoMo E-Wallet"
-  description: string; // "Bank Transfer" | "Fast & Secure"
-  enabled: boolean; // an adapter exists in this mode AND the sales switch is on
+  id: 'vnpay' | 'momo' | 'simulated'; // PaymentMethod enum value
+  name: string; // "Simulated Payment" | "MoMo E-Wallet" | "VNPAY"
+  description: string; // "Demo flow — no real money moves" | "Fast & Secure" | "Bank Transfer"
+  enabled: boolean; // row.is_active AND an adapter is sellable in this mode
+}
+
+// envelope
+{
+  data: PaymentMethodOption[];
+  meta: { demo: boolean }; // simulated provider active → the app may show its demo controls
 }
 ```
 
-`enabled: false` means the method must be hidden (not shown broken): either no adapter in the current `PAYMENT_GATEWAY_MODE`, or credentials exist while the provider is switched off (`MOMO_ENABLED=false`, §4.17). Posting `method: "momo"` while disabled still answers `503 SERVICE_UNAVAILABLE` on §4.12 — the flag is enforced server-side too, never only in the UI.
+**Rows and order.** One row per method the API accepts (`id` is the enum, so a row can never name a method §4.12 would reject). Seed order: `simulated` (0), `momo` (1), `vnpay` (2) — the demo method leads because it is the only one sellable in demo mode. `sort_order`, `name_en`/`name_vi`, `description_en`/`description_vi` and `is_active` are operator-editable; the response order is `sort_order`, ties broken by id.
+
+**`enabled` is computed, never stored.** `row.is_active && gatewayRegistry.isEnabled(id)`. The registry resolves per `PAYMENT_GATEWAY_MODE`:
+
+| Mode        | `simulated` | `momo`                                             | `vnpay` |
+| ----------- | ----------- | -------------------------------------------------- | ------- |
+| `simulated` | ✅          | ❌ (never routes to the demo adapter)               | ❌      |
+| `sandbox`   | ❌          | `MOMO_ENABLED=true` + partner code/access/secret key | ❌      |
+| `live`      | ❌          | same, with the production host guard                | ❌      |
+
+`vnpay` has no adapter yet, so it always ships `enabled: false`.
+
+**`enabled: false` means "coming soon" — visible, not hidden.** The row stays in the payload so the app can render it disabled with a lock/badge; the selection is what must be blocked. Posting `method` while disabled still answers `503 SERVICE_UNAVAILABLE` on §4.12 (or `400` when the row is absent from the catalog) — the flag is enforced server-side too, never only in the UI.
+
+**Demo mode sells exactly one method.** With `PAYMENT_GATEWAY_MODE=simulated` the catalog carries `simulated.enabled: true` and every other row `false`, so the app can preselect the single sellable method and still show MoMo/VNPay as coming soon.
+
+`meta.demo: true` means the simulated provider serves charges, so the QR page may offer the §4.14 simulate controls. It is advisory only — `/simulate` still answers `403` when the switch is off, because it is the route that enforces it.
 
 ---
 
@@ -350,7 +372,7 @@ interface CreateBookingDto {
   };
   combos?: { comboId: string; quantity: number }[]; // quantity 1..10
   foods?: { foodItemId: string; quantity: number }[]; // quantity 1..10
-  paymentMethod: 'vnpay' | 'momo'; // @IsIn(["vnpay","momo"])
+  paymentMethod: 'vnpay' | 'momo' | 'simulated'; // @IsEnum(PaymentMethod) — must also be sellable (§4.5)
 }
 ```
 
@@ -372,7 +394,7 @@ interface CreateBookingDto {
 Payment simulation (gateway integration later — contract shaped so a real VNPay/Momo redirect+callback replaces only this handler).
 
 - **Auth:** required JWT + **ownership** (booking must belong to caller, else `404 NOT_FOUND` — never leak other users' bookings).
-- **Request:** `{ method: "vnpay" | "momo" }`.
+- **Request:** `{ method: "vnpay" | "momo" | "simulated" }` (`@IsEnum(PaymentMethod)`).
 - **Validation:** every request re-reads the booking. `status = "paid"` → **idempotent replay** (`200`, same `transactionRef` as the settled payment — a double submit is not an error). `status` anything else → `409 INVALID_STATE`. `status = "pending"` but the showtime has already started → `409 INVALID_STATE` (selling stops at start, same rule as `POST /bookings`).
 - **Payment window:** decided **in SQL** (`updateMany ... where status = "pending" and expiresAt > now`), never by comparing a DB timestamp to the Node clock — the two can disagree by the DB session offset. A refused settle (window closed, or another request settled first) rolls the attempt back and the service re-reads the booking: `paid` → replay, still `pending` → `409 BOOKING_EXPIRED`.
 - **Simulation (server-side):** 50 % success. On failure, pick a reason uniformly from the FE's existing enum so i18n keys keep working:
@@ -415,7 +437,7 @@ interface BookingDetail {
   expiresAt: string | null; // payment deadline while pending; null once paid
   transactionRef: string | null; // "#PS-…" footer + temporary QR payload
   payment: {
-    method: 'vnpay' | 'momo'; // FE maps id → display name/image via GET /payment-methods
+    method: 'vnpay' | 'momo' | 'simulated'; // PaymentMethod enum value; the app resolves name/image from GET /payment-methods
     status: 'pending' | 'success' | 'failed';
     reason: PaymentFailReason | null;
   } | null;
@@ -466,7 +488,7 @@ POST /payments/ipn/:provider  ← provider webhook (signed)
 Opens an intent. The response carries the QR string the frontend renders; there is no redirect URL to follow.
 
 - **Auth:** Bearer JWT + ownership (a foreign booking is `404`, never `403`). Optional `Idempotency-Key` (api-contract §0).
-- **Request:** `{ method: "momo" | "vnpay" }`.
+- **Request:** `{ method: "vnpay" | "momo" | "simulated" }` — `@IsEnum(PaymentMethod)` **and** sellable per §4.5.
 - **Decisions, in this order:**
   1. booking `paid` → replay the settled attempt (a double click is not a new charge);
   2. booking not `pending` → `409 INVALID_STATE`;
@@ -487,7 +509,7 @@ type PaymentStatus = 'pending' | 'success' | 'failed' | 'expired';
 interface PaymentIntent {
   paymentId: string;
   bookingId: string;
-  method: 'momo' | 'vnpay';
+  method: 'momo' | 'vnpay' | 'simulated';
   status: PaymentStatus;
   amount: number;
   reason: PaymentFailReason | null; // why the provider refused, when failed
@@ -639,10 +661,10 @@ The adapter exists and is covered by unit tests plus a stub-server E2E (create �
 The app **boots** without Redis (`retryStrategy` keeps reconnecting in the background); only the hold endpoints refuse. Start it with:
 
 ```bash
-docker compose up -d     # redis:7-alpine on :6379
+pnpm infra:start         # docker-compose.dev.yml — redis:7-alpine on :9001 (and Postgres on :9000)
 ```
 
-**Cleanup.** Redis keys expire on their own TTL — there is no soft-hold row to sweep. The only cron left is `BookingsService.expireOverduePendingBookings` (`* * * * *`): pending bookings past `expiresAt` → `expired`, their `pending` payments → `failed`, and their `SeatReservation` rows deleted (seats free again). Each candidate is closed in **its own transaction** and the flip is conditional (`where status = "pending"`), so the cleanup can only touch rows it actually expired — a booking paid in the same tick keeps its payment row and its reservations. Lazy replacement of the caller's own pending booking inside `POST /bookings` remains as a safety net when the cron lags.
+**Cleanup.** Redis keys expire on their own TTL — there is no soft-hold row to sweep. The only cron left is `BookingsService.expireOverduePendingBookings` (`* * * * *`): pending bookings past `expiresAt` → `expired`, their still-`pending` payments → `expired`, and their `SeatReservation` rows deleted (seats free again). Each candidate is closed in **its own transaction** and the flip is conditional (`where status = "pending"`), so the cleanup can only touch rows it actually expired — a booking paid in the same tick keeps its payment row and its reservations. Lazy replacement of the caller's own pending booking inside `POST /bookings` remains as a safety net when the cron lags.
 
 ### 5.4 Concurrency outcomes
 
@@ -689,10 +711,10 @@ Additions to `src/common/constants/error-codes.ts`:
 1. **Migrations + regenerate** — `SeatReservation` model, `Booking` contact/`expiresAt`, `Payment.reason`, room-seat-config segments for rows I/J → `pnpm prisma migrate dev --name booking_flow` → `pnpm prisma generate`.
 2. **Prerequisite fixes** — §6 filter/error-code work (`AppException`, 409 codes, P2002/P2025).
 3. **Auth guards** — `ReadAuthGuard`, `OptionalReadAuthGuard` under `src/common/guards/`.
-4. **Catalog modules** (independent, public): `combo` (§4.2), `food` (§4.3–4.4), `payments` static `GET /payment-methods` (§4.5).
+4. **Catalog modules** (independent, public): `combo` (§4.2), `food` (§4.3–4.4), `payments` `GET /payment-methods` (§4.5 — reads the `payment_method` table).
 5. **Seats module** — `GET /seats` assembly + label algorithm (§4.1).
 6. **Bookings module** — seat-hold endpoints (§4.6–4.8), `POST /bookings` transaction (§4.9), `GET /bookings/:id` (§4.11), cleanup cron (§5.3).
-7. **Payments module** — `POST /payments/:bookingId/pay` simulation (§4.10).
+7. **Payments module** — intent flow (§4.12–4.17: `create` / `intent` / `simulate` / `sync` / `ipn`); the legacy `POST /payments/:bookingId/pay` (§4.10) is kept only for old clients.
 8. **Swagger** — `@ApiTags` for the new endpoints; register DTOs.
 
 File layout follows the existing module pattern (`*.module.ts` / `*.controller.ts` / `*.service.ts` / `dto/`) and the dependency order already documented in `AGENTS.md` (Seats → Combo → Food → Bookings → Payments).
@@ -701,12 +723,12 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 
 ## 8. Frontend impact (for the FE integration pass)
 
-1. **`features/booking/api.ts`** — replace mocks with `apiFetch` queries: `getSeatRows`→`GET /seats`, `getCombos`, `getFoodItems`, `getFoodCategories`; **new** `getPaymentMethods()` (stop importing `PAYMENT_METHODS` from `mock.ts` in the 3 current sites); `getCountdownSeconds`/`getMaxSeatsPerBooking`/`getSeatPrices` collapse into the seat-map response.
+1. **`features/booking/api.ts`** — replace mocks with `apiFetch` queries: `getSeatRows`→`GET /seats`, `getCombos`, `getFoodItems`, `getFoodCategories`; **new** `getPaymentMethods()` reads the server catalog (§4.5) — the FE keeps no method list of its own, only optional brand art per id; `getCountdownSeconds`/`getMaxSeatsPerBooking`/`getSeatPrices` collapse into the seat-map response.
 2. **Adapter at the page boundary** — API `kind: standard|vip|sweetbox` → FE legacy `Seat.kind` (`standard → "available"`), `seatPrices` keys, and regroup sweetbox segments if pixel parity with the old mock is wanted.
 3. **`SelectedSeat`** gains `seatIds: string[]` (pair = 2 ids); cell `price` is already the pair total; **`maxSeats` is validated in individual seats** — `SeatSelectionContext.handleToggle` must count `seatIds.length` per cell (pair = 2), not cells.
 4. **Hold wiring** — the hold is created **once**, at the seats-step CTA: `PUT /seat-holds` → adopt `expiresAt` as the countdown deadline → advance to the snack step (picking seats writes nothing to the server). On expiry the local selection clears and the map re-syncs; on `409 SEAT_TAKEN` the FE refetches `GET /seats`, keeps the still-idle cells selected and stays on the step.
 5. **Restore** — on seats-step mount: `GET /seat-holds` + mark returned labels selected (own cells arrive as `idle`).
-6. **`features/booking/action.ts` (new, `"use server"`)** — `createBooking(prevState, data)` → `POST /bookings`; `payBooking(prevState, {bookingId, method, token})` → `POST /payments/:bookingId/pay`; result-driven routing replaces the `sleep(2000)+random` simulation in `payment/BottomBar.tsx`.
+6. **`features/booking/action.ts` (new, `"use server"`)** — `createBookingAction` → `POST /bookings`; `createPaymentIntentAction` / `simulatePaymentAction` / `syncPaymentAction` → the intent flow (§4.12–§4.15). The pre-intent `payBookingAction` was deleted: the booking step hands off to the QR page, which owns the attempt, and routing follows the intent's outcome instead of a `sleep(2000)+random` simulation.
 7. **Status pages** — URL param `transactionId` → `bookingId` (UUID); server-side `GET /bookings/:id` with `await getRequestCookie()` (read auth, §2) + `redirectIfUnauthorized`; renders full detail after hard refresh; `payment.method` id → display name/image via the payment-methods catalog; QR/footer use `transactionRef`.
 8. **Movie resolver unification** — credentials/payment read the `BookingMovie` snapshot adopted at the cinema step (the booking flow's only `GET /movies/:slug`, guarded by `RequireDraft`); status pages fetch it only when `?bookingId=` is absent.
 9. **Snack zeroing bug** — `SnackSelectionContext` early-returns when all quantities hit 0 and never clears parent snacks; must clear before live orders (stale snacks would be sent to `POST /bookings`).
@@ -716,7 +738,7 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 ## 9. Demo / operational notes
 
 - **Data is managed via SQL** — full pg_dump backup at `prisma/sql/backup.sql`; seed scripts were removed (2026-10-05).
-- **Redis must be running** for the seats step — `docker compose up -d` (see §5.3). Verify with `GET /health`, which reports a separate `redis` indicator alongside `database`.
+- **Redis must be running** for the seats step — `pnpm infra:start` (see §5.3). Verify with `GET /health`, which reports a separate `redis` indicator alongside `database`.
 - **Showtimes are date-frozen** — `GET /showtimes/dates` filters `date >= today`, so before a demo either restore `backup.sql` or shift showtime dates forward, otherwise the cinema step shows no dates and every showtime reads `isAvailable: false`.
 - After schema changes: `pnpm prisma migrate dev` **and** `pnpm prisma generate` (client output lives in `src/generated/prisma`).
 - `GET /formats` / `GET /age-ratings` are seeded lookups (`2D`/`IMAX`/`4DX`, `P`/`PG-13`/`R`/`NC-17`); `/showtimes` resolves `format` from its `format_id` FK and still returns it as a string.
@@ -726,4 +748,4 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 
 ## 10. Out of scope (separate contracts)
 
-Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §7; wishlist (§5) and notifications (§10–§11) are live too. Still out of scope: check-in QR (`POST /checkin`), admin CRUD, and **VNPay** (no adapter). The MoMo adapter is implemented (§4.17) but ships with `MOMO_ENABLED=false` until credentials and the provider IP allowlist exist; the legacy random simulation (§4.10) stays only as the pre-intent route.
+Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §7; wishlist (§5) and notifications (§10–§11) are live too. Still out of scope: admin CRUD and **VNPay** (no adapter). Check-in is live inside `tickets/` (`POST /tickets/check-in`, ADMIN-only — api-contract §7). The MoMo adapter is implemented (§4.17) but ships with `MOMO_ENABLED=false` until credentials and the provider IP allowlist exist; the legacy random simulation (§4.10) stays only as the pre-intent route.

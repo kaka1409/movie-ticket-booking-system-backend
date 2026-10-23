@@ -1,10 +1,10 @@
 # Database
 
-PostgreSQL schema for the PrimeSeat booking backend — 30 tables / 30 Prisma models.
+PostgreSQL schema for the PrimeSeat booking backend — 33 tables / 33 Prisma models.
 
 - **Source of truth**: [`prisma/schema.prisma`](../prisma/schema.prisma) (Prisma 7, `prisma-client` generator → `src/generated/prisma`)
 - **DDL snapshot**: [`prisma/schema.sql`](../prisma/schema.sql) — generated (`prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`) plus the raw CHECK/EXCLUDE/partial-index block from §6; migrations under `prisma/migrations/` are what actually run
-- **Data backup**: `prisma/sql/backup.sql` — full pg_dump (schema + data, pg_dump 18.6, snapshot 2026-10-05). Restore steps: [`demo-runbook.md`](demo-runbook.md)
+- **Data backup**: `prisma/sql/backup.sql` — full pg_dump (schema + data, pg_dump 18.6, snapshot 2026-10-21). Restore steps: [`demo-runbook.md`](demo-runbook.md)
 - Seed scripts were removed (2026-10-05); data is managed via SQL (see `AGENTS.md` → Step 2).
 
 All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names use snake_case via `@@map`.
@@ -55,10 +55,12 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | `booking`              | `Booking`            | Order header: `user`, `showtime`, contact fields, `total_price`, `status`, `expires_at` (payment window)                                                                                                                                                                                                                                            |
 | `booking_seat`         | `BookingSeat`        | Historical seat line items (`price` per seat)                                                                                                                                                                                                                                                                                                       |
 | `seat_reservation`     | `SeatReservation`    | **Live availability arbiter** — committed rows only (`booking_id` required); soft holds moved to Redis (§7)                                                                                                                                                                                                                                         |
-| `payment`              | `Payment`            | Row per attempt (`booking_id` **not** unique — retries + modification top-ups), `amount`, `status`, `kind` (`booking`/`modification_topup`/`modification_refund`), `transaction_ref` unique, `reason`, plus the provider handle (`provider_request_id`, `pay_url`, `qr_payload`, `deeplink`, `expires_at`, `ipn_received_at`, `paid_at`, `raw_ipn`) |
+| `payment`              | `Payment`            | Row per attempt (`booking_id` **not** unique — retries), `amount`, `status`, `kind` (`booking`; the `modification_topup`/`modification_refund` members are reserved and unused — modifications are same-price only), `transaction_ref` unique, `reason`, plus the provider handle (`provider_request_id`, `pay_url`, `qr_payload`, `deeplink`, `expires_at`, `ipn_received_at`, `paid_at`, `raw_ipn`) |
+| `payment_method`       | `PaymentMethodOption` | Display catalog behind `GET /payment-methods`: PK `id` **is** the `PaymentMethod` enum, `name_en`/`name_vi`, `description_en`/`description_vi`, `sort_order`, `is_active`. Label + order + kill switch are data; whether a method is *sellable* stays runtime state (`is_active && registry.isEnabled(id)`), never a column |
 | `ticket`               | `Ticket`             | Entitlement per paid booking (`booking_id` unique): `owner_id`, `qr_token` unique, `status` (`TicketStatus`: `active`/`used`/`expired`/`cancelled`/`refunded`), `used_at` (check-in stamp), `revoked_at` kills transfer QR                                                                                                                          |
 | `ticket_transfer`      | `TicketTransfer`     | Transfer records (`sender`, `recipient`), `status` (`TransferStatus`), `transfer_snacks`                                                                                                                                                                                                                                                            |
 | `ticket_transfer_seat` | `TicketTransferSeat` | transferred seat subset (`transfer_id` + `seat_id`, composite PK)                                                                                                                                                                                                                                                                                   |
+| `ticket_modification`  | `TicketModification` | Audit row per change (`ticket_id` **unique** = one change per ticket, the concurrency arbiter): `actor_id`, `from_/to_showtime_id`, `from_/to_seat_ids` (`TEXT[]`). No money columns — a modification never reprices                                                                                                                                  |
 | `refund`               | `Refund`             | Refund rows — **1:N per payment** (`payment_id` indexed, not unique); carries the provider refund ids, `raw_payload`, `completed_at`, `failure_reason`                                                                                                                                                                                              |
 
 ### Infrastructure
@@ -142,7 +144,8 @@ movie ─┬─< movie_genre >─ genre
 | `payment`                         | `booking_id` **partial** (`kind='booking' AND status='pending' AND transaction_ref IS NOT NULL`) | one live payment intent per booking — raw SQL only, see §6                                                                  |
 | `ticket_transfer_seat`            | `(transfer_id, seat_id)`                                                                         | one row per transferred seat                                                                                                |
 | `ticket_transfer`                 | `ticket_id` **partial** (`WHERE status = 'pending'`)                                             | one open transfer per ticket — raw SQL only, see §6                                                                         |
-| `refund`                          | — (`payment_id` indexed)                                                                         | **1:N** — a payment can be refunded more than once (repeat downgrades)                                                      |
+| `ticket_modification`             | `ticket_id`                                                                                      | one change per ticket → `409 MODIFICATION_LIMIT_REACHED` (insert-first, so concurrent changes cannot both win)              |
+| `refund`                          | — (`payment_id` indexed)                                                                         | **1:N** — a payment can be refunded more than once                                                                          |
 | `review`                          | `(user_id, movie_id)`                                                                            | one review per user per movie → `409 ALREADY_REVIEWED`                                                                      |
 
 ---
@@ -156,16 +159,18 @@ Closed vocabularies are native PG `ENUM` types (DB-level validation + generated 
 | `UserRole`          | `USER` · `ADMIN`                                                                                                  | `user.role`              |
 | `MovieStatus`       | `now_showing` · `coming_soon` · `ended`                                                                           | `movie.status`           |
 | `BookingStatus`     | `pending` · `paid` · `expired` · `cancelled`                                                                      | `booking.status`         |
-| `PaymentMethod`     | `vnpay` · `momo`                                                                                                  | `payment.method`         |
+| `PaymentMethod`     | `vnpay` · `momo` · `simulated`                                                                                    | `payment.method`, `payment_method.id` |
 | `PaymentStatus`     | `pending` · `success` · `failed` · `expired`                                                                      | `payment.status`         |
-| `PaymentKind`       | `booking` · `modification_topup` · `modification_refund`                                                          | `payment.kind`           |
+| `PaymentKind`       | `booking` · `modification_topup`\* · `modification_refund`\*                                                       | `payment.kind`           |
 | `PaymentFailReason` | `payment_declined` · `insufficient_funds` · `network_error` · `expired_card` · `user_cancelled` · `gateway_error` | `payment.reason`         |
 | `RefundStatus`      | `pending` · `processing` · `succeeded` · `failed`                                                                 | `refund.status`          |
-| `RefundReason`      | `user_cancelled` · `modification_downgrade` · `payment_after_expiry` · `duplicate_payment`                        | `refund.reason`          |
+| `RefundReason`      | `user_cancelled` · `modification_downgrade`\* · `payment_after_expiry` · `duplicate_payment`                      | `refund.reason`          |
 | `TicketStatus`      | `active` · `used` · `expired` · `cancelled` · `refunded`                                                          | `ticket.status`          |
 | `TransferStatus`    | `pending` · `accepted` · `declined` · `cancelled` · `expired`                                                     | `ticket_transfer.status` |
 
 Open catalogs stay plain strings: `notification.type`, `food_item.category`. `refresh_token.revoked` is boolean; showtime availability is _not stored_ — computed as `start datetime > now` in `ShowtimesService`. Import generated enums from `src/generated/prisma/client` (e.g. `import { MovieStatus } from 'src/generated/prisma/client'`). DB-level `CHECK`/`EXCLUDE` constraints (listed only in raw SQL) are in §6.
+
+`*` = reserved vocabulary: the member exists in the PG enum (removing an enum value needs a type rebuild) but no code path writes it. `cancelled` in `TicketStatus` is the same story — refunds use `refunded`.
 
 ---
 
@@ -209,7 +214,7 @@ These live **only** in the migration SQL (`prisma/migrations/20261017094938_hard
     ON "ticket_transfer" ("ticket_id")
     WHERE status = 'pending';
   ```
-  The create path pre-checks `findPendingTransferByTicketId`, which is check-then-act; this index is the real arbiter (settled transfers stay unconstrained, so history is unaffected). A lost race raises `P2002`, mapped by `TicketTransferService` back to the same 409 `CONFLICT`.
+  The create path pre-checks `getPendingTransferByTicketId`, which is check-then-act; this index is the real arbiter (settled transfers stay unconstrained, so history is unaffected). A lost race raises `P2002`, mapped by `TicketTransferService` back to the same 409 `CONFLICT`.
 - **Partial `UNIQUE` — one live payment intent per booking**: `payment_one_pending_intent_per_booking`
   ```sql
   CREATE UNIQUE INDEX "payment_one_pending_intent_per_booking"

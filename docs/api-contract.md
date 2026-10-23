@@ -531,7 +531,7 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 | `GET /api/v1/combos`                        | public                                   | §4.2                                                                                                    |
 | `GET /api/v1/food-items?category=`          | public                                   | §4.3                                                                                                    |
 | `GET /api/v1/food-categories`               | public                                   | §4.4                                                                                                    |
-| `GET /api/v1/payment-methods`               | public                                   | §4.5 static catalog                                                                                     |
+| `GET /api/v1/payment-methods`               | public                                   | §4.5 catalog read from the `payment_method` table (`enabled` computed per mode)                         |
 | `POST /api/v1/bookings`                     | Bearer JWT                               | §4.9 server-priced transaction (`Idempotency-Key` supported)                                            |
 | `GET /api/v1/bookings/:id`                  | Bearer **or** refresh cookie             | §4.11                                                                                                   |
 | `POST /api/v1/payments/:bookingId/create`   | Bearer JWT                               | open a payment intent — returns the QR the app renders itself (`Idempotency-Key` supported) — §4.12     |
@@ -552,12 +552,12 @@ Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`book
 | `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                 |
 | `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                     |
 | `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner **or** pending transfer recipient                                                                                                                |
-| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie future showtimes inside the mutation window                                                                                                                      |
+| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes inside the mutation window; each row carries `requiresSeatSelection`                                                                        |
 | `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: recipient + seats (+ snacks flag); creates pending transfer (one open per ticket — DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) |
 | `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender cancels the pending transfer                                                                                                                                         |
 | `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window                                                                                                                               |
 | `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only                                                                                                                                                              |
-| `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | new showtime and/or seats (window + availability enforced)                                                                                                                  |
+| `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | same-price change only (showtime in the same cinema and/or same-type seat swap); delta must be 0 — §7.2                                                                     |
 | `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund against the original booking payment (`Idempotency-Key` supported)                                                                                          |
 | `POST /api/v1/tickets/check-in`                      | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below)                                                                                                    |
 
@@ -579,7 +579,7 @@ List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` ro
 
 Because a settled transfer moves `Ticket.ownerId`, `GET /tickets/past` is not owner-only: it returns the viewer's own tickets **plus** every ticket they transferred away (an accepted transfer with `senderId = viewer` — indexed by `TicketTransfer @@index([senderId])`, and `some` compiles to an `IN (subquery)`, so a ticket matched by both arms comes back once). Those rows answer with `transfer.direction = "sent"` from the moment the recipient accepts, before the showtime ends. The detail page stays owner-or-pending-recipient only, so `GET /tickets/:id` answers 404 for the sender — the list card shows where the ticket went instead of a link. `GET /tickets/upcoming` stays the owned set: a ticket you gave away is not yours to use.
 
-Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
+Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `MODIFICATION_REQUIRES_PAYMENT`, `MODIFICATION_LIMIT_REACHED`, `MODIFICATION_SEAT_COUNT_MISMATCH`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
 
 ### 7.1 `POST /api/v1/tickets/check-in`
 
@@ -621,11 +621,41 @@ Status lifecycle:
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `active → used`     | this endpoint, only inside the showtime window                                                                                                                                                                                                            |
 | `active → expired`  | `TicketsService.expireOverdueTickets` (`@Cron(EVERY_MINUTE)`) once `showtimeEnd` passed; every transfer still open on the ticket is closed (`pending → expired`) in the same transaction, so a ticket is never `expired` while a transfer still claims it |
-| `active → refunded` | `POST /tickets/:id/cancel` (or modify downgrade)                                                                                                                                                                                                          |
+| `active → refunded` | `POST /tickets/:id/cancel`                                                                                                                                                                                                                                |
 
 `expired` is persisted, not derived: clients read `ticketStatus` directly. The `cancelled` enum member exists but nothing writes it (refunds use `refunded`).
 
 Transfer lifecycle (`ticket_transfer.status`) is separate: `pending → accepted | declined | cancelled` are human decisions, and `pending → expired` is the system closing an offer nobody answered. The accept window is the **same one-hour-before-start cutoff** as modify/cancel (`requireModificationWindow`), so a `pending` offer past it can never be accepted. `TicketTransferService.expireLapsedTransfers` (`@Cron(EVERY_MINUTE)`) flips it, re-arms the sender's QR (`revoked_at = NULL` — the ticket is unusable while an offer is open, so a lapsed offer must not keep the owner locked out) and notifies both parties. The list/detail payloads only ever expose a `pending` (open) or `accepted` (settled) transfer, so the FE never sees `expired`.
+
+### 7.2 `PATCH /api/v1/tickets/:id/modify`
+
+A modification is **free by construction**: the server accepts only changes that keep the amount paid identical, so there is no payment or refund step. Send at least one field — an absent key means "unchanged", and an empty body is a `400`:
+
+```json
+{ "newShowtimeId": "…uuid…", "newSeatIds": ["…uuid…", "…uuid…"] }
+```
+
+Checks, in this order (all server-side):
+
+| Check                                                                     | Failure                                             |
+| ------------------------------------------------------------------------- | --------------------------------------------------- |
+| ticket exists, is mine, `active`, QR not revoked                          | `404` / `TICKET_NOT_ACTIVE`                         |
+| current showtime is ≥ 1 h out                                             | `MODIFICATION_NOT_ALLOWED`                          |
+| no `ticket_modification` row yet (one change per ticket, DB-unique)       | `MODIFICATION_LIMIT_REACHED`                        |
+| target showtime exists, same movie, same cinema, itself ≥ 1 h out         | `404` / `MODIFICATION_NOT_ALLOWED`                  |
+| a room change carries `newSeatIds`                                        | `400 VALIDATION_ERROR`                              |
+| seat count equals the ticket's                                            | `MODIFICATION_SEAT_COUNT_MISMATCH`                  |
+| new seats are the **same multiset of seat types**                         | `MODIFICATION_REQUIRES_PAYMENT`                     |
+| SweetBox pair rule                                                        | `400 VALIDATION_ERROR`                              |
+| seats still free in the target showtime                                   | `SEAT_TAKEN`                                        |
+
+The multiset rule (never a price total) is deliberate: `SeatType.basePrice` is global and admin-editable, so the paid `BookingSeat.price` snapshot is the only honest comparison. A same-type swap reuses those prices verbatim and `Booking.totalPrice` is never rewritten — a showtime move does not reprice anything either.
+
+Response (`data`): `{ ticketId, showtimeId, seatIds, oldTotal, newTotal, delta }` with `oldTotal === newTotal` and `delta === 0`; the zero is the invariant, not a computed fee.
+
+One transaction: the `ticket_modification` audit row is inserted **first** — its unique `ticket_id` index is the concurrency arbiter, so a second change rolls back and answers `409` — then the reservations move to the target showtime, `BookingSeat` rows are rewritten only when the room changed, `Booking.showtimeId` is updated when the showtime moved, and `qrToken` is rotated so a screenshot of the old QR stops working. No `Payment` or `Refund` row is ever written.
+
+`GET /tickets/:id/modify/eligible-showtimes` lists the same-movie, same-cinema candidates with `requiresSeatSelection` (`true` when the row's room differs from the ticket's, i.e. the current seat ids do not exist on that map). Cross-cinema moves are a new order, not a modification.
 
 ---
 
@@ -651,9 +681,12 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `TICKET_NOT_ACTIVE`                     | 409     | transfer/modify/cancel on a non-`active` or QR-revoked ticket                                                                                                                                                                                                                                                                      |
 | `TRANSFER_NOT_PENDING`                  | 409/404 | no pending transfer (cancel/accept/decline on settled or missing transfer)                                                                                                                                                                                                                                                         |
 | `NOT_TRANSFER_RECIPIENT`                | 403     | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family)                                                                                                                                                                                                                                      |
-| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 1 h of showtime; cross-movie modify                                                                                                                                                                                                                                                                  |
+| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 1 h of showtime; modify to another movie or another cinema                                                                                                                                                                                                                                          |
+| `MODIFICATION_REQUIRES_PAYMENT`         | 409     | modify to seats of a different type mix — the amount paid would change; cancel + rebook instead (§7.2)                                                                                                                                                                                                                             |
+| `MODIFICATION_LIMIT_REACHED`            | 409     | second modify of the same ticket (DB-unique `ticket_modification.ticket_id`)                                                                                                                                                                                                                                                       |
+| `MODIFICATION_SEAT_COUNT_MISMATCH`      | 409     | modify to a different number of seats than the ticket covers (§7.2)                                                                                                                                                                                                                                                                |
 | `RECIPIENT_NOT_FOUND`                   | 422     | transfer to a nonexistent user (ticket exists, recipient does not)                                                                                                                                                                                                                                                                 |
-| `REFUND_NOT_ALLOWED`                    | 409     | cancel/modify-downgrade with no original booking payment to refund against                                                                                                                                                                                                                                                         |
+| `REFUND_NOT_ALLOWED`                    | 409     | cancel with no original booking payment to refund against                                                                                                                                                                                                                                                                         |
 | `IDEMPOTENCY_IN_PROGRESS`               | 409     | `Idempotency-Key` still held by an in-flight twin of the same request (§0)                                                                                                                                                                                                                                                         |
 | `IDEMPOTENCY_KEY_REUSED`                | 422     | the same `Idempotency-Key` sent with a different body/params (§0)                                                                                                                                                                                                                                                                  |
 | `INVALID_SIGNATURE`                     | 400     | `POST /payments/ipn/:provider`: the payload signature does not verify — nothing is read or written (§4.16)                                                                                                                                                                                                                         |

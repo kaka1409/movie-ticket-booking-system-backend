@@ -32,7 +32,7 @@ pnpm infra:start                  # Postgres on :9000 + Redis on :9001 (coexists
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL (user/db must match POSTGRES_*)
 pnpm prisma generate                # generate Prisma Client
-pnpm prisma migrate dev           # apply all migrations (creates 31 tables)
+pnpm prisma migrate dev           # apply all migrations (creates 33 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
 
@@ -44,16 +44,33 @@ pnpm run start:dev                  # start dev server on port 8080
 
 ```bash
 PORT=8080
-DATABASE_URL="postgresql://postgres:password@localhost:9000/movie_booking?schema=public"
+DATABASE_URL="postgresql://postgres:password@localhost:9000/primeseat?schema=public"
 JWT_SECRET="your-secret-key-here"
 JWT_EXPIRES_IN="7d"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret-here"
 REFRESH_TOKEN_EXPIRES_IN="30d"
+TICKET_QR_SECRET="your-32-plus-char-random-secret-here-please"   # required — signs the check-in QR payload
 
 # Redis (seat holds + response cache) — pnpm infra:start
 REDIS_HOST=localhost
 REDIS_PORT=9001
 REDIS_DB=0
+
+# Payments — `simulated` is the built-in demo provider (no external account);
+# real MoMo credentials are only needed once PAYMENT_GATEWAY_MODE != "simulated"
+PAYMENT_GATEWAY_MODE="simulated"      # simulated | sandbox | live
+PUBLIC_API_BASE_URL="https://your-public-api-host"   # base for the provider's IPN callback
+FE_BASE_URL="http://localhost:3000"
+SIMULATED_GATEWAY_SECRET="not-a-real-key-only-signs-demo-payloads"
+MOMO_API_BASE_URL="https://test-payment.momo.vn"     # live: https://payment.momo.vn (boot guard)
+MOMO_PARTNER_CODE=""
+MOMO_ACCESS_KEY=""
+MOMO_SECRET_KEY=""
+MOMO_ENABLED="false"                  # sales switch only — webhooks/sync still resolve the adapter
+MOMO_PARTNER_NAME="PrimeSeat"
+MOMO_STORE_ID="PrimeSeatStore"
+MOMO_REQUEST_TYPE="captureWallet"
+MOMO_HTTP_TIMEOUT_MS=10000
 ```
 
 > Dev infra uses non-standard host ports (`127.0.0.1:9000` PG, `127.0.0.1:9001` Redis) so containers coexist with native Windows services — keep `DATABASE_URL`/`REDIS_PORT` in sync with `docker-compose.dev.yml`. `pnpm infra:stop` stops both; single-service stop = `docker-compose -f docker-compose.dev.yml --env-file .env.local stop postgres|redis`. Data persists in the `pg-data` / `redis-data` volumes. Refresh-cookie `sameSite` follows `COOKIE_SAMESITE` (`strict` default; `none` for cross-site frontends, requires secure).
@@ -109,11 +126,12 @@ src/
 ├── app.module.ts              # Root module (ConfigModule, Throttler, global guards, domain modules)
 ├── common/                    # Shared utilities (cross-cutting)
 │   ├── cache/                 # CacheModule + CacheInvalidationService
-│   ├── constants/             # App constants (booking TTLs, error codes, payment methods)
-│   ├── decorators/            # @CurrentUser, @Roles, @Public, @Cache
+│   ├── constants/             # App constants (booking TTLs, cancellation window, error codes)
+│   ├── decorators/            # @CurrentUser, @Roles, @Public, @Cache, @Idempotent
 │   ├── filters/               # HttpExceptionFilter, PrismaExceptionFilter, UnknownExceptionFilter
 │   ├── guards/                # GlobalAuthGuard, JwtAuthGuard, ReadAuthGuard, OptionalReadAuthGuard, RolesGuard
-│   ├── interceptors/          # TransformInterceptor, CacheInterceptor
+│   ├── idempotency/           # Idempotency-Key store + service (infrastructure, no controller)
+│   ├── interceptors/          # TransformInterceptor, CacheInterceptor, IdempotencyInterceptor
 │   ├── middlewares/           # RequestId, AccessLog
 │   ├── pipes/                 # (placeholder)
 │   ├── response/              # SuccessResponse wrapper + AppException
@@ -142,9 +160,9 @@ src/
 
 Schema reference: [`docs/database.md`](docs/database.md) — table inventory, FK/restore order, unique constraints, status vocabularies.
 
-- 31 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment, ticket, ticket_transfer, ticket_transfer_seat, refund, review, wishlist, notification, idempotency_key)
+- 33 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment, payment_method, ticket, ticket_transfer, ticket_transfer_seat, ticket_modification, refund, review, wishlist, notification, idempotency_key)
 - `format` and `age_rating` are real lookups (`showtime.format_id` / `movie.age_rating_id` FKs) seeded with `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; `GET /movies` filters by name (`?format=IMAX&ageRating=PG-13`)
-- Demo data (12 movies, 6 cinemas / 30 rooms, 445 showtimes, 4 combos, 8 food items) — full pg_dump backup: `prisma/sql/backup.sql`
+- Demo data (36 movies, 6 cinemas / 30 rooms, 750 showtimes, 4 combos, 8 food items — dump snapshot 2026-10-21) — full pg_dump backup: `prisma/sql/backup.sql`
 - Movie model has 3 featured fields: `is_featured` (Boolean), `featured_label` (String), `featured_description` (Text)
 
 ## API Endpoints
@@ -185,7 +203,7 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Food          | GET                | `/api/v1/food-categories`                       | No                     | List food categories                                                                                                                                          |
 | Bookings      | POST               | `/api/v1/bookings`                              | JWT                    | Create booking (contract §4.9)                                                                                                                                |
 | Bookings      | GET                | `/api/v1/bookings/:id`                          | JWT or refresh cookie  | Get booking detail (contract §4.11)                                                                                                                           |
-| Payments      | GET                | `/api/v1/payment-methods`                       | No                     | Static payment-method catalog (with `enabled`)                                                                                                                |
+| Payments      | GET                | `/api/v1/payment-methods`                       | No                     | Payment-method catalog from the `payment_method` table (with computed `enabled`)                                                                              |
 | Payments      | POST               | `/api/v1/payments/:bookingId/create`            | JWT                    | Open a payment intent → returns the QR the app renders (contract §4.12)                                                                                       |
 | Payments      | GET                | `/api/v1/payments/:bookingId/intent`            | JWT                    | Live intent (survives a reload) — contract §4.13                                                                                                              |
 | Payments      | POST               | `/api/v1/payments/:bookingId/simulate`          | JWT                    | **Demo only** — signed IPN through the real webhook path (contract §4.14)                                                                                     |
