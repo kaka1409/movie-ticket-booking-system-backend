@@ -37,7 +37,7 @@ function harness(totalPrice: number, hoursOut = 5) {
   const reservationDeletes: { where: unknown }[] = [];
   const refundCreates: { data: unknown }[] = [];
   const ticketsRepository = {
-    findLatestBookingPayment: (): Promise<{ id: string; method: string }> =>
+    getLatestBookingPayment: (): Promise<{ id: string; method: string }> =>
       Promise.resolve({ id: 'pay-1', method: 'vnpay' }),
     withTransaction: <R>(cb: (tx: unknown) => R): Promise<R> =>
       Promise.resolve(cb({})),

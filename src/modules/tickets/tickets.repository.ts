@@ -67,8 +67,16 @@ export class TicketsRepository {
       include: {
         booking: {
           include: {
-            showtime: true,
-            seats: { select: { seatId: true } },
+            // `room.cinemaId` decides whether a move stays inside one cinema;
+            // `seats[].price` + type are the snapshot a swap must match.
+            showtime: { include: { room: { select: { cinemaId: true } } } },
+            seats: {
+              select: {
+                seatId: true,
+                price: true,
+                seat: { select: { seatTypeId: true } },
+              },
+            },
           },
         },
         transfers: {
@@ -111,7 +119,7 @@ export class TicketsRepository {
 
   // ── Check-in ────────────────────────────────────────────────────────────
   /** Gate preamble: everything the staff response needs in one query. */
-  findTicketForCheckin(ticketId: string) {
+  getTicketForCheckin(ticketId: string) {
     return this.prisma.ticket.findUnique({
       where: { id: ticketId },
       include: CHECKIN_INCLUDE,
@@ -136,7 +144,7 @@ export class TicketsRepository {
    * can disagree by a day. The exact `showtimeEnd < now` check per row in the
    * service remains the real gate.
    */
-  findActiveTicketsUpTo(date: Date) {
+  getActiveTicketsUpTo(date: Date) {
     const bound = new Date(date.getTime() + 24 * 3600_000);
     return this.prisma.ticket.findMany({
       where: {
@@ -186,7 +194,7 @@ export class TicketsRepository {
   }
 
   // ── Transfer ────────────────────────────────────────────────────────────
-  findUserByIdOrEmail(
+  getUserByIdOrEmail(
     where: { id: string } | { email: string },
     client: DatabaseClient = this.prisma,
   ) {
@@ -201,7 +209,7 @@ export class TicketsRepository {
    * per-row cutoff (`start - 1 h`) is evaluated by the caller, which is the one
    * place that knows the mutation-window policy.
    */
-  findActivePendingTransfers(client: DatabaseClient = this.prisma) {
+  getActivePendingTransfers(client: DatabaseClient = this.prisma) {
     return client.ticketTransfer.findMany({
       where: { status: 'pending', ticket: { status: 'active' } },
       select: {
@@ -234,7 +242,7 @@ export class TicketsRepository {
     });
   }
 
-  findPendingTransferByTicketId(
+  getPendingTransferByTicketId(
     ticketId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -245,7 +253,7 @@ export class TicketsRepository {
   }
 
   /** Decision preamble — includes the showtime so accept can re-check the mutation window. */
-  findTransferById(transferId: string, client: DatabaseClient = this.prisma) {
+  getTransferById(transferId: string, client: DatabaseClient = this.prisma) {
     return client.ticketTransfer.findUnique({
       where: { id: transferId },
       include: {
@@ -275,19 +283,24 @@ export class TicketsRepository {
   }
 
   // ── Modify ──────────────────────────────────────────────────────────────
-  findEligibleShowtimes(
+  /**
+   * Same movie, same cinema, different showtime. Cinema is fixed at purchase:
+   * crossing it is a new order, not a modification.
+   */
+  getEligibleShowtimes(
     movieId: string,
     excludeShowtimeId: string,
+    cinemaId: string,
     client: DatabaseClient = this.prisma,
   ) {
     return client.showtime.findMany({
-      where: { movieId, id: { not: excludeShowtimeId } },
+      where: { movieId, id: { not: excludeShowtimeId }, room: { cinemaId } },
       include: { room: { include: { cinema: true } } },
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });
   }
 
-  findShowtimeForModify(
+  getShowtimeForModify(
     showtimeId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -299,22 +312,41 @@ export class TicketsRepository {
         roomId: true,
         date: true,
         startTime: true,
+        room: { select: { cinemaId: true } },
       },
     });
   }
 
-  findSeatsInRoom(
+  /** Pre-check for the friendly 409; the unique `ticket_id` insert below is the real arbiter. */
+  getTicketModificationByTicketId(
+    ticketId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketModification.findUnique({
+      where: { ticketId },
+      select: { id: true },
+    });
+  }
+
+  createTicketModification(
+    data: Prisma.TicketModificationUncheckedCreateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketModification.create({ data });
+  }
+
+  getSeatsInRoom(
     roomId: string,
     seatIds: string[],
     client: DatabaseClient = this.prisma,
   ) {
     return client.seat.findMany({
       where: { roomId, id: { in: seatIds } },
-      include: { seatType: true },
+      select: { id: true, seatTypeId: true },
     });
   }
 
-  findBlockingReservations(
+  getBlockingReservations(
     showtimeId: string,
     seatIds: string[],
     excludeBookingId: string,
@@ -330,16 +362,6 @@ export class TicketsRepository {
     });
   }
 
-  getBookingSeatSnapshotTotal(
-    bookingId: string,
-    client: DatabaseClient = this.prisma,
-  ) {
-    return client.bookingSeat.findMany({
-      where: { bookingId },
-      select: { price: true },
-    });
-  }
-
   deleteBookingSeats(bookingId: string, client: DatabaseClient = this.prisma) {
     return client.bookingSeat.deleteMany({ where: { bookingId } });
   }
@@ -351,7 +373,7 @@ export class TicketsRepository {
     return client.bookingSeat.createMany({ data });
   }
 
-  findLatestBookingPayment(
+  getLatestBookingPayment(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -360,13 +382,6 @@ export class TicketsRepository {
       orderBy: { createdAt: 'desc' },
       select: { id: true, method: true },
     });
-  }
-
-  createPayment(
-    data: Prisma.PaymentUncheckedCreateInput,
-    client: DatabaseClient = this.prisma,
-  ) {
-    return client.payment.create({ data });
   }
 
   createRefund(

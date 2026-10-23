@@ -28,7 +28,7 @@ import { TicketsService } from '../services/tickets.service';
 import { TicketTransferService } from '../services/ticket-transfer.service';
 import { TicketModifyService } from '../services/ticket-modify.service';
 import { TicketRefundService } from '../services/ticket-refund.service';
-import { Idempotent } from '../../idempotency/idempotency.decorator';
+import { Idempotent } from '../../../common/decorators/idempotent.decorator';
 
 @ApiTags('Tickets')
 @ApiBearerAuth('JWT-auth')
@@ -171,22 +171,24 @@ export class TicketsController {
   @Patch(':id/modify')
   @Public()
   @UseGuards(ReadAuthGuard)
-  @ApiOperation({ summary: 'Change showtime and/or seats (delta settled)' })
-  @ApiResponse({ status: 200, description: 'Modify result with price delta' })
+  @ApiOperation({
+    summary: 'Change showtime and/or seats (same price — no money moves)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Modify result (delta is always 0)',
+  })
   @ApiResponse({
     status: 409,
-    description: 'SEAT_TAKEN / MODIFICATION_NOT_ALLOWED',
+    description:
+      'SEAT_TAKEN / MODIFICATION_NOT_ALLOWED / MODIFICATION_REQUIRES_PAYMENT / MODIFICATION_LIMIT_REACHED / MODIFICATION_SEAT_COUNT_MISMATCH',
   })
   async modifyTicket(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: ModifyTicketDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const result = await this.modifyService.modifyTicketShowtimeAndSeats(
-      id,
-      user.id,
-      dto,
-    );
+    const result = await this.modifyService.modifyTicket(id, user.id, dto);
     return new SuccessResponse(result);
   }
 

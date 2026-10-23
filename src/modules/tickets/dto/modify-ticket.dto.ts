@@ -1,20 +1,19 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsOptional, ValidateNested } from 'class-validator';
-import { NewSeatsDto } from './new-seats.dto';
-import { NewShowtimeDto } from './new-showtime.dto';
+import { ArrayMinSize, IsArray, IsOptional, IsUUID } from 'class-validator';
 
-/** Frontend sends showtimeId from eligible-showtimes (never display strings — ambiguous). Cross-room requires newSeats; same-room carries over. */
+/**
+ * Post-purchase change, limited to swaps that cost nothing: a showtime move
+ * (the seats ride along when the room is unchanged) and/or a seat swap between
+ * seats of the same type. Send at least one field — the service derives what
+ * changed, so there is no `modificationType` to contradict the payload.
+ */
 export class ModifyTicketDto {
-  @IsIn(['showtime', 'seats', 'both'])
-  modificationType: 'showtime' | 'seats' | 'both';
+  @IsOptional()
+  @IsUUID()
+  newShowtimeId?: string;
 
   @IsOptional()
-  @ValidateNested()
-  @Type(() => NewShowtimeDto)
-  newShowtime?: NewShowtimeDto;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => NewSeatsDto)
-  newSeats?: NewSeatsDto;
+  @IsArray()
+  @ArrayMinSize(1)
+  @IsUUID(undefined, { each: true })
+  newSeatIds?: string[];
 }

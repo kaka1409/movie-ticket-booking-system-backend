@@ -57,9 +57,9 @@ function harness(options: { pending?: unknown; createError?: Error } = {}) {
   const revokedAtWrites: unknown[] = [];
 
   const repository = {
-    findPendingTransferByTicketId: () =>
+    getPendingTransferByTicketId: () =>
       Promise.resolve(options.pending ?? null),
-    findUserByIdOrEmail: () => Promise.resolve({ id: 'u-2' }),
+    getUserByIdOrEmail: () => Promise.resolve({ id: 'u-2' }),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
     createTransfer: () =>
       options.createError
@@ -94,7 +94,7 @@ function showtimeStartingIn(minutesFromNow: number) {
   return { date, startTime };
 }
 
-/** One open transfer as `findActivePendingTransfers` returns it. */
+/** One open transfer as `getActivePendingTransfers` returns it. */
 function openTransfer(id: string, minutesToStart: number) {
   return {
     id,
@@ -113,7 +113,7 @@ function sweepHarness(open: ReturnType<typeof openTransfer>[], closedRows = 1) {
   const notified: unknown[] = [];
 
   const repository = {
-    findActivePendingTransfers: (): Promise<unknown[]> => Promise.resolve(open),
+    getActivePendingTransfers: (): Promise<unknown[]> => Promise.resolve(open),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
     expireTransfer: (id: string): Promise<{ count: number }> => {
       transitioned.push(id);

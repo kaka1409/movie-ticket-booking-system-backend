@@ -1,24 +1,24 @@
-import { EligibleShowtimeResponseSchema } from './eligible-showtime.response.schema';
+import { buildEligibleShowtimeResponseSchema } from './eligible-showtime.response.schema';
 import { wallClockTime } from 'src/common/utils/showtime-fixture';
 
-describe('EligibleShowtimeResponseSchema', () => {
+const row = {
+  id: 'st-9',
+  movieId: 'm-1',
+  date: new Date(Date.UTC(2026, 9, 13)),
+  startTime: wallClockTime(9, 30),
+  endTime: wallClockTime(11, 30),
+  format: { name: '2D' },
+  room: {
+    id: 'r-1',
+    name: 'S1',
+    cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
+  },
+};
+
+describe('buildEligibleShowtimeResponseSchema', () => {
   it('renames id, slices date, formats times, and splits cinema/room refs', () => {
     // Wall clock in the UTC fields: that is how a `time` column decodes.
-    const startTime = wallClockTime(9, 30);
-    const endTime = wallClockTime(11, 30);
-    const parsed = EligibleShowtimeResponseSchema.parse({
-      id: 'st-9',
-      movieId: 'm-1',
-      date: new Date(Date.UTC(2026, 9, 13)),
-      startTime,
-      endTime,
-      format: { name: '2D' },
-      room: {
-        id: 'r-1',
-        name: 'S1',
-        cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
-      },
-    });
+    const parsed = buildEligibleShowtimeResponseSchema('r-1').parse(row);
 
     expect(parsed).toEqual({
       showtimeId: 'st-9',
@@ -28,6 +28,13 @@ describe('EligibleShowtimeResponseSchema', () => {
       format: '2D',
       cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
       room: { id: 'r-1', name: 'S1' },
+      requiresSeatSelection: false,
     });
+  });
+
+  it('flags a target room other than the ticket current one', () => {
+    const parsed = buildEligibleShowtimeResponseSchema('r-other').parse(row);
+
+    expect(parsed.requiresSeatSelection).toBe(true);
   });
 });

@@ -29,7 +29,7 @@ function harness(
   const expireCalls: string[][] = [];
   const closedCalls: string[][] = [];
   const repository = {
-    findActiveTicketsUpTo: (): Promise<
+    getActiveTicketsUpTo: (): Promise<
       {
         id: string;
         booking: { showtime: ReturnType<typeof showtimeEndingIn> };

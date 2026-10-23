@@ -73,7 +73,7 @@ function harness(
   let readCount = 0;
 
   const repository = {
-    findTicketForCheckin: (ticketId: string): Promise<unknown> => {
+    getTicketForCheckin: (ticketId: string): Promise<unknown> => {
       reads.push(ticketId);
       readCount += 1;
       // 2nd read = the post-race re-read.

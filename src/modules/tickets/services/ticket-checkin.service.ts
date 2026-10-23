@@ -48,7 +48,7 @@ export class TicketCheckinService {
       throw this.invalidQr();
     }
 
-    const ticket = await this.repository.findTicketForCheckin(decoded.ticketId);
+    const ticket = await this.repository.getTicketForCheckin(decoded.ticketId);
     if (!ticket) {
       throw new NotFoundException('Ticket not found');
     }
@@ -73,7 +73,7 @@ export class TicketCheckinService {
     const { count } = await this.repository.markTicketUsed(ticket.id, usedAt);
     if (count === 0) {
       // Lost the race to another scanner (or to the expiry sweep).
-      const current = await this.repository.findTicketForCheckin(ticket.id);
+      const current = await this.repository.getTicketForCheckin(ticket.id);
       throw this.notCheckinable(current?.status, current?.usedAt ?? null);
     }
 

@@ -55,7 +55,7 @@ export class TicketTransferService {
     // assume a single pending row. A seat-level overlap check would let two
     // disjoint-seat transfers coexist and silently hide one of them.
     const existingTransfer =
-      await this.ticketsRepository.findPendingTransferByTicketId(ticketId);
+      await this.ticketsRepository.getPendingTransferByTicketId(ticketId);
     if (existingTransfer) {
       throw new AppException({
         code: ERROR_CODES.CONFLICT,
@@ -249,7 +249,7 @@ export class TicketTransferService {
   @Cron(CronExpression.EVERY_MINUTE)
   async expireLapsedTransfers() {
     const now = Date.now();
-    const open = await this.ticketsRepository.findActivePendingTransfers();
+    const open = await this.ticketsRepository.getActivePendingTransfers();
     let expired = 0;
 
     for (const transfer of open) {
@@ -298,7 +298,7 @@ export class TicketTransferService {
       });
     }
 
-    const recipient = await this.ticketsRepository.findUserByIdOrEmail(
+    const recipient = await this.ticketsRepository.getUserByIdOrEmail(
       dto.recipientId
         ? { id: dto.recipientId }
         : { email: dto.recipientEmail as string },
@@ -316,7 +316,7 @@ export class TicketTransferService {
 
   private async requirePendingTransfer(ticketId: string) {
     const transfer =
-      await this.ticketsRepository.findPendingTransferByTicketId(ticketId);
+      await this.ticketsRepository.getPendingTransferByTicketId(ticketId);
     if (!transfer) {
       throw new AppException({
         code: ERROR_CODES.TRANSFER_NOT_PENDING,
@@ -328,7 +328,7 @@ export class TicketTransferService {
   }
 
   private async requirePendingTransferById(transferId: string) {
-    const transfer = await this.ticketsRepository.findTransferById(transferId);
+    const transfer = await this.ticketsRepository.getTransferById(transferId);
     if (!transfer) {
       throw new NotFoundException('Transfer not found');
     }

@@ -163,7 +163,7 @@ export class TicketsService {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireOverdueTickets() {
-    const candidates = await this.repository.findActiveTicketsUpTo(new Date());
+    const candidates = await this.repository.getActiveTicketsUpTo(new Date());
     const now = Date.now();
 
     const ids = candidates

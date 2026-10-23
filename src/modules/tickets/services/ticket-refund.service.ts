@@ -31,7 +31,7 @@ export class TicketRefundService {
     const totalPrice = Number(ticket.booking.totalPrice);
     const refundAmount = Math.max(0, totalPrice - CANCELLATION_FEE);
 
-    const latestPayment = await this.ticketsRepository.findLatestBookingPayment(
+    const latestPayment = await this.ticketsRepository.getLatestBookingPayment(
       ticket.bookingId,
     );
     if (!latestPayment) {
