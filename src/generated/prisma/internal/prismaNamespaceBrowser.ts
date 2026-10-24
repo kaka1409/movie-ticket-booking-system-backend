@@ -76,7 +76,6 @@ export const ModelName = {
   PaymentMethodOption: 'PaymentMethodOption',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
-  TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   TicketModification: 'TicketModification',
   Refund: 'Refund',
@@ -409,6 +408,7 @@ export type PaymentMethodOptionScalarFieldEnum = (typeof PaymentMethodOptionScal
 export const PaymentScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
+  transferId: 'transferId',
   method: 'method',
   amount: 'amount',
   status: 'status',
@@ -436,21 +436,14 @@ export const TicketTransferScalarFieldEnum = {
   ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
-  transferSnacks: 'transferSnacks',
+  amount: 'amount',
   status: 'status',
+  paymentExpiresAt: 'paymentExpiresAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
-
-
-export const TicketTransferSeatScalarFieldEnum = {
-  transferId: 'transferId',
-  seatId: 'seatId'
-} as const
-
-export type TicketTransferSeatScalarFieldEnum = (typeof TicketTransferSeatScalarFieldEnum)[keyof typeof TicketTransferSeatScalarFieldEnum]
 
 
 export const TicketScalarFieldEnum = {

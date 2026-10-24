@@ -147,11 +147,6 @@ export type Payment = Prisma.PaymentModel
  */
 export type TicketTransfer = Prisma.TicketTransferModel
 /**
- * Model TicketTransferSeat
- * 
- */
-export type TicketTransferSeat = Prisma.TicketTransferSeatModel
-/**
  * Model Ticket
  * 
  */

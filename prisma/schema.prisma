@@ -55,6 +55,9 @@ enum PaymentKind {
   booking
   modification_topup
   modification_refund
+  /// The recipient's charge for a ticket transferred to them; `booking_id`
+  /// still points at the ticket's original order, `transfer_id` names the deal.
+  transfer
 }
 
 enum PaymentFailReason {
@@ -79,6 +82,9 @@ enum RefundReason {
   payment_after_expiry
   /// Money arrived for an order that another attempt had already paid.
   duplicate_payment
+  /// A transfer settled, so the sender gets back exactly what the recipient
+  /// paid — the platform must not hold two payments for one ticket.
+  transfer_settlement
 }
 
 enum TicketStatus {
@@ -91,6 +97,9 @@ enum TicketStatus {
 
 enum TransferStatus {
   pending
+  /// Recipient accepted and the 15-minute payment window is open; ownership has
+  /// not moved yet — only the capture of their charge does that.
+  awaiting_payment
   accepted
   declined
   cancelled
@@ -350,11 +359,10 @@ model Seat {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  room          Room                 @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  seatType      SeatType             @relation(fields: [seatTypeId], references: [id], onDelete: Restrict)
-  bookingSeats  BookingSeat[]
-  reservations  SeatReservation[]
-  transferSeats TicketTransferSeat[]
+  room         Room              @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  seatType     SeatType          @relation(fields: [seatTypeId], references: [id], onDelete: Restrict)
+  bookingSeats BookingSeat[]
+  reservations SeatReservation[]
 
   @@unique([roomId, rowLabel, seatNumber])
   @@index([seatTypeId])
@@ -581,6 +589,10 @@ model PaymentMethodOption {
 model Payment {
   id             String             @id @default(uuid()) @db.Uuid
   bookingId      String             @map("booking_id") @db.Uuid
+  /// Set only when `kind = 'transfer'`: the deal this charge pays for. The
+  /// booking stays the ticket's original order, so the sender's refund route
+  /// is still reachable from here.
+  transferId     String?            @map("transfer_id") @db.Uuid
   method         PaymentMethod
   amount         Decimal            @db.Decimal(12, 2)
   status         PaymentStatus      @default(pending)
@@ -606,49 +618,43 @@ model Payment {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  refunds Refund[]
+  booking  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  transfer TicketTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  refunds  Refund[]
 
   @@index([bookingId, status])
   @@index([status, expiresAt])
+  @@index([transferId, status])
   @@map("payment")
 }
 
 // ─── Ticket Transfer ───────────────────────────────
 
 model TicketTransfer {
-  id             String         @id @default(uuid()) @db.Uuid
-  ticketId       String         @map("ticket_id") @db.Uuid
-  senderId       String         @map("sender_id") @db.Uuid
-  recipientId    String         @map("recipient_id") @db.Uuid
-  transferSnacks Boolean        @default(false) @map("transfer_snacks")
-  status         TransferStatus @default(pending)
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt      DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  id               String         @id @default(uuid()) @db.Uuid
+  ticketId         String         @map("ticket_id") @db.Uuid
+  senderId         String         @map("sender_id") @db.Uuid
+  recipientId      String         @map("recipient_id") @db.Uuid
+  /// What the recipient must pay, frozen when the offer opens. The whole ticket
+  /// moves (seats + snacks), so this is the booking's total at that moment.
+  amount           Decimal        @db.Decimal(12, 2)
+  status           TransferStatus @default(pending)
+  /// Deadline of the payment window, stamped once at accept. Null while the
+  /// offer waits for a decision and again once the deal is settled or closed.
+  paymentExpiresAt DateTime?      @map("payment_expires_at") @db.Timestamptz
+  createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  ticket    Ticket               @relation(fields: [ticketId], references: [id], onDelete: Cascade)
-  sender    User                 @relation("SentTransfer", fields: [senderId], references: [id], onDelete: Restrict)
-  recipient User                 @relation("ReceivedTransfer", fields: [recipientId], references: [id], onDelete: Restrict)
-  seats     TicketTransferSeat[]
+  ticket    Ticket    @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender    User      @relation("SentTransfer", fields: [senderId], references: [id], onDelete: Restrict)
+  recipient User      @relation("ReceivedTransfer", fields: [recipientId], references: [id], onDelete: Restrict)
+  payments  Payment[]
 
   @@index([recipientId, status])
   @@index([ticketId])
   @@index([senderId])
+  @@index([status, paymentExpiresAt])
   @@map("ticket_transfer")
-}
-
-// ─── Ticket Transfer Seat (transferred seat subset, FK-backed) ──
-
-model TicketTransferSeat {
-  transferId String @map("transfer_id") @db.Uuid
-  seatId     String @map("seat_id") @db.Uuid
-
-  transfer TicketTransfer @relation(fields: [transferId], references: [id], onDelete: Cascade)
-  seat     Seat           @relation(fields: [seatId], references: [id], onDelete: Restrict)
-
-  @@id([transferId, seatId])
-  @@index([seatId])
-  @@map("ticket_transfer_seat")
 }
 
 // ─── Ticket ────────────────────────────────────────

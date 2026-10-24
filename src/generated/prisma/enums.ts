@@ -58,7 +58,8 @@ export type PaymentStatus = (typeof PaymentStatus)[keyof typeof PaymentStatus]
 export const PaymentKind = {
   booking: 'booking',
   modification_topup: 'modification_topup',
-  modification_refund: 'modification_refund'
+  modification_refund: 'modification_refund',
+  transfer: 'transfer'
 } as const
 
 export type PaymentKind = (typeof PaymentKind)[keyof typeof PaymentKind]
@@ -90,7 +91,8 @@ export const RefundReason = {
   user_cancelled: 'user_cancelled',
   modification_downgrade: 'modification_downgrade',
   payment_after_expiry: 'payment_after_expiry',
-  duplicate_payment: 'duplicate_payment'
+  duplicate_payment: 'duplicate_payment',
+  transfer_settlement: 'transfer_settlement'
 } as const
 
 export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
@@ -109,6 +111,7 @@ export type TicketStatus = (typeof TicketStatus)[keyof typeof TicketStatus]
 
 export const TransferStatus = {
   pending: 'pending',
+  awaiting_payment: 'awaiting_payment',
   accepted: 'accepted',
   declined: 'declined',
   cancelled: 'cancelled',

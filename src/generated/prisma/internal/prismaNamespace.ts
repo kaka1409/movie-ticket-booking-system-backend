@@ -422,7 +422,6 @@ export const ModelName = {
   PaymentMethodOption: 'PaymentMethodOption',
   Payment: 'Payment',
   TicketTransfer: 'TicketTransfer',
-  TicketTransferSeat: 'TicketTransferSeat',
   Ticket: 'Ticket',
   TicketModification: 'TicketModification',
   Refund: 'Refund',
@@ -445,7 +444,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "paymentMethodOption" | "payment" | "ticketTransfer" | "ticketTransferSeat" | "ticket" | "ticketModification" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "paymentMethodOption" | "payment" | "ticketTransfer" | "ticket" | "ticketModification" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2299,80 +2298,6 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
-    TicketTransferSeat: {
-      payload: Prisma.$TicketTransferSeatPayload<ExtArgs>
-      fields: Prisma.TicketTransferSeatFieldRefs
-      operations: {
-        findUnique: {
-          args: Prisma.TicketTransferSeatFindUniqueArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload> | null
-        }
-        findUniqueOrThrow: {
-          args: Prisma.TicketTransferSeatFindUniqueOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        findFirst: {
-          args: Prisma.TicketTransferSeatFindFirstArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload> | null
-        }
-        findFirstOrThrow: {
-          args: Prisma.TicketTransferSeatFindFirstOrThrowArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        findMany: {
-          args: Prisma.TicketTransferSeatFindManyArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
-        }
-        create: {
-          args: Prisma.TicketTransferSeatCreateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        createMany: {
-          args: Prisma.TicketTransferSeatCreateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        createManyAndReturn: {
-          args: Prisma.TicketTransferSeatCreateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
-        }
-        delete: {
-          args: Prisma.TicketTransferSeatDeleteArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        update: {
-          args: Prisma.TicketTransferSeatUpdateArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        deleteMany: {
-          args: Prisma.TicketTransferSeatDeleteManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateMany: {
-          args: Prisma.TicketTransferSeatUpdateManyArgs<ExtArgs>
-          result: BatchPayload
-        }
-        updateManyAndReturn: {
-          args: Prisma.TicketTransferSeatUpdateManyAndReturnArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>[]
-        }
-        upsert: {
-          args: Prisma.TicketTransferSeatUpsertArgs<ExtArgs>
-          result: runtime.Types.Utils.PayloadToResult<Prisma.$TicketTransferSeatPayload>
-        }
-        aggregate: {
-          args: Prisma.TicketTransferSeatAggregateArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.AggregateTicketTransferSeat>
-        }
-        groupBy: {
-          args: Prisma.TicketTransferSeatGroupByArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.TicketTransferSeatGroupByOutputType>[]
-        }
-        count: {
-          args: Prisma.TicketTransferSeatCountArgs<ExtArgs>
-          result: runtime.Types.Utils.Optional<Prisma.TicketTransferSeatCountAggregateOutputType> | number
-        }
-      }
-    }
     Ticket: {
       payload: Prisma.$TicketPayload<ExtArgs>
       fields: Prisma.TicketFieldRefs
@@ -3237,6 +3162,7 @@ export type PaymentMethodOptionScalarFieldEnum = (typeof PaymentMethodOptionScal
 export const PaymentScalarFieldEnum = {
   id: 'id',
   bookingId: 'bookingId',
+  transferId: 'transferId',
   method: 'method',
   amount: 'amount',
   status: 'status',
@@ -3264,21 +3190,14 @@ export const TicketTransferScalarFieldEnum = {
   ticketId: 'ticketId',
   senderId: 'senderId',
   recipientId: 'recipientId',
-  transferSnacks: 'transferSnacks',
+  amount: 'amount',
   status: 'status',
+  paymentExpiresAt: 'paymentExpiresAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type TicketTransferScalarFieldEnum = (typeof TicketTransferScalarFieldEnum)[keyof typeof TicketTransferScalarFieldEnum]
-
-
-export const TicketTransferSeatScalarFieldEnum = {
-  transferId: 'transferId',
-  seatId: 'seatId'
-} as const
-
-export type TicketTransferSeatScalarFieldEnum = (typeof TicketTransferSeatScalarFieldEnum)[keyof typeof TicketTransferSeatScalarFieldEnum]
 
 
 export const TicketScalarFieldEnum = {
@@ -3866,7 +3785,6 @@ export type GlobalOmitConfig = {
   paymentMethodOption?: Prisma.PaymentMethodOptionOmit
   payment?: Prisma.PaymentOmit
   ticketTransfer?: Prisma.TicketTransferOmit
-  ticketTransferSeat?: Prisma.TicketTransferSeatOmit
   ticket?: Prisma.TicketOmit
   ticketModification?: Prisma.TicketModificationOmit
   refund?: Prisma.RefundOmit

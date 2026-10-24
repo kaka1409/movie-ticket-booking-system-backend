@@ -20,8 +20,18 @@ export type TicketTransferModel = runtime.Types.Result.DefaultSelection<Prisma.$
 
 export type AggregateTicketTransfer = {
   _count: TicketTransferCountAggregateOutputType | null
+  _avg: TicketTransferAvgAggregateOutputType | null
+  _sum: TicketTransferSumAggregateOutputType | null
   _min: TicketTransferMinAggregateOutputType | null
   _max: TicketTransferMaxAggregateOutputType | null
+}
+
+export type TicketTransferAvgAggregateOutputType = {
+  amount: runtime.Decimal | null
+}
+
+export type TicketTransferSumAggregateOutputType = {
+  amount: runtime.Decimal | null
 }
 
 export type TicketTransferMinAggregateOutputType = {
@@ -29,8 +39,9 @@ export type TicketTransferMinAggregateOutputType = {
   ticketId: string | null
   senderId: string | null
   recipientId: string | null
-  transferSnacks: boolean | null
+  amount: runtime.Decimal | null
   status: $Enums.TransferStatus | null
+  paymentExpiresAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -40,8 +51,9 @@ export type TicketTransferMaxAggregateOutputType = {
   ticketId: string | null
   senderId: string | null
   recipientId: string | null
-  transferSnacks: boolean | null
+  amount: runtime.Decimal | null
   status: $Enums.TransferStatus | null
+  paymentExpiresAt: Date | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -51,21 +63,31 @@ export type TicketTransferCountAggregateOutputType = {
   ticketId: number
   senderId: number
   recipientId: number
-  transferSnacks: number
+  amount: number
   status: number
+  paymentExpiresAt: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
 
+export type TicketTransferAvgAggregateInputType = {
+  amount?: true
+}
+
+export type TicketTransferSumAggregateInputType = {
+  amount?: true
+}
+
 export type TicketTransferMinAggregateInputType = {
   id?: true
   ticketId?: true
   senderId?: true
   recipientId?: true
-  transferSnacks?: true
+  amount?: true
   status?: true
+  paymentExpiresAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -75,8 +97,9 @@ export type TicketTransferMaxAggregateInputType = {
   ticketId?: true
   senderId?: true
   recipientId?: true
-  transferSnacks?: true
+  amount?: true
   status?: true
+  paymentExpiresAt?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -86,8 +109,9 @@ export type TicketTransferCountAggregateInputType = {
   ticketId?: true
   senderId?: true
   recipientId?: true
-  transferSnacks?: true
+  amount?: true
   status?: true
+  paymentExpiresAt?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -131,6 +155,18 @@ export type TicketTransferAggregateArgs<ExtArgs extends runtime.Types.Extensions
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: TicketTransferAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: TicketTransferSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: TicketTransferMinAggregateInputType
@@ -161,6 +197,8 @@ export type TicketTransferGroupByArgs<ExtArgs extends runtime.Types.Extensions.I
   take?: number
   skip?: number
   _count?: TicketTransferCountAggregateInputType | true
+  _avg?: TicketTransferAvgAggregateInputType
+  _sum?: TicketTransferSumAggregateInputType
   _min?: TicketTransferMinAggregateInputType
   _max?: TicketTransferMaxAggregateInputType
 }
@@ -170,11 +208,14 @@ export type TicketTransferGroupByOutputType = {
   ticketId: string
   senderId: string
   recipientId: string
-  transferSnacks: boolean
+  amount: runtime.Decimal
   status: $Enums.TransferStatus
+  paymentExpiresAt: Date | null
   createdAt: Date
   updatedAt: Date
   _count: TicketTransferCountAggregateOutputType | null
+  _avg: TicketTransferAvgAggregateOutputType | null
+  _sum: TicketTransferSumAggregateOutputType | null
   _min: TicketTransferMinAggregateOutputType | null
   _max: TicketTransferMaxAggregateOutputType | null
 }
@@ -202,14 +243,15 @@ export type TicketTransferWhereInput = {
   ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
-  transferSnacks?: Prisma.BoolFilter<"TicketTransfer"> | boolean
+  amount?: Prisma.DecimalFilter<"TicketTransfer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFilter<"TicketTransfer"> | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.DateTimeNullableFilter<"TicketTransfer"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
   ticket?: Prisma.XOR<Prisma.TicketScalarRelationFilter, Prisma.TicketWhereInput>
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   recipient?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
-  seats?: Prisma.TicketTransferSeatListRelationFilter
+  payments?: Prisma.PaymentListRelationFilter
 }
 
 export type TicketTransferOrderByWithRelationInput = {
@@ -217,14 +259,15 @@ export type TicketTransferOrderByWithRelationInput = {
   ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
-  transferSnacks?: Prisma.SortOrder
+  amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  paymentExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   ticket?: Prisma.TicketOrderByWithRelationInput
   sender?: Prisma.UserOrderByWithRelationInput
   recipient?: Prisma.UserOrderByWithRelationInput
-  seats?: Prisma.TicketTransferSeatOrderByRelationAggregateInput
+  payments?: Prisma.PaymentOrderByRelationAggregateInput
 }
 
 export type TicketTransferWhereUniqueInput = Prisma.AtLeast<{
@@ -235,14 +278,15 @@ export type TicketTransferWhereUniqueInput = Prisma.AtLeast<{
   ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
-  transferSnacks?: Prisma.BoolFilter<"TicketTransfer"> | boolean
+  amount?: Prisma.DecimalFilter<"TicketTransfer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFilter<"TicketTransfer"> | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.DateTimeNullableFilter<"TicketTransfer"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
   ticket?: Prisma.XOR<Prisma.TicketScalarRelationFilter, Prisma.TicketWhereInput>
   sender?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   recipient?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
-  seats?: Prisma.TicketTransferSeatListRelationFilter
+  payments?: Prisma.PaymentListRelationFilter
 }, "id">
 
 export type TicketTransferOrderByWithAggregationInput = {
@@ -250,13 +294,16 @@ export type TicketTransferOrderByWithAggregationInput = {
   ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
-  transferSnacks?: Prisma.SortOrder
+  amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  paymentExpiresAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.TicketTransferCountOrderByAggregateInput
+  _avg?: Prisma.TicketTransferAvgOrderByAggregateInput
   _max?: Prisma.TicketTransferMaxOrderByAggregateInput
   _min?: Prisma.TicketTransferMinOrderByAggregateInput
+  _sum?: Prisma.TicketTransferSumOrderByAggregateInput
 }
 
 export type TicketTransferScalarWhereWithAggregatesInput = {
@@ -267,22 +314,24 @@ export type TicketTransferScalarWhereWithAggregatesInput = {
   ticketId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidWithAggregatesFilter<"TicketTransfer"> | string
-  transferSnacks?: Prisma.BoolWithAggregatesFilter<"TicketTransfer"> | boolean
+  amount?: Prisma.DecimalWithAggregatesFilter<"TicketTransfer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusWithAggregatesFilter<"TicketTransfer"> | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.DateTimeNullableWithAggregatesFilter<"TicketTransfer"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"TicketTransfer"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"TicketTransfer"> | Date | string
 }
 
 export type TicketTransferCreateInput = {
   id?: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   sender: Prisma.UserCreateNestedOneWithoutSentTransfersInput
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
-  seats?: Prisma.TicketTransferSeatCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferUncheckedCreateInput = {
@@ -290,23 +339,25 @@ export type TicketTransferUncheckedCreateInput = {
   ticketId: string
   senderId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferUpdateInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentTransfersNestedInput
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
-  seats?: Prisma.TicketTransferSeatUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateInput = {
@@ -314,11 +365,12 @@ export type TicketTransferUncheckedUpdateInput = {
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferCreateManyInput = {
@@ -326,16 +378,18 @@ export type TicketTransferCreateManyInput = {
   ticketId: string
   senderId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type TicketTransferUpdateManyMutationInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -345,8 +399,9 @@ export type TicketTransferUncheckedUpdateManyInput = {
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -361,15 +416,25 @@ export type TicketTransferOrderByRelationAggregateInput = {
   _count?: Prisma.SortOrder
 }
 
+export type TicketTransferNullableScalarRelationFilter = {
+  is?: Prisma.TicketTransferWhereInput | null
+  isNot?: Prisma.TicketTransferWhereInput | null
+}
+
 export type TicketTransferCountOrderByAggregateInput = {
   id?: Prisma.SortOrder
   ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
-  transferSnacks?: Prisma.SortOrder
+  amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  paymentExpiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type TicketTransferAvgOrderByAggregateInput = {
+  amount?: Prisma.SortOrder
 }
 
 export type TicketTransferMaxOrderByAggregateInput = {
@@ -377,8 +442,9 @@ export type TicketTransferMaxOrderByAggregateInput = {
   ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
-  transferSnacks?: Prisma.SortOrder
+  amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  paymentExpiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -388,15 +454,15 @@ export type TicketTransferMinOrderByAggregateInput = {
   ticketId?: Prisma.SortOrder
   senderId?: Prisma.SortOrder
   recipientId?: Prisma.SortOrder
-  transferSnacks?: Prisma.SortOrder
+  amount?: Prisma.SortOrder
   status?: Prisma.SortOrder
+  paymentExpiresAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
-export type TicketTransferScalarRelationFilter = {
-  is?: Prisma.TicketTransferWhereInput
-  isNot?: Prisma.TicketTransferWhereInput
+export type TicketTransferSumOrderByAggregateInput = {
+  amount?: Prisma.SortOrder
 }
 
 export type TicketTransferCreateNestedManyWithoutSenderInput = {
@@ -483,22 +549,24 @@ export type TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput = {
   deleteMany?: Prisma.TicketTransferScalarWhereInput | Prisma.TicketTransferScalarWhereInput[]
 }
 
+export type TicketTransferCreateNestedOneWithoutPaymentsInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutPaymentsInput, Prisma.TicketTransferUncheckedCreateWithoutPaymentsInput>
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutPaymentsInput
+  connect?: Prisma.TicketTransferWhereUniqueInput
+}
+
+export type TicketTransferUpdateOneWithoutPaymentsNestedInput = {
+  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutPaymentsInput, Prisma.TicketTransferUncheckedCreateWithoutPaymentsInput>
+  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutPaymentsInput
+  upsert?: Prisma.TicketTransferUpsertWithoutPaymentsInput
+  disconnect?: Prisma.TicketTransferWhereInput | boolean
+  delete?: Prisma.TicketTransferWhereInput | boolean
+  connect?: Prisma.TicketTransferWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.TicketTransferUpdateToOneWithWhereWithoutPaymentsInput, Prisma.TicketTransferUpdateWithoutPaymentsInput>, Prisma.TicketTransferUncheckedUpdateWithoutPaymentsInput>
+}
+
 export type EnumTransferStatusFieldUpdateOperationsInput = {
   set?: $Enums.TransferStatus
-}
-
-export type TicketTransferCreateNestedOneWithoutSeatsInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutSeatsInput, Prisma.TicketTransferUncheckedCreateWithoutSeatsInput>
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutSeatsInput
-  connect?: Prisma.TicketTransferWhereUniqueInput
-}
-
-export type TicketTransferUpdateOneRequiredWithoutSeatsNestedInput = {
-  create?: Prisma.XOR<Prisma.TicketTransferCreateWithoutSeatsInput, Prisma.TicketTransferUncheckedCreateWithoutSeatsInput>
-  connectOrCreate?: Prisma.TicketTransferCreateOrConnectWithoutSeatsInput
-  upsert?: Prisma.TicketTransferUpsertWithoutSeatsInput
-  connect?: Prisma.TicketTransferWhereUniqueInput
-  update?: Prisma.XOR<Prisma.XOR<Prisma.TicketTransferUpdateToOneWithWhereWithoutSeatsInput, Prisma.TicketTransferUpdateWithoutSeatsInput>, Prisma.TicketTransferUncheckedUpdateWithoutSeatsInput>
 }
 
 export type TicketTransferCreateNestedManyWithoutTicketInput = {
@@ -545,24 +613,26 @@ export type TicketTransferUncheckedUpdateManyWithoutTicketNestedInput = {
 
 export type TicketTransferCreateWithoutSenderInput = {
   id?: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
-  seats?: Prisma.TicketTransferSeatCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferUncheckedCreateWithoutSenderInput = {
   id?: string
   ticketId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferCreateOrConnectWithoutSenderInput = {
@@ -577,24 +647,26 @@ export type TicketTransferCreateManySenderInputEnvelope = {
 
 export type TicketTransferCreateWithoutRecipientInput = {
   id?: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
   sender: Prisma.UserCreateNestedOneWithoutSentTransfersInput
-  seats?: Prisma.TicketTransferSeatCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferUncheckedCreateWithoutRecipientInput = {
   id?: string
   ticketId: string
   senderId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferCreateOrConnectWithoutRecipientInput = {
@@ -631,8 +703,9 @@ export type TicketTransferScalarWhereInput = {
   ticketId?: Prisma.UuidFilter<"TicketTransfer"> | string
   senderId?: Prisma.UuidFilter<"TicketTransfer"> | string
   recipientId?: Prisma.UuidFilter<"TicketTransfer"> | string
-  transferSnacks?: Prisma.BoolFilter<"TicketTransfer"> | boolean
+  amount?: Prisma.DecimalFilter<"TicketTransfer"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFilter<"TicketTransfer"> | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.DateTimeNullableFilter<"TicketTransfer"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"TicketTransfer"> | Date | string
 }
@@ -653,10 +726,11 @@ export type TicketTransferUpdateManyWithWhereWithoutRecipientInput = {
   data: Prisma.XOR<Prisma.TicketTransferUpdateManyMutationInput, Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientInput>
 }
 
-export type TicketTransferCreateWithoutSeatsInput = {
+export type TicketTransferCreateWithoutPaymentsInput = {
   id?: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   ticket: Prisma.TicketCreateNestedOneWithoutTransfersInput
@@ -664,37 +738,39 @@ export type TicketTransferCreateWithoutSeatsInput = {
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
 }
 
-export type TicketTransferUncheckedCreateWithoutSeatsInput = {
+export type TicketTransferUncheckedCreateWithoutPaymentsInput = {
   id?: string
   ticketId: string
   senderId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
 
-export type TicketTransferCreateOrConnectWithoutSeatsInput = {
+export type TicketTransferCreateOrConnectWithoutPaymentsInput = {
   where: Prisma.TicketTransferWhereUniqueInput
-  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutSeatsInput, Prisma.TicketTransferUncheckedCreateWithoutSeatsInput>
+  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutPaymentsInput, Prisma.TicketTransferUncheckedCreateWithoutPaymentsInput>
 }
 
-export type TicketTransferUpsertWithoutSeatsInput = {
-  update: Prisma.XOR<Prisma.TicketTransferUpdateWithoutSeatsInput, Prisma.TicketTransferUncheckedUpdateWithoutSeatsInput>
-  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutSeatsInput, Prisma.TicketTransferUncheckedCreateWithoutSeatsInput>
+export type TicketTransferUpsertWithoutPaymentsInput = {
+  update: Prisma.XOR<Prisma.TicketTransferUpdateWithoutPaymentsInput, Prisma.TicketTransferUncheckedUpdateWithoutPaymentsInput>
+  create: Prisma.XOR<Prisma.TicketTransferCreateWithoutPaymentsInput, Prisma.TicketTransferUncheckedCreateWithoutPaymentsInput>
   where?: Prisma.TicketTransferWhereInput
 }
 
-export type TicketTransferUpdateToOneWithWhereWithoutSeatsInput = {
+export type TicketTransferUpdateToOneWithWhereWithoutPaymentsInput = {
   where?: Prisma.TicketTransferWhereInput
-  data: Prisma.XOR<Prisma.TicketTransferUpdateWithoutSeatsInput, Prisma.TicketTransferUncheckedUpdateWithoutSeatsInput>
+  data: Prisma.XOR<Prisma.TicketTransferUpdateWithoutPaymentsInput, Prisma.TicketTransferUncheckedUpdateWithoutPaymentsInput>
 }
 
-export type TicketTransferUpdateWithoutSeatsInput = {
+export type TicketTransferUpdateWithoutPaymentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
@@ -702,37 +778,40 @@ export type TicketTransferUpdateWithoutSeatsInput = {
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
 }
 
-export type TicketTransferUncheckedUpdateWithoutSeatsInput = {
+export type TicketTransferUncheckedUpdateWithoutPaymentsInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type TicketTransferCreateWithoutTicketInput = {
   id?: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
   sender: Prisma.UserCreateNestedOneWithoutSentTransfersInput
   recipient: Prisma.UserCreateNestedOneWithoutReceivedTransfersInput
-  seats?: Prisma.TicketTransferSeatCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferUncheckedCreateWithoutTicketInput = {
   id?: string
   senderId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedCreateNestedManyWithoutTransferInput
+  payments?: Prisma.PaymentUncheckedCreateNestedManyWithoutTransferInput
 }
 
 export type TicketTransferCreateOrConnectWithoutTicketInput = {
@@ -765,8 +844,9 @@ export type TicketTransferCreateManySenderInput = {
   id?: string
   ticketId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -775,72 +855,79 @@ export type TicketTransferCreateManyRecipientInput = {
   id?: string
   ticketId: string
   senderId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type TicketTransferUpdateWithoutSenderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
-  seats?: Prisma.TicketTransferSeatUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateWithoutSenderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateManyWithoutSenderInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
 export type TicketTransferUpdateWithoutRecipientInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   ticket?: Prisma.TicketUpdateOneRequiredWithoutTransfersNestedInput
   sender?: Prisma.UserUpdateOneRequiredWithoutSentTransfersNestedInput
-  seats?: Prisma.TicketTransferSeatUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateWithoutRecipientInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateManyWithoutRecipientInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   ticketId?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -849,40 +936,44 @@ export type TicketTransferCreateManyTicketInput = {
   id?: string
   senderId: string
   recipientId: string
-  transferSnacks?: boolean
+  amount: runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: $Enums.TransferStatus
+  paymentExpiresAt?: Date | string | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
 
 export type TicketTransferUpdateWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   sender?: Prisma.UserUpdateOneRequiredWithoutSentTransfersNestedInput
   recipient?: Prisma.UserUpdateOneRequiredWithoutReceivedTransfersNestedInput
-  seats?: Prisma.TicketTransferSeatUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
-  seats?: Prisma.TicketTransferSeatUncheckedUpdateManyWithoutTransferNestedInput
+  payments?: Prisma.PaymentUncheckedUpdateManyWithoutTransferNestedInput
 }
 
 export type TicketTransferUncheckedUpdateManyWithoutTicketInput = {
   id?: Prisma.StringFieldUpdateOperationsInput | string
   senderId?: Prisma.StringFieldUpdateOperationsInput | string
   recipientId?: Prisma.StringFieldUpdateOperationsInput | string
-  transferSnacks?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  amount?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   status?: Prisma.EnumTransferStatusFieldUpdateOperationsInput | $Enums.TransferStatus
+  paymentExpiresAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -893,11 +984,11 @@ export type TicketTransferUncheckedUpdateManyWithoutTicketInput = {
  */
 
 export type TicketTransferCountOutputType = {
-  seats: number
+  payments: number
 }
 
 export type TicketTransferCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  seats?: boolean | TicketTransferCountOutputTypeCountSeatsArgs
+  payments?: boolean | TicketTransferCountOutputTypeCountPaymentsArgs
 }
 
 /**
@@ -913,8 +1004,8 @@ export type TicketTransferCountOutputTypeDefaultArgs<ExtArgs extends runtime.Typ
 /**
  * TicketTransferCountOutputType without action
  */
-export type TicketTransferCountOutputTypeCountSeatsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
-  where?: Prisma.TicketTransferSeatWhereInput
+export type TicketTransferCountOutputTypeCountPaymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.PaymentWhereInput
 }
 
 
@@ -923,14 +1014,15 @@ export type TicketTransferSelect<ExtArgs extends runtime.Types.Extensions.Intern
   ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
-  transferSnacks?: boolean
+  amount?: boolean
   status?: boolean
+  paymentExpiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
-  seats?: boolean | Prisma.TicketTransfer$seatsArgs<ExtArgs>
+  payments?: boolean | Prisma.TicketTransfer$paymentsArgs<ExtArgs>
   _count?: boolean | Prisma.TicketTransferCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["ticketTransfer"]>
 
@@ -939,8 +1031,9 @@ export type TicketTransferSelectCreateManyAndReturn<ExtArgs extends runtime.Type
   ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
-  transferSnacks?: boolean
+  amount?: boolean
   status?: boolean
+  paymentExpiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
@@ -953,8 +1046,9 @@ export type TicketTransferSelectUpdateManyAndReturn<ExtArgs extends runtime.Type
   ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
-  transferSnacks?: boolean
+  amount?: boolean
   status?: boolean
+  paymentExpiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
@@ -967,18 +1061,19 @@ export type TicketTransferSelectScalar = {
   ticketId?: boolean
   senderId?: boolean
   recipientId?: boolean
-  transferSnacks?: boolean
+  amount?: boolean
   status?: boolean
+  paymentExpiresAt?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type TicketTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ticketId" | "senderId" | "recipientId" | "transferSnacks" | "status" | "createdAt" | "updatedAt", ExtArgs["result"]["ticketTransfer"]>
+export type TicketTransferOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "ticketId" | "senderId" | "recipientId" | "amount" | "status" | "paymentExpiresAt" | "createdAt" | "updatedAt", ExtArgs["result"]["ticketTransfer"]>
 export type TicketTransferInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   ticket?: boolean | Prisma.TicketDefaultArgs<ExtArgs>
   sender?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   recipient?: boolean | Prisma.UserDefaultArgs<ExtArgs>
-  seats?: boolean | Prisma.TicketTransfer$seatsArgs<ExtArgs>
+  payments?: boolean | Prisma.TicketTransfer$paymentsArgs<ExtArgs>
   _count?: boolean | Prisma.TicketTransferCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type TicketTransferIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -998,15 +1093,24 @@ export type $TicketTransferPayload<ExtArgs extends runtime.Types.Extensions.Inte
     ticket: Prisma.$TicketPayload<ExtArgs>
     sender: Prisma.$UserPayload<ExtArgs>
     recipient: Prisma.$UserPayload<ExtArgs>
-    seats: Prisma.$TicketTransferSeatPayload<ExtArgs>[]
+    payments: Prisma.$PaymentPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
     ticketId: string
     senderId: string
     recipientId: string
-    transferSnacks: boolean
+    /**
+     * What the recipient must pay, frozen when the offer opens. The whole ticket
+     * moves (seats + snacks), so this is the booking's total at that moment.
+     */
+    amount: runtime.Decimal
     status: $Enums.TransferStatus
+    /**
+     * Deadline of the payment window, stamped once at accept. Null while the
+     * offer waits for a decision and again once the deal is settled or closed.
+     */
+    paymentExpiresAt: Date | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["ticketTransfer"]>
@@ -1406,7 +1510,7 @@ export interface Prisma__TicketTransferClient<T, Null = never, ExtArgs extends r
   ticket<T extends Prisma.TicketDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.TicketDefaultArgs<ExtArgs>>): Prisma.Prisma__TicketClient<runtime.Types.Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   sender<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   recipient<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
-  seats<T extends Prisma.TicketTransfer$seatsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.TicketTransfer$seatsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TicketTransferSeatPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  payments<T extends Prisma.TicketTransfer$paymentsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.TicketTransfer$paymentsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$PaymentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1440,8 +1544,9 @@ export interface TicketTransferFieldRefs {
   readonly ticketId: Prisma.FieldRef<"TicketTransfer", 'String'>
   readonly senderId: Prisma.FieldRef<"TicketTransfer", 'String'>
   readonly recipientId: Prisma.FieldRef<"TicketTransfer", 'String'>
-  readonly transferSnacks: Prisma.FieldRef<"TicketTransfer", 'Boolean'>
+  readonly amount: Prisma.FieldRef<"TicketTransfer", 'Decimal'>
   readonly status: Prisma.FieldRef<"TicketTransfer", 'TransferStatus'>
+  readonly paymentExpiresAt: Prisma.FieldRef<"TicketTransfer", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"TicketTransfer", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"TicketTransfer", 'DateTime'>
 }
@@ -1845,27 +1950,27 @@ export type TicketTransferDeleteManyArgs<ExtArgs extends runtime.Types.Extension
 }
 
 /**
- * TicketTransfer.seats
+ * TicketTransfer.payments
  */
-export type TicketTransfer$seatsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+export type TicketTransfer$paymentsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   /**
-   * Select specific fields to fetch from the TicketTransferSeat
+   * Select specific fields to fetch from the Payment
    */
-  select?: Prisma.TicketTransferSeatSelect<ExtArgs> | null
+  select?: Prisma.PaymentSelect<ExtArgs> | null
   /**
-   * Omit specific fields from the TicketTransferSeat
+   * Omit specific fields from the Payment
    */
-  omit?: Prisma.TicketTransferSeatOmit<ExtArgs> | null
+  omit?: Prisma.PaymentOmit<ExtArgs> | null
   /**
    * Choose, which related nodes to fetch as well
    */
-  include?: Prisma.TicketTransferSeatInclude<ExtArgs> | null
-  where?: Prisma.TicketTransferSeatWhereInput
-  orderBy?: Prisma.TicketTransferSeatOrderByWithRelationInput | Prisma.TicketTransferSeatOrderByWithRelationInput[]
-  cursor?: Prisma.TicketTransferSeatWhereUniqueInput
+  include?: Prisma.PaymentInclude<ExtArgs> | null
+  where?: Prisma.PaymentWhereInput
+  orderBy?: Prisma.PaymentOrderByWithRelationInput | Prisma.PaymentOrderByWithRelationInput[]
+  cursor?: Prisma.PaymentWhereUniqueInput
   take?: number
   skip?: number
-  distinct?: Prisma.TicketTransferSeatScalarFieldEnum | Prisma.TicketTransferSeatScalarFieldEnum[]
+  distinct?: Prisma.PaymentScalarFieldEnum | Prisma.PaymentScalarFieldEnum[]
 }
 
 /**
