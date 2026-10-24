@@ -6,6 +6,7 @@
 export const NOTIFICATION_CODES = [
   'payment_success',
   'transfer_received',
+  'transfer_awaiting_payment',
   'transfer_accepted',
   'transfer_declined',
   'transfer_cancelled',

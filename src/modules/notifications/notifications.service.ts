@@ -101,6 +101,27 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * The recipient accepted: the offer is now a payment obligation. Fired when
+   * the payment window opens, not when the ticket moves.
+   */
+  async notifyTransferAwaitingPayment(input: {
+    senderId: string;
+    recipientId: string;
+    ticketId: string;
+  }) {
+    await this.deliver(input.senderId, async () => {
+      const [personName, movieTitle] = await Promise.all([
+        this.resolveUserName(input.recipientId),
+        this.resolveMovieTitle(input.ticketId),
+      ]);
+      return {
+        code: 'transfer_awaiting_payment',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
+    });
+  }
+
   async notifyTransferAccepted(input: {
     senderId: string;
     recipientId: string;

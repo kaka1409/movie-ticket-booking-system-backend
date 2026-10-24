@@ -67,16 +67,33 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
     }),
   },
 
+  transfer_awaiting_payment: {
+    type: 'info',
+    // The sender still owns the ticket, so the ticket page is the right place:
+    // it shows the deal and the (revoked) QR state.
+    href: ticketHref,
+    actionLabel: VIEW_TICKET,
+    title: {
+      en: 'Transfer accepted — awaiting payment',
+      vn: 'Đã chấp nhận chuyển nhượng — chờ thanh toán',
+    },
+    message: ({ person, movie }) => ({
+      en: `${person} accepted your transfer of ${movie} tickets. The ticket moves to them as soon as they pay (15 minutes).`,
+      vn: `${person} đã chấp nhận yêu cầu chuyển nhượng vé phim ${movie}. Vé sẽ thuộc về họ ngay khi họ thanh toán (15 phút).`,
+    }),
+  },
+
   transfer_accepted: {
     type: 'success',
     // Ownership moved: the sender can no longer open this ticket (would 404),
-    // so the CTA points at their own ticket list.
+    // so the CTA points at their own ticket list. Fired at settlement, i.e.
+    // when the money is in — not when the recipient merely accepted.
     href: () => '/tickets',
     actionLabel: VIEW_MY_TICKETS,
-    title: { en: 'Transfer accepted', vn: 'Đã chấp nhận chuyển nhượng' },
+    title: { en: 'Transfer completed', vn: 'Chuyển nhượng hoàn tất' },
     message: ({ person, movie }) => ({
-      en: `${person} accepted your transfer of ${movie} tickets.`,
-      vn: `${person} đã chấp nhận yêu cầu chuyển nhượng vé phim ${movie} của bạn.`,
+      en: `${person} paid for and received your ${movie} tickets. Your refund is being processed.`,
+      vn: `${person} đã thanh toán và nhận vé phim ${movie} của bạn. Khoản hoàn tiền đang được xử lý.`,
     }),
   },
 
@@ -110,8 +127,8 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
     actionLabel: VIEW_TICKET,
     title: { en: 'Transfer expired', vn: 'Chuyển nhượng đã hết hạn' },
     message: ({ person, movie }) => ({
-      en: `Your transfer of ${movie} to ${person} expired before it was accepted. Your ticket is active again.`,
-      vn: `Yêu cầu chuyển nhượng vé phim ${movie} cho ${person} đã hết hạn trước khi được chấp nhận. Vé của bạn đã hoạt động trở lại.`,
+      en: `Your transfer of ${movie} to ${person} expired before it was completed (never accepted, or the payment window closed). Your ticket is active again — send it again if you still want to.`,
+      vn: `Yêu cầu chuyển nhượng vé phim ${movie} cho ${person} đã hết hạn trước khi hoàn tất (không được chấp nhận, hoặc hết hạn thanh toán). Vé của bạn đã hoạt động trở lại — hãy gửi lại nếu bạn vẫn muốn.`,
     }),
   },
 
@@ -125,8 +142,8 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
       vn: 'Lời mời chuyển nhượng đã hết hạn',
     },
     message: ({ person, movie }) => ({
-      en: `The transfer offer from ${person} for ${movie} expired before you accepted it.`,
-      vn: `Lời mời nhận vé phim ${movie} từ ${person} đã hết hạn trước khi bạn kịp nhận.`,
+      en: `The transfer offer from ${person} for ${movie} expired before it was completed — either you did not accept it in time, or the payment window closed.`,
+      vn: `Lời mời nhận vé phim ${movie} từ ${person} đã hết hạn trước khi hoàn tất — có thể bạn chưa kịp nhận, hoặc hết thời gian thanh toán.`,
     }),
   },
 
