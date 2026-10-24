@@ -62,14 +62,16 @@ export class BookingsRepository {
 
   /**
    * A closed window is not a provider decline: the attempt never reached a
-   * gateway outcome, so it is `expired` and `reason` stays empty.
+   * gateway outcome, so it is `expired` and `reason` stays empty. Scoped to
+   * `kind = 'booking'` so a transfer charge sharing the same booking row (the
+   * ticket's original order) is never swept by the booking's own deadline.
    */
   expirePendingPaymentsForBooking(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
     return client.payment.updateMany({
-      where: { bookingId, status: 'pending' },
+      where: { bookingId, kind: 'booking', status: 'pending' },
       data: { status: 'expired', reason: null },
     });
   }

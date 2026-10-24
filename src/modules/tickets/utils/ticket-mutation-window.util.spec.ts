@@ -6,19 +6,21 @@ import { requireModificationWindow } from './ticket-mutation-window.util';
 describe('requireModificationWindow', () => {
   it('allows a change well before the cutoff', () => {
     expect(() =>
-      requireModificationWindow(showtimeStartingInMinutes(120), 'modify'),
+      requireModificationWindow(showtimeStartingInMinutes(180), 'modify'),
     ).not.toThrow();
   });
 
-  it('rejects a change inside the last hour', () => {
+  it('rejects a change inside the last two hours', () => {
+    // 90 minutes out used to pass under the one-hour window; the same tee time
+    // is a rejection now, which is the whole point of the wider guard.
     expect(() =>
-      requireModificationWindow(showtimeStartingInMinutes(30), 'modify'),
+      requireModificationWindow(showtimeStartingInMinutes(90), 'modify'),
     ).toThrow(AppException);
   });
 
   it('rejects a change right at the cutoff', () => {
     expect(() =>
-      requireModificationWindow(showtimeStartingInMinutes(60), 'modify'),
+      requireModificationWindow(showtimeStartingInMinutes(120), 'modify'),
     ).toThrow(AppException);
   });
 
@@ -31,10 +33,10 @@ describe('requireModificationWindow', () => {
   it.each([
     [
       'transfer',
-      'Ticket can no longer be transferred (inside 1 hour of showtime)',
+      'Ticket can no longer be transferred (inside 2 hours of showtime)',
     ],
-    ['modify', 'Ticket can no longer be modified (inside 1 hour of showtime)'],
-    ['cancel', 'Cancellation is available until 1 hour before showtime'],
+    ['modify', 'Ticket can no longer be modified (inside 2 hours of showtime)'],
+    ['cancel', 'Cancellation is available until 2 hours before showtime'],
   ] as const)('names the %s action in the rejection', (action, message) => {
     try {
       requireModificationWindow(showtimeStartingInMinutes(10), action);

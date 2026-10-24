@@ -7,7 +7,7 @@ const row = {
   date: new Date(Date.UTC(2026, 9, 13)),
   startTime: wallClockTime(9, 30),
   endTime: wallClockTime(11, 30),
-  format: { name: '2D' },
+  format: { name: '2D', nameVi: null },
   room: {
     id: 'r-1',
     name: 'S1',
@@ -18,7 +18,7 @@ const row = {
 describe('buildEligibleShowtimeResponseSchema', () => {
   it('renames id, slices date, formats times, and splits cinema/room refs', () => {
     // Wall clock in the UTC fields: that is how a `time` column decodes.
-    const parsed = buildEligibleShowtimeResponseSchema('r-1').parse(row);
+    const parsed = buildEligibleShowtimeResponseSchema('r-1', 'en').parse(row);
 
     expect(parsed).toEqual({
       showtimeId: 'st-9',
@@ -33,8 +33,25 @@ describe('buildEligibleShowtimeResponseSchema', () => {
   });
 
   it('flags a target room other than the ticket current one', () => {
-    const parsed = buildEligibleShowtimeResponseSchema('r-other').parse(row);
+    const parsed = buildEligibleShowtimeResponseSchema('r-other', 'en').parse(
+      row,
+    );
 
     expect(parsed.requiresSeatSelection).toBe(true);
+  });
+
+  it('reads the Vietnamese format label when asked for it', () => {
+    const parsed = buildEligibleShowtimeResponseSchema('r-1', 'vn').parse({
+      ...row,
+      format: { name: '2D', nameVi: '2D phụ đề' },
+    });
+
+    expect(parsed.format).toBe('2D phụ đề');
+  });
+
+  it('falls back to the canonical format name while nameVi is empty', () => {
+    const parsed = buildEligibleShowtimeResponseSchema('r-1', 'vn').parse(row);
+
+    expect(parsed.format).toBe('2D');
   });
 });

@@ -23,7 +23,11 @@ function futureShowtime(hoursOut: number) {
   return showtimeStartingInMinutes(hoursOut * 60, 0);
 }
 
-function harness(totalPrice: number, hoursOut = 5) {
+function harness(
+  totalPrice: number,
+  hoursOut = 5,
+  transfer?: { id: string; amount: number } | null,
+) {
   // Plain stub functions, not jest.fn(): @types/jest types every bare mock
   // as `any` (trips no-unsafe-*), while these stay fully typed and the call
   // log is just an array. The service now drives a TicketsRepository, so the
@@ -37,6 +41,20 @@ function harness(totalPrice: number, hoursOut = 5) {
   const reservationDeletes: { where: unknown }[] = [];
   const refundCreates: { data: unknown }[] = [];
   const ticketsRepository = {
+    getOwningAcceptedTransfer: (): Promise<{
+      id: string;
+      amount: { valueOf: () => number };
+    } | null> =>
+      Promise.resolve(
+        transfer
+          ? {
+              id: transfer.id,
+              amount: { valueOf: () => transfer.amount },
+            }
+          : null,
+      ),
+    getLatestSuccessfulTransferPayment: (): Promise<{ id: string }> =>
+      Promise.resolve({ id: 'pay-transfer' }),
     getLatestBookingPayment: (): Promise<{ id: string; method: string }> =>
       Promise.resolve({ id: 'pay-1', method: 'vnpay' }),
     withTransaction: <R>(cb: (tx: unknown) => R): Promise<R> =>
@@ -100,7 +118,7 @@ function harness(totalPrice: number, hoursOut = 5) {
 }
 
 describe('TicketRefundService.cancelTicketWithRefund', () => {
-  it('refunds total minus the flat fee and frees the seats', async () => {
+  it('refunds every dong paid and frees the seats', async () => {
     const {
       service,
       ticketUpdates,
@@ -114,7 +132,7 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
     expect(result).toEqual({
       success: true,
       refundStatus: 'processing',
-      refundAmount: 130_000,
+      refundAmount: 150_000,
     });
     expect(ticketUpdates).toHaveLength(1);
     expect(ticketUpdates[0].where).toEqual({ id: 't-1' });
@@ -128,7 +146,7 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
       {
         data: {
           paymentId: 'pay-1',
-          amount: 130_000,
+          amount: 150_000,
           status: 'processing',
           reason: 'user_cancelled',
         },
@@ -136,9 +154,9 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
     ]);
   });
 
-  it('clamps the refund to 0 for a ticket cheaper than the fee — still cancellable', async () => {
+  it('cancels a zero-total ticket without writing a ₫0 refund row', async () => {
     const { service, ticketUpdates, reservationDeletes, refundCreates } =
-      harness(15_000);
+      harness(0);
 
     const result = await service.cancelTicketWithRefund('t-1', 'u-1');
 
@@ -147,15 +165,15 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
       refundStatus: 'none',
       refundAmount: 0,
     });
-    // No money moves, so no dangling ₫0 refund row.
     expect(refundCreates).toHaveLength(0);
-    // …but the entitlement still dies and the seats still free up.
+    // No money moves, but the entitlement still dies and the seats still free up.
     expect(ticketUpdates).toHaveLength(1);
     expect(reservationDeletes).toHaveLength(1);
   });
 
-  it('rejects cancellation inside 1 hour of showtime', async () => {
-    const { service } = harness(150_000, 0.5);
+  it('rejects cancellation inside 2 hours of showtime', async () => {
+    // 90 minutes out: the old one-hour window let this through.
+    const { service } = harness(150_000, 1.5);
 
     let caught: unknown;
     try {
@@ -168,5 +186,49 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
     const appError = caught as AppException;
     expect(appError.code).toBe(ERROR_CODES.MODIFICATION_NOT_ALLOWED);
     expect(appError.getStatus()).toBe(HttpStatus.CONFLICT);
+  });
+
+  it('refunds the recipient transfer charge, not the sender order, after a settled transfer', async () => {
+    // The ticket arrived through a paid deal: the sender's order was already
+    // refunded at settlement, so paying it again would double the refund.
+    const { service, bookingUpdates, refundCreates, ticketUpdates } = harness(
+      150_000,
+      5,
+      { id: 'tr-1', amount: 150_000 },
+    );
+
+    const result = await service.cancelTicketWithRefund('t-1', 'u-2');
+
+    expect(result).toEqual({
+      success: true,
+      refundStatus: 'processing',
+      refundAmount: 150_000,
+    });
+    expect(refundCreates).toEqual([
+      {
+        data: {
+          paymentId: 'pay-transfer',
+          amount: 150_000,
+          status: 'processing',
+          reason: 'user_cancelled',
+        },
+      },
+    ]);
+    // The booking is the sender's order record: it stays `paid` history.
+    expect(bookingUpdates).toHaveLength(0);
+    // The entitlement still dies and the seats still free up.
+    expect(ticketUpdates[0].data.status).toBe('refunded');
+  });
+
+  it('trusts the frozen transfer amount over a drifted booking total', async () => {
+    const { service, refundCreates } = harness(160_000, 5, {
+      id: 'tr-1',
+      amount: 150_000,
+    });
+
+    const result = await service.cancelTicketWithRefund('t-1', 'u-2');
+
+    expect(result.refundAmount).toBe(150_000);
+    expect(refundCreates[0].data).toMatchObject({ amount: 150_000 });
   });
 });

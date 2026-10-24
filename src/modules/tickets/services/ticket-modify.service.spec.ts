@@ -54,6 +54,20 @@ function bookedSeat(
   return { seatId, price, seat: { seatTypeId } };
 }
 
+/** A row as the repository returns it for the eligible-showtimes include. */
+interface EligibleShowtimeRow {
+  id: string;
+  date: Date;
+  startTime: Date;
+  endTime: Date;
+  format: { name: string; nameVi: string | null };
+  room: {
+    id: string;
+    name: string;
+    cinema: { id: string; name: string };
+  };
+}
+
 interface HarnessOptions {
   currentShowtime?: Partial<ShowtimeFixture>;
   targetShowtime?: Partial<ShowtimeFixture> | null;
@@ -61,6 +75,7 @@ interface HarnessOptions {
   roomSeats?: { id: string; seatTypeId: string }[];
   blockingSeatIds?: string[];
   existingModification?: { id: string } | null;
+  eligibleShowtimes?: EligibleShowtimeRow[];
   sweetboxError?: AppException;
   auditInsertError?: Error;
 }
@@ -98,7 +113,7 @@ function harness(options: HarnessOptions = {}) {
       cinemaId: string,
     ) => {
       calls.eligibleArguments.push({ movieId, excludeShowtimeId, cinemaId });
-      return Promise.resolve([]);
+      return Promise.resolve(options.eligibleShowtimes ?? []);
     },
     getTicketModificationByTicketId: () =>
       Promise.resolve(options.existingModification ?? null),
@@ -158,10 +173,11 @@ function harness(options: HarnessOptions = {}) {
   };
 
   const tickets = {
-    requireActiveOwnedTicket: () =>
+    requireModifiableTicket: () =>
       Promise.resolve({
         id: 't-1',
         bookingId: 'b-1',
+        transfers: [],
         booking: {
           showtimeId: currentShowtime.id,
           totalPrice: { valueOf: () => 160_000 },
@@ -440,16 +456,117 @@ describe('TicketModifyService.modifyTicket', () => {
 
     expect(error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
   });
+
+  it('rejects the current seat set as-is instead of burning the change', async () => {
+    // The seat map marks own seats occupied, so this only arrives from a direct
+    // API call: accepting it would use the one change and rotate the QR for
+    // nothing.
+    const { service, calls } = harness();
+
+    const error = await captureError(() =>
+      service.modifyTicket('t-1', 'u-1', { newSeatIds: ['s-2', 's-1'] }),
+    );
+
+    expect(error.code).toBe(ERROR_CODES.VALIDATION_ERROR);
+    expect(error.getStatus()).toBe(HttpStatus.BAD_REQUEST);
+    expect(calls.auditCreates).toHaveLength(0);
+    expect(calls.ticketUpdates).toHaveLength(0);
+  });
+
+  it('still allows a same-seat move to another showtime', async () => {
+    const { service, calls } = harness({
+      roomSeats: [
+        { id: 's-1', seatTypeId: STANDARD },
+        { id: 's-2', seatTypeId: STANDARD },
+      ],
+    });
+
+    const result = await service.modifyTicket('t-1', 'u-1', {
+      newShowtimeId: 'st-new',
+      newSeatIds: ['s-1', 's-2'],
+    });
+
+    expect(result.showtimeId).toBe('st-new');
+    expect(calls.auditCreates).toHaveLength(1);
+  });
 });
 
 describe('TicketModifyService.getEligibleShowtimes', () => {
+  function eligibleRow(
+    overrides: Partial<EligibleShowtimeRow> = {},
+  ): EligibleShowtimeRow {
+    return {
+      id: 'st-new',
+      ...showtimeStartingInMinutes(3 * 60),
+      format: { name: '2D', nameVi: null },
+      room: {
+        id: 'r-2',
+        name: 'Screen 2',
+        cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
+      },
+      ...overrides,
+    };
+  }
+
   it('asks only for the ticket own cinema', async () => {
     const { service, calls } = harness();
 
-    await service.getEligibleShowtimes('t-1', 'u-1');
+    await service.getEligibleShowtimes('t-1', 'u-1', 'en');
 
     expect(calls.eligibleArguments).toEqual([
       { movieId: 'm-1', excludeShowtimeId: 'st-cur', cinemaId: 'cin-1' },
     ]);
+  });
+
+  it('maps repository rows (format included) to the wire shape', async () => {
+    const { service } = harness({ eligibleShowtimes: [eligibleRow()] });
+
+    const [option] = await service.getEligibleShowtimes('t-1', 'u-1', 'en');
+
+    expect(option).toMatchObject({
+      showtimeId: 'st-new',
+      format: '2D',
+      cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
+      room: { id: 'r-2', name: 'Screen 2' },
+    });
+  });
+
+  it('flags a room change as requiring new seats', async () => {
+    const { service } = harness({
+      eligibleShowtimes: [
+        eligibleRow({ room: { ...eligibleRow().room, id: 'r-2' } }),
+      ],
+    });
+
+    const [option] = await service.getEligibleShowtimes('t-1', 'u-1', 'en');
+
+    expect(option.requiresSeatSelection).toBe(true);
+  });
+
+  it('keeps the current seats when the room is unchanged', async () => {
+    const { service } = harness({
+      eligibleShowtimes: [
+        eligibleRow({ room: { ...eligibleRow().room, id: 'r-1' } }),
+      ],
+    });
+
+    const [option] = await service.getEligibleShowtimes('t-1', 'u-1', 'en');
+
+    expect(option.requiresSeatSelection).toBe(false);
+  });
+
+  it('drops showtimes inside the two-hour cutoff', async () => {
+    const { service } = harness({
+      eligibleShowtimes: [
+        eligibleRow({ id: 'st-too-soon', ...showtimeStartingInMinutes(30) }),
+        eligibleRow({ id: 'st-ninety-min', ...showtimeStartingInMinutes(90) }),
+        eligibleRow({ id: 'st-later', ...showtimeStartingInMinutes(3 * 60) }),
+      ],
+    });
+
+    const options = await service.getEligibleShowtimes('t-1', 'u-1', 'en');
+
+    // 90 minutes out was a valid target under the old one-hour window.
+    expect(options.map((option) => option.showtimeId)).toEqual(['st-later']);
   });
 });

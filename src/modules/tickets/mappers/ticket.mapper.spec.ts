@@ -119,12 +119,13 @@ describe('ticket.mapper', () => {
     expect(result.showtime.movie.title).toBe('Test Movie');
   });
 
-  it('maps the pending transfer when one exists', () => {
+  it('maps the open transfer when one exists', () => {
     const result = toTicketDetail(
       ticket({
         transfers: [
           {
             id: 'tr-1',
+            status: 'pending',
             recipientId: 'u-2',
             recipient: {
               id: 'u-2',
@@ -132,8 +133,9 @@ describe('ticket.mapper', () => {
               email: 'b@example.com',
               avatarUrl: null,
             },
-            seats: [{ seatId: 'seat-1' }],
-            transferSnacks: true,
+            // Frozen at creation: the whole ticket, seats + snacks.
+            amount: dec(150000),
+            paymentExpiresAt: null,
             createdAt: new Date('2026-10-11T11:00:00Z'),
           },
         ],
@@ -146,6 +148,7 @@ describe('ticket.mapper', () => {
     expect(result.incomingTransfer).toBeNull();
     expect(result.pendingTransfer).toEqual({
       id: 'tr-1',
+      status: 'pending',
       recipientId: 'u-2',
       recipient: {
         id: 'u-2',
@@ -153,10 +156,42 @@ describe('ticket.mapper', () => {
         email: 'b@example.com',
         avatarUrl: null,
       },
-      seatIds: ['seat-1'],
-      transferSnacks: true,
+      amount: 150000,
+      paymentExpiresAt: null,
       createdAt: '2026-10-11T11:00:00.000Z',
     });
+  });
+
+  it('carries the payment deadline once the recipient accepted', () => {
+    const result = toTicketDetail(
+      ticket({
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'awaiting_payment',
+            recipientId: 'u-2',
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            amount: dec(150000),
+            paymentExpiresAt: new Date('2026-10-11T11:15:00Z'),
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    // The sender keeps the ticket while the money is in flight, but the QR is
+    // revoked, so the panel has to explain the wait instead of showing a QR.
+    expect(result.pendingTransfer?.status).toBe('awaiting_payment');
+    expect(result.pendingTransfer?.paymentExpiresAt).toBe(
+      '2026-10-11T11:15:00.000Z',
+    );
   });
 
   it('shapes the recipient view without leaking the credential', () => {
@@ -165,6 +200,7 @@ describe('ticket.mapper', () => {
         transfers: [
           {
             id: 'tr-1',
+            status: 'pending',
             senderId: 'u-1',
             recipientId: 'u-2',
             sender: {
@@ -179,8 +215,8 @@ describe('ticket.mapper', () => {
               email: 'b@example.com',
               avatarUrl: null,
             },
-            seats: [{ seatId: 'seat-1' }],
-            transferSnacks: true,
+            amount: dec(150000),
+            paymentExpiresAt: null,
             createdAt: new Date('2026-10-11T11:00:00Z'),
           },
         ],
@@ -190,19 +226,20 @@ describe('ticket.mapper', () => {
     );
 
     expect(result.viewerRole).toBe('recipient');
-    // The pending recipient does not own the ticket yet — no QR credential.
+    // The recipient does not own the ticket yet — no QR credential.
     expect(result.qrToken).toBeNull();
     expect(result.pendingTransfer).toBeNull();
     expect(result.incomingTransfer).toEqual({
       id: 'tr-1',
+      status: 'pending',
       sender: {
         id: 'u-1',
         name: 'Nguyen Van A',
         email: 'a@example.com',
         avatarUrl: null,
       },
-      seatIds: ['seat-1'],
-      transferSnacks: true,
+      amount: 150000,
+      paymentExpiresAt: null,
       createdAt: '2026-10-11T11:00:00.000Z',
     });
   });
@@ -224,6 +261,7 @@ describe('ticket.mapper', () => {
         transfers: [
           {
             id: 'tr-1',
+            status: 'awaiting_payment',
             recipientId: 'u-2',
             recipient: {
               id: 'u-2',
@@ -231,8 +269,8 @@ describe('ticket.mapper', () => {
               email: 'b@example.com',
               avatarUrl: null,
             },
-            seats: [{ seatId: 'seat-1' }],
-            transferSnacks: false,
+            amount: dec(150000),
+            paymentExpiresAt: new Date('2026-10-11T11:15:00Z'),
             createdAt: new Date('2026-10-11T11:00:00Z'),
           },
         ],
@@ -243,6 +281,7 @@ describe('ticket.mapper', () => {
     expect(midTransfer.qrToken).toBeNull();
     // The owner still sees where the ticket went.
     expect(midTransfer.pendingTransfer?.id).toBe('tr-1');
+    expect(midTransfer.pendingTransfer?.status).toBe('awaiting_payment');
   });
 
   it('summarises a ticket for list cards', () => {

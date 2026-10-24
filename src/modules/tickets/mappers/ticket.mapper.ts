@@ -5,18 +5,22 @@ import {
   BOOKING_DETAIL_INCLUDE,
   toBookingDetail,
 } from '../../bookings/mappers/booking-detail.mapper';
+import { OPEN_TRANSFER_STATUSES } from '../constants';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
 
-/** Ticket include tree; booking subtree shared with GET /bookings/:id so same order renders identically (+≤1 pending transfer badge). */
+/**
+ * Ticket include tree; booking subtree shared with GET /bookings/:id so same
+ * order renders identically (+≤1 open transfer, either waiting for a decision
+ * or waiting for the recipient's payment).
+ */
 export const TICKET_DETAIL_INCLUDE = {
   booking: { include: BOOKING_DETAIL_INCLUDE },
   transfers: {
-    where: { status: 'pending' },
+    where: { status: { in: OPEN_TRANSFER_STATUSES } },
     orderBy: { createdAt: 'desc' },
     take: 1,
     include: {
-      seats: { select: { seatId: true } },
       sender: {
         select: { id: true, fullname: true, email: true, avatarUrl: true },
       },
@@ -45,12 +49,14 @@ export const TICKET_SUMMARY_INCLUDE = {
     },
   },
   // Card badge + provenance: the open transfer (at most one per ticket, enforced
-  // by the partial unique index ticket_transfer_one_pending_per_ticket) plus the
+  // by the partial unique index ticket_transfer_one_open_per_ticket) plus the
   // settled transfer that moved ownership, so a past card can say where the
   // ticket went / came from. Prisma resolves a to-many include in one extra
   // batched query for the whole page — never one per card.
   transfers: {
-    where: { status: { in: ['pending', 'accepted'] } },
+    where: {
+      status: { in: [...OPEN_TRANSFER_STATUSES, 'accepted'] },
+    },
     orderBy: { createdAt: 'desc' },
     select: {
       id: true,
@@ -71,8 +77,9 @@ export type TicketWithSummary = Prisma.TicketGetPayload<{
 /**
  * Ticket detail — the booking half is delegated, this function only adds the
  * entitlement half (status, credential, transfer view). `viewerId` picks the
- * view: the owner sees the QR credential plus who they sent the ticket to; a
- * pending recipient sees who sent it and never the credential.
+ * view: the owner sees the QR credential plus who they sent the ticket to; the
+ * recipient of an open deal sees who sent it, what it costs, and never the
+ * credential.
  *
  * The credential is gated on usability, not just ownership: once the ticket is
  * used/expired/refunded (or mid-transfer, which revokes it) there is nothing
@@ -100,6 +107,7 @@ export function toTicketDetail(
       isOwner && transfer
         ? {
             id: transfer.id,
+            status: transfer.status,
             recipientId: transfer.recipientId,
             recipient: {
               id: transfer.recipient.id,
@@ -107,8 +115,8 @@ export function toTicketDetail(
               email: transfer.recipient.email,
               avatarUrl: transfer.recipient.avatarUrl,
             },
-            seatIds: transfer.seats.map((seat) => seat.seatId),
-            transferSnacks: transfer.transferSnacks,
+            amount: Number(transfer.amount),
+            paymentExpiresAt: transfer.paymentExpiresAt?.toISOString() ?? null,
             createdAt: transfer.createdAt.toISOString(),
           }
         : null,
@@ -116,14 +124,15 @@ export function toTicketDetail(
       !isOwner && transfer
         ? {
             id: transfer.id,
+            status: transfer.status,
             sender: {
               id: transfer.sender.id,
               name: transfer.sender.fullname,
               email: transfer.sender.email,
               avatarUrl: transfer.sender.avatarUrl,
             },
-            seatIds: transfer.seats.map((seat) => seat.seatId),
-            transferSnacks: transfer.transferSnacks,
+            amount: Number(transfer.amount),
+            paymentExpiresAt: transfer.paymentExpiresAt?.toISOString() ?? null,
             createdAt: transfer.createdAt.toISOString(),
           }
         : null,
@@ -141,7 +150,7 @@ export function toTicketSummary(
   // viewer's business on a history card.
   const pending =
     ticket.ownerId === viewerId
-      ? ticket.transfers.find((row) => row.status === 'pending')
+      ? ticket.transfers.find((row) => row.status !== 'accepted')
       : undefined;
   // Only a transfer the viewer was party to counts as provenance — a settled
   // transfer between two other people says nothing about this viewer's relation

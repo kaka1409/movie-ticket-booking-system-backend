@@ -1,11 +1,12 @@
 import { z } from 'zod';
 
+/** Prisma row → wire shape for a freshly opened offer (no seat subset: the
+ * whole ticket travels, and `amount` is frozen at creation). */
 const TransferDetailRowSchema = z.object({
   id: z.string(),
   status: z.string(),
   recipientId: z.string(),
-  seats: z.array(z.object({ seatId: z.string() })),
-  transferSnacks: z.boolean(),
+  amount: z.unknown(),
   createdAt: z.date(),
 });
 
@@ -14,8 +15,7 @@ export const TransferDetailResponseSchema = TransferDetailRowSchema.transform(
     id: transfer.id,
     status: transfer.status,
     recipientId: transfer.recipientId,
-    seatIds: transfer.seats.map((seat) => seat.seatId),
-    transferSnacks: transfer.transferSnacks,
+    amount: Number(transfer.amount),
     createdAt: transfer.createdAt.toISOString(),
   }),
 );
@@ -24,6 +24,7 @@ export type TransferDetailResponse = z.output<
   typeof TransferDetailResponseSchema
 >;
 
+/** Accept / decline / cancel: the row id plus the state it landed in. */
 export const TransferDecisionResponseSchema = z.object({
   id: z.string(),
   status: z.string(),

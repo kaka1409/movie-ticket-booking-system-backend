@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import type { Prisma } from 'src/generated/prisma/client';
+import type { Prisma, TransferStatus } from 'src/generated/prisma/client';
 import {
   TICKET_DETAIL_INCLUDE,
   TICKET_SUMMARY_INCLUDE,
 } from './mappers/ticket.mapper';
 import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
+import { OPEN_TRANSFER_STATUSES } from './constants';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 /**
@@ -80,7 +81,7 @@ export class TicketsRepository {
           },
         },
         transfers: {
-          where: { status: 'pending' },
+          where: { status: { in: OPEN_TRANSFER_STATUSES } },
           select: { id: true },
         },
       },
@@ -98,11 +99,11 @@ export class TicketsRepository {
   /**
    * Re-arm the QR of a ticket whose open transfer just lapsed. The `none` guard
    * matters: in the same instant the sender may have opened a *new* transfer
-   * (the old row flipped non-pending) and that transfer owns the revoke. Under
-   * READ COMMITTED Postgres re-checks the clause after waiting on the row lock,
-   * so an unconditional clear could otherwise wipe a newer revoke.
+   * (the old row flipped out of the open set) and that transfer owns the
+   * revoke. Under READ COMMITTED Postgres re-checks the clause after waiting on
+   * the row lock, so an unconditional clear could otherwise wipe a newer revoke.
    */
-  clearTicketRevokeIfNoPendingTransfer(
+  clearTicketRevokeIfNoOpenTransfer(
     ticketId: string,
     client: DatabaseClient = this.prisma,
   ) {
@@ -111,7 +112,7 @@ export class TicketsRepository {
         id: ticketId,
         status: 'active',
         revokedAt: { not: null },
-        transfers: { none: { status: 'pending' } },
+        transfers: { none: { status: { in: OPEN_TRANSFER_STATUSES } } },
       },
       data: { revokedAt: null },
     });
@@ -174,22 +175,25 @@ export class TicketsRepository {
 
   /**
    * The showtime of an expired ticket is over, so every open transfer on it is
-   * dead too. Without this the row stays `pending` forever: the badge keeps
-   * claiming a transfer in flight and the detail panel offers an offer nobody
-   * can accept any more (`requireModificationWindow` rejects it).
+   * dead too. Without this the row stays open forever: the badge keeps claiming
+   * a transfer in flight and the detail panel offers an offer nobody can accept
+   * any more (`requireModificationWindow` rejects it).
    *
-   * The accept window closes an hour before the showtime starts, so the
+   * The accept window closes 2 hours before the showtime starts, so the
    * per-minute `TicketTransferService.expireLapsedTransfers` normally gets
    * there first — this pass is the safety net for rows that outlived it
    * (e.g. the API was down across the cutoff).
    */
-  expirePendingTransfersForTickets(
+  expireOpenTransfersForTickets(
     ids: string[],
     client: DatabaseClient = this.prisma,
   ) {
     return client.ticketTransfer.updateMany({
-      where: { ticketId: { in: ids }, status: 'pending' },
-      data: { status: 'expired' },
+      where: {
+        ticketId: { in: ids },
+        status: { in: OPEN_TRANSFER_STATUSES },
+      },
+      data: { status: 'expired', paymentExpiresAt: null },
     });
   }
 
@@ -202,20 +206,25 @@ export class TicketsRepository {
   }
 
   /**
-   * Lapsed-transfer sweep candidates: every still-open transfer on an `active`
-   * ticket. The set is inherently tiny (≤1 per ticket, only while an offer is
-   * open) and the partial index `ticket_transfer_one_pending_per_ticket` covers
-   * `status = 'pending'` — so there is no date pre-filter to get wrong. The
-   * per-row cutoff (`start - 1 h`) is evaluated by the caller, which is the one
-   * place that knows the mutation-window policy.
+   * Sweep candidates: every still-open transfer (offer waiting, or accepted and
+   * waiting for the money) on an `active` ticket. The set is inherently tiny
+   * (≤1 per ticket, only while a deal is in flight) and the partial index
+   * `ticket_transfer_one_open_per_ticket` covers it — so there is no date
+   * pre-filter to get wrong. The per-row deadline is evaluated by the caller,
+   * which is the one place that knows the window policy.
    */
-  getActivePendingTransfers(client: DatabaseClient = this.prisma) {
+  getOpenTransfers(client: DatabaseClient = this.prisma) {
     return client.ticketTransfer.findMany({
-      where: { status: 'pending', ticket: { status: 'active' } },
+      where: {
+        status: { in: OPEN_TRANSFER_STATUSES },
+        ticket: { status: 'active' },
+      },
       select: {
         id: true,
+        status: true,
         senderId: true,
         recipientId: true,
+        paymentExpiresAt: true,
         ticket: {
           select: {
             id: true,
@@ -231,23 +240,28 @@ export class TicketsRepository {
   }
 
   /**
-   * Conditional close: only a still-`pending` row flips, so a concurrent
+   * Conditional close: only a row still in `fromStatus` flips, so a concurrent
    * accept/decline wins cleanly (the sweep reads `count === 0` and backs off)
    * and two API instances can run the same tick without double-notifying.
    */
-  expireTransfer(transferId: string, client: DatabaseClient = this.prisma) {
+  expireTransfer(
+    transferId: string,
+    fromStatus: TransferStatus,
+    client: DatabaseClient = this.prisma,
+  ) {
     return client.ticketTransfer.updateMany({
-      where: { id: transferId, status: 'pending' },
-      data: { status: 'expired' },
+      where: { id: transferId, status: fromStatus },
+      data: { status: 'expired', paymentExpiresAt: null },
     });
   }
 
-  getPendingTransferByTicketId(
+  /** The open deal on a ticket (≤1 by the partial unique index). */
+  getOpenTransferByTicketId(
     ticketId: string,
     client: DatabaseClient = this.prisma,
   ) {
     return client.ticketTransfer.findFirst({
-      where: { ticketId, status: 'pending' },
+      where: { ticketId, status: { in: OPEN_TRANSFER_STATUSES } },
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -265,20 +279,127 @@ export class TicketsRepository {
   }
 
   createTransfer(
-    data: Prisma.TicketTransferCreateInput,
+    data: Prisma.TicketTransferUncheckedCreateInput,
     client: DatabaseClient = this.prisma,
   ) {
-    return client.ticketTransfer.create({ data, include: { seats: true } });
+    return client.ticketTransfer.create({ data });
   }
 
-  updateTransfer(
+  /**
+   * Accept is a pure state transition: the offer becomes payable for exactly
+   * `paymentExpiresAt`. Conditional on `pending`, so a second accept (or a
+   * decline that won the race) matches 0 rows instead of moving the deadline.
+   */
+  startTransferPaymentWindow(
     transferId: string,
-    data: Prisma.TicketTransferUncheckedUpdateInput,
+    paymentExpiresAt: Date,
     client: DatabaseClient = this.prisma,
   ) {
-    return client.ticketTransfer.update({
-      where: { id: transferId },
-      data,
+    return client.ticketTransfer.updateMany({
+      where: { id: transferId, status: 'pending' },
+      data: { status: 'awaiting_payment', paymentExpiresAt },
+    });
+  }
+
+  /** Recipient walks away — from the offer or from an open payment window. */
+  declineTransfer(
+    transferId: string,
+    recipientId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.updateMany({
+      where: {
+        id: transferId,
+        recipientId,
+        status: { in: OPEN_TRANSFER_STATUSES },
+      },
+      data: { status: 'declined', paymentExpiresAt: null },
+    });
+  }
+
+  /**
+   * Sender withdraws. A live payment window is off-limits (the recipient may be
+   * mid-checkout), but an `awaiting_payment` whose deadline passed is dead
+   * weight and may be withdrawn immediately. The rule lives in SQL so a clock
+   * skew cannot open a hole.
+   */
+  cancelTransfer(
+    transferId: string,
+    senderId: string,
+    now: Date,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.updateMany({
+      where: {
+        id: transferId,
+        senderId,
+        OR: [
+          { status: 'pending' },
+          { status: 'awaiting_payment', paymentExpiresAt: { lte: now } },
+        ],
+      },
+      data: { status: 'cancelled', paymentExpiresAt: null },
+    });
+  }
+
+  /**
+   * Close the recipient's attempts when a deal dies. Changing the method
+   * re-opens a charge rather than leaving two `pending` rows behind — the
+   * partial unique index would reject the second one anyway.
+   */
+  expirePendingPaymentsForTransfer(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.updateMany({
+      where: { transferId, kind: 'transfer', status: 'pending' },
+      data: { status: 'expired', reason: null },
+    });
+  }
+
+  /**
+   * The single write that moves entitlement: conditional on the sender still
+   * owning an active ticket, so a deal that lost the race (ticket refunded by a
+   * concurrent cancel) cannot hand out a dead entitlement.
+   */
+  claimOwnership(
+    ticketId: string,
+    senderId: string,
+    recipientId: string,
+    qrToken: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticket.updateMany({
+      where: { id: ticketId, ownerId: senderId, status: 'active' },
+      data: { ownerId: recipientId, revokedAt: null, qrToken },
+    });
+  }
+
+  /**
+   * Cancel-after-transfer: the ticket arrived through a paid deal, so the
+   * refund has to go back to the recipient's transfer charge, not the sender's
+   * original order (which was already refunded when the deal settled).
+   */
+  getOwningAcceptedTransfer(
+    ticketId: string,
+    recipientId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.findFirst({
+      where: { ticketId, recipientId, status: 'accepted' },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, amount: true },
+    });
+  }
+
+  getLatestSuccessfulTransferPayment(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.findFirst({
+      where: { transferId, kind: 'transfer', status: 'success' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true },
     });
   }
 
@@ -295,7 +416,9 @@ export class TicketsRepository {
   ) {
     return client.showtime.findMany({
       where: { movieId, id: { not: excludeShowtimeId }, room: { cinemaId } },
-      include: { room: { include: { cinema: true } } },
+      // `format` is part of the response contract: the zod schema rejects a row
+      // without it, so the include and the schema must move together.
+      include: { format: true, room: { include: { cinema: true } } },
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     });
   }

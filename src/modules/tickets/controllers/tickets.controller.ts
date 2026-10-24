@@ -24,6 +24,8 @@ import { SuccessResponse } from 'src/common/response/success.response';
 import { GetTicketsDto } from '../dto/get-tickets.dto';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { ModifyTicketDto } from '../dto/modify-ticket.dto';
+import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { resolveLocale } from 'src/common/utils/locale';
 import { TicketsService } from '../services/tickets.service';
 import { TicketTransferService } from '../services/ticket-transfer.service';
 import { TicketModifyService } from '../services/ticket-modify.service';
@@ -96,19 +98,31 @@ export class TicketsController {
   @UseGuards(ReadAuthGuard)
   @ApiOperation({ summary: 'Showtimes this ticket can move to (same movie)' })
   @ApiResponse({ status: 200, description: 'Eligible showtime options' })
+  @ApiResponse({
+    status: 409,
+    description: 'TICKET_TRANSFER_PENDING / TICKET_NOT_ACTIVE',
+  })
   async getEligibleShowtimes(
     @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: LangQueryDto,
     @CurrentUser() user: AuthenticatedUser,
   ) {
-    const options = await this.modifyService.getEligibleShowtimes(id, user.id);
+    const options = await this.modifyService.getEligibleShowtimes(
+      id,
+      user.id,
+      resolveLocale(query.lang),
+    );
     return new SuccessResponse(options);
   }
 
   @Post(':id/transfer')
   @Public()
   @UseGuards(ReadAuthGuard)
-  @ApiOperation({ summary: 'Open a transfer (kills the QR until decided)' })
+  @ApiOperation({
+    summary: 'Open a whole-ticket transfer (kills the QR until decided)',
+  })
   @ApiResponse({ status: 201, description: 'Pending transfer created' })
+  @ApiResponse({ status: 409, description: 'TICKET_TRANSFER_PENDING' })
   @ApiResponse({ status: 422, description: 'RECIPIENT_NOT_FOUND' })
   async createTransfer(
     @Param('id', ParseUUIDPipe) id: string,
@@ -126,8 +140,11 @@ export class TicketsController {
   @Delete(':id/transfer')
   @Public()
   @UseGuards(ReadAuthGuard)
-  @ApiOperation({ summary: 'Sender cancels the pending transfer (QR re-arms)' })
+  @ApiOperation({
+    summary: 'Sender withdraws the offer (QR re-arms, no money moved)',
+  })
   @ApiResponse({ status: 200, description: 'Transfer cancelled' })
+  @ApiResponse({ status: 409, description: 'TRANSFER_PAYMENT_IN_PROGRESS' })
   async cancelTransfer(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() user: AuthenticatedUser,
@@ -139,8 +156,14 @@ export class TicketsController {
   @Post('transfers/:transferId/accept')
   @Public()
   @UseGuards(ReadAuthGuard)
-  @ApiOperation({ summary: 'Recipient accepts — ownership moves' })
-  @ApiResponse({ status: 200, description: 'Transfer accepted' })
+  @ApiOperation({
+    summary: 'Recipient accepts — opens a 15-minute payment window',
+  })
+  @ApiResponse({ status: 200, description: 'Transfer awaiting_payment' })
+  @ApiResponse({
+    status: 409,
+    description: 'TRANSFER_NOT_PENDING / MODIFICATION_NOT_ALLOWED',
+  })
   async acceptTransfer(
     @Param('transferId', ParseUUIDPipe) transferId: string,
     @CurrentUser() user: AuthenticatedUser,
@@ -155,8 +178,11 @@ export class TicketsController {
   @Post('transfers/:transferId/decline')
   @Public()
   @UseGuards(ReadAuthGuard)
-  @ApiOperation({ summary: 'Recipient declines — ticket stays with sender' })
+  @ApiOperation({
+    summary: 'Recipient declines — ticket stays with the sender (no charge)',
+  })
   @ApiResponse({ status: 200, description: 'Transfer declined' })
+  @ApiResponse({ status: 409, description: 'TRANSFER_NOT_PENDING' })
   async declineTransfer(
     @Param('transferId', ParseUUIDPipe) transferId: string,
     @CurrentUser() user: AuthenticatedUser,
@@ -179,9 +205,13 @@ export class TicketsController {
     description: 'Modify result (delta is always 0)',
   })
   @ApiResponse({
+    status: 400,
+    description: 'VALIDATION_ERROR (nothing to change, missing seats)',
+  })
+  @ApiResponse({
     status: 409,
     description:
-      'SEAT_TAKEN / MODIFICATION_NOT_ALLOWED / MODIFICATION_REQUIRES_PAYMENT / MODIFICATION_LIMIT_REACHED / MODIFICATION_SEAT_COUNT_MISMATCH',
+      'TICKET_TRANSFER_PENDING / TICKET_NOT_ACTIVE / SEAT_TAKEN / MODIFICATION_NOT_ALLOWED / MODIFICATION_REQUIRES_PAYMENT / MODIFICATION_LIMIT_REACHED / MODIFICATION_SEAT_COUNT_MISMATCH',
   })
   async modifyTicket(
     @Param('id', ParseUUIDPipe) id: string,
@@ -197,7 +227,7 @@ export class TicketsController {
   @UseGuards(ReadAuthGuard)
   @Idempotent('tickets.cancel')
   @ApiOperation({
-    summary: 'Cancel ticket + open refund (until 1h before show)',
+    summary: 'Cancel ticket + full refund (until 2h before the show)',
   })
   @ApiResponse({
     status: 200,
@@ -205,7 +235,7 @@ export class TicketsController {
   })
   @ApiResponse({
     status: 409,
-    description: 'MODIFICATION_NOT_ALLOWED (inside 1h)',
+    description: 'MODIFICATION_NOT_ALLOWED (inside 2h)',
   })
   async cancelTicket(
     @Param('id', ParseUUIDPipe) id: string,

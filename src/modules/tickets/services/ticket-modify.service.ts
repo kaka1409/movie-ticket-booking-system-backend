@@ -1,7 +1,8 @@
 import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
+import { MUTATION_WINDOW_SECONDS } from 'src/common/constants/booking';
+import type { SupportedLocale } from 'src/common/utils/locale';
 import { ModifyTicketDto } from '../dto/modify-ticket.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
@@ -10,11 +11,12 @@ import { SweetboxPolicy } from 'src/modules/seats/services/sweetbox-policy';
 import { getShowtimeStart } from 'src/common/utils/showtime-time';
 import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
 import { getSeatSwapPrices } from '../utils/seat-type-mix.util';
+import { hasSameSeats } from '../utils/seat-set.util';
 import type { ModifyResult } from '../interfaces/modify-result.interface';
 import { buildEligibleShowtimeResponseSchema } from '../schemas/eligible-showtime.response.schema';
 
 type MutableTicket = Awaited<
-  ReturnType<TicketsService['requireActiveOwnedTicket']>
+  ReturnType<TicketsService['requireModifiableTicket']>
 >;
 
 /**
@@ -33,21 +35,25 @@ export class TicketModifyService {
     private readonly qrService: TicketQrService,
   ) {}
 
-  async getEligibleShowtimes(ticketId: string, ownerId: string) {
-    const ticket = await this.ticketsService.requireActiveOwnedTicket(
+  async getEligibleShowtimes(
+    ticketId: string,
+    ownerId: string,
+    lang: SupportedLocale,
+  ) {
+    const ticket = await this.ticketsService.requireModifiableTicket(
       ticketId,
       ownerId,
     );
     const currentShowtime = ticket.booking.showtime;
 
-    const earliest = new Date(Date.now() + CANCELLATION_WINDOW_SECONDS * 1000);
+    const earliest = new Date(Date.now() + MUTATION_WINDOW_SECONDS * 1000);
     const rows = await this.ticketsRepository.getEligibleShowtimes(
       currentShowtime.movieId,
       ticket.booking.showtimeId,
       currentShowtime.room.cinemaId,
     );
 
-    return buildEligibleShowtimeResponseSchema(currentShowtime.roomId)
+    return buildEligibleShowtimeResponseSchema(currentShowtime.roomId, lang)
       .array()
       .parse(
         rows.filter(
@@ -61,7 +67,7 @@ export class TicketModifyService {
     ownerId: string,
     dto: ModifyTicketDto,
   ): Promise<ModifyResult> {
-    const ticket = await this.ticketsService.requireActiveOwnedTicket(
+    const ticket = await this.ticketsService.requireModifiableTicket(
       ticketId,
       ownerId,
     );
@@ -90,6 +96,18 @@ export class TicketModifyService {
     const newSeatIds = isSeatChange
       ? [...new Set(requestedSeatIds)]
       : currentSeatIds;
+
+    // The seat map marks a ticket's own seats as occupied, so only a direct API
+    // call reaches this: it would burn the one-change slot and rotate the QR
+    // without moving anything.
+    if (
+      targetShowtime.id === currentShowtime.id &&
+      hasSameSeats(newSeatIds, currentSeatIds)
+    ) {
+      throw this.validationError(
+        'Selected seats are unchanged — nothing to change',
+      );
+    }
 
     const isRoomChange = targetShowtime.roomId !== currentShowtime.roomId;
     if (isRoomChange && !isSeatChange) {

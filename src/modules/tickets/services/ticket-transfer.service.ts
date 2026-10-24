@@ -7,19 +7,38 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { CANCELLATION_WINDOW_SECONDS } from 'src/common/constants/booking';
+import { MUTATION_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { getShowtimeStart } from 'src/common/utils/showtime-time';
+import type { Prisma, TransferStatus } from 'src/generated/prisma/client';
 import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
 import {
+  OPEN_TRANSFER_STATUSES,
+  TRANSFER_PAYMENT_WINDOW_SECONDS,
+} from '../constants';
+import {
   TransferDecisionResponseSchema,
   TransferDetailResponseSchema,
 } from '../schemas/transfer.response.schema';
 
-/** Transfer moves entitlement, not payer. Invariant: ≤1 usable QR — open sets revokedAt (old QR dead while pending); accept/decline/cancel clears it, re-arming one QR under (new) owner. */
+/**
+ * Whole-ticket transfer: the recipient buys the ticket, the sender is refunded
+ * and entitlement moves only when the money is captured.
+ *
+ * State machine (contract §7.4):
+ *
+ *   create  → pending          (offer sent, QR revoked, amount frozen)
+ *   accept  → awaiting_payment (recipient's 15-minute payment window opens)
+ *   capture → accepted         (ownership + new QR + sender refund, one tx)
+ *   decline / cancel / lapse → declined | cancelled | expired
+ *
+ * `awaiting_payment` is never a "nearly done" state: if it lapses it is
+ * terminal and the sender has to send the ticket again, because the payment
+ * deadline can never be extended.
+ */
 @Injectable()
 export class TicketTransferService {
   private readonly logger = new Logger(TicketTransferService.name);
@@ -30,39 +49,22 @@ export class TicketTransferService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  /**
+   * Open an offer. `requireModifiableTicket` is the right preamble here: an
+   * existing open deal has revoked the QR, so the generic TICKET_NOT_ACTIVE
+   * answer would hide the real reason — it reports TICKET_TRANSFER_PENDING
+   * instead, and otherwise guarantees a usable ticket.
+   */
   async createTicketTransfer(
     ticketId: string,
     senderId: string,
     dto: CreateTransferDto,
   ) {
-    const ticket = await this.ticketsService.requireActiveOwnedTicket(
+    const ticket = await this.ticketsService.requireModifiableTicket(
       ticketId,
       senderId,
     );
     requireModificationWindow(ticket.booking.showtime, 'transfer');
-
-    const seatIds = [...new Set(dto.seatIds)];
-    const ownedSeatIds = new Set(ticket.booking.seats.map((row) => row.seatId));
-    if (!seatIds.every((id) => ownedSeatIds.has(id))) {
-      throw new AppException({
-        code: ERROR_CODES.VALIDATION_ERROR,
-        message: 'Some seats do not belong to this ticket',
-        status: HttpStatus.BAD_REQUEST,
-      });
-    }
-
-    // One open transfer per ticket: the detail include, cancel and accept all
-    // assume a single pending row. A seat-level overlap check would let two
-    // disjoint-seat transfers coexist and silently hide one of them.
-    const existingTransfer =
-      await this.ticketsRepository.getPendingTransferByTicketId(ticketId);
-    if (existingTransfer) {
-      throw new AppException({
-        code: ERROR_CODES.CONFLICT,
-        message: 'This ticket already has a pending transfer',
-        status: HttpStatus.CONFLICT,
-      });
-    }
 
     const recipient = await this.resolveTransferRecipient(dto);
     if (recipient.id === senderId) {
@@ -79,19 +81,19 @@ export class TicketTransferService {
       transfer = await this.ticketsRepository.withTransaction(async (tx) => {
         const created = await this.ticketsRepository.createTransfer(
           {
-            ticket: { connect: { id: ticketId } },
-            sender: { connect: { id: senderId } },
-            recipient: { connect: { id: recipient.id } },
-            transferSnacks: dto.transferSnacks ?? false,
+            ticketId,
+            senderId,
+            recipientId: recipient.id,
+            // Frozen here: the recipient pays the whole ticket (seats + snacks)
+            // and the sender is refunded exactly this, so the two payments can
+            // never disagree later.
+            amount: ticket.booking.totalPrice,
             status: 'pending',
-            seats: {
-              create: seatIds.map((seatId) => ({
-                seat: { connect: { id: seatId } },
-              })),
-            },
           },
           tx,
         );
+        // The old QR dies the moment an offer exists: two usable credentials
+        // for one ticket is the one thing a transfer must never allow.
         await this.ticketsRepository.updateTicket(
           ticketId,
           { revokedAt: now },
@@ -100,16 +102,10 @@ export class TicketTransferService {
         return created;
       });
     } catch (error: unknown) {
-      // The pre-check above is check-then-act; the partial unique index on
-      // `ticket_transfer (ticket_id) WHERE status = 'pending'` is the real
-      // arbiter. A lost race must answer exactly like the pre-check did.
-      if (this.isUniqueConstraintError(error)) {
-        throw new AppException({
-          code: ERROR_CODES.CONFLICT,
-          message: 'This ticket already has a pending transfer',
-          status: HttpStatus.CONFLICT,
-        });
-      }
+      // The pre-check above is check-then-act; the partial unique index
+      // `ticket_transfer_one_open_per_ticket` is the real arbiter. A lost race
+      // must answer exactly like the pre-check did.
+      if (this.isUniqueConstraintError(error)) throw this.alreadyOpen();
       throw error;
     }
 
@@ -122,45 +118,14 @@ export class TicketTransferService {
     return TransferDetailResponseSchema.parse(transfer);
   }
 
-  async cancelTicketTransfer(ticketId: string, senderId: string) {
-    await this.ticketsService.requireActiveOwnedTicket(ticketId, senderId);
-    const transfer = await this.requirePendingTransfer(ticketId);
-
-    if (transfer.senderId !== senderId) {
-      throw new AppException({
-        code: ERROR_CODES.FORBIDDEN,
-        message: 'Only the sender can cancel a transfer',
-        status: HttpStatus.FORBIDDEN,
-      });
-    }
-
-    await this.ticketsRepository.withTransaction(async (tx) => {
-      await this.ticketsRepository.updateTransfer(
-        transfer.id,
-        { status: 'cancelled' },
-        tx,
-      );
-      await this.ticketsRepository.updateTicket(
-        ticketId,
-        { revokedAt: null },
-        tx,
-      );
-    });
-
-    void this.notificationsService.notifyTransferCancelled({
-      recipientId: transfer.recipientId,
-      senderId,
-      ticketId,
-    });
-
-    return TransferDecisionResponseSchema.parse({
-      id: transfer.id,
-      status: 'cancelled',
-    });
-  }
-
+  /**
+   * Accept is a *pure* state transition — it never talks to a gateway. It stamps
+   * the 15-minute payment window; the payment page then opens the charge
+   * through `POST /payments/transfers/:id/create`. Ownership still belongs to
+   * the sender, and the QR stays revoked from `create`.
+   */
   async acceptTicketTransfer(transferId: string, recipientId: string) {
-    const transfer = await this.requirePendingTransferById(transferId);
+    const transfer = await this.requireTransfer(transferId);
 
     if (transfer.recipientId !== recipientId) {
       throw new AppException({
@@ -169,25 +134,27 @@ export class TicketTransferService {
         status: HttpStatus.FORBIDDEN,
       });
     }
+    if (transfer.status !== 'pending') {
+      throw this.notPending('Transfer is no longer awaiting a decision');
+    }
 
     // The decision can land long after the sender opened the transfer — a
     // ticket already inside the showtime cutoff is no longer transferable.
     requireModificationWindow(transfer.ticket.booking.showtime, 'transfer');
 
-    await this.ticketsRepository.withTransaction(async (tx) => {
-      await this.ticketsRepository.updateTransfer(
-        transfer.id,
-        { status: 'accepted' },
-        tx,
-      );
-      await this.ticketsRepository.updateTicket(
-        transfer.ticketId,
-        { ownerId: recipientId, revokedAt: null },
-        tx,
-      );
-    });
+    const paymentExpiresAt = new Date(
+      Date.now() + TRANSFER_PAYMENT_WINDOW_SECONDS * 1000,
+    );
+    const claimed = await this.ticketsRepository.startTransferPaymentWindow(
+      transfer.id,
+      paymentExpiresAt,
+    );
+    // A decline (or the sweep) won the race between the read and this write.
+    if (claimed.count === 0) {
+      throw this.notPending('Transfer is no longer awaiting a decision');
+    }
 
-    void this.notificationsService.notifyTransferAccepted({
+    void this.notificationsService.notifyTransferAwaitingPayment({
       senderId: transfer.senderId,
       recipientId: transfer.recipientId,
       ticketId: transfer.ticketId,
@@ -195,12 +162,13 @@ export class TicketTransferService {
 
     return TransferDecisionResponseSchema.parse({
       id: transfer.id,
-      status: 'accepted',
+      status: 'awaiting_payment',
     });
   }
 
+  /** Recipient walks away — from the offer, or from an unpaid window. */
   async declineTicketTransfer(transferId: string, recipientId: string) {
-    const transfer = await this.requirePendingTransferById(transferId);
+    const transfer = await this.requireTransfer(transferId);
 
     if (transfer.recipientId !== recipientId) {
       throw new AppException({
@@ -209,19 +177,24 @@ export class TicketTransferService {
         status: HttpStatus.FORBIDDEN,
       });
     }
+    if (!this.isOpen(transfer.status)) {
+      throw this.notPending('Transfer is no longer open');
+    }
 
-    await this.ticketsRepository.withTransaction(async (tx) => {
-      await this.ticketsRepository.updateTransfer(
+    const closed = await this.closeTransfer(transfer.ticketId, async (tx) => {
+      const result = await this.ticketsRepository.declineTransfer(
         transfer.id,
-        { status: 'declined' },
+        recipientId,
         tx,
       );
-      await this.ticketsRepository.updateTicket(
-        transfer.ticketId,
-        { revokedAt: null },
+      if (result.count === 0) return false;
+      await this.ticketsRepository.expirePendingPaymentsForTransfer(
+        transfer.id,
         tx,
       );
+      return true;
     });
+    if (!closed) throw this.notPending('Transfer is no longer open');
 
     void this.notificationsService.notifyTransferDeclined({
       senderId: transfer.senderId,
@@ -236,37 +209,99 @@ export class TicketTransferService {
   }
 
   /**
-   * Lapsed-transfer sweep, every minute. The accept window closes one hour
-   * before the showtime starts (`requireModificationWindow`), so a still
-   * `pending` transfer past that point can never be accepted — and while it
-   * sits there it also keeps the sender's QR revoked, i.e. the owner cannot
-   * check in (`markTicketUsed` requires `revokedAt: null`).
+   * Sender withdraws the offer. A live payment window is off-limits (the
+   * recipient may be mid-checkout, and verdict there is a refund); an
+   * `awaiting_payment` whose deadline already passed is dead weight and may go.
+   */
+  async cancelTicketTransfer(ticketId: string, senderId: string) {
+    // The open transfer is what revoked this ticket's QR, so the active-state
+    // guard must not run here — otherwise only the recipient could end it.
+    await this.ticketsService.requireOwnedTicket(ticketId, senderId);
+    const transfer =
+      await this.ticketsRepository.getOpenTransferByTicketId(ticketId);
+    if (!transfer) throw this.notPending('No open transfer for this ticket');
+
+    if (transfer.senderId !== senderId) {
+      throw new AppException({
+        code: ERROR_CODES.FORBIDDEN,
+        message: 'Only the sender can cancel a transfer',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+
+    // Friendly pre-check only; the deadline is re-decided in SQL below.
+    if (this.isPaymentWindowLive(transfer)) {
+      throw new AppException({
+        code: ERROR_CODES.TRANSFER_PAYMENT_IN_PROGRESS,
+        message:
+          'The recipient is paying for this transfer — it can no longer be cancelled',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    const now = new Date();
+    const closed = await this.closeTransfer(ticketId, async (tx) => {
+      const result = await this.ticketsRepository.cancelTransfer(
+        transfer.id,
+        senderId,
+        now,
+        tx,
+      );
+      if (result.count === 0) return false;
+      await this.ticketsRepository.expirePendingPaymentsForTransfer(
+        transfer.id,
+        tx,
+      );
+      return true;
+    });
+    if (!closed) throw this.notPending('No open transfer for this ticket');
+
+    void this.notificationsService.notifyTransferCancelled({
+      recipientId: transfer.recipientId,
+      senderId,
+      ticketId,
+    });
+
+    return TransferDecisionResponseSchema.parse({
+      id: transfer.id,
+      status: 'cancelled',
+    });
+  }
+
+  /**
+   * Lapse sweep, every minute. Two different deadlines, one owner:
+   *
+   * - `pending` offer: dies 2 hours before the showtime (`MUTATION_WINDOW_SECONDS`),
+   *   the same cutoff accept re-checks. While it sits there it keeps the
+   *   sender's QR revoked, i.e. the owner cannot check in.
+   * - `awaiting_payment`: dies when its own 15-minute payment deadline passes.
+   *   Terminal by design — the sender must send the ticket again.
    *
    * Each row is closed in its own transaction: the conditional flip decides the
-   * race against a concurrent accept/decline, and the QR is only re-armed when
-   * this pass actually closed the row. Notifications go out after commit.
+   * race against a concurrent accept/decline/payment, and the QR is only
+   * re-armed (plus the pending charge expired) when this pass actually closed
+   * the row. Notifications go out after commit.
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireLapsedTransfers() {
     const now = Date.now();
-    const open = await this.ticketsRepository.getActivePendingTransfers();
+    const open = await this.ticketsRepository.getOpenTransfers();
     let expired = 0;
 
     for (const transfer of open) {
-      const cutoff =
-        getShowtimeStart(transfer.ticket.booking.showtime).getTime() -
-        CANCELLATION_WINDOW_SECONDS * 1000;
-      if (now < cutoff) continue;
+      if (!this.hasLapsed(transfer, now)) continue;
 
-      const closed = await this.ticketsRepository.withTransaction(
+      const closed = await this.closeTransfer(
+        transfer.ticket.id,
         async (tx) => {
           const result = await this.ticketsRepository.expireTransfer(
             transfer.id,
+            transfer.status,
             tx,
           );
           if (result.count === 0) return false;
-          await this.ticketsRepository.clearTicketRevokeIfNoPendingTransfer(
-            transfer.ticket.id,
+          await this.ticketsRepository.expirePendingPaymentsForTransfer(
+            transfer.id,
             tx,
           );
           return true;
@@ -283,10 +318,60 @@ export class TicketTransferService {
     }
 
     if (expired > 0) {
-      this.logger.log(
-        `cleanup: ${expired} transfers expired (accept window closed)`,
-      );
+      this.logger.log(`cleanup: ${expired} transfers expired`);
     }
+  }
+
+  /**
+   * One transaction per closed row: the conditional flip, the recipient's dead
+   * charge and the QR re-arm must land together, or a ticket can be left with a
+   * live QR while an offer still claims it.
+   */
+  private closeTransfer(
+    ticketId: string,
+    close: (tx: Prisma.TransactionClient) => Promise<boolean>,
+  ): Promise<boolean> {
+    return this.ticketsRepository.withTransaction(async (tx) => {
+      const closed = await close(tx);
+      if (!closed) return false;
+      await this.ticketsRepository.clearTicketRevokeIfNoOpenTransfer(
+        ticketId,
+        tx,
+      );
+      return true;
+    });
+  }
+
+  /** `pending` = accept cutoff; `awaiting_payment` = its own payment deadline. */
+  private hasLapsed(
+    transfer: {
+      status: TransferStatus;
+      paymentExpiresAt: Date | null;
+      ticket: { booking: { showtime: { date: Date; startTime: Date } } };
+    },
+    now: number,
+  ): boolean {
+    if (transfer.status === 'awaiting_payment') {
+      // `null` is only reachable through manual DB surgery: an accepted deal
+      // always carries a deadline, so treat it as lapsed instead of alive.
+      return (transfer.paymentExpiresAt?.getTime() ?? 0) <= now;
+    }
+    const cutoff =
+      getShowtimeStart(transfer.ticket.booking.showtime).getTime() -
+      MUTATION_WINDOW_SECONDS * 1000;
+    return now >= cutoff;
+  }
+
+  private isPaymentWindowLive(transfer: {
+    status: TransferStatus;
+    paymentExpiresAt: Date | null;
+  }): boolean {
+    if (transfer.status !== 'awaiting_payment') return false;
+    return (transfer.paymentExpiresAt?.getTime() ?? 0) > Date.now();
+  }
+
+  private isOpen(status: TransferStatus): boolean {
+    return OPEN_TRANSFER_STATUSES.includes(status);
   }
 
   private async resolveTransferRecipient(dto: CreateTransferDto) {
@@ -314,32 +399,26 @@ export class TicketTransferService {
     return recipient;
   }
 
-  private async requirePendingTransfer(ticketId: string) {
-    const transfer =
-      await this.ticketsRepository.getPendingTransferByTicketId(ticketId);
-    if (!transfer) {
-      throw new AppException({
-        code: ERROR_CODES.TRANSFER_NOT_PENDING,
-        message: 'No pending transfer for this ticket',
-        status: HttpStatus.CONFLICT,
-      });
-    }
+  private async requireTransfer(transferId: string) {
+    const transfer = await this.ticketsRepository.getTransferById(transferId);
+    if (!transfer) throw new NotFoundException('Transfer not found');
     return transfer;
   }
 
-  private async requirePendingTransferById(transferId: string) {
-    const transfer = await this.ticketsRepository.getTransferById(transferId);
-    if (!transfer) {
-      throw new NotFoundException('Transfer not found');
-    }
-    if (transfer.status !== 'pending') {
-      throw new AppException({
-        code: ERROR_CODES.TRANSFER_NOT_PENDING,
-        message: 'Transfer is no longer pending',
-        status: HttpStatus.CONFLICT,
-      });
-    }
-    return transfer;
+  private alreadyOpen(): AppException {
+    return new AppException({
+      code: ERROR_CODES.TICKET_TRANSFER_PENDING,
+      message: 'This ticket already has an open transfer',
+      status: HttpStatus.CONFLICT,
+    });
+  }
+
+  private notPending(message: string): AppException {
+    return new AppException({
+      code: ERROR_CODES.TRANSFER_NOT_PENDING,
+      message,
+      status: HttpStatus.CONFLICT,
+    });
   }
 
   /**

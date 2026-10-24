@@ -7,17 +7,17 @@ export interface TicketDetail extends BookingDetail {
   issuedAt: string;
   usedAt: string | null;
   /**
-   * Which side of the ticket this payload was shaped for. A pending transfer is
-   * readable by its recipient (they need the movie/seats/price to decide), but
-   * the credential stays owner-only until they accept.
+   * Which side of the ticket this payload was shaped for. An open transfer is
+   * readable by its recipient (they need the movie/seats/price to decide and to
+   * pay), but the credential stays owner-only until they own it.
    */
   viewerRole: 'owner' | 'recipient';
   /**
    * Raw credential — present only when the viewer could actually scan it:
-   * owner **and** a usable ticket (`active`, not revoked). `null` for a pending
-   * recipient (not theirs yet) and for every dead entitlement (used / expired /
-   * refunded / cancelled / mid-transfer), so a dead QR can never be rendered —
-   * the gate would reject it anyway.
+   * owner **and** a usable ticket (`active`, not revoked). `null` for the
+   * recipient of an open transfer (not theirs yet) and for every dead
+   * entitlement (used / expired / refunded / cancelled / mid-transfer), so a
+   * dead QR can never be rendered — the gate would reject it anyway.
    */
   qrToken: string | null;
   /**
@@ -26,21 +26,27 @@ export interface TicketDetail extends BookingDetail {
    * kept `qrToken` (the frontend falls back to `qrToken` when it is absent).
    */
   qrCode?: string;
-  /** Owner view — the open transfer this owner sent to someone else. */
+  /** Owner view — the open deal this owner sent to someone else. */
   pendingTransfer: {
     id: string;
+    /** `pending` = waiting for a decision, `awaiting_payment` = the recipient
+     * accepted and has a live payment window. */
+    status: string;
     recipientId: string;
     recipient: TicketTransferParty;
-    seatIds: string[];
-    transferSnacks: boolean;
+    /** Frozen when the offer opened: the recipient pays the whole ticket. */
+    amount: number;
+    /** Deadline of the recipient's payment window (null until they accept). */
+    paymentExpiresAt: string | null;
     createdAt: string;
   } | null;
-  /** Recipient view — the open transfer this viewer has to accept/decline. */
+  /** Recipient view — the open deal this viewer has to accept / pay for. */
   incomingTransfer: {
     id: string;
+    status: string;
     sender: TicketTransferParty;
-    seatIds: string[];
-    transferSnacks: boolean;
+    amount: number;
+    paymentExpiresAt: string | null;
     createdAt: string;
   } | null;
 }

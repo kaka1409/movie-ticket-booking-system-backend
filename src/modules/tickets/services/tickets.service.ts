@@ -45,6 +45,30 @@ export class TicketsService {
     });
   }
 
+  /**
+   * Hand the entitlement over inside the transfer-payment transaction. The new
+   * QR token is minted here (never reused: the sender's credential may already
+   * be in someone's screenshot), and the write is conditional on the sender
+   * still owning an active ticket — `null` means the deal lost its race and the
+   * caller must refund instead of settling.
+   */
+  async moveTicketOwnership(
+    ticketId: string,
+    senderId: string,
+    recipientId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const qrToken = this.qrService.mintQrToken();
+    const claimed = await this.repository.claimOwnership(
+      ticketId,
+      senderId,
+      recipientId,
+      qrToken,
+      tx,
+    );
+    return claimed.count === 1 ? qrToken : null;
+  }
+
   /** Upcoming = mine + usable + show not ended. paid filter guards manual DB edits. */
   async getUpcomingTickets(
     ownerId: string,
@@ -110,10 +134,10 @@ export class TicketsService {
     }
 
     const isOwner = ticket.ownerId === viewerId;
-    const isPendingRecipient = ticket.transfers.some(
+    const isOpenTransferRecipient = ticket.transfers.some(
       (transfer) => transfer.recipientId === viewerId,
     );
-    if (!isOwner && !isPendingRecipient) {
+    if (!isOwner && !isOpenTransferRecipient) {
       throw new NotFoundException('Ticket not found');
     }
 
@@ -136,13 +160,48 @@ export class TicketsService {
     return detail;
   }
 
-  /** Mutation preamble: exists + mine + usable → guard row. */
-  async requireActiveOwnedTicket(ticketId: string, ownerId: string) {
+  /**
+   * Existence + ownership only. A caller whose operation must survive a
+   * pending transfer (cancelling that transfer) stops here and owns its own
+   * state guard.
+   */
+  async requireOwnedTicket(ticketId: string, ownerId: string) {
     const ticket = await this.repository.getTicketForMutation(ticketId);
 
     if (!ticket || ticket.ownerId !== ownerId) {
       throw new NotFoundException('Ticket not found');
     }
+    return ticket;
+  }
+
+  /** Mutation preamble: exists + mine + usable → guard row. */
+  async requireActiveOwnedTicket(ticketId: string, ownerId: string) {
+    const ticket = await this.requireOwnedTicket(ticketId, ownerId);
+    this.assertTicketUsable(ticket);
+    return ticket;
+  }
+
+  /**
+   * Modify preamble. Opening a transfer revokes the QR, so the generic "not
+   * active" answer would hide the real reason — report the transfer first.
+   */
+  async requireModifiableTicket(ticketId: string, ownerId: string) {
+    const ticket = await this.requireOwnedTicket(ticketId, ownerId);
+    if (ticket.transfers.length > 0) {
+      throw new AppException({
+        code: ERROR_CODES.TICKET_TRANSFER_PENDING,
+        message: 'This ticket is in a pending transfer — cancel it first',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+    this.assertTicketUsable(ticket);
+    return ticket;
+  }
+
+  private assertTicketUsable(ticket: {
+    status: string;
+    revokedAt: Date | null;
+  }): void {
     if (ticket.status !== 'active' || ticket.revokedAt) {
       throw new AppException({
         code: ERROR_CODES.TICKET_NOT_ACTIVE,
@@ -150,7 +209,6 @@ export class TicketsService {
         status: HttpStatus.CONFLICT,
       });
     }
-    return ticket;
   }
 
   /**
@@ -177,7 +235,7 @@ export class TicketsService {
     const [expired, closedTransfers] = await this.repository.withTransaction(
       async (tx) => [
         await this.repository.expireTickets(ids, tx),
-        await this.repository.expirePendingTransfersForTickets(ids, tx),
+        await this.repository.expireOpenTransfersForTickets(ids, tx),
       ],
     );
     this.logger.log(

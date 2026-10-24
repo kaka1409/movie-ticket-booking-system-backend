@@ -1,0 +1,123 @@
+import { TicketsRepository } from './tickets.repository';
+import type { PrismaService } from 'src/database/prisma/prisma.service';
+import { buildEligibleShowtimeResponseSchema } from './schemas/eligible-showtime.response.schema';
+import {
+  wallClockDate,
+  wallClockTime,
+} from 'src/common/utils/showtime-fixture';
+
+// ESM-only (@nestjs/config) and the generated Prisma client cannot load under
+// jest — the repository is built over injected fakes, so mock the modules away.
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {},
+}));
+jest.mock('src/database/prisma/prisma.service', () => ({
+  PrismaService: class PrismaService {},
+}));
+
+/** Shape of the `findMany` args the repository hands to Prisma. */
+interface FindManyArgs {
+  where: Record<string, unknown>;
+  include: Record<string, unknown>;
+  orderBy?: unknown[];
+}
+
+/** Builds a repository over a stub Prisma client that records `findMany` args. */
+function makeRepository() {
+  const captured: FindManyArgs[] = [];
+  const showtime = {
+    findMany: (args: FindManyArgs) => {
+      captured.push(args);
+      return Promise.resolve([]);
+    },
+  };
+  const repository = new TicketsRepository({
+    showtime,
+  } as unknown as PrismaService);
+
+  return { repository, captured };
+}
+
+/**
+ * A row as Prisma would return it for the documented include. The response
+ * schema parses raw rows straight from this query, so the include and the
+ * schema are one contract — that is exactly what a missing `format` broke.
+ */
+const row = {
+  id: 'st-9',
+  movieId: 'm-1',
+  roomId: 'r-2',
+  date: wallClockDate(2026, 10, 26),
+  startTime: wallClockTime(12, 30),
+  endTime: wallClockTime(14, 33),
+  formatId: 'f-1',
+  createdAt: new Date(),
+  updatedAt: new Date(),
+  format: {
+    id: 'f-1',
+    name: 'IMAX',
+    nameVi: null,
+    isActive: true,
+    sortOrder: 1,
+  },
+  room: {
+    id: 'r-2',
+    name: 'Screen 4',
+    cinemaId: 'cin-1',
+    cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
+  },
+};
+
+describe('TicketsRepository.getEligibleShowtimes', () => {
+  it('pins the query to the ticket movie and cinema, excluding its own showtime', async () => {
+    const { repository, captured } = makeRepository();
+
+    await repository.getEligibleShowtimes('m-1', 'st-cur', 'cin-1');
+
+    expect(captured[0].where).toEqual({
+      movieId: 'm-1',
+      id: { not: 'st-cur' },
+      room: { cinemaId: 'cin-1' },
+    });
+  });
+
+  it('orders by date then start time', async () => {
+    const { repository, captured } = makeRepository();
+
+    await repository.getEligibleShowtimes('m-1', 'st-cur', 'cin-1');
+
+    expect(captured[0].orderBy).toEqual([
+      { date: 'asc' },
+      { startTime: 'asc' },
+    ]);
+  });
+
+  it('includes format, the room and its cinema', async () => {
+    const { repository, captured } = makeRepository();
+
+    await repository.getEligibleShowtimes('m-1', 'st-cur', 'cin-1');
+
+    expect(captured[0].include).toEqual({
+      format: true,
+      room: { include: { cinema: true } },
+    });
+  });
+
+  it('returns rows the response schema accepts', () => {
+    // Guard the real seam: the query's include must satisfy the zod contract.
+    // A row missing `format` made the controller answer 500, so parse the exact
+    // shape Prisma hands back for this include instead of a hand-made literal.
+    const parsed = buildEligibleShowtimeResponseSchema('r-1').parse(row);
+
+    expect(parsed).toEqual({
+      showtimeId: 'st-9',
+      date: '2026-10-26',
+      startTime: '12:30',
+      endTime: '14:33',
+      format: 'IMAX',
+      cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
+      room: { id: 'r-2', name: 'Screen 4' },
+      requiresSeatSelection: true,
+    });
+  });
+});

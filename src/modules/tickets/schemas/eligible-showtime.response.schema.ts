@@ -1,7 +1,9 @@
 import { z } from 'zod';
 import { formatTime } from 'src/common/utils/format-time';
+import { pickLocaleText } from 'src/common/utils/locale';
+import type { SupportedLocale } from 'src/common/utils/locale';
 
-/** Movable-to showtimes: same movie, same cinema, different row, >1h out. start/end formatted HH:mm; date sliced. */
+/** Movable-to showtimes: same movie, same cinema, different row, outside the mutation window. start/end formatted HH:mm; date sliced. */
 const EligibleCinemaRowSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -18,7 +20,7 @@ const EligibleShowtimeRowSchema = z.object({
   date: z.date(),
   startTime: z.date(),
   endTime: z.date(),
-  format: z.object({ name: z.string() }),
+  format: z.object({ name: z.string(), nameVi: z.string().nullable() }),
   room: EligibleRoomRowSchema,
 });
 
@@ -26,14 +28,22 @@ const EligibleShowtimeRowSchema = z.object({
  * `requiresSeatSelection` is the server's rule, not a frontend guess: seat ids
  * belong to a room, so a different room means the current seats do not exist
  * on the target seat map and must be picked again.
+ *
+ * `format` is catalog content, so it honours `?lang=` like every other catalog
+ * read; `name` is the canonical fallback because `name_vi` starts out null.
  */
-export function buildEligibleShowtimeResponseSchema(currentRoomId: string) {
+export function buildEligibleShowtimeResponseSchema(
+  currentRoomId: string,
+  lang: SupportedLocale,
+) {
   return EligibleShowtimeRowSchema.transform((row) => ({
     showtimeId: row.id,
     date: row.date.toISOString().slice(0, 10),
     startTime: formatTime(row.startTime),
     endTime: formatTime(row.endTime),
-    format: row.format.name,
+    format:
+      pickLocaleText(row.format.name, row.format.nameVi, lang) ??
+      row.format.name,
     cinema: row.room.cinema,
     room: { id: row.room.id, name: row.room.name },
     requiresSeatSelection: row.room.id !== currentRoomId,
