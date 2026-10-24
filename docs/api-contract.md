@@ -540,6 +540,10 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 | `POST /api/v1/payments/:bookingId/simulate` | Bearer JWT                               | **demo only** — mint a _signed_ provider IPN for the open intent and run the real webhook path — §4.14  |
 | `POST /api/v1/payments/ipn/:provider`       | provider signature (public, unthrottled) | webhook: verify → capture → settle **or** refund; answers `204` with **no** `{ data }` envelope — §4.16 |
 | `POST /api/v1/payments/:bookingId/pay`      | Bearer JWT                               | §4.10 legacy 50/50 simulation — single-settle, a repeated submit replays the settled result             |
+| `POST /api/v1/payments/transfers/:transferId/create`   | Bearer JWT                    | open the recipient's charge for an accepted transfer (`Idempotency-Key` supported) — §7.4               |
+| `GET /api/v1/payments/transfers/:transferId/intent`    | Bearer JWT                    | current transfer intent (survives a reload; `404` = never opened) — §7.4                               |
+| `POST /api/v1/payments/transfers/:transferId/simulate` | Bearer JWT                    | **demo only** — signed provider IPN for the transfer attempt — §7.4                                    |
+| `POST /api/v1/payments/transfers/:transferId/sync`     | Bearer JWT                    | reconcile the transfer attempt with the provider — §7.4                                                 |
 
 ---
 
@@ -552,24 +556,26 @@ Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`book
 | `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                 |
 | `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                     |
 | `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner **or** pending transfer recipient                                                                                                                |
-| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes inside the mutation window; each row carries `requiresSeatSelection`                                                                        |
-| `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: recipient + seats (+ snacks flag); creates pending transfer (one open per ticket — DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) |
-| `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender cancels the pending transfer                                                                                                                                         |
-| `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window                                                                                                                               |
-| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only                                                                                                                                                              |
+| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes still outside the change window; each row carries `requiresSeatSelection`; `?lang=` localizes `format`                              |
+| `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: `{recipientEmail}` — opens a **whole-ticket** offer priced at `Booking.totalPrice` (one open per ticket, DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) — §7.4 |
+| `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender withdraws the offer (refused while the recipient's checkout is live: `TRANSFER_PAYMENT_IN_PROGRESS`)                                                                  |
+| `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window; moves the deal to `awaiting_payment` — §7.4                                                                                  |
+| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only (`pending` or `awaiting_payment`; a pending attempt is expired)                                                                                              |
 | `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | same-price change only (showtime in the same cinema and/or same-type seat swap); delta must be 0 — §7.2                                                                     |
-| `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund against the original booking payment (`Idempotency-Key` supported)                                                                                          |
+| `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund **the full amount paid** against the original booking payment, until the 2 h cutoff (`Idempotency-Key` supported) — §7.3                                       |
 | `POST /api/v1/tickets/check-in`                      | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below)                                                                                                    |
 
 `GET /tickets/:id` is view-dependent — the same ticket returns different transfer data depending on who asks:
 
-| Field                          | Owner                                                                         | Pending recipient                                  |
+| Field                          | Owner                                                                         | Open-transfer recipient                            |
 | ------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- |
 | `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                      |
 | `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                             |
 | `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                            |
-| `pendingTransfer`              | `{id, recipientId, recipient, seatIds, transferSnacks, createdAt}`            | `null`                                             |
-| `incomingTransfer`             | `null`                                                                        | `{id, sender, seatIds, transferSnacks, createdAt}` |
+| `pendingTransfer`              | `{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`   | `null`                                             |
+| `incomingTransfer`             | `null`                                                                        | `{id, status, sender, amount, paymentExpiresAt, createdAt}` |
+
+`status` is `pending` (the recipient has not answered) or `awaiting_payment` (they accepted and owe `amount`); a settled or closed deal is not an open transfer, so both fields go `null`. `amount` is frozen when the offer is created and `paymentExpiresAt` is `null` until the accept — a new payment attempt never extends it (§7.4).
 
 The scan credential is only issued when it could actually be scanned: owner **and** `status = 'active'` **and** `revokedAt IS NULL`. A `used`, `expired`, `refunded` or `cancelled` ticket — and one whose QR is revoked by an open transfer — returns `qrToken: null` and no `qrCode`, so the frontend never renders a dead QR the gate would reject.
 
@@ -579,7 +585,17 @@ List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` ro
 
 Because a settled transfer moves `Ticket.ownerId`, `GET /tickets/past` is not owner-only: it returns the viewer's own tickets **plus** every ticket they transferred away (an accepted transfer with `senderId = viewer` — indexed by `TicketTransfer @@index([senderId])`, and `some` compiles to an `IN (subquery)`, so a ticket matched by both arms comes back once). Those rows answer with `transfer.direction = "sent"` from the moment the recipient accepts, before the showtime ends. The detail page stays owner-or-pending-recipient only, so `GET /tickets/:id` answers 404 for the sender — the list card shows where the ticket went instead of a link. `GET /tickets/upcoming` stays the owned set: a ticket you gave away is not yours to use.
 
-Domain errors: `TICKET_NOT_ACTIVE`, `TRANSFER_NOT_PENDING`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `MODIFICATION_REQUIRES_PAYMENT`, `MODIFICATION_LIMIT_REACHED`, `MODIFICATION_SEAT_COUNT_MISMATCH`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
+Domain errors: `TICKET_NOT_ACTIVE`, `TICKET_TRANSFER_PENDING`, `TRANSFER_NOT_PENDING`, `TRANSFER_PAYMENT_IN_PROGRESS`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `MODIFICATION_REQUIRES_PAYMENT`, `MODIFICATION_LIMIT_REACHED`, `MODIFICATION_SEAT_COUNT_MISMATCH`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
+
+Three preambles guard a mutation, and they differ by what the operation has to survive:
+
+| Guard                     | Answers                                                                 | Used by                                         |
+| ------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
+| `requireOwnedTicket`      | exists + mine (`404`)                                                   | cancel a pending transfer (it revoked the QR itself) |
+| `requireActiveOwnedTicket`| … + `active` and not revoked (`TICKET_NOT_ACTIVE`)                      | transfer create, cancel + refund, check-in      |
+| `requireModifiableTicket` | … + no open transfer (`TICKET_TRANSFER_PENDING`), then the active rule   | modify (PATCH + eligible-showtimes)             |
+
+`TICKET_TRANSFER_PENDING` exists because opening a transfer **revokes** the ticket's QR: reporting `TICKET_NOT_ACTIVE` would be true but useless. The modify path rejects instead of auto-cancelling the offer — the sender's recipient decision is not the caller's to discard.
 
 ### 7.1 `POST /api/v1/tickets/check-in`
 
@@ -625,7 +641,7 @@ Status lifecycle:
 
 `expired` is persisted, not derived: clients read `ticketStatus` directly. The `cancelled` enum member exists but nothing writes it (refunds use `refunded`).
 
-Transfer lifecycle (`ticket_transfer.status`) is separate: `pending → accepted | declined | cancelled` are human decisions, and `pending → expired` is the system closing an offer nobody answered. The accept window is the **same one-hour-before-start cutoff** as modify/cancel (`requireModificationWindow`), so a `pending` offer past it can never be accepted. `TicketTransferService.expireLapsedTransfers` (`@Cron(EVERY_MINUTE)`) flips it, re-arms the sender's QR (`revoked_at = NULL` — the ticket is unusable while an offer is open, so a lapsed offer must not keep the owner locked out) and notifies both parties. The list/detail payloads only ever expose a `pending` (open) or `accepted` (settled) transfer, so the FE never sees `expired`.
+Transfer lifecycle (`ticket_transfer.status`) is separate: `pending → awaiting_payment` is the recipient accepting, `awaiting_payment → accepted` is their money landing, `declined` / `cancelled` are human decisions, and `expired` is the system closing a deal nobody finished. The accept window is the **same two-hour-before-start cutoff** as modify/cancel (`requireModificationWindow`, `MUTATION_WINDOW_SECONDS`), so a `pending` offer past it can never be accepted; the payment window is `TRANSFER_PAYMENT_WINDOW_SECONDS` (900 s) from the accept. `TicketTransferService.expireLapsedTransfers` (`@Cron(EVERY_MINUTE)`) closes both (`→ expired`), re-arms the sender's QR (`revoked_at = NULL`) and notifies both parties. The list/detail payloads only ever expose the two **open** states, so the FE never sees `expired`.
 
 ### 7.2 `PATCH /api/v1/tickets/:id/modify`
 
@@ -637,17 +653,22 @@ A modification is **free by construction**: the server accepts only changes that
 
 Checks, in this order (all server-side):
 
-| Check                                                                     | Failure                                             |
-| ------------------------------------------------------------------------- | --------------------------------------------------- |
-| ticket exists, is mine, `active`, QR not revoked                          | `404` / `TICKET_NOT_ACTIVE`                         |
-| current showtime is ≥ 1 h out                                             | `MODIFICATION_NOT_ALLOWED`                          |
-| no `ticket_modification` row yet (one change per ticket, DB-unique)       | `MODIFICATION_LIMIT_REACHED`                        |
-| target showtime exists, same movie, same cinema, itself ≥ 1 h out         | `404` / `MODIFICATION_NOT_ALLOWED`                  |
-| a room change carries `newSeatIds`                                        | `400 VALIDATION_ERROR`                              |
-| seat count equals the ticket's                                            | `MODIFICATION_SEAT_COUNT_MISMATCH`                  |
-| new seats are the **same multiset of seat types**                         | `MODIFICATION_REQUIRES_PAYMENT`                     |
-| SweetBox pair rule                                                        | `400 VALIDATION_ERROR`                              |
-| seats still free in the target showtime                                   | `SEAT_TAKEN`                                        |
+| Check                                                               | Failure                                        |
+| ------------------------------------------------------------------- | ---------------------------------------------- |
+| ticket exists and is mine                                           | `404`                                          |
+| the ticket has no open transfer                                     | `TICKET_TRANSFER_PENDING`                      |
+| ticket `active`, QR not revoked                                     | `TICKET_NOT_ACTIVE`                            |
+| current showtime is ≥ 2 h out                                       | `MODIFICATION_NOT_ALLOWED`                     |
+| no `ticket_modification` row yet (one change per ticket, DB-unique) | `MODIFICATION_LIMIT_REACHED`                   |
+| target showtime exists, same movie, same cinema, itself ≥ 2 h out   | `404` / `MODIFICATION_NOT_ALLOWED`             |
+| the target is the current showtime **and** the same seat set        | `400 VALIDATION_ERROR`                         |
+| a room change carries `newSeatIds`                                  | `400 VALIDATION_ERROR`                         |
+| seat count equals the ticket's                                      | `MODIFICATION_SEAT_COUNT_MISMATCH`             |
+| new seats are the **same multiset of seat types**                   | `MODIFICATION_REQUIRES_PAYMENT`                |
+| SweetBox pair rule                                                  | `400 VALIDATION_ERROR`                         |
+| seats still free in the target showtime                             | `SEAT_TAKEN`                                   |
+
+The no-op rule is not cosmetic: the seat map paints the ticket's own seats as occupied, so only a direct API call can send them back — accepting it would spend the one allowed change and rotate the QR without moving anything. The same seats on a **different** showtime stay legal (that is a real move).
 
 The multiset rule (never a price total) is deliberate: `SeatType.basePrice` is global and admin-editable, so the paid `BookingSeat.price` snapshot is the only honest comparison. A same-type swap reuses those prices verbatim and `Booking.totalPrice` is never rewritten — a showtime move does not reprice anything either.
 
@@ -656,6 +677,46 @@ Response (`data`): `{ ticketId, showtimeId, seatIds, oldTotal, newTotal, delta }
 One transaction: the `ticket_modification` audit row is inserted **first** — its unique `ticket_id` index is the concurrency arbiter, so a second change rolls back and answers `409` — then the reservations move to the target showtime, `BookingSeat` rows are rewritten only when the room changed, `Booking.showtimeId` is updated when the showtime moved, and `qrToken` is rotated so a screenshot of the old QR stops working. No `Payment` or `Refund` row is ever written.
 
 `GET /tickets/:id/modify/eligible-showtimes` lists the same-movie, same-cinema candidates with `requiresSeatSelection` (`true` when the row's room differs from the ticket's, i.e. the current seat ids do not exist on that map). Cross-cinema moves are a new order, not a modification.
+
+### 7.3 `POST /api/v1/tickets/:id/cancel`
+
+The policy is **time-gated, not fee-gated**: outside the two-hour cutoff the cancel is refused (`409 MODIFICATION_NOT_ALLOWED`, `requireModificationWindow`) and inside it the refund is **100 % of what the booking paid** — seats and snacks alike. There is no cancellation fee constant; a partial amount only ever comes from a cancelled subset of seats or a provider-side partial.
+
+One transaction: the ticket becomes `refunded` with `revokedAt = now` (the QR dies even though the status would already block a scan), the booking becomes `cancelled`, the `SeatReservation` rows are deleted so the seats are sellable again, and a `Refund { amount = Booking.totalPrice, status: processing, reason: user_cancelled }` is attached to the booking's **latest** `Payment` — the refund never invents its own charge, so `REFUND_NOT_ALLOWED` answers when no payment exists. Provider money movement is a separate worker (outbox): the endpoint only records the obligation, hence `refundStatus: "processing"` (or `"none"` when the amount is 0). The booking status is left alone by a **transfer** cancel — the reservation cleanup is shared, the order itself is not.
+
+### 7.4 Paid transfer: offer → accept → pay
+
+A transfer trades the **whole ticket**, never a seat subset: there is no seat picker and no snack toggle. The price is the booking's total (seats + snacks) frozen into `ticket_transfer.amount` when the offer is created, and the money invariant is **recipient pays exactly `amount`, sender is refunded exactly the same** (`R = S = P`). Ownership only moves on capture — an accepted-but-unpaid deal leaves the ticket with the sender.
+
+```json
+{ "recipientEmail": "friend@example.com" }
+```
+
+Lifecycle (`ticket_transfer.status`):
+
+| From                            | To                 | Trigger                                                                                                       |
+| ------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
+| `pending`                       | `awaiting_payment` | `POST /tickets/transfers/:transferId/accept` (recipient, inside the 2 h window) — sets `paymentExpiresAt = now + 900 s` |
+| `awaiting_payment`              | `accepted`         | the recipient's charge captures (settle branch below)                                                          |
+| `pending` / `awaiting_payment`  | `declined`         | recipient declines (a live attempt is expired first)                                                           |
+| `pending` / `awaiting_payment`  | `cancelled`        | sender withdraws — `409 TRANSFER_PAYMENT_IN_PROGRESS` while the recipient's checkout is live                    |
+| `pending` / `awaiting_payment`  | `expired`          | accept window or payment deadline lapsed (cron, or a later attempt finding the deal closed)                     |
+
+Accept is a pure DB transition: it creates **no** charge, so a recipient who closes the tab after accepting returns to `awaiting_payment` with nothing owed yet. The checkout is `POST /payments/transfers/:transferId/create` (get-or-create; the recipient must own the deal and it must still be `awaiting_payment` inside its window). The attempt is `payment.kind = 'transfer'` with `transferId` set and its `expiresAt` **pinned to `transfer.paymentExpiresAt`** — a retry after the code lapses never buys more time. A partial unique index keeps one live transfer attempt per deal, so a replay returns the winner instead of minting a second charge. `GET …/intent` answers `404` until an attempt exists, which is where the FE starts its method picker; `simulate` / `sync` mirror the booking routes (demo-only and provider reconcile respectively) and both answer `{ settlement, paymentId, refundId, ticketId, transferId, bookingStatus, intent }`.
+
+Capture runs inside the same IPN transaction as an order (`PaymentIpnService.captureCharge` branches on `payment.kind`):
+
+| Situation                                                     | Result                                                                                                              |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| deal still `awaiting_payment` and the ticket still changes hands | `settlement: "transfer_settled"` — `Ticket.ownerId` moves to the recipient, the deal is `accepted`, `qrToken` is rotated **once**, the sender's original booking payment gets `Refund { reason: transfer_settlement }`, both parties get `transfer_accepted` |
+| deal already `accepted` (a second capture)                     | `settlement: "duplicate_charge"` — captured amount refunded to the recipient (`reason: duplicate_payment`), nothing moves |
+| deal expired / declined / cancelled                            | `settlement: "transfer_expired"` — captured amount refunded to the recipient (`reason: payment_after_expiry`), nothing moves |
+
+Late money is **always refunded, never settled** — the payment stays `success` and the refund row is the proof. Like every refund in this codebase the row is recorded (`status: pending`) and the provider move is the separate outbox worker, so the endpoints never call a gateway.
+
+QR rules follow ownership: opening a transfer revokes the sender's QR (`revoked_at = now`), cancel/decline/expiry re-arm it for the sender, and settlement rotates the token before the recipient ever sees it — so a screenshot from either side is dead.
+
+Because a captured charge cannot say whether the deal settled or was refunded, the recipient's checkout confirms with `GET /tickets/:id` (Bearer): `viewerRole === "owner"` means the ticket moved; anything else means the money is on its way back.
 
 ---
 
@@ -678,10 +739,12 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `INVALID_STATE`                         | 409     | paying a non-`pending` booking, paying once the showtime has started, or another payment attempt in flight (§6)                                                                                                                                                                                                                    |
 | `INTERNAL_SERVER_ERROR`                 | 500     | unexpected errors (status → code map)                                                                                                                                                                                                                                                                                              |
 | `RATE_LIMITED`                          | 429     | throttler rejection (global 100 req/60 s/IP; stricter on `login`/`register`/`refresh`)                                                                                                                                                                                                                                             |
-| `TICKET_NOT_ACTIVE`                     | 409     | transfer/modify/cancel on a non-`active` or QR-revoked ticket                                                                                                                                                                                                                                                                      |
-| `TRANSFER_NOT_PENDING`                  | 409/404 | no pending transfer (cancel/accept/decline on settled or missing transfer)                                                                                                                                                                                                                                                         |
+| `TICKET_NOT_ACTIVE`                     | 409     | transfer/cancel on a non-`active` or QR-revoked ticket; modify on any state other than an open transfer (§7)                                                                                                                                                                                                                       |
+| `TICKET_TRANSFER_PENDING`               | 409     | modify/eligible-showtimes while the ticket has an open transfer — cancel the offer first (opening it revoked the QR)                                                                                                                                                                                                               |
+| `TRANSFER_NOT_PENDING`                  | 409/404 | no open transfer (cancel/accept/decline on settled, expired or missing transfer; also a transfer checkout whose window closed)                                                                                                                                                                                                     |
+| `TRANSFER_PAYMENT_IN_PROGRESS`          | 409     | the sender tried to withdraw while the recipient's checkout is live — wait for the attempt to finish or expire (§7.4)                                                                                                                                                                                                              |
 | `NOT_TRANSFER_RECIPIENT`                | 403     | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family)                                                                                                                                                                                                                                      |
-| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 1 h of showtime; modify to another movie or another cinema                                                                                                                                                                                                                                          |
+| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 2 h of showtime; modify to another movie or another cinema                                                                                                                                                                                                                                          |
 | `MODIFICATION_REQUIRES_PAYMENT`         | 409     | modify to seats of a different type mix — the amount paid would change; cancel + rebook instead (§7.2)                                                                                                                                                                                                                             |
 | `MODIFICATION_LIMIT_REACHED`            | 409     | second modify of the same ticket (DB-unique `ticket_modification.ticket_id`)                                                                                                                                                                                                                                                       |
 | `MODIFICATION_SEAT_COUNT_MISMATCH`      | 409     | modify to a different number of seats than the ticket covers (§7.2)                                                                                                                                                                                                                                                                |
@@ -769,7 +832,7 @@ A push layer sits **on top of** the REST inbox (§10). REST stays the source of 
 | Fan-out   | Redis pub/sub adapter (`@socket.io/redis-adapter`) lets every API instance reach any instance's sockets — **no sticky sessions** required                                                                                                                                                       |
 | Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline                                                                                                                                                                                         |
 
-Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer accepted, transfer declined, transfer cancelled, transfer expired (both parties — see §7), ticket cancelled + refund.
+Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer awaiting payment (the recipient accepted), transfer accepted (settled — both parties), transfer declined, transfer cancelled, transfer expired (both parties — see §7.4), ticket cancelled + refund.
 
 ---
 

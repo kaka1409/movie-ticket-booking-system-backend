@@ -150,8 +150,8 @@ Closed vocabularies are native PostgreSQL enums (`prisma/schema.prisma`); member
 
 - **booking.status**: `pending | paid | expired | cancelled`
   - This contract only produces: `pending → paid`, `pending → expired`.
-- **payment.status**: `pending | success | failed`; **payment.kind**: `booking | modification_topup | modification_refund` — the two `modification_*` members are reserved and unused: a modification is same-price only (`api-contract.md` §7.2), so it writes no payment row
-- **ticket.status**: `active | used | expired | cancelled | refunded` (check-in writes `used`; the minute sweep writes `expired`; refunds write `refunded` — `cancelled` is never written today); **transfer.status**: `pending | accepted | declined | cancelled`
+- **payment.status**: `pending | success | failed`; **payment.kind**: `booking | transfer | modification_topup | modification_refund` — `transfer` is the recipient's charge for an accepted ticket transfer (`api-contract.md` §7.4), and the two `modification_*` members are reserved and unused: a modification is same-price only (`api-contract.md` §7.2), so it writes no payment row
+- **ticket.status**: `active | used | expired | cancelled | refunded` (check-in writes `used`; the minute sweep writes `expired`; refunds write `refunded` — `cancelled` is never written today); **transfer.status**: `pending | awaiting_payment | accepted | declined | cancelled | expired`
 - **refund.status**: `pending | processing | succeeded | failed`
 - Import the generated enums from `src/generated/prisma/client` — no hand-maintained unions.
 
