@@ -39,6 +39,7 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'p-1',
     bookingId: 'b-1',
+    transferId: null as string | null,
     method: 'momo',
     amount: 100000,
     status: 'pending',
@@ -49,6 +50,22 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
     deeplink: null,
     payUrl: null,
     expiresAt: WINDOW_END,
+    ...overrides,
+  };
+}
+
+/** Pinned when the recipient accepts: a new attempt can never extend it. */
+const TRANSFER_DEADLINE = new Date('2026-10-22T09:15:00.000Z');
+
+function transferRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'tr-1',
+    status: 'awaiting_payment',
+    /** Frozen at creation — the whole ticket, seats + snacks. */
+    amount: 150000,
+    paymentExpiresAt: TRANSFER_DEADLINE as Date | null,
+    ticketId: 't-1',
+    ticket: { bookingId: 'b-1' },
     ...overrides,
   };
 }
@@ -69,12 +86,21 @@ interface HarnessOptions {
   liveIntentQueue?: Array<ReturnType<typeof paymentRow> | null>;
   attachCount?: number;
   registryThrows?: boolean;
+  /** The deal as `getTransferForRecipient` returns it. */
+  transfer?: ReturnType<typeof transferRow> | null;
+  /** The authoritative window read (`awaiting_payment` + deadline in SQL). */
+  payableTransfer?: ReturnType<typeof transferRow> | null;
+  liveTransferIntent?: ReturnType<typeof paymentRow> | null;
+  latestTransferPayment?: ReturnType<typeof paymentRow> | null;
+  /** Rows returned by successive calls to `getLiveTransferIntent`. */
+  liveTransferIntentQueue?: Array<ReturnType<typeof paymentRow> | null>;
 }
 
 function harness(options: HarnessOptions = {}) {
   jest.useFakeTimers().setSystemTime(NOW);
 
   const queue = [...(options.liveIntentQueue ?? [])];
+  const transferQueue = [...(options.liveTransferIntentQueue ?? [])];
   const billing = {
     getBookingForOwner: jest.fn<
       Promise<ReturnType<typeof bookingRow>>,
@@ -115,6 +141,43 @@ function harness(options: HarnessOptions = {}) {
     expirePaymentIfPending: jest.fn<Promise<{ count: number }>, [string]>(() =>
       Promise.resolve({ count: 1 }),
     ),
+    // ── Transfer charges ────────────────────────────────────────────────
+    getTransferForRecipient: jest.fn<
+      Promise<ReturnType<typeof transferRow> | null>,
+      [string, string]
+    >(() =>
+      Promise.resolve(
+        options.transfer === undefined ? transferRow() : options.transfer,
+      ),
+    ),
+    getPayableTransfer: jest.fn<
+      Promise<ReturnType<typeof transferRow> | null>,
+      [string, string, Date]
+    >(() =>
+      Promise.resolve(
+        options.payableTransfer === undefined
+          ? transferRow()
+          : options.payableTransfer,
+      ),
+    ),
+    getLiveTransferIntent: jest.fn<
+      Promise<ReturnType<typeof paymentRow> | null>,
+      [string, Date, string?]
+    >(() =>
+      Promise.resolve(
+        transferQueue.length > 0
+          ? transferQueue.shift()!
+          : (options.liveTransferIntent ?? null),
+      ),
+    ),
+    getLatestTransferPayment: jest.fn<
+      Promise<ReturnType<typeof paymentRow> | null>,
+      [string]
+    >(() => Promise.resolve(options.latestTransferPayment ?? paymentRow())),
+    expirePendingPaymentsForTransfer: jest.fn<
+      Promise<{ count: number }>,
+      [string, unknown]
+    >(() => Promise.resolve({ count: 1 })),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
   };
 
@@ -323,6 +386,184 @@ describe('PaymentIntentService.getIntent', () => {
     });
 
     const intent = await h.service.getIntent('u-1', 'b-1');
+
+    expect(intent.paymentId).toBe('p-old');
+    expect(intent.kind).toBe('redirect');
+  });
+});
+
+/**
+ * A transfer charge is a booking charge with three differences: the payer is
+ * the recipient, the window belongs to the deal (never extended), and the row
+ * points at both the deal and the ticket's original booking.
+ */
+describe('PaymentIntentService.createTransferIntent', () => {
+  const createTransfer = (service: PaymentIntentService) =>
+    service.createTransferIntent('u-2', 'tr-1', 'momo');
+
+  it('opens the charge for the frozen amount and the frozen window', async () => {
+    const h = harness({ liveTransferIntent: null });
+    h.billing.createPayment.mockImplementation(() =>
+      Promise.resolve(
+        paymentRow({
+          transferId: 'tr-1',
+          amount: 150000,
+          expiresAt: TRANSFER_DEADLINE,
+        }),
+      ),
+    );
+
+    const intent = await createTransfer(h.service);
+
+    expect(intent.transferId).toBe('tr-1');
+    expect(intent.amount).toBe(150000);
+    expect(intent.kind).toBe('qr');
+    // The deadline comes from the deal, not from `now + 15 min`: a second
+    // attempt (or a page reload) must never buy the recipient more time.
+    expect(intent.expiresAt).toBe(TRANSFER_DEADLINE.toISOString());
+
+    expect(h.billing.expirePendingPaymentsForTransfer).toHaveBeenCalledWith(
+      'tr-1',
+      expect.anything(),
+    );
+    const [created] = h.billing.createPayment.mock.calls[0];
+    expect(created).toMatchObject({
+      bookingId: 'b-1',
+      transferId: 'tr-1',
+      kind: 'transfer',
+      amount: 150000,
+      status: 'pending',
+      expiresAt: TRANSFER_DEADLINE,
+    });
+
+    const [gatewayInput] = h.gatewayCreate.mock.calls[0];
+    expect(gatewayInput.amount).toBe(150000);
+    expect(gatewayInput.expiresAt).toBe(TRANSFER_DEADLINE);
+    expect(gatewayInput.ipnUrl).toContain('/payments/ipn/simulated');
+  });
+
+  it('replays a live transfer intent instead of opening a second charge', async () => {
+    const h = harness({
+      liveTransferIntent: paymentRow({
+        transferId: 'tr-1',
+        qrPayload: 'LIVE|TQR',
+      }),
+    });
+
+    const intent = await createTransfer(h.service);
+
+    expect(intent.qrPayload).toBe('LIVE|TQR');
+    expect(h.billing.createPayment).not.toHaveBeenCalled();
+    expect(h.gatewayCreate).not.toHaveBeenCalled();
+  });
+
+  it('replays the winner when a concurrent create owns the live slot', async () => {
+    const h = harness({
+      liveTransferIntentQueue: [
+        null,
+        paymentRow({ id: 'p-winner', transferId: 'tr-1', qrPayload: 'W|T' }),
+      ],
+    });
+    h.billing.createPayment.mockImplementation(() =>
+      Promise.reject(
+        Object.assign(new Error('unique violation'), { code: 'P2002' }),
+      ),
+    );
+
+    const intent = await createTransfer(h.service);
+
+    expect(intent.paymentId).toBe('p-winner');
+    expect(intent.qrPayload).toBe('W|T');
+    expect(h.gatewayCreate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a transfer that is not awaiting payment', async () => {
+    const h = harness({ transfer: transferRow({ status: 'pending' }) });
+
+    await expect(createTransfer(h.service)).rejects.toMatchObject<
+      Partial<AppException>
+    >({
+      status: HttpStatus.CONFLICT,
+      code: ERROR_CODES.TRANSFER_NOT_PENDING,
+    });
+    expect(h.billing.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('refuses once the payment window closed (decided in SQL)', async () => {
+    const h = harness({ payableTransfer: null });
+
+    await expect(createTransfer(h.service)).rejects.toMatchObject<
+      Partial<AppException>
+    >({
+      status: HttpStatus.CONFLICT,
+      code: ERROR_CODES.INVALID_STATE,
+    });
+    expect(h.billing.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a transfer the viewer is not the recipient of', async () => {
+    const h = harness({ transfer: null });
+
+    await expect(createTransfer(h.service)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
+  it('replays the settled charge for a transfer that already completed', async () => {
+    const h = harness({
+      transfer: transferRow({ status: 'accepted', paymentExpiresAt: null }),
+      latestTransferPayment: paymentRow({
+        id: 'p-done',
+        transferId: 'tr-1',
+        status: 'success',
+      }),
+    });
+
+    const intent = await createTransfer(h.service);
+
+    expect(intent.paymentId).toBe('p-done');
+    expect(intent.status).toBe('success');
+    expect(h.billing.createPayment).not.toHaveBeenCalled();
+  });
+
+  it('closes the attempt and reports the provider unavailable when create fails', async () => {
+    const h = harness({ liveTransferIntent: null });
+    h.gatewayCreate.mockImplementation(() =>
+      Promise.reject(new Error('connection reset')),
+    );
+
+    await expect(createTransfer(h.service)).rejects.toMatchObject<
+      Partial<AppException>
+    >({
+      status: HttpStatus.BAD_GATEWAY,
+      code: ERROR_CODES.SERVICE_UNAVAILABLE,
+    });
+    expect(h.billing.expirePaymentIfPending).toHaveBeenCalledWith('p-1');
+  });
+});
+
+describe('PaymentIntentService.getTransferIntent', () => {
+  it('prefers the live attempt', async () => {
+    const h = harness({
+      liveTransferIntent: paymentRow({ id: 'p-live', transferId: 'tr-1' }),
+    });
+
+    const intent = await h.service.getTransferIntent('u-2', 'tr-1');
+
+    expect(intent.paymentId).toBe('p-live');
+    expect(h.billing.getLatestTransferPayment).not.toHaveBeenCalled();
+  });
+
+  it('falls back to the newest attempt so the page survives a reload', async () => {
+    const h = harness({
+      latestTransferPayment: paymentRow({
+        id: 'p-old',
+        transferId: 'tr-1',
+        payUrl: 'https://pay/t1',
+      }),
+    });
+
+    const intent = await h.service.getTransferIntent('u-2', 'tr-1');
 
     expect(intent.paymentId).toBe('p-old');
     expect(intent.kind).toBe('redirect');

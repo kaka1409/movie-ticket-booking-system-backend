@@ -11,6 +11,7 @@ import type {
 export interface PaymentIntentSource {
   id: string;
   bookingId: string;
+  transferId: string | null;
   method: PaymentMethod;
   amount: unknown; // Prisma.Decimal | number | string
   status: PaymentStatus;

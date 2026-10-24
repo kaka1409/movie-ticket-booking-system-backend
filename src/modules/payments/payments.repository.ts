@@ -99,13 +99,17 @@ export class PaymentsRepository {
   /**
    * Close the attempts that will never be paid. Conditional on `pending`, so an
    * attempt settled between the read and this write is left alone.
+   *
+   * Scoped to `kind = 'booking'`: a transfer charge hangs off the same booking
+   * (the ticket's original order) and its own window — sweeping it here would
+   * silently kill a live transfer payment.
    */
   expirePendingPaymentsForBooking(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
     return client.payment.updateMany({
-      where: { bookingId, status: 'pending' },
+      where: { bookingId, kind: 'booking', status: 'pending' },
       data: { status: 'expired', reason: null },
     });
   }
@@ -151,6 +155,18 @@ export class PaymentsRepository {
     });
   }
 
+  /** Same row, but with the fields a refund has to point at. */
+  getLatestSuccessfulBookingPaymentRow(
+    bookingId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.findFirst({
+      where: { bookingId, kind: 'booking', status: 'success' },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, method: true, amount: true },
+    });
+  }
+
   createPayment(
     data: Prisma.PaymentUncheckedCreateInput,
     client: DatabaseClient = this.prisma,
@@ -191,11 +207,142 @@ export class PaymentsRepository {
     });
   }
 
+  // ── Transfers (recipient pays for the whole ticket) ──────────────────────
+
+  /**
+   * Owner-or-404 read for the recipient. Any status: a settled transfer has to
+   * answer with its payment (the success page reloads), and a closed one still
+   * has to explain itself instead of 404-ing.
+   */
+  getTransferForRecipient(
+    transferId: string,
+    recipientId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.findFirst({
+      where: { id: transferId, recipientId },
+      select: {
+        id: true,
+        status: true,
+        amount: true,
+        paymentExpiresAt: true,
+        ticketId: true,
+        ticket: { select: { bookingId: true } },
+      },
+    });
+  }
+
+  /**
+   * Authoritative window check for a transfer charge, decided in SQL: only an
+   * accepted transfer whose 15-minute window is still open can be paid.
+   */
+  getPayableTransfer(
+    transferId: string,
+    recipientId: string,
+    now: Date,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.findFirst({
+      where: {
+        id: transferId,
+        recipientId,
+        status: 'awaiting_payment',
+        paymentExpiresAt: { gt: now },
+      },
+      select: {
+        id: true,
+        amount: true,
+        paymentExpiresAt: true,
+        ticketId: true,
+        ticket: { select: { bookingId: true } },
+      },
+    });
+  }
+
+  getLiveTransferIntent(
+    transferId: string,
+    now: Date,
+    method?: PaymentMethod,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.findFirst({
+      where: {
+        transferId,
+        kind: 'transfer',
+        status: 'pending',
+        transactionRef: { not: null },
+        expiresAt: { gt: now },
+        ...(method ? { method } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  getLatestTransferPayment(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.findFirst({
+      where: { transferId, kind: 'transfer' },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
+  /** Same contract as the booking flavour: only `pending` rows are swept. */
+  expirePendingPaymentsForTransfer(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.payment.updateMany({
+      where: { transferId, kind: 'transfer', status: 'pending' },
+      data: { status: 'expired', reason: null },
+    });
+  }
+
+  /**
+   * The one write that decides who owns the deal: an accepted transfer is a
+   * claimable slot, and the request that still sees `awaiting_payment` claims
+   * it. `paymentExpiresAt` is cleared because the countdown is over.
+   */
+  claimTransferSettlement(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.updateMany({
+      where: { id: transferId, status: 'awaiting_payment' },
+      data: { status: 'accepted', paymentExpiresAt: null },
+    });
+  }
+
+  /**
+   * Defensive unwind: the charge was captured but the ticket could no longer
+   * change hands (expired/refunded between accept and capture). The deal must
+   * not stay `accepted` — nobody owns anything.
+   */
+  expireAcceptedTransfer(
+    transferId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.updateMany({
+      where: { id: transferId, status: 'accepted' },
+      data: { status: 'expired' },
+    });
+  }
+
+  getTransferStatus(transferId: string, client: DatabaseClient = this.prisma) {
+    return client.ticketTransfer.findUnique({
+      where: { id: transferId },
+      select: { status: true },
+    });
+  }
+
   // ── Webhook / reconciliation path ────────────────────────────────────────
 
   /**
    * A provider echoes the order id we gave it, so the attempt is the lookup
-   * key. The booking comes along because settling needs its owner and status.
+   * key. The booking comes along because settling needs its owner and status;
+   * the transfer comes along because a `kind = 'transfer'` charge settles a
+   * deal (ticket hand-over + sender refund) instead of a booking.
    */
   getPaymentByTransactionRef(
     transactionRef: string,
@@ -205,6 +352,15 @@ export class PaymentsRepository {
       where: { transactionRef },
       include: {
         booking: { select: { id: true, userId: true, status: true } },
+        transfer: {
+          select: {
+            id: true,
+            ticketId: true,
+            senderId: true,
+            recipientId: true,
+            status: true,
+          },
+        },
       },
     });
   }

@@ -35,6 +35,110 @@ export class PaymentsController {
     private readonly paymentIpnService: PaymentIpnService,
   ) {}
 
+  // ── Transfer charges ────────────────────────────────────────────────────
+  // Declared before the `:bookingId` routes so a literal path can never be
+  // mistaken for an id (segment counts already differ, this is belt + braces).
+
+  @Post('transfers/:transferId/create')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent('payments.createTransferIntent')
+  @ApiOperation({
+    summary: "Open the recipient's charge for an accepted transfer (QR intent)",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns the PaymentIntent (transferId is set)',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'TRANSFER_NOT_PENDING / INVALID_STATE (window closed)',
+  })
+  @ApiResponse({ status: 404, description: 'Transfer not found or not mine' })
+  @ApiResponse({ status: 502, description: 'SERVICE_UNAVAILABLE' })
+  async createTransferIntent(
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+    @Body() dto: CreatePaymentIntentDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    const intent = await this.paymentIntentService.createTransferIntent(
+      user.id,
+      transferId,
+      dto.method,
+    );
+    return new SuccessResponse(intent);
+  }
+
+  @Get('transfers/:transferId/intent')
+  @ApiOperation({
+    summary: 'Read the live/recent intent of a transfer (page reload)',
+  })
+  @ApiResponse({ status: 200, description: 'Returns the PaymentIntent' })
+  @ApiResponse({ status: 404, description: 'Transfer not found or not mine' })
+  async getTransferIntent(
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    const intent = await this.paymentIntentService.getTransferIntent(
+      user.id,
+      transferId,
+    );
+    return new SuccessResponse(intent);
+  }
+
+  @Post('transfers/:transferId/simulate')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Demo only: answer the transfer intent as the provider would',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Returns { settlement, bookingStatus, ticketId, transferId, refundId, intent }',
+  })
+  @ApiResponse({ status: 403, description: 'Not in demo mode' })
+  @ApiResponse({ status: 409, description: 'INVALID_STATE — no open intent' })
+  @ApiResponse({ status: 404, description: 'Transfer not found or not mine' })
+  async simulateTransferPayment(
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+    @Body() dto: SimulatePaymentDto,
+    @CurrentUser() user: { id: string },
+  ) {
+    const outcome = await this.paymentIpnService.simulateTransfer(
+      user.id,
+      transferId,
+      dto.outcome,
+    );
+    return new SuccessResponse(
+      await this.withTransferIntent(user.id, transferId, outcome),
+    );
+  }
+
+  @Post('transfers/:transferId/sync')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Reconcile the transfer charge with the provider',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Returns { settlement, bookingStatus, ticketId, transferId, refundId, intent }',
+  })
+  @ApiResponse({ status: 404, description: 'Transfer or attempt not found' })
+  async syncTransferPayment(
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+    @CurrentUser() user: { id: string },
+  ) {
+    const outcome = await this.paymentIpnService.syncTransfer(
+      user.id,
+      transferId,
+    );
+    return new SuccessResponse(
+      await this.withTransferIntent(user.id, transferId, outcome),
+    );
+  }
+
+  // ── Booking charges ────────────────────────────────────────────────────
+
   @Post(':bookingId/create')
   @HttpCode(HttpStatus.OK)
   @Idempotent('payments.createIntent')
@@ -157,6 +261,19 @@ export class PaymentsController {
     outcome: PaymentOutcome,
   ) {
     const intent = await this.paymentIntentService.getIntent(userId, bookingId);
+    return { ...outcome, intent };
+  }
+
+  /** Same envelope for a transfer charge: the outcome plus the refreshed intent. */
+  private async withTransferIntent(
+    userId: string,
+    transferId: string,
+    outcome: PaymentOutcome,
+  ) {
+    const intent = await this.paymentIntentService.getTransferIntent(
+      userId,
+      transferId,
+    );
     return { ...outcome, intent };
   }
 }

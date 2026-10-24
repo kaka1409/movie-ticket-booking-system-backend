@@ -3,6 +3,7 @@ import { toPaymentIntent } from './payment-intent.mapper';
 const base = {
   id: 'p-1',
   bookingId: 'b-1',
+  transferId: null,
   method: 'momo' as const,
   amount: '125000.00',
   status: 'pending' as const,
@@ -25,6 +26,7 @@ describe('toPaymentIntent', () => {
     expect(intent).toMatchObject({
       paymentId: 'p-1',
       bookingId: 'b-1',
+      transferId: null,
       method: 'momo',
       status: 'pending',
       amount: 125000,
@@ -32,6 +34,17 @@ describe('toPaymentIntent', () => {
       kind: 'qr',
       expiresAt: '2026-10-22T10:00:00.000Z',
     });
+  });
+
+  it('names the transfer a transfer charge settles', () => {
+    const intent = toPaymentIntent({
+      ...base,
+      bookingId: 'b-9',
+      transferId: 'tr-1',
+    });
+
+    expect(intent.bookingId).toBe('b-9');
+    expect(intent.transferId).toBe('tr-1');
   });
 
   it('keeps a redirect handle distinct from a QR one', () => {

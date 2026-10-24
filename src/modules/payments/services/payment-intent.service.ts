@@ -9,6 +9,7 @@ import * as crypto from 'crypto';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { BOOKING_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
+import { TRANSFER_PAYMENT_WINDOW_SECONDS } from 'src/modules/tickets/constants';
 import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 import type { PaymentMethod } from 'src/generated/prisma/client';
 import { PaymentsRepository } from '../payments.repository';
@@ -28,10 +29,20 @@ type PaymentAttemptRow = PaymentIntentSource & {
   providerRequestId: string | null;
 };
 
+/** Provider-facing strings an attempt cannot derive from the row alone. */
+interface GatewayIntentContext {
+  description: string;
+  redirectUrl: string;
+  fallbackWindowSeconds: number;
+}
+
 /**
- * Turns a pending booking into a payable intent: one provider call, appended as
- * a fresh `Payment` row so every attempt stays auditable. The QR the client
- * renders comes back from here — the app is the checkout, there is no redirect.
+ * Turns a payable thing into a chargeable intent: one provider call, appended
+ * as a fresh `Payment` row so every attempt stays auditable. Two callers share
+ * this core — a pending booking (`createIntent`) and an accepted ticket
+ * transfer (`createTransferIntent`) — because the money must behave
+ * identically either way. The QR the client renders comes back from here; the
+ * app is the checkout, there is no redirect.
  */
 @Injectable()
 export class PaymentIntentService {
@@ -147,7 +158,11 @@ export class PaymentIntentService {
       throw error;
     }
 
-    const handle = await this.openGatewayIntent(attempt, gateway);
+    const handle = await this.openGatewayIntent(attempt, gateway, {
+      description: `PrimeSeat booking ${attempt.transactionRef}`,
+      redirectUrl: `${this.feBaseUrl}/booking/payment/${attempt.id}`,
+      fallbackWindowSeconds: BOOKING_PAYMENT_WINDOW_SECONDS,
+    });
     if (!handle) return this.latestIntent(bookingId);
 
     return toPaymentIntent({
@@ -171,6 +186,127 @@ export class PaymentIntentService {
   }
 
   /**
+   * The recipient's charge for an accepted transfer. Same core as a booking
+   * intent, three differences: the payer is the recipient (owner-or-404), the
+   * window is the transfer's own 15 minutes (never extended by re-opening a
+   * charge), and the row is `kind = 'transfer'` pointing at both the deal and
+   * the ticket's original booking, so the sender's refund route stays
+   * reachable from it.
+   */
+  async createTransferIntent(
+    userId: string,
+    transferId: string,
+    method: PaymentMethod,
+  ): Promise<PaymentIntent> {
+    const gateway = this.resolveGateway(method);
+    const now = new Date();
+
+    const transfer = await this.paymentsRepository.getTransferForRecipient(
+      transferId,
+      userId,
+    );
+    if (!transfer) throw new NotFoundException('Transfer not found');
+
+    // Settled already: replay the charge that bought it (reload / double click).
+    if (transfer.status === 'accepted') {
+      return this.latestTransferIntent(transferId);
+    }
+    if (transfer.status !== 'awaiting_payment') {
+      throw new AppException({
+        code: ERROR_CODES.TRANSFER_NOT_PENDING,
+        message: 'Transfer is not awaiting payment',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    // Authoritative window check in SQL: the sweep that expires the transfer is
+    // never ignored here.
+    const payable = await this.paymentsRepository.getPayableTransfer(
+      transferId,
+      userId,
+      now,
+    );
+    if (!payable?.paymentExpiresAt) {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_STATE,
+        message: 'Transfer payment window has expired',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    const live = await this.paymentsRepository.getLiveTransferIntent(
+      transferId,
+      now,
+      method,
+    );
+    if (live) return toPaymentIntent(live);
+
+    let attempt: PaymentAttemptRow;
+    try {
+      attempt = await this.paymentsRepository.withTransaction(async (tx) => {
+        await this.paymentsRepository.expirePendingPaymentsForTransfer(
+          transferId,
+          tx,
+        );
+        return this.paymentsRepository.createPayment(
+          {
+            bookingId: payable.ticket.bookingId,
+            transferId,
+            method,
+            amount: Number(payable.amount),
+            status: 'pending',
+            kind: 'transfer',
+            transactionRef: this.generateTransactionRef(),
+            providerRequestId: crypto.randomUUID(),
+            // Frozen at accept: a new attempt never buys more time.
+            expiresAt: payable.paymentExpiresAt,
+          },
+          tx,
+        );
+      });
+    } catch (error) {
+      if (this.isUniqueConstraintError(error)) {
+        const winner = await this.paymentsRepository.getLiveTransferIntent(
+          transferId,
+          new Date(),
+          method,
+        );
+        if (winner) return toPaymentIntent(winner);
+      }
+      throw error;
+    }
+
+    const handle = await this.openGatewayIntent(attempt, gateway, {
+      description: `PrimeSeat transfer ${attempt.transactionRef}`,
+      redirectUrl: `${this.feBaseUrl}/tickets/${payable.ticketId}/transfer/payment`,
+      fallbackWindowSeconds: TRANSFER_PAYMENT_WINDOW_SECONDS,
+    });
+    if (!handle) return this.latestTransferIntent(transferId);
+
+    return toPaymentIntent({
+      ...attempt,
+      payUrl: handle.payUrl,
+      qrPayload: handle.kind === 'qr' ? handle.qrPayload : null,
+      deeplink: handle.kind === 'qr' ? handle.deeplink : null,
+      expiresAt: handle.expiresAt,
+    });
+  }
+
+  /** Read-only view of a transfer charge (the payment page on reload). */
+  async getTransferIntent(
+    userId: string,
+    transferId: string,
+  ): Promise<PaymentIntent> {
+    const transfer = await this.paymentsRepository.getTransferForRecipient(
+      transferId,
+      userId,
+    );
+    if (!transfer) throw new NotFoundException('Transfer not found');
+
+    return this.latestTransferIntent(transferId);
+  }
+
+  /**
    * The provider call happens outside the transaction: an HTTP round trip must
    * never hold a row lock. The handle is written with a conditional update, so
    * an attempt expired meanwhile is not resurrected.
@@ -178,10 +314,11 @@ export class PaymentIntentService {
   private async openGatewayIntent(
     attempt: PaymentAttemptRow,
     gateway: PaymentGateway,
+    context: GatewayIntentContext,
   ): Promise<GatewayPayment | null> {
     const expiresAt =
       attempt.expiresAt ??
-      new Date(Date.now() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000);
+      new Date(Date.now() + context.fallbackWindowSeconds * 1000);
 
     let handle: GatewayPayment;
     try {
@@ -191,9 +328,9 @@ export class PaymentIntentService {
         // charge on the provider side instead of opening a second one.
         requestId: attempt.providerRequestId ?? crypto.randomUUID(),
         amount: Math.round(Number(attempt.amount)),
-        description: `PrimeSeat booking ${attempt.transactionRef}`,
+        description: context.description,
         expiresAt,
-        redirectUrl: `${this.feBaseUrl}/booking/payment/${attempt.id}`,
+        redirectUrl: context.redirectUrl,
         ipnUrl: `${this.publicApiBaseUrl}/payments/ipn/${gateway.provider}`,
       });
     } catch (error) {
@@ -235,6 +372,22 @@ export class PaymentIntentService {
 
     const latest =
       await this.paymentsRepository.getLatestBookingPayment(bookingId);
+    if (!latest) throw new NotFoundException('No payment attempt found');
+
+    return toPaymentIntent(latest);
+  }
+
+  private async latestTransferIntent(
+    transferId: string,
+  ): Promise<PaymentIntent> {
+    const live = await this.paymentsRepository.getLiveTransferIntent(
+      transferId,
+      new Date(),
+    );
+    if (live) return toPaymentIntent(live);
+
+    const latest =
+      await this.paymentsRepository.getLatestTransferPayment(transferId);
     if (!latest) throw new NotFoundException('No payment attempt found');
 
     return toPaymentIntent(latest);

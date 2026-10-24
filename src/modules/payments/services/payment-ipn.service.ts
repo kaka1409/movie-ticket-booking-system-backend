@@ -22,14 +22,26 @@ import type { GatewayIpn } from '../interfaces/gateway-ipn.interface';
 import type { GatewayStatus } from '../interfaces/gateway-status.interface';
 import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
 import type { PaymentOutcome } from '../interfaces/payment-outcome.interface';
+import type { PaymentSettlement } from '../types/payment-settlement.type';
 import { SimulatedGateway } from '../gateways/simulated.gateway';
 import type { SimulatedOutcome } from '../types/simulated-outcome.type';
 import { TicketsService } from '../../tickets/services/tickets.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 
-/** The attempt plus the two booking fields settling needs (owner, status). */
-type PaymentWithBooking = Prisma.PaymentGetPayload<{
-  include: { booking: { select: { id: true; userId: true; status: true } } };
+/** The attempt plus everything settling needs (order owner/status, the deal). */
+type PaymentWithContext = Prisma.PaymentGetPayload<{
+  include: {
+    booking: { select: { id: true; userId: true; status: true } };
+    transfer: {
+      select: {
+        id: true;
+        ticketId: true;
+        senderId: true;
+        recipientId: true;
+        status: true;
+      };
+    };
+  };
 }>;
 
 /** What a confirmed charge needs, whatever told us about it (IPN or a poll). */
@@ -47,9 +59,23 @@ interface DeclineInput {
 }
 
 /**
+ * The outcome of one settle attempt, still inside the transaction. `transferId`
+ * / `ticketId` are the two handles a caller may need after commit.
+ */
+interface CaptureResult {
+  settlement: PaymentSettlement;
+  refundId: string | null;
+  ticketId: string | null;
+}
+
+/**
  * The money side of a payment, entered from two doors: the provider webhook
- * and a reconciliation poll. Both land on the same capture → settle → ticket
+ * and a reconciliation poll. Both land on the same capture → settle → deliver
  * transaction, so a demo payment and a real one take the exact same path.
+ *
+ * Which "deliver" runs depends on `payment.kind`: a `booking` charge mints the
+ * ticket, a `transfer` charge hands the existing ticket to the recipient and
+ * opens the sender's refund.
  */
 @Injectable()
 export class PaymentIpnService {
@@ -120,13 +146,7 @@ export class PaymentIpnService {
     bookingId: string,
     outcome: SimulatedOutcome,
   ): Promise<PaymentOutcome> {
-    if (!this.gatewayRegistry.isSimulated) {
-      throw new AppException({
-        code: ERROR_CODES.FORBIDDEN,
-        message: 'Payment simulation is only available in demo mode',
-        status: HttpStatus.FORBIDDEN,
-      });
-    }
+    this.assertSimulated();
 
     const booking = await this.paymentsRepository.getBookingForOwner(
       bookingId,
@@ -141,22 +161,43 @@ export class PaymentIpnService {
     // A settled or closed attempt has nothing to simulate: the user has to
     // open a fresh intent (or the page has to show the real outcome).
     if (!live?.transactionRef) {
-      throw new AppException({
-        code: ERROR_CODES.INVALID_STATE,
-        message: 'No open payment intent to settle',
-        status: HttpStatus.CONFLICT,
-      });
+      throw this.nothingToSettle();
     }
 
-    const payload = this.simulatedGateway.buildIpnPayload({
-      orderId: live.transactionRef,
-      requestId: live.providerRequestId ?? crypto.randomUUID(),
-      amount: Math.round(Number(live.amount)),
+    return this.playProvider(
+      live,
       outcome,
-      orderInfo: `PrimeSeat booking ${live.transactionRef}`,
-    });
+      `PrimeSeat booking ${live.transactionRef}`,
+    );
+  }
 
-    return this.handleIpn(this.simulatedGateway.provider, payload);
+  /** Demo-only twin of `simulate` for a transfer charge. */
+  async simulateTransfer(
+    userId: string,
+    transferId: string,
+    outcome: SimulatedOutcome,
+  ): Promise<PaymentOutcome> {
+    this.assertSimulated();
+
+    const transfer = await this.paymentsRepository.getTransferForRecipient(
+      transferId,
+      userId,
+    );
+    if (!transfer) throw new NotFoundException('Transfer not found');
+
+    const live = await this.paymentsRepository.getLiveTransferIntent(
+      transferId,
+      new Date(),
+    );
+    if (!live?.transactionRef) {
+      throw this.nothingToSettle();
+    }
+
+    return this.playProvider(
+      live,
+      outcome,
+      `PrimeSeat transfer ${live.transactionRef}`,
+    );
   }
 
   /**
@@ -175,6 +216,41 @@ export class PaymentIpnService {
       await this.paymentsRepository.getLatestBookingPayment(bookingId);
     if (!latest) throw new NotFoundException('No payment attempt found');
 
+    return this.reconcile(latest);
+  }
+
+  /** Reconciliation twin of `sync` for a transfer charge. */
+  async syncTransfer(
+    userId: string,
+    transferId: string,
+  ): Promise<PaymentOutcome> {
+    const transfer = await this.paymentsRepository.getTransferForRecipient(
+      transferId,
+      userId,
+    );
+    if (!transfer) throw new NotFoundException('Transfer not found');
+
+    const latest =
+      await this.paymentsRepository.getLatestTransferPayment(transferId);
+    if (!latest) throw new NotFoundException('No payment attempt found');
+
+    return this.reconcile(latest);
+  }
+
+  /**
+   * Shared poll path. Only an attempt that is still moving and has never seen a
+   * webhook is worth asking about; everything else answers from our own rows.
+   */
+  private async reconcile(latest: {
+    id: string;
+    bookingId: string;
+    transferId: string | null;
+    status: PaymentStatus;
+    method: PaymentMethod;
+    transactionRef: string | null;
+    amount: unknown;
+    ipnReceivedAt: Date | null;
+  }): Promise<PaymentOutcome> {
     const orderId = latest.transactionRef;
     const canStillMove =
       orderId !== null &&
@@ -201,7 +277,7 @@ export class PaymentIpnService {
   }
 
   private applyStatus(
-    payment: PaymentWithBooking,
+    payment: PaymentWithContext,
     status: GatewayStatus,
   ): Promise<PaymentOutcome> {
     return status.succeeded
@@ -220,16 +296,27 @@ export class PaymentIpnService {
   }
 
   /**
-   * Money in. Capture and settle share one transaction: a `success` attempt is
+   * Money in. Capture and deliver share one transaction: a `success` attempt is
    * never left without a decision, so no later reader has to guess whether the
-   * charge paid for the booking or has to be refunded.
+   * charge paid for the order or has to be refunded.
    */
-  private async captureCharge(
-    payment: PaymentWithBooking,
+  private captureCharge(
+    payment: PaymentWithContext,
     input: CaptureInput,
   ): Promise<PaymentOutcome> {
     const now = new Date();
 
+    return payment.kind === 'transfer'
+      ? this.captureTransferCharge(payment, input, now)
+      : this.captureBookingCharge(payment, input, now);
+  }
+
+  /** Booking flavour: capture → `pending → paid` → mint the ticket. */
+  private async captureBookingCharge(
+    payment: PaymentWithContext,
+    input: CaptureInput,
+    now: Date,
+  ): Promise<PaymentOutcome> {
     const result = await this.paymentsRepository.withTransaction(async (tx) => {
       const captured = await this.paymentsRepository.capturePayment(
         payment.id,
@@ -245,13 +332,7 @@ export class PaymentIpnService {
       );
       // Another delivery of the same webhook already decided this attempt:
       // ack it, never settle twice.
-      if (captured.count === 0) {
-        return {
-          settlement: 'no_change' as const,
-          refundId: null,
-          ticketId: null,
-        };
-      }
+      if (captured.count === 0) return noChange();
 
       const settled = await this.paymentsRepository.settlePendingBooking(
         payment.bookingId,
@@ -322,13 +403,176 @@ export class PaymentIpnService {
       paymentId: payment.id,
       refundId: result.refundId,
       ticketId: result.ticketId,
+      transferId: null,
       bookingStatus: await this.readBookingStatus(payment),
     };
   }
 
+  /**
+   * Transfer flavour: capture → claim the deal → hand the ticket over → open
+   * the sender's refund. All four steps share one transaction, because a
+   * recipient who paid for a ticket that never moved (or a sender who is never
+   * refunded) is a money leak, not a UI bug.
+   */
+  private async captureTransferCharge(
+    payment: PaymentWithContext,
+    input: CaptureInput,
+    now: Date,
+  ): Promise<PaymentOutcome> {
+    const transfer = payment.transfer;
+
+    const result = await this.paymentsRepository.withTransaction(async (tx) => {
+      const captured = await this.paymentsRepository.capturePayment(
+        payment.id,
+        {
+          status: 'success',
+          reason: null,
+          providerTransactionId: input.providerTransactionId,
+          paidAt: input.paidAt ?? now,
+          ipnReceivedAt: now,
+          rawIpn: input.raw as Prisma.InputJsonValue,
+        },
+        tx,
+      );
+      if (captured.count === 0) return noChange();
+
+      // Claim the deal: only a still-`awaiting_payment` transfer can be settled,
+      // so a twin charge and a concurrent expiry both lose here.
+      const claimed = transfer
+        ? await this.paymentsRepository.claimTransferSettlement(transfer.id, tx)
+        : ({ count: 0 } as const);
+
+      if (claimed.count === 1 && transfer) {
+        const handedOver = await this.ticketsService.moveTicketOwnership(
+          transfer.ticketId,
+          transfer.senderId,
+          transfer.recipientId,
+          tx,
+        );
+        if (handedOver) {
+          return {
+            settlement: 'transfer_settled' as const,
+            refundId: await this.refundOriginalOrder(payment, transfer.id, tx),
+            ticketId: transfer.ticketId,
+          };
+        }
+        // Defensive: the deal was claimable but the ticket could no longer
+        // change hands. Never leave it `accepted` — nobody owns anything.
+        await this.paymentsRepository.expireAcceptedTransfer(transfer.id, tx);
+        return {
+          settlement: 'transfer_expired' as const,
+          refundId: await this.refundRecipient(
+            payment,
+            'payment_after_expiry',
+            tx,
+          ),
+          ticketId: null,
+        };
+      }
+
+      // Nobody was waiting for this money: the offer closed (expired /
+      // declined / cancelled) or another charge already settled it.
+      const current = transfer
+        ? await this.paymentsRepository.getTransferStatus(transfer.id, tx)
+        : null;
+      const duplicate = current?.status === 'accepted';
+      return {
+        settlement: duplicate
+          ? ('duplicate_charge' as const)
+          : ('transfer_expired' as const),
+        refundId: await this.refundRecipient(
+          payment,
+          duplicate ? 'duplicate_payment' : 'payment_after_expiry',
+          tx,
+        ),
+        ticketId: null,
+      };
+    });
+
+    if (result.settlement === 'transfer_settled' && transfer) {
+      this.logger.log(
+        `transfer settled: payment=${payment.id} transfer=${transfer.id} ticket=${transfer.ticketId} amount=${input.amount} refund=${result.refundId ?? '-'}`,
+      );
+      void this.notificationsService.notifyTransferAccepted({
+        senderId: transfer.senderId,
+        recipientId: transfer.recipientId,
+        ticketId: transfer.ticketId,
+      });
+    } else if (
+      result.settlement === 'transfer_expired' ||
+      result.settlement === 'duplicate_charge'
+    ) {
+      this.logger.warn(
+        `transfer charge captured after the deal closed: payment=${payment.id} transfer=${transfer?.id ?? '-'} reason=${result.settlement} refund=${result.refundId ?? '-'}`,
+      );
+    }
+
+    return {
+      settlement: result.settlement,
+      paymentId: payment.id,
+      refundId: result.refundId,
+      ticketId: result.ticketId,
+      transferId: transfer?.id ?? null,
+      bookingStatus: await this.readBookingStatus(payment),
+    };
+  }
+
+  /**
+   * The platform must never hold two payments for one ticket: once the
+   * recipient's charge is captured, the sender's original booking payment is
+   * refunded in full. Same transaction, so the debt is recorded exactly once.
+   */
+  private async refundOriginalOrder(
+    payment: PaymentWithContext,
+    transferId: string,
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const original =
+      await this.paymentsRepository.getLatestSuccessfulBookingPaymentRow(
+        payment.bookingId,
+        tx,
+      );
+    if (!original) {
+      // Only reachable through manual DB surgery (a ticket exists only for a
+      // paid booking). Log loudly: the sender is owed money nobody recorded.
+      this.logger.error(
+        `transfer settled without a booking payment to refund: transfer=${transferId} booking=${payment.bookingId}`,
+      );
+      return null;
+    }
+
+    const refund = await this.paymentsRepository.createRefund(
+      {
+        paymentId: original.id,
+        amount: Number(payment.amount),
+        status: 'pending',
+        reason: 'transfer_settlement',
+      },
+      tx,
+    );
+    return refund.id;
+  }
+
+  private async refundRecipient(
+    payment: PaymentWithContext,
+    reason: 'payment_after_expiry' | 'duplicate_payment',
+    tx: Prisma.TransactionClient,
+  ): Promise<string> {
+    const refund = await this.paymentsRepository.createRefund(
+      {
+        paymentId: payment.id,
+        amount: Number(payment.amount),
+        status: 'pending',
+        reason,
+      },
+      tx,
+    );
+    return refund.id;
+  }
+
   /** Money refused. Only a still-live attempt is allowed to turn `failed`. */
   private async declineCharge(
-    payment: PaymentWithBooking,
+    payment: PaymentWithContext,
     input: DeclineInput,
   ): Promise<PaymentOutcome> {
     const claimed = await this.paymentsRepository.claimPendingPayment(
@@ -350,12 +594,13 @@ export class PaymentIpnService {
         paymentId: payment.id,
         refundId: null,
         ticketId: null,
+        transferId: payment.transferId,
         bookingStatus: await this.readBookingStatus(payment),
       };
     }
 
     this.logger.warn(
-      `payment declined: payment=${payment.id} booking=${payment.bookingId} reason=${input.reason}`,
+      `payment declined: payment=${payment.id} booking=${payment.bookingId} kind=${payment.kind} reason=${input.reason}`,
     );
 
     return {
@@ -363,6 +608,7 @@ export class PaymentIpnService {
       paymentId: payment.id,
       refundId: null,
       ticketId: null,
+      transferId: payment.transferId,
       bookingStatus: await this.readBookingStatus(payment),
     };
   }
@@ -371,6 +617,7 @@ export class PaymentIpnService {
   private async currentOutcome(payment: {
     id: string;
     bookingId: string;
+    transferId: string | null;
     status: PaymentStatus;
     method: PaymentMethod;
   }): Promise<PaymentOutcome> {
@@ -384,17 +631,57 @@ export class PaymentIpnService {
       paymentId: payment.id,
       refundId: null,
       ticketId: ticket?.id ?? null,
+      transferId: payment.transferId,
       bookingStatus: booking?.status ?? 'expired',
     };
   }
 
   private async readBookingStatus(
-    payment: PaymentWithBooking,
+    payment: PaymentWithContext,
   ): Promise<BookingStatus> {
     const booking = await this.paymentsRepository.getBookingStatus(
       payment.bookingId,
     );
     return booking?.status ?? payment.booking.status;
+  }
+
+  /** Demo guard + signed-payload replay shared by both `simulate` routes. */
+  private async playProvider(
+    live: {
+      transactionRef: string | null;
+      providerRequestId: string | null;
+      amount: unknown;
+    },
+    outcome: SimulatedOutcome,
+    orderInfo: string,
+  ): Promise<PaymentOutcome> {
+    const payload = this.simulatedGateway.buildIpnPayload({
+      orderId: live.transactionRef as string,
+      requestId: live.providerRequestId ?? crypto.randomUUID(),
+      amount: Math.round(Number(live.amount)),
+      outcome,
+      orderInfo,
+    });
+
+    return this.handleIpn(this.simulatedGateway.provider, payload);
+  }
+
+  private nothingToSettle(): AppException {
+    return new AppException({
+      code: ERROR_CODES.INVALID_STATE,
+      message: 'No open payment intent to settle',
+      status: HttpStatus.CONFLICT,
+    });
+  }
+
+  /** The demo adapter is the only one that can be impersonated. */
+  private assertSimulated(): void {
+    if (this.gatewayRegistry.isSimulated) return;
+    throw new AppException({
+      code: ERROR_CODES.FORBIDDEN,
+      message: 'Payment simulation is only available in demo mode',
+      status: HttpStatus.FORBIDDEN,
+    });
   }
 
   private resolveProvider(providerId: string): PaymentGateway {
@@ -440,4 +727,9 @@ export class PaymentIpnService {
       status: HttpStatus.BAD_REQUEST,
     });
   }
+}
+
+/** Replay / already-decided attempt: nothing to do, nothing to refund. */
+function noChange(): CaptureResult {
+  return { settlement: 'no_change', refundId: null, ticketId: null };
 }

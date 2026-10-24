@@ -16,6 +16,7 @@ export function toPaymentIntent(payment: PaymentIntentSource): PaymentIntent {
   return {
     paymentId: payment.id,
     bookingId: payment.bookingId,
+    transferId: payment.transferId,
     method: payment.method,
     status: payment.status,
     amount: Number(payment.amount),

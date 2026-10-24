@@ -35,6 +35,9 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'p-1',
     bookingId: 'b-1',
+    /** Set only on a transfer charge (`kind = 'transfer'`). */
+    transferId: null as string | null,
+    kind: 'booking',
     method: 'momo',
     amount: 125000,
     status: 'pending',
@@ -43,8 +46,31 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
     providerRequestId: 'req-1',
     ipnReceivedAt: null,
     booking: { id: 'b-1', userId: 'u-1', status: 'pending' },
+    transfer: null as ReturnType<typeof transferRow> | null,
     ...overrides,
   };
+}
+
+/** The deal a `kind = 'transfer'` charge settles. */
+function transferRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'tr-1',
+    ticketId: 't-1',
+    senderId: 'u-1',
+    recipientId: 'u-2',
+    status: 'awaiting_payment',
+    ...overrides,
+  };
+}
+
+/** A pending charge for an accepted transfer — the recipient's checkout. */
+function transferPaymentRow(overrides: Record<string, unknown> = {}) {
+  return paymentRow({
+    kind: 'transfer',
+    transferId: 'tr-1',
+    transfer: transferRow(),
+    ...overrides,
+  });
 }
 
 interface HarnessOptions {
@@ -60,6 +86,16 @@ interface HarnessOptions {
   providerStatus?: GatewayStatus | null;
   /** Force what the webhook says, independent of the simulated signer. */
   ipnOutcome?: GatewayIpnOutcome;
+  /** The transfer claim (`awaiting_payment` → `accepted`) result. */
+  transferClaimCount?: number;
+  /** `null` = the ticket could no longer change hands (defensive unwind). */
+  handedOverQr?: string | null;
+  /** What the transfer looks like when re-read after losing the claim. */
+  currentTransferStatus?: string;
+  transfer?: { id: string; ticketId: string } | null;
+  latestTransferPayment?: ReturnType<typeof paymentRow> | null;
+  liveTransferIntent?: ReturnType<typeof paymentRow> | null;
+  originalBookingPayment?: { id: string } | null;
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -114,6 +150,59 @@ function harness(options: HarnessOptions = {}) {
       Promise<ReturnType<typeof paymentRow> | null>,
       [string]
     >(() => Promise.resolve(payment)),
+    getLatestSuccessfulBookingPaymentRow: jest.fn<
+      Promise<{ id: string } | null>,
+      [string, unknown?]
+    >(() =>
+      Promise.resolve(
+        options.originalBookingPayment === undefined
+          ? { id: 'p-original' }
+          : options.originalBookingPayment,
+      ),
+    ),
+    // ── Transfer charge path ────────────────────────────────────────────
+    getTransferForRecipient: jest.fn<
+      Promise<{ id: string } | null>,
+      [string, string]
+    >(() =>
+      Promise.resolve(
+        options.transfer === undefined ? { id: 'tr-1' } : options.transfer,
+      ),
+    ),
+    getLiveTransferIntent: jest.fn<
+      Promise<ReturnType<typeof paymentRow> | null>,
+      [string, Date, unknown?]
+    >(() =>
+      Promise.resolve(
+        options.liveTransferIntent === undefined
+          ? transferPaymentRow()
+          : options.liveTransferIntent,
+      ),
+    ),
+    getLatestTransferPayment: jest.fn<
+      Promise<ReturnType<typeof paymentRow> | null>,
+      [string]
+    >(() =>
+      Promise.resolve(
+        options.latestTransferPayment === undefined
+          ? transferPaymentRow()
+          : options.latestTransferPayment,
+      ),
+    ),
+    claimTransferSettlement: jest.fn<
+      Promise<{ count: number }>,
+      [string, unknown]
+    >(() => Promise.resolve({ count: options.transferClaimCount ?? 1 })),
+    expireAcceptedTransfer: jest.fn<
+      Promise<{ count: number }>,
+      [string, unknown]
+    >(() => Promise.resolve({ count: 1 })),
+    getTransferStatus: jest.fn<
+      Promise<{ status: string } | null>,
+      [string, unknown?]
+    >(() =>
+      Promise.resolve({ status: options.currentTransferStatus ?? 'expired' }),
+    ),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
   };
 
@@ -156,12 +245,26 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ id: string }>,
       [string, string, unknown]
     >(() => Promise.resolve({ id: 't-1' })),
+    moveTicketOwnership: jest.fn<
+      Promise<string | null>,
+      [string, string, string, unknown]
+    >(() =>
+      Promise.resolve(
+        options.handedOverQr === undefined
+          ? 'new-qr-token'
+          : options.handedOverQr,
+      ),
+    ),
   };
 
   const notifications = {
     notifyPaymentSuccess: jest.fn<
       Promise<void>,
       [{ userId: string; ticketId: string }]
+    >(() => Promise.resolve()),
+    notifyTransferAccepted: jest.fn<
+      Promise<void>,
+      [{ senderId: string; recipientId: string; ticketId: string }]
     >(() => Promise.resolve()),
   };
 
@@ -481,5 +584,200 @@ describe('PaymentIpnService.sync', () => {
 
     expect(outcome.settlement).toBe('no_change');
     expect(h.queryStatus).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The recipient pays for the whole ticket: capturing the charge has to hand the
+ * ticket over and open the sender's refund in the same transaction, because a
+ * ticket that moved without a refund (or money taken for a deal that closed) is
+ * a money leak, not a UI bug.
+ */
+describe('PaymentIpnService — transfer charges', () => {
+  it('hands the ticket over and refunds the sender in one capture transaction', async () => {
+    const h = harness({ payment: transferPaymentRow() });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome).toMatchObject({
+      settlement: 'transfer_settled',
+      paymentId: 'p-1',
+      transferId: 'tr-1',
+      ticketId: 't-1',
+      refundId: 'r-1',
+    });
+    // The deal is claimed before ownership moves: only a still-payable transfer
+    // can be settled, so a twin charge loses here.
+    expect(h.billing.claimTransferSettlement).toHaveBeenCalledWith(
+      'tr-1',
+      expect.anything(),
+    );
+    expect(h.tickets.moveTicketOwnership).toHaveBeenCalledWith(
+      't-1',
+      'u-1',
+      'u-2',
+      expect.anything(),
+    );
+    // The platform must never hold two payments for one ticket.
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'p-original',
+        amount: 125000,
+        status: 'pending',
+        reason: 'transfer_settlement',
+      }),
+      expect.anything(),
+    );
+    // A transfer charge never touches the booking's own settle path.
+    expect(h.billing.settlePendingBooking).not.toHaveBeenCalled();
+    expect(h.tickets.issueTicketForPaidBooking).not.toHaveBeenCalled();
+    expect(h.notifications.notifyTransferAccepted).toHaveBeenCalledWith({
+      senderId: 'u-1',
+      recipientId: 'u-2',
+      ticketId: 't-1',
+    });
+    expect(h.notifications.notifyPaymentSuccess).not.toHaveBeenCalled();
+  });
+
+  it('refunds the recipient when the ticket can no longer change hands', async () => {
+    // Defensive: the deal was claimable but the ticket died in between (a
+    // concurrent cancel). Nobody may keep a ticket it did not get.
+    const h = harness({
+      payment: transferPaymentRow(),
+      handedOverQr: null,
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome).toMatchObject({
+      settlement: 'transfer_expired',
+      transferId: 'tr-1',
+      ticketId: null,
+      refundId: 'r-1',
+    });
+    expect(h.billing.expireAcceptedTransfer).toHaveBeenCalledWith(
+      'tr-1',
+      expect.anything(),
+    );
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'p-1',
+        reason: 'payment_after_expiry',
+      }),
+      expect.anything(),
+    );
+    expect(h.notifications.notifyTransferAccepted).not.toHaveBeenCalled();
+  });
+
+  it('refunds a twin charge when another attempt already settled the deal', async () => {
+    const h = harness({
+      payment: transferPaymentRow(),
+      transferClaimCount: 0,
+      currentTransferStatus: 'accepted',
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('duplicate_charge');
+    expect(outcome.refundId).toBe('r-1');
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'p-1',
+        reason: 'duplicate_payment',
+      }),
+      expect.anything(),
+    );
+    expect(h.tickets.moveTicketOwnership).not.toHaveBeenCalled();
+    // The refund goes to the original order exactly once — the winner's.
+    expect(
+      h.billing.getLatestSuccessfulBookingPaymentRow,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('refunds money that arrived for a deal already closed', async () => {
+    // The recipient paid after the 15-minute window lapsed: the transfer is
+    // terminal, so the money comes straight back.
+    const h = harness({
+      payment: transferPaymentRow({ status: 'expired' }),
+      transferClaimCount: 0,
+      currentTransferStatus: 'expired',
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('transfer_expired');
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'p-1',
+        reason: 'payment_after_expiry',
+      }),
+      expect.anything(),
+    );
+    expect(h.tickets.moveTicketOwnership).not.toHaveBeenCalled();
+  });
+
+  it('settles the booking half and the transfer half independently', async () => {
+    // The transfer charge hangs off the ticket's original booking, so a
+    // `kind = 'booking'` capture on the same booking must still mint a ticket.
+    const h = harness({ payment: paymentRow() });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('settled');
+    expect(outcome.transferId).toBeNull();
+    expect(h.billing.claimTransferSettlement).not.toHaveBeenCalled();
+    expect(
+      h.billing.getLatestSuccessfulBookingPaymentRow,
+    ).not.toHaveBeenCalled();
+  });
+
+  it('simulates a transfer charge through the real webhook path', async () => {
+    const h = harness({ payment: transferPaymentRow() });
+
+    const outcome = await h.service.simulateTransfer('u-2', 'tr-1', 'success');
+
+    expect(outcome.settlement).toBe('transfer_settled');
+    expect(h.billing.getTransferForRecipient).toHaveBeenCalledWith(
+      'tr-1',
+      'u-2',
+    );
+    expect(h.registry.forProvider).toHaveBeenCalledWith('simulated');
+  });
+
+  it('refuses to simulate a transfer outside demo mode', async () => {
+    const h = harness({ isSimulated: false });
+
+    await expect(
+      h.service.simulateTransfer('u-2', 'tr-1', 'success'),
+    ).rejects.toMatchObject<Partial<AppException>>({
+      status: HttpStatus.FORBIDDEN,
+      code: ERROR_CODES.FORBIDDEN,
+    });
+  });
+
+  it('answers 404 for a transfer the viewer is not the recipient of', async () => {
+    const h = harness({ transfer: null });
+
+    await expect(
+      h.service.simulateTransfer('u-9', 'tr-1', 'success'),
+    ).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('reconciles a transfer charge from the provider API', async () => {
+    const h = harness({
+      payment: transferPaymentRow(),
+      providerStatus: {
+        orderId: ORDER_ID,
+        providerTransactionId: 'TX-1',
+        amount: 125000,
+        succeeded: true,
+        failReason: null,
+      },
+    });
+
+    const outcome = await h.service.syncTransfer('u-2', 'tr-1');
+
+    expect(outcome.settlement).toBe('transfer_settled');
+    expect(h.queryStatus).toHaveBeenCalledWith(ORDER_ID);
   });
 });
