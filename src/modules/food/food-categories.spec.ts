@@ -4,12 +4,23 @@ jest.mock('src/database/prisma/prisma.service', () => ({
   PrismaService: class PrismaService {},
 }));
 
+// The service injects CacheInvalidationService (→ RedisService → @nestjs/config,
+// which jest cannot require as CJS). Mock it away: these tests never write.
+jest.mock('src/common/cache/cache-invalidation.service', () => ({
+  CacheInvalidationService: class CacheInvalidationService {
+    invalidateNamespaces = () => Promise.resolve();
+  },
+}));
+
 function service(categories: string[]) {
   const foodRepository = {
     getCategories: (): Promise<{ category: string }[]> =>
       Promise.resolve(categories.map((category) => ({ category }))),
   };
-  return new FoodService(foodRepository as never);
+  return new FoodService(
+    foodRepository as never,
+    { invalidateNamespaces: () => Promise.resolve() } as never,
+  );
 }
 
 describe('FoodService.getAllFoodCategories', () => {

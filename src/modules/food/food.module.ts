@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { FoodController } from './food.controller';
-import { FoodService } from './food.service';
 import { FoodRepository } from './food.repository';
+import { FoodService } from './food.service';
+import { CacheModule } from 'src/common/cache/cache.module';
 
 @Module({
+  imports: [CacheModule],
   controllers: [FoodController],
-  providers: [FoodService, FoodRepository],
-  exports: [FoodService],
+  providers: [FoodRepository, FoodService],
 })
 export class FoodModule {}

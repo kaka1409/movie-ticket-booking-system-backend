@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { ComboController } from './combo.controller';
-import { ComboService } from './combo.service';
 import { ComboRepository } from './combo.repository';
+import { ComboService } from './combo.service';
+import { CacheModule } from 'src/common/cache/cache.module';
 
 @Module({
+  imports: [CacheModule],
   controllers: [ComboController],
-  providers: [ComboService, ComboRepository],
-  exports: [ComboService],
+  providers: [ComboRepository, ComboService],
 })
 export class ComboModule {}
