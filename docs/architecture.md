@@ -185,6 +185,18 @@ common/ (decorators, guards, filters, interceptors, cache,
 
 Read the booking flow's concurrency/transaction design in [`booking-api-contract.md`](booking-api-contract.md) §3/§5 — it is the only part of the system with interactive transactions (`$transaction`) and uniqueness-driven concurrency control.
 
+### Admin management (CRUD-first)
+
+Admin verbs are NOT a parallel application: they hang off each domain's existing controller/service (api-contract §12 lists the full table). The guarantees that make it safe:
+
+- **Guards per route** — wherever a controller gains an admin verb, its class-level `@Public()` drops to method level and each verb carries `@Roles('ADMIN')`; the collection aliases (`/movies/list`, `/payment-methods/all`, `/genres/admin`, …) are declared before any `/:param` route.
+- **Cache coherence** — every admin write ends with `cacheInvalidation.invalidateNamespaces(...)` naming every read family it can denormalize (a cinema rename clears `cinemas`, `showtimes` AND `movies`; a genre write clears `genres` + `movies`).
+- **Immutable history** — referenced rows are deactivated, never deleted: shared `requireNotInUse` (food/utils) answers `409 IN_USE` for food/combos when `booking_food`/`booking_combo` exists, and genres/formats/age-ratings when `movie_genre`/`showtime`/`movie` points at them.
+- **One true seat path** — room seats are only ever replaced through `POST /rooms/:id/seat-layout`, which swaps `RoomSeatConfig` segments and re-derives `Seat` rows inside one repo transaction; refused with `409 ROOM_IN_USE` the moment the room has showtimes (seat ids would rotate under live bookings).
+- **Showtime collisions** — admin `POST /showtimes` re-runs the same `btree_gist` overlap window the booking flow trusts, answering `409 SHOWTIME_CONFLICT`; `end_time` derives from `start + duration + SHOWTIME_CLEANING_BUFFER_MINUTES` (mirrors the seed SQL).
+- **Bans, not deletes** — `PATCH /user/:id/status` flips `UserStatus`, revokes the account's live refresh tokens in the same path, and login/refresh refuse `403 ACCOUNT_BANNED`; booking history is untouched. Role changes refuse self-editing (`SELF_ROLE_CHANGE`) and the demote of the last active admin is counted inside one transaction.
+- **Moderation, not owner erasure** — `Review.deleted_at` is stamped only by the ADMIN branch of `DELETE /reviews/:id`; owner deletes stay hard. The queue (`GET /reviews/deleted`) and restore (`PATCH /reviews/:reviewId/restore`) read/write only soft-deleted rows.
+
 ---
 
 ## 5. Background jobs

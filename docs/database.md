@@ -17,7 +17,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 | Table           | Model          | Purpose                                                                                            |
 | --------------- | -------------- | -------------------------------------------------------------------------------------------------- |
-| `user`          | `User`         | Accounts. `role` = `USER`/`ADMIN`; `fullname` is exposed as `name` in the API                      |
+| `user`          | `User`         | Accounts. `role` = `USER`/`ADMIN`; `status` = `active`/`banned` (`UserStatus` enum — ban revokes refresh tokens and login/refresh refuse with `ACCOUNT_BANNED`; history untouched); `fullname` is exposed as `name` in the API |
 | `refresh_token` | `RefreshToken` | Refresh sessions — plaintext token, `revoked` flag, `expires_at`; deleted rows cascade from `user` |
 
 ### Movie catalog
@@ -30,7 +30,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | `format`      | `Format`     | Showtime format lookup (`name` unique: `2D`, `IMAX`, `4DX`)                                                                                                                                                                                                                |
 | `age_rating`  | `AgeRating`  | Age rating lookup (`name` unique: `P`, `PG-13`, `R`, `NC-17`)                                                                                                                                                                                                              |
 | `cast_member` | `CastMember` | Cast lookup                                                                                                                                                                                                                                                                |
-| `movie_cast`  | `MovieCast`  | movie ↔ cast with per-movie `role_name`                                                                                                                                                                                                                                    |
+| `movie_cast`  | `MovieCast`  | movie ↔ cast with per-movie `role_name` + `sort_order` (billing order per movie)                                                                                                                                                                                            |
 
 ### Venue & seating
 
@@ -72,16 +72,16 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 | Table           | Model          | Purpose                                       |
 | --------------- | -------------- | --------------------------------------------- |
-| `combo`         | `Combo`        | Combo catalog (`price`)                       |
+| `combo`         | `Combo`        | Combo catalog (`price`, `is_active` — admin toggle; false hides from the snack step while `BookingCombo` history stays) |
 | `booking_combo` | `BookingCombo` | booking ↔ combo line items (snapshot `price`) |
-| `food_item`     | `FoodItem`     | Food catalog (`category`, `price`)            |
+| `food_item`     | `FoodItem`     | Food catalog (`category`, `price`, `is_active` — same toggle semantics) |
 | `booking_food`  | `BookingFood`  | booking ↔ food line items (snapshot `price`)  |
 
 ### Social
 
 | Table          | Model          | Purpose                                  |
 | -------------- | -------------- | ---------------------------------------- |
-| `review`       | `Review`       | Ratings/comments, one per user per movie |
+| `review`       | `Review`       | Ratings/comments, one per user per movie; `deleted_at` = moderation soft delete (ADMIN branch of `DELETE /reviews/:id`; owner deletes stay hard; live-only partial index `review_deleted_at_live_idx WHERE deleted_at IS NULL`) |
 | `wishlist`     | `Wishlist`     | user ↔ movie saves                       |
 | `notification` | `Notification` | user (↔ movie) notifications             |
 
@@ -156,6 +156,7 @@ Closed vocabularies are native PG `ENUM` types (DB-level validation + generated 
 | Enum                | Values                                                                                                            | Used by                  |
 | ------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------ |
 | `UserRole`          | `USER` · `ADMIN`                                                                                                  | `user.role`              |
+| `UserStatus`        | `active` · `banned`                                                                                               | `user.status` (default `active`) |
 | `MovieStatus`       | `now_showing` · `coming_soon` · `ended`                                                                           | `movie.status`           |
 | `BookingStatus`     | `pending` · `paid` · `expired` · `cancelled`                                                                      | `booking.status`         |
 | `PaymentMethod`     | `vnpay` · `momo` · `simulated`                                                                                    | `payment.method`, `payment_method.id` |

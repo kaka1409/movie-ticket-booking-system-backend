@@ -235,6 +235,22 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Realtime      | WS                 | `/socket.io` (`notification:new`)               | Token in handshake     | Socket.IO push of new notifications (contract §11)                                                                                                            |
 | Health        | GET                | `/api/v1/health`                                | No                     | Readiness probe — `database` + `redis` checks; any failure → 503                                                                                              |
 
+All admin rows below require **JWT + `ADMIN` role** (`@Roles('ADMIN')`); every write invalidates the response-cache namespaces it denormalizes.
+
+| Module                          | Method             | Path                                            | Description                                                                                                   |
+| ------------------------------- | ------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Movies admin                    | GET / POST / PATCH / DELETE | `/api/v1/movies/list`, `/api/v1/movies`, `/api/v1/movies/:slug` | Admin movie table (`/list` declared before public reads), create/update/delete keyed on `:slug` (delete → 409 `MOVIE_IN_USE`) |
+| Movies cast admin               | GET / POST / PATCH / DELETE | `/api/v1/movies/:slug/cast`, `/api/v1/movies/:slug/cast/:castId` | Cast management per movie (post-processing grain)  |
+| Genres / Formats / Age Ratings  | GET admin list + POST / PATCH / DELETE  | `/api/v1/{genres,formats,age-ratings}/…`                   | Catalog CRUD incl. `isActive` toggle + `sortOrder`; delete → 409 `IN_USE` while movies/showtimes reference them |
+| Cinemas admin                   | GET / POST / PATCH / DELETE | `/api/v1/cinemas/admin`, `/api/v1/cinemas`, `/api/v1/cinemas/:id` | Cinemas with room+count detail; delete only when room-free (409 `IN_USE`) |
+| Rooms admin                     | POST / GET / PATCH / DELETE | `/api/v1/rooms(…)`                                          | Room CRUD + `POST /api/v1/rooms/:id/seat-layout` — the ONLY seat write path (swaps `RoomSeatConfig` + re-derives `Seat` in one tx; 409 `ROOM_IN_USE` once the room is scheduled) |
+| Showtimes admin                 | POST / PATCH / DELETE | `/api/v1/showtimes`, `/api/v1/showtimes/:id`    | Create (overlap → 409 `SHOWTIME_CONFLICT`), edit, delete (`SHOWTIME_IN_USE`); `end_time` = start + duration + 15 min buffer |
+| Food admin                      | GET / POST / PATCH / DELETE | `/api/v1/food-items(…)`                                     | Snack-step CRUD incl. `isActive` toggle; delete only when no `_booking_food` history (409 `IN_USE` → deactivate instead) |
+| Combo admin                     | GET / POST / PATCH / DELETE | `/api/v1/combos(…)`                                         | Same semantics as food admin                                           |
+| Users admin                     | GET / PATCH        | `/api/v1/user/list`, `/api/v1/user/:id`, `/api/v1/user/:id/role`, `/api/v1/user/:id/status` | User table (search/role/pagination), role change (403 `SELF_ROLE_CHANGE`, last-admin guard), ban/unban — ban revokes refresh tokens + login/refresh refuse `ACCOUNT_BANNED` |
+| Payments admin                  | GET / PATCH        | `/api/v1/payment-methods/all`, `/api/v1/payment-methods/:id` | Catalog edit: labels/sortOrder/`isActive` toggle (`:id` IS the `PaymentMethod` enum; sellability = `isActive && gateway enabled`) |
+| Reviews admin                   | GET / PATCH        | `/api/v1/reviews/deleted`, `/api/v1/reviews/:reviewId/restore` | Moderation queue of soft-deleted reviews + restore (owner deletes are hard and unrestorable)                        |
+
 ### Planned (not implemented yet)
 
 | Module | Method | Path | Auth | Description                                                              |

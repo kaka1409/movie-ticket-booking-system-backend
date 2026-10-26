@@ -472,13 +472,29 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 ### `DELETE /api/v1/reviews/:reviewId`
 
-|      |                            |
-| ---- | -------------------------- |
-| Auth | Bearer JWT, **owner only** |
-| Path | `reviewId` (UUID)          |
+|      |                                        |
+| ---- | -------------------------------------- |
+| Auth | Bearer JWT — **owner hard-delete, ADMIN soft-delete** |
+| Path | `reviewId` (UUID)                      |
+
+Branches by identity: the **owner** deleting their own review hard-deletes (the row and its `userId+movieId` unique slot disappear — they may write a new review). An **ADMIN** deleting someone else's review stamps `deleted_at` (moderation soft delete — restorable) instead. Any non-owner non-admin → `403 FORBIDDEN`.
 
 - `200` → `{"data":{"id":"<reviewId>","deleted":true}}`
 - `403` → `FORBIDDEN` · `404` → `NOT_FOUND` · `401` → `UNAUTHORIZED`
+
+### `GET /api/v1/reviews/deleted` — ADMIN
+
+Moderation queue: every soft-deleted review (`deleted_at IS NOT NULL`), newest stamp first, with the same movie-card shape as `GET /reviews/me`.
+
+- `200` → `{"data":{"reviews":[<my-review card>], "total":<n>}}` (query: `lang`, pagination)
+- `403` → user role — requires `@Roles('ADMIN')`
+
+### `PATCH /api/v1/reviews/:reviewId/restore` — ADMIN
+
+Undeletes a soft-deleted review (clears `deleted_at`).
+
+- `200` → `{"data":<review object>}`
+- `404` → `NOT_FOUND` (unknown or owner-hard-deleted id) · `409` → `INVALID_STATE` (the row is not soft-deleted)
 
 ---
 
@@ -833,6 +849,33 @@ A push layer sits **on top of** the REST inbox (§10). REST stays the source of 
 | Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline                                                                                                                                                                                         |
 
 Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer awaiting payment (the recipient accepted), transfer accepted (settled — both parties), transfer declined, transfer cancelled, transfer expired (both parties — see §7.4), ticket cancelled + refund.
+
+---
+
+## 12. Admin management (CRUD surface)
+
+CRUD-first: admin verbs live inside each domain's EXISTING controller/service — there is no `/admin/*` route group and no admin-only services. Every admin verb is `@Roles('ADMIN')` (HTTP `403 FORBIDDEN` for other roles), and **every admin write invalidates the response-cache namespaces it can denormalize** (§0/response cache), so stale public reads never outlive more than one invalidation round-trip.
+
+Common error semantics across this section:
+
+- `401 UNAUTHORIZED` / `403 FORBIDDEN` — missing/expired token, or role ≠ `ADMIN`
+- `400 VALIDATION_ERROR` — class-validator DTO (unknown fields are dropped for PATCH-friendly partial updates, absent non-whitelisted ones rejected)
+- `404 NOT_FOUND` — unknown id/slug
+- `409 IN_USE` (`MOVIE_IN_USE`, `SHOWTIME_IN_USE`, `ROOM_IN_USE`, or shared `IN_USE`) — **referenced rows are deactivated, never deleted** (`requireNotInUse` in `food/utils/snack-in-use.util.ts` is reused by food, combos, genres, formats and age-ratings)
+
+| Domain | Verbs | Paths | Notes |
+| ------ | ----- | ----- | ----- |
+| Movies | GET·POST·PATCH·DELETE | `/movies/list`, `/movies`, `/movies/:slug` | Keyed on `:slug`; `/list` is declared before public reads. DELETE → 409 `MOVIE_IN_USE` |
+| Movie cast | GET·POST·PATCH·DELETE | `/movies/:slug/cast`, `/movies/:slug/cast/:castId` | `sort_order` per movie (billing order) |
+| Genres / Formats / Age ratings | GET·POST·PATCH·DELETE | `/{genres,formats,age-ratings}/admin`, `/:id` | `isActive` filter toggle + `sortOrder`; delete referenced by movies/showtimes → 409 `IN_USE`; writes invalidate `movies` (and `showtimes` for formats) |
+| Cinemas | GET·POST·PATCH·DELETE | `/cinemas/admin`, `/cinemas`, `/cinemas/:id` | Admin rows embed per-room showtime/seat counts; cinema delete only when room-free (409 `IN_USE`); writes invalidate `cinemas`+`showtimes`+`movies` |
+| Rooms | POST·GET·PATCH·DELETE | `/rooms`, `/rooms/:id`, `/rooms/:id/seat-layout` | Admin-only controller. **Seat layout is the ONLY seat write path**: one transaction swaps `RoomSeatConfig` segments and re-derives `Seat` rows (seat ids rotate → refused for scheduled rooms, 409 `ROOM_IN_USE`). Rename/move (`PATCH`) always allowed — history travels with the room |
+| Showtimes | POST·PATCH·DELETE | `/showtimes`, `/showtimes/:id` | POST rejects room overlap → 409 `SHOWTIME_CONFLICT` (same `btree_gist` window as booking conflicts); `end_time = start + duration + 15 min` (`SHOWTIME_CLEANING_BUFFER_MINUTES`); DELETE with booked seats → 409 `SHOWTIME_IN_USE` |
+| Food items | GET·POST·PATCH·DELETE | `/food-items/admin`, `/food-items`, `/food-items/:id` | Public snack step reads `isActive: true` only; admin rows carry `bookingCount`; delete with history → 409 `IN_USE` (deactivate instead) |
+| Combos | GET·POST·PATCH·DELETE | `/combos/admin`, `/combos`, `/combos/:id` | Same semantics as food |
+| Users | GET·PATCH | `/user/list`, `/user/:id`, `/user/:id/role`, `/user/:id/:status` | `/user/search` is public and declared before. Role change: `403 SELF_ROLE_CHANGE` on self, `409` when demoting the last active admin (checked inside one tx). Status ban/unban: ban revokes every live refresh token and login/refresh refuse `403 ACCOUNT_BANNED`; self-ban refused |
+| Payment methods | GET·PATCH | `/payment-methods/all`, `/payment-methods/:id` | `:id` **is** the `PaymentMethod` enum (unknown → clean 404). PATCH edits localized labels/name/sortOrder/`isActive`; sellability stays `isActive && registry.isEnabled(id)` — never a stored state. Cache: `payment-methods` |
+| Reviews moderation | GET·PATCH | `/reviews/deleted`, `/reviews/:reviewId/restore` | See §4: ADMIN soft-deletes others' reviews, moderation queue + restore |
 
 ---
 

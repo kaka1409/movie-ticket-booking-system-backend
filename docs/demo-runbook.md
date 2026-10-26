@@ -52,7 +52,8 @@ Then **restore demo data** (§3). `pnpm prisma migrate deploy` alone gives an em
 # 2) load schema + data:
 psql -U postgres -d primeseat -f prisma\sql\backup.sql
 # 3) apply the migrations newer than the dump (payment gateway/intent,
-#    idempotency, payment_method catalog) — expect each one to be applied:
+#    idempotency, payment_method catalog, movie_cast.sort_order,
+#    user.status, review.deleted_at, food/combo is_active):
 pnpm prisma migrate deploy
 ```
 
@@ -144,6 +145,18 @@ Re-runnable verification: the smoke-test script from the booking batch (47 check
 5. Scan the same payload again → `409 TICKET_ALREADY_USED` (the winner of a concurrent scan race gets the same answer). A non-admin token → `403`, no token → `401`, a tampered payload → `400 INVALID_QR`.
 
 > The expiry sweep runs every minute and flips `active → expired` after the showtime ends — that is why a past ticket shows **Expired** rather than a still-scannable QR.
+
+### E. Admin CRUD (Swagger, `http://localhost:8080/docs`)
+
+CRUD-first: every verb below lives in the domain's normal controller (Bearer JWT + `ADMIN`). Because demo mode sells only `simulated`, never toggle that method off if you still want the app walkthrough to work (§6A/6B rely on it).
+
+1. Catalogs (`GET /genres/admin` / `/formats/admin` / `/age-ratings/admin`) → rows with `movieCount`/`showtimeCount`. `PATCH /genres/:id { "isActive": false }` hides it from `GET /genres` (movie filters); `DELETE` a referenced one → `409 IN_USE`. Create a throwaway genre with `POST /genres { "name": "Demo", "nameVi": "Demo" }`, then DELETE it — no movie points at the fresh row.
+2. Venue: `GET /cinemas/admin` → rooms with showtime/seat counts. Create a room in any cinema (`POST /rooms { "cinemaId": "...", "name": "Screen 9" }`), then draw its seats: `POST /rooms/:id/seat-layout` with rows like `[{"rowLabel":"A","segments":[{"start":1,"end":10,"seatTypeId":"<standard uuid>"}]}]` (seat-type ids from `SELECT * FROM seat_type`). Once a showtime exists in the room, both are frozen: `409 ROOM_IN_USE`.
+3. Movies: `GET /movies/list` (declared before the public `/:slug`), `POST /movies` → slug comes back in the response — follow with `GET /movies/:slug`, then `PATCH`/`DELETE /movies/:slug` (`MOVIE_IN_USE` while showtimes exist). `POST /movies/:slug/cast` adds a cast row (`sort_order` = billing order).
+4. Snacks: `GET /food-items/admin` / `GET /combos/admin` → `bookingCount` per row. Create with `POST /combos`, toggle `{ "isActive": false }` on a used row — it disappears from `GET /combos` but `DELETE` refuses `409 IN_USE` while history points at it.
+5. Users: `GET /user/list?search=user1` → `bookingCount` per account. `PATCH /user/:id/status { "status": "banned" }` on `user2@example.com` — their live session dies (refresh tokens revoked) and the next login answers `403 ACCOUNT_BANNED`; `{ "status": "active" }` restores it. `PATCH /user/:id/role { "role": "ADMIN" }` on yourself → `403 SELF_ROLE_CHANGE`; demoting the last ADMIN → `409`.
+6. Reviews moderation: as `user1`, POST a review; as `admin` DELETE `/reviews/:id` → soft delete (row keeps `deleted_at`). `GET /reviews/deleted` lists it; `PATCH /reviews/:id/restore` puts it back.
+7. Payment methods: `GET /payment-methods/all` shows the raw catalog + which adapters the env enables; `PATCH /payment-methods/momo { "nameVi": "MoMo" }` reorders nothing but updates every public read after cache invalidation — verify with `GET /payment-methods?lang=vn`.
 
 ## 7. Data pitfalls
 

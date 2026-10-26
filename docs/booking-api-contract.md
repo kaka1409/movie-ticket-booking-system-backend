@@ -222,6 +222,7 @@ Assembly rules (service layer):
 ### 4.2 `GET /combos`
 
 - **Auth:** public. Optional `?lang=en|vn` (default `en`) — `name`/`description` resolve per locale with fallback to canonical English (api-contract §0 Localization).
+- **Filtering: `is_active`** — only active rows reach the snack step; the admin can toggle a combo off (api-contract §12) without touching any booking history (`BookingCombo` rows keep the snapshot price).
 - **Response:** matches FE `ComboItem[]`:
 
 ```ts
@@ -238,6 +239,7 @@ interface ComboItem {
 ### 4.3 `GET /food-items`
 
 - **Auth:** public. Optional `?category=popcorn|drinks|candy`, optional `?lang=en|vn` (default `en`) — `name` resolves per locale.
+- **Filtering: `is_active`** — same as combos §4.2: toggled-off items disappear from the snack step while history stays intact.
 - **Response:** matches FE `FoodItem[]`:
 
 ```ts
@@ -253,7 +255,7 @@ interface FoodItem {
 ### 4.4 `GET /food-categories`
 
 - **Auth:** public. Optional `?lang=en|vn` (default `en`).
-- **Response:** `{ id: string; label: string }[]` — derived from distinct `FoodItem.category`, ordered `popcorn, drinks, candy`; labels resolve per `lang` (`Popcorn`/`Drinks`/`Candy` in English). FE may still override labels with i18n keys by `id`.
+- **Response:** `{ id: string; label: string }[]` — derived from distinct `FoodItem.category` **of active items**, ordered `popcorn, drinks, candy`; labels resolve per `lang` (`Popcorn`/`Drinks`/`Candy` in English). FE may still override labels with i18n keys by `id`.
 
 ### 4.5 `GET /payment-methods`
 
