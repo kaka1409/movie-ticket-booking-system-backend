@@ -1,4 +1,9 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { MUTATION_WINDOW_SECONDS } from 'src/common/constants/booking';
@@ -28,6 +33,8 @@ type MutableTicket = Awaited<
  */
 @Injectable()
 export class TicketModifyService {
+  private readonly logger = new Logger(TicketModifyService.name);
+
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
@@ -193,6 +200,9 @@ export class TicketModifyService {
     }
 
     const total = Number(ticket.booking.totalPrice);
+    this.logger.log(
+      `ticket modified: ticket=${ticketId} user=${ownerId} showtime ${currentShowtime.id} -> ${targetShowtime.id} seats=${newSeatIds.length} delta=0`,
+    );
     return {
       ticketId,
       showtimeId: targetShowtime.id,

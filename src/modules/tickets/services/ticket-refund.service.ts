@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { TicketsRepository } from '../tickets.repository';
@@ -23,6 +23,8 @@ import type { CancelResult } from '../interfaces/cancel-result.interface';
  */
 @Injectable()
 export class TicketRefundService {
+  private readonly logger = new Logger(TicketRefundService.name);
+
   constructor(
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
@@ -97,6 +99,10 @@ export class TicketRefundService {
       userId: ownerId,
       ticketId,
     });
+
+    this.logger.log(
+      `ticket refunded: ticket=${ticketId} user=${ownerId} amount=${refundAmount} status=processing via=${viaTransfer ? 'transfer' : 'booking'}`,
+    );
 
     return {
       success: true,
