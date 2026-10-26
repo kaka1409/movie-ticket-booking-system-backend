@@ -113,6 +113,15 @@ enum IdempotencyStatus {
 
 // ─── User ──────────────────────────────────────────
 
+/// Account lifecycle beside `role`: `banned` rejects login/refresh (the user
+/// keeps the history — a ban is not a delete).
+enum UserStatus {
+  active
+  banned
+
+  @@map("user_status")
+}
+
 model User {
   id            String         @id @default(uuid()) @db.Uuid
   email         String         @unique
@@ -122,6 +131,7 @@ model User {
   dob           DateTime?      @db.Date
   avatarUrl     String?        @map("avatar_url")
   role          UserRole       @default(USER)
+  status        UserStatus     @default(active)
   refreshTokens RefreshToken[]
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -285,9 +295,10 @@ model CastMember {
 // ─── Movie ↔ Cast ──────────────────────────────────
 
 model MovieCast {
-  movieId  String  @map("movie_id") @db.Uuid
-  castId   String  @map("cast_id") @db.Uuid
-  roleName String? @map("role_name")
+  movieId   String  @map("movie_id") @db.Uuid
+  castId    String  @map("cast_id") @db.Uuid
+  roleName  String? @map("role_name")
+  sortOrder Int     @default(0) @map("sort_order")
 
   movie      Movie      @relation(fields: [movieId], references: [id], onDelete: Cascade)
   castMember CastMember @relation(fields: [castId], references: [id], onDelete: Cascade)
@@ -501,6 +512,8 @@ model Combo {
   // Vietnamese copy; null until translated (reads fall back to `name`/`description`).
   nameVi        String?  @map("name_vi")
   descriptionVi String?  @map("description_vi")
+  // Admin toggle: false = hidden from the snack step, booking history intact.
+  isActive      Boolean  @default(true) @map("is_active")
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -536,6 +549,8 @@ model FoodItem {
   image     String?
   // Vietnamese copy; null until translated (reads fall back to `name`).
   nameVi    String?  @map("name_vi")
+  // Admin toggle: false = hidden from the snack step, booking history intact.
+  isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -769,13 +784,16 @@ model IdempotencyKey {
 // ─── Review ────────────────────────────────────────
 
 model Review {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String   @map("user_id") @db.Uuid
-  movieId   String   @map("movie_id") @db.Uuid
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  movieId   String    @map("movie_id") @db.Uuid
   rating    Int
-  comment   String?  @db.Text
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  comment   String?   @db.Text
+  /// Moderation soft delete: set by the admin branch of DELETE /reviews/:id
+  /// (owner deletes stay hard). Null = live; indexed live-only below.
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)

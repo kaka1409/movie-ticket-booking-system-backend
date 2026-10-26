@@ -110,6 +110,7 @@ export const UserScalarFieldEnum = {
   dob: 'dob',
   avatarUrl: 'avatarUrl',
   role: 'role',
+  status: 'status',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -217,7 +218,8 @@ export type CastMemberScalarFieldEnum = (typeof CastMemberScalarFieldEnum)[keyof
 export const MovieCastScalarFieldEnum = {
   movieId: 'movieId',
   castId: 'castId',
-  roleName: 'roleName'
+  roleName: 'roleName',
+  sortOrder: 'sortOrder'
 } as const
 
 export type MovieCastScalarFieldEnum = (typeof MovieCastScalarFieldEnum)[keyof typeof MovieCastScalarFieldEnum]
@@ -347,6 +349,7 @@ export const ComboScalarFieldEnum = {
   tag: 'tag',
   nameVi: 'nameVi',
   descriptionVi: 'descriptionVi',
+  isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -372,6 +375,7 @@ export const FoodItemScalarFieldEnum = {
   price: 'price',
   image: 'image',
   nameVi: 'nameVi',
+  isActive: 'isActive',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -515,6 +519,7 @@ export const ReviewScalarFieldEnum = {
   movieId: 'movieId',
   rating: 'rating',
   comment: 'comment',
+  deletedAt: 'deletedAt',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const

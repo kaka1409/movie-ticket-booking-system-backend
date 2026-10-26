@@ -43,6 +43,7 @@ export type ComboMinAggregateOutputType = {
   tag: string | null
   nameVi: string | null
   descriptionVi: string | null
+  isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -56,6 +57,7 @@ export type ComboMaxAggregateOutputType = {
   tag: string | null
   nameVi: string | null
   descriptionVi: string | null
+  isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -69,6 +71,7 @@ export type ComboCountAggregateOutputType = {
   tag: number
   nameVi: number
   descriptionVi: number
+  isActive: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -92,6 +95,7 @@ export type ComboMinAggregateInputType = {
   tag?: true
   nameVi?: true
   descriptionVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -105,6 +109,7 @@ export type ComboMaxAggregateInputType = {
   tag?: true
   nameVi?: true
   descriptionVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -118,6 +123,7 @@ export type ComboCountAggregateInputType = {
   tag?: true
   nameVi?: true
   descriptionVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -218,6 +224,7 @@ export type ComboGroupByOutputType = {
   tag: string | null
   nameVi: string | null
   descriptionVi: string | null
+  isActive: boolean
   createdAt: Date
   updatedAt: Date
   _count: ComboCountAggregateOutputType | null
@@ -254,6 +261,7 @@ export type ComboWhereInput = {
   tag?: Prisma.StringNullableFilter<"Combo"> | string | null
   nameVi?: Prisma.StringNullableFilter<"Combo"> | string | null
   descriptionVi?: Prisma.StringNullableFilter<"Combo"> | string | null
+  isActive?: Prisma.BoolFilter<"Combo"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   bookings?: Prisma.BookingComboListRelationFilter
@@ -268,6 +276,7 @@ export type ComboOrderByWithRelationInput = {
   tag?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   descriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   bookings?: Prisma.BookingComboOrderByRelationAggregateInput
@@ -285,6 +294,7 @@ export type ComboWhereUniqueInput = Prisma.AtLeast<{
   tag?: Prisma.StringNullableFilter<"Combo"> | string | null
   nameVi?: Prisma.StringNullableFilter<"Combo"> | string | null
   descriptionVi?: Prisma.StringNullableFilter<"Combo"> | string | null
+  isActive?: Prisma.BoolFilter<"Combo"> | boolean
   createdAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Combo"> | Date | string
   bookings?: Prisma.BookingComboListRelationFilter
@@ -299,6 +309,7 @@ export type ComboOrderByWithAggregationInput = {
   tag?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
   descriptionVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ComboCountOrderByAggregateInput
@@ -320,6 +331,7 @@ export type ComboScalarWhereWithAggregatesInput = {
   tag?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
   nameVi?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
   descriptionVi?: Prisma.StringNullableWithAggregatesFilter<"Combo"> | string | null
+  isActive?: Prisma.BoolWithAggregatesFilter<"Combo"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Combo"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Combo"> | Date | string
 }
@@ -333,6 +345,7 @@ export type ComboCreateInput = {
   tag?: string | null
   nameVi?: string | null
   descriptionVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingComboCreateNestedManyWithoutComboInput
@@ -347,6 +360,7 @@ export type ComboUncheckedCreateInput = {
   tag?: string | null
   nameVi?: string | null
   descriptionVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingComboUncheckedCreateNestedManyWithoutComboInput
@@ -361,6 +375,7 @@ export type ComboUpdateInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingComboUpdateManyWithoutComboNestedInput
@@ -375,6 +390,7 @@ export type ComboUncheckedUpdateInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingComboUncheckedUpdateManyWithoutComboNestedInput
@@ -389,6 +405,7 @@ export type ComboCreateManyInput = {
   tag?: string | null
   nameVi?: string | null
   descriptionVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -402,6 +419,7 @@ export type ComboUpdateManyMutationInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -415,6 +433,7 @@ export type ComboUncheckedUpdateManyInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -428,6 +447,7 @@ export type ComboCountOrderByAggregateInput = {
   tag?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   descriptionVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -445,6 +465,7 @@ export type ComboMaxOrderByAggregateInput = {
   tag?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   descriptionVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -458,6 +479,7 @@ export type ComboMinOrderByAggregateInput = {
   tag?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
   descriptionVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -494,6 +516,7 @@ export type ComboCreateWithoutBookingsInput = {
   tag?: string | null
   nameVi?: string | null
   descriptionVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -507,6 +530,7 @@ export type ComboUncheckedCreateWithoutBookingsInput = {
   tag?: string | null
   nameVi?: string | null
   descriptionVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -536,6 +560,7 @@ export type ComboUpdateWithoutBookingsInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -549,6 +574,7 @@ export type ComboUncheckedUpdateWithoutBookingsInput = {
   tag?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   descriptionVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -593,6 +619,7 @@ export type ComboSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   tag?: boolean
   nameVi?: boolean
   descriptionVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   bookings?: boolean | Prisma.Combo$bookingsArgs<ExtArgs>
@@ -608,6 +635,7 @@ export type ComboSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   tag?: boolean
   nameVi?: boolean
   descriptionVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["combo"]>
@@ -621,6 +649,7 @@ export type ComboSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   tag?: boolean
   nameVi?: boolean
   descriptionVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["combo"]>
@@ -634,11 +663,12 @@ export type ComboSelectScalar = {
   tag?: boolean
   nameVi?: boolean
   descriptionVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "image" | "tag" | "nameVi" | "descriptionVi" | "createdAt" | "updatedAt", ExtArgs["result"]["combo"]>
+export type ComboOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "price" | "image" | "tag" | "nameVi" | "descriptionVi" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["combo"]>
 export type ComboInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | Prisma.Combo$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.ComboCountOutputTypeDefaultArgs<ExtArgs>
@@ -660,6 +690,7 @@ export type $ComboPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     tag: string | null
     nameVi: string | null
     descriptionVi: string | null
+    isActive: boolean
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["combo"]>
@@ -1094,6 +1125,7 @@ export interface ComboFieldRefs {
   readonly tag: Prisma.FieldRef<"Combo", 'String'>
   readonly nameVi: Prisma.FieldRef<"Combo", 'String'>
   readonly descriptionVi: Prisma.FieldRef<"Combo", 'String'>
+  readonly isActive: Prisma.FieldRef<"Combo", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"Combo", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Combo", 'DateTime'>
 }

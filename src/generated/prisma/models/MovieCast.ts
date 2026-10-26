@@ -20,46 +20,70 @@ export type MovieCastModel = runtime.Types.Result.DefaultSelection<Prisma.$Movie
 
 export type AggregateMovieCast = {
   _count: MovieCastCountAggregateOutputType | null
+  _avg: MovieCastAvgAggregateOutputType | null
+  _sum: MovieCastSumAggregateOutputType | null
   _min: MovieCastMinAggregateOutputType | null
   _max: MovieCastMaxAggregateOutputType | null
+}
+
+export type MovieCastAvgAggregateOutputType = {
+  sortOrder: number | null
+}
+
+export type MovieCastSumAggregateOutputType = {
+  sortOrder: number | null
 }
 
 export type MovieCastMinAggregateOutputType = {
   movieId: string | null
   castId: string | null
   roleName: string | null
+  sortOrder: number | null
 }
 
 export type MovieCastMaxAggregateOutputType = {
   movieId: string | null
   castId: string | null
   roleName: string | null
+  sortOrder: number | null
 }
 
 export type MovieCastCountAggregateOutputType = {
   movieId: number
   castId: number
   roleName: number
+  sortOrder: number
   _all: number
 }
 
+
+export type MovieCastAvgAggregateInputType = {
+  sortOrder?: true
+}
+
+export type MovieCastSumAggregateInputType = {
+  sortOrder?: true
+}
 
 export type MovieCastMinAggregateInputType = {
   movieId?: true
   castId?: true
   roleName?: true
+  sortOrder?: true
 }
 
 export type MovieCastMaxAggregateInputType = {
   movieId?: true
   castId?: true
   roleName?: true
+  sortOrder?: true
 }
 
 export type MovieCastCountAggregateInputType = {
   movieId?: true
   castId?: true
   roleName?: true
+  sortOrder?: true
   _all?: true
 }
 
@@ -101,6 +125,18 @@ export type MovieCastAggregateArgs<ExtArgs extends runtime.Types.Extensions.Inte
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: MovieCastAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: MovieCastSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: MovieCastMinAggregateInputType
@@ -131,6 +167,8 @@ export type MovieCastGroupByArgs<ExtArgs extends runtime.Types.Extensions.Intern
   take?: number
   skip?: number
   _count?: MovieCastCountAggregateInputType | true
+  _avg?: MovieCastAvgAggregateInputType
+  _sum?: MovieCastSumAggregateInputType
   _min?: MovieCastMinAggregateInputType
   _max?: MovieCastMaxAggregateInputType
 }
@@ -139,7 +177,10 @@ export type MovieCastGroupByOutputType = {
   movieId: string
   castId: string
   roleName: string | null
+  sortOrder: number
   _count: MovieCastCountAggregateOutputType | null
+  _avg: MovieCastAvgAggregateOutputType | null
+  _sum: MovieCastSumAggregateOutputType | null
   _min: MovieCastMinAggregateOutputType | null
   _max: MovieCastMaxAggregateOutputType | null
 }
@@ -166,6 +207,7 @@ export type MovieCastWhereInput = {
   movieId?: Prisma.UuidFilter<"MovieCast"> | string
   castId?: Prisma.UuidFilter<"MovieCast"> | string
   roleName?: Prisma.StringNullableFilter<"MovieCast"> | string | null
+  sortOrder?: Prisma.IntFilter<"MovieCast"> | number
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
   castMember?: Prisma.XOR<Prisma.CastMemberScalarRelationFilter, Prisma.CastMemberWhereInput>
 }
@@ -174,6 +216,7 @@ export type MovieCastOrderByWithRelationInput = {
   movieId?: Prisma.SortOrder
   castId?: Prisma.SortOrder
   roleName?: Prisma.SortOrderInput | Prisma.SortOrder
+  sortOrder?: Prisma.SortOrder
   movie?: Prisma.MovieOrderByWithRelationInput
   castMember?: Prisma.CastMemberOrderByWithRelationInput
 }
@@ -186,6 +229,7 @@ export type MovieCastWhereUniqueInput = Prisma.AtLeast<{
   movieId?: Prisma.UuidFilter<"MovieCast"> | string
   castId?: Prisma.UuidFilter<"MovieCast"> | string
   roleName?: Prisma.StringNullableFilter<"MovieCast"> | string | null
+  sortOrder?: Prisma.IntFilter<"MovieCast"> | number
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
   castMember?: Prisma.XOR<Prisma.CastMemberScalarRelationFilter, Prisma.CastMemberWhereInput>
 }, "movieId_castId">
@@ -194,9 +238,12 @@ export type MovieCastOrderByWithAggregationInput = {
   movieId?: Prisma.SortOrder
   castId?: Prisma.SortOrder
   roleName?: Prisma.SortOrderInput | Prisma.SortOrder
+  sortOrder?: Prisma.SortOrder
   _count?: Prisma.MovieCastCountOrderByAggregateInput
+  _avg?: Prisma.MovieCastAvgOrderByAggregateInput
   _max?: Prisma.MovieCastMaxOrderByAggregateInput
   _min?: Prisma.MovieCastMinOrderByAggregateInput
+  _sum?: Prisma.MovieCastSumOrderByAggregateInput
 }
 
 export type MovieCastScalarWhereWithAggregatesInput = {
@@ -206,10 +253,12 @@ export type MovieCastScalarWhereWithAggregatesInput = {
   movieId?: Prisma.UuidWithAggregatesFilter<"MovieCast"> | string
   castId?: Prisma.UuidWithAggregatesFilter<"MovieCast"> | string
   roleName?: Prisma.StringNullableWithAggregatesFilter<"MovieCast"> | string | null
+  sortOrder?: Prisma.IntWithAggregatesFilter<"MovieCast"> | number
 }
 
 export type MovieCastCreateInput = {
   roleName?: string | null
+  sortOrder?: number
   movie: Prisma.MovieCreateNestedOneWithoutCastMembersInput
   castMember: Prisma.CastMemberCreateNestedOneWithoutMoviesInput
 }
@@ -218,10 +267,12 @@ export type MovieCastUncheckedCreateInput = {
   movieId: string
   castId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastUpdateInput = {
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   movie?: Prisma.MovieUpdateOneRequiredWithoutCastMembersNestedInput
   castMember?: Prisma.CastMemberUpdateOneRequiredWithoutMoviesNestedInput
 }
@@ -230,22 +281,26 @@ export type MovieCastUncheckedUpdateInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
   castId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastCreateManyInput = {
   movieId: string
   castId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastUpdateManyMutationInput = {
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastUncheckedUpdateManyInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
   castId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastListRelationFilter = {
@@ -267,18 +322,29 @@ export type MovieCastCountOrderByAggregateInput = {
   movieId?: Prisma.SortOrder
   castId?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
+  sortOrder?: Prisma.SortOrder
+}
+
+export type MovieCastAvgOrderByAggregateInput = {
+  sortOrder?: Prisma.SortOrder
 }
 
 export type MovieCastMaxOrderByAggregateInput = {
   movieId?: Prisma.SortOrder
   castId?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
+  sortOrder?: Prisma.SortOrder
 }
 
 export type MovieCastMinOrderByAggregateInput = {
   movieId?: Prisma.SortOrder
   castId?: Prisma.SortOrder
   roleName?: Prisma.SortOrder
+  sortOrder?: Prisma.SortOrder
+}
+
+export type MovieCastSumOrderByAggregateInput = {
+  sortOrder?: Prisma.SortOrder
 }
 
 export type MovieCastCreateNestedManyWithoutMovieInput = {
@@ -367,12 +433,14 @@ export type MovieCastUncheckedUpdateManyWithoutCastMemberNestedInput = {
 
 export type MovieCastCreateWithoutMovieInput = {
   roleName?: string | null
+  sortOrder?: number
   castMember: Prisma.CastMemberCreateNestedOneWithoutMoviesInput
 }
 
 export type MovieCastUncheckedCreateWithoutMovieInput = {
   castId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastCreateOrConnectWithoutMovieInput = {
@@ -408,16 +476,19 @@ export type MovieCastScalarWhereInput = {
   movieId?: Prisma.UuidFilter<"MovieCast"> | string
   castId?: Prisma.UuidFilter<"MovieCast"> | string
   roleName?: Prisma.StringNullableFilter<"MovieCast"> | string | null
+  sortOrder?: Prisma.IntFilter<"MovieCast"> | number
 }
 
 export type MovieCastCreateWithoutCastMemberInput = {
   roleName?: string | null
+  sortOrder?: number
   movie: Prisma.MovieCreateNestedOneWithoutCastMembersInput
 }
 
 export type MovieCastUncheckedCreateWithoutCastMemberInput = {
   movieId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastCreateOrConnectWithoutCastMemberInput = {
@@ -449,41 +520,49 @@ export type MovieCastUpdateManyWithWhereWithoutCastMemberInput = {
 export type MovieCastCreateManyMovieInput = {
   castId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastUpdateWithoutMovieInput = {
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   castMember?: Prisma.CastMemberUpdateOneRequiredWithoutMoviesNestedInput
 }
 
 export type MovieCastUncheckedUpdateWithoutMovieInput = {
   castId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastUncheckedUpdateManyWithoutMovieInput = {
   castId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastCreateManyCastMemberInput = {
   movieId: string
   roleName?: string | null
+  sortOrder?: number
 }
 
 export type MovieCastUpdateWithoutCastMemberInput = {
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   movie?: Prisma.MovieUpdateOneRequiredWithoutCastMembersNestedInput
 }
 
 export type MovieCastUncheckedUpdateWithoutCastMemberInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 export type MovieCastUncheckedUpdateManyWithoutCastMemberInput = {
   movieId?: Prisma.StringFieldUpdateOperationsInput | string
   roleName?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
 }
 
 
@@ -492,6 +571,7 @@ export type MovieCastSelect<ExtArgs extends runtime.Types.Extensions.InternalArg
   movieId?: boolean
   castId?: boolean
   roleName?: boolean
+  sortOrder?: boolean
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   castMember?: boolean | Prisma.CastMemberDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["movieCast"]>
@@ -500,6 +580,7 @@ export type MovieCastSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Ext
   movieId?: boolean
   castId?: boolean
   roleName?: boolean
+  sortOrder?: boolean
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   castMember?: boolean | Prisma.CastMemberDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["movieCast"]>
@@ -508,6 +589,7 @@ export type MovieCastSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Ext
   movieId?: boolean
   castId?: boolean
   roleName?: boolean
+  sortOrder?: boolean
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   castMember?: boolean | Prisma.CastMemberDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["movieCast"]>
@@ -516,9 +598,10 @@ export type MovieCastSelectScalar = {
   movieId?: boolean
   castId?: boolean
   roleName?: boolean
+  sortOrder?: boolean
 }
 
-export type MovieCastOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"movieId" | "castId" | "roleName", ExtArgs["result"]["movieCast"]>
+export type MovieCastOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"movieId" | "castId" | "roleName" | "sortOrder", ExtArgs["result"]["movieCast"]>
 export type MovieCastInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
   castMember?: boolean | Prisma.CastMemberDefaultArgs<ExtArgs>
@@ -542,6 +625,7 @@ export type $MovieCastPayload<ExtArgs extends runtime.Types.Extensions.InternalA
     movieId: string
     castId: string
     roleName: string | null
+    sortOrder: number
   }, ExtArgs["result"]["movieCast"]>
   composites: {}
 }
@@ -970,6 +1054,7 @@ export interface MovieCastFieldRefs {
   readonly movieId: Prisma.FieldRef<"MovieCast", 'String'>
   readonly castId: Prisma.FieldRef<"MovieCast", 'String'>
   readonly roleName: Prisma.FieldRef<"MovieCast", 'String'>
+  readonly sortOrder: Prisma.FieldRef<"MovieCast", 'Int'>
 }
     
 

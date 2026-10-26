@@ -41,6 +41,7 @@ export type FoodItemMinAggregateOutputType = {
   price: runtime.Decimal | null
   image: string | null
   nameVi: string | null
+  isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -52,6 +53,7 @@ export type FoodItemMaxAggregateOutputType = {
   price: runtime.Decimal | null
   image: string | null
   nameVi: string | null
+  isActive: boolean | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -63,6 +65,7 @@ export type FoodItemCountAggregateOutputType = {
   price: number
   image: number
   nameVi: number
+  isActive: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -84,6 +87,7 @@ export type FoodItemMinAggregateInputType = {
   price?: true
   image?: true
   nameVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -95,6 +99,7 @@ export type FoodItemMaxAggregateInputType = {
   price?: true
   image?: true
   nameVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -106,6 +111,7 @@ export type FoodItemCountAggregateInputType = {
   price?: true
   image?: true
   nameVi?: true
+  isActive?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -204,6 +210,7 @@ export type FoodItemGroupByOutputType = {
   price: runtime.Decimal
   image: string | null
   nameVi: string | null
+  isActive: boolean
   createdAt: Date
   updatedAt: Date
   _count: FoodItemCountAggregateOutputType | null
@@ -238,6 +245,7 @@ export type FoodItemWhereInput = {
   price?: Prisma.DecimalFilter<"FoodItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableFilter<"FoodItem"> | string | null
+  isActive?: Prisma.BoolFilter<"FoodItem"> | boolean
   createdAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   bookings?: Prisma.BookingFoodListRelationFilter
@@ -250,6 +258,7 @@ export type FoodItemOrderByWithRelationInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   bookings?: Prisma.BookingFoodOrderByRelationAggregateInput
@@ -265,6 +274,7 @@ export type FoodItemWhereUniqueInput = Prisma.AtLeast<{
   price?: Prisma.DecimalFilter<"FoodItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableFilter<"FoodItem"> | string | null
+  isActive?: Prisma.BoolFilter<"FoodItem"> | boolean
   createdAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"FoodItem"> | Date | string
   bookings?: Prisma.BookingFoodListRelationFilter
@@ -277,6 +287,7 @@ export type FoodItemOrderByWithAggregationInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrderInput | Prisma.SortOrder
   nameVi?: Prisma.SortOrderInput | Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.FoodItemCountOrderByAggregateInput
@@ -296,6 +307,7 @@ export type FoodItemScalarWhereWithAggregatesInput = {
   price?: Prisma.DecimalWithAggregatesFilter<"FoodItem"> | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.StringNullableWithAggregatesFilter<"FoodItem"> | string | null
   nameVi?: Prisma.StringNullableWithAggregatesFilter<"FoodItem"> | string | null
+  isActive?: Prisma.BoolWithAggregatesFilter<"FoodItem"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"FoodItem"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"FoodItem"> | Date | string
 }
@@ -307,6 +319,7 @@ export type FoodItemCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   nameVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingFoodCreateNestedManyWithoutFoodItemInput
@@ -319,6 +332,7 @@ export type FoodItemUncheckedCreateInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   nameVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
   bookings?: Prisma.BookingFoodUncheckedCreateNestedManyWithoutFoodItemInput
@@ -331,6 +345,7 @@ export type FoodItemUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingFoodUpdateManyWithoutFoodItemNestedInput
@@ -343,6 +358,7 @@ export type FoodItemUncheckedUpdateInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   bookings?: Prisma.BookingFoodUncheckedUpdateManyWithoutFoodItemNestedInput
@@ -355,6 +371,7 @@ export type FoodItemCreateManyInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   nameVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -366,6 +383,7 @@ export type FoodItemUpdateManyMutationInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -377,6 +395,7 @@ export type FoodItemUncheckedUpdateManyInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -388,6 +407,7 @@ export type FoodItemCountOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -403,6 +423,7 @@ export type FoodItemMaxOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -414,6 +435,7 @@ export type FoodItemMinOrderByAggregateInput = {
   price?: Prisma.SortOrder
   image?: Prisma.SortOrder
   nameVi?: Prisma.SortOrder
+  isActive?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -448,6 +470,7 @@ export type FoodItemCreateWithoutBookingsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   nameVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -459,6 +482,7 @@ export type FoodItemUncheckedCreateWithoutBookingsInput = {
   price: runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: string | null
   nameVi?: string | null
+  isActive?: boolean
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -486,6 +510,7 @@ export type FoodItemUpdateWithoutBookingsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -497,6 +522,7 @@ export type FoodItemUncheckedUpdateWithoutBookingsInput = {
   price?: Prisma.DecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string
   image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   nameVi?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  isActive?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -539,6 +565,7 @@ export type FoodItemSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs
   price?: boolean
   image?: boolean
   nameVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   bookings?: boolean | Prisma.FoodItem$bookingsArgs<ExtArgs>
@@ -552,6 +579,7 @@ export type FoodItemSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exte
   price?: boolean
   image?: boolean
   nameVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["foodItem"]>
@@ -563,6 +591,7 @@ export type FoodItemSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exte
   price?: boolean
   image?: boolean
   nameVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["foodItem"]>
@@ -574,11 +603,12 @@ export type FoodItemSelectScalar = {
   price?: boolean
   image?: boolean
   nameVi?: boolean
+  isActive?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type FoodItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "category" | "price" | "image" | "nameVi" | "createdAt" | "updatedAt", ExtArgs["result"]["foodItem"]>
+export type FoodItemOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "category" | "price" | "image" | "nameVi" | "isActive" | "createdAt" | "updatedAt", ExtArgs["result"]["foodItem"]>
 export type FoodItemInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   bookings?: boolean | Prisma.FoodItem$bookingsArgs<ExtArgs>
   _count?: boolean | Prisma.FoodItemCountOutputTypeDefaultArgs<ExtArgs>
@@ -598,6 +628,7 @@ export type $FoodItemPayload<ExtArgs extends runtime.Types.Extensions.InternalAr
     price: runtime.Decimal
     image: string | null
     nameVi: string | null
+    isActive: boolean
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["foodItem"]>
@@ -1030,6 +1061,7 @@ export interface FoodItemFieldRefs {
   readonly price: Prisma.FieldRef<"FoodItem", 'Decimal'>
   readonly image: Prisma.FieldRef<"FoodItem", 'String'>
   readonly nameVi: Prisma.FieldRef<"FoodItem", 'String'>
+  readonly isActive: Prisma.FieldRef<"FoodItem", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"FoodItem", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"FoodItem", 'DateTime'>
 }
