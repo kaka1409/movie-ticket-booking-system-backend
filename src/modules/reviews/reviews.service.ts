@@ -3,6 +3,7 @@ import {
   ForbiddenException,
   HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { CreateReviewDto } from './dto/create-review.dto';
@@ -26,6 +27,8 @@ const REVIEW_FILTERS = [
 
 @Injectable()
 export class ReviewsService {
+  private readonly logger = new Logger(ReviewsService.name);
+
   constructor(
     private readonly reviewsRepository: ReviewsRepository,
     private readonly cacheInvalidation: CacheInvalidationService,
@@ -127,7 +130,10 @@ export class ReviewsService {
       throw error;
     }
 
-    await this.invalidateMovieCache();
+    await this.invalidateReviewAggregates();
+    this.logger.log(
+      `review created: user=${userId} movieSlug=${input.movieSlug} rating=${input.rating}`,
+    );
     return ReviewResponseSchema.parse(review);
   }
 
@@ -141,20 +147,80 @@ export class ReviewsService {
       reviewId,
       input,
     );
-    await this.invalidateMovieCache();
+    await this.invalidateReviewAggregates();
+    this.logger.log(
+      `review updated: user=${userId} reviewId=${reviewId} rating=${input.rating ?? 'unchanged'}`,
+    );
     return ReviewResponseSchema.parse(review);
   }
 
-  async deleteReview(userId: string, reviewId: string) {
-    await this.getOwnedReview(userId, reviewId);
-    await this.reviewsRepository.deleteReviewById(reviewId);
-    await this.invalidateMovieCache();
+  async deleteReview(userId: string, reviewId: string, requesterRole?: string) {
+    const review =
+      await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
+    if (!review) throw new NotFoundException('Review not found');
+
+    if (review.userId === userId) {
+      // Owner path: hard delete (schema says owner deletes stay hard).
+      await this.reviewsRepository.deleteReviewById(reviewId);
+      this.logger.log(`review deleted: user=${userId} reviewId=${reviewId}`);
+    } else if (requesterRole === 'ADMIN') {
+      // Moderation path: soft delete so the trail (and restore) survive.
+      await this.reviewsRepository.softDeleteReviewById(reviewId, new Date());
+      this.logger.warn(
+        `review moderated: admin=${userId} reviewId=${reviewId} owner=${review.userId}`,
+      );
+    } else {
+      throw new ForbiddenException('You can only manage your own reviews');
+    }
+
+    await this.invalidateReviewAggregates();
     return { id: reviewId, deleted: true };
   }
 
-  /** Reviews change movie aggregates → drop cached movie responses. rating col not yet recomputed (no-op today) — keep pattern for future cached-write paths. */
-  private async invalidateMovieCache(): Promise<void> {
-    await this.cacheInvalidation.invalidateNamespaces('movies');
+  /** Admin moderation: list soft-deleted reviews (restorable). */
+  async getModerationQueue(query: GetMyReviewsDto) {
+    const locale = resolveLocale(query.lang);
+    const [reviews, total] = await Promise.all([
+      this.reviewsRepository.getDeletedReviews(query.skip, query.limit),
+      this.reviewsRepository.countDeletedReviews(),
+    ]);
+
+    return {
+      reviews: reviews.map((review) =>
+        makeMyReviewSchema(locale).parse(review),
+      ),
+      total,
+    };
+  }
+
+  /** Admin moderation: undelete a soft-deleted review (owner deletes 404 via restore guard). */
+  async restoreReview(reviewId: string) {
+    const review =
+      await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
+    if (!review) throw new NotFoundException('Review not found');
+
+    const { count } = await this.reviewsRepository.restoreReviewById(reviewId);
+    if (count === 0) {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_STATE,
+        message: 'Review is not soft-deleted — nothing to restore',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    await this.invalidateReviewAggregates();
+    this.logger.warn(
+      `review restored: reviewId=${reviewId} owner=${review.userId}`,
+    );
+
+    const restored =
+      await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
+    return ReviewResponseSchema.parse(restored);
+  }
+
+  /** Reviews change their own list + movie aggregates → drop both namespaces. Keep the pattern for future cached-write paths. */
+  private async invalidateReviewAggregates(): Promise<void> {
+    await this.cacheInvalidation.invalidateNamespaces('reviews', 'movies');
   }
 
   private async getOwnedReview(userId: string, reviewId: string) {

@@ -1,4 +1,9 @@
-import { HttpStatus, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { WishlistRepository } from './wishlist.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
@@ -8,6 +13,8 @@ import type { SupportedLocale } from 'src/common/utils/locale';
 
 @Injectable()
 export class WishlistService {
+  private readonly logger = new Logger(WishlistService.name);
+
   constructor(private readonly wishlistRepository: WishlistRepository) {}
 
   async getWishlist(userId: string, lang: SupportedLocale = 'en') {
@@ -44,6 +51,7 @@ export class WishlistService {
       throw error;
     }
 
+    this.logger.debug(`wishlist add: user=${userId} movie=${movieId}`);
     return makeWishlistItemSchema(locale).parse(entry);
   }
 
@@ -56,6 +64,7 @@ export class WishlistService {
       throw new NotFoundException('Movie is not in your wishlist');
     }
     await this.wishlistRepository.deleteWishlistEntry(userId, movieId);
+    this.logger.debug(`wishlist remove: user=${userId} movie=${movieId}`);
     return { movieId, deleted: true };
   }
 

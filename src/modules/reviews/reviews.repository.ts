@@ -26,7 +26,7 @@ export class ReviewsRepository {
     sort: ReviewSort,
   ) {
     return this.prisma.review.findMany({
-      where: { movieId },
+      where: { movieId, deletedAt: null },
       skip,
       take: limit,
       orderBy: this.buildReviewOrderBy(sort),
@@ -35,10 +35,41 @@ export class ReviewsRepository {
   }
 
   countReviewsByMovieId(movieId: string) {
-    return this.prisma.review.count({ where: { movieId } });
+    return this.prisma.review.count({ where: { movieId, deletedAt: null } });
   }
 
   getReviewsByUserId(
+    userId: string,
+    skip: number,
+    limit: number,
+    sort: ReviewSort,
+  ) {
+    return this.prisma.review.findMany({
+      where: { userId, deletedAt: null },
+      skip,
+      take: limit,
+      orderBy: this.buildReviewOrderBy(sort),
+      include: {
+        movie: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            posterUrl: true,
+            genres: {
+              select: { genre: { select: { name: true, nameVi: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  countReviewsByUserId(userId: string) {
+    return this.prisma.review.count({ where: { userId, deletedAt: null } });
+  }
+
+  getReviewsByUserIdIncludingDeleted(
     userId: string,
     skip: number,
     limit: number,
@@ -65,20 +96,20 @@ export class ReviewsRepository {
     });
   }
 
-  countReviewsByUserId(userId: string) {
+  countReviewsByUserIdIncludingDeleted(userId: string) {
     return this.prisma.review.count({ where: { userId } });
   }
 
   getReviewRatingSummaryByMovieId(movieId: string) {
     return Promise.all([
       this.prisma.review.aggregate({
-        where: { movieId },
+        where: { movieId, deletedAt: null },
         _avg: { rating: true },
         _count: true,
       }),
       this.prisma.review.groupBy({
         by: ['rating'],
-        where: { movieId },
+        where: { movieId, deletedAt: null },
         _count: true,
       }),
     ]);
@@ -96,7 +127,16 @@ export class ReviewsRepository {
     });
   }
 
+  /** Owner/auth paths treat a soft-deleted review as gone. */
   getReviewById(id: string) {
+    return this.prisma.review.findFirst({
+      where: { id, deletedAt: null },
+      include: { user: { select: REVIEW_USER_SELECT } },
+    });
+  }
+
+  /** Admin fetch: soft-deleted rows are visible to moderation. */
+  getReviewByIdIncludingDeleted(id: string) {
     return this.prisma.review.findUnique({
       where: { id },
       include: { user: { select: REVIEW_USER_SELECT } },
@@ -111,8 +151,53 @@ export class ReviewsRepository {
     });
   }
 
+  /** Owner path keeps hard delete (schema comment on Review.deletedAt). */
   deleteReviewById(id: string) {
     return this.prisma.review.delete({ where: { id } });
+  }
+
+  /** Moderation: stamp deletedAt on a LIVE row; the guard is in the WHERE so a restore race cannot double-stamp. */
+  softDeleteReviewById(id: string, now: Date) {
+    return this.prisma.review.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: now },
+    });
+  }
+
+  /** Undelete: only a soft-deleted row counts; owner deletes cannot be restored. */
+  restoreReviewById(id: string) {
+    return this.prisma.review.updateMany({
+      where: { id, deletedAt: { not: null } },
+      data: { deletedAt: null },
+    });
+  }
+
+  /** Moderation queue: soft-deleted rows, newest stamp first. */
+  getDeletedReviews(skip: number, take: number) {
+    return this.prisma.review.findMany({
+      where: { deletedAt: { not: null } },
+      skip,
+      take,
+      orderBy: [{ deletedAt: 'desc' }, { id: 'desc' }],
+      include: {
+        user: { select: REVIEW_USER_SELECT },
+        movie: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            posterUrl: true,
+            genres: {
+              select: { genre: { select: { name: true, nameVi: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  countDeletedReviews() {
+    return this.prisma.review.count({ where: { deletedAt: { not: null } } });
   }
 
   private buildReviewOrderBy(

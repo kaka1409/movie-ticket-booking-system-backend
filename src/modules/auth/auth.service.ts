@@ -63,6 +63,15 @@ export class AuthService {
       throw new UnauthorizedException('Invalid email or password');
     }
 
+    if (user.status === 'banned') {
+      this.logger.warn(`login refused: user=${user.id} reason=banned`);
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+
     const isValid = await bcrypt.compare(dto.password, user.passwordHash);
 
     if (!isValid) {
@@ -149,6 +158,17 @@ export class AuthService {
     const user = await this.authRepository.getUserById(token.userId);
 
     if (!user) throw new UnauthorizedException('User not found');
+
+    if (user.status === 'banned') {
+      // Banned accounts cannot mint new sessions; existing tokens were
+      // already revoked when the ban was applied.
+      this.logger.warn(`refresh refused: user=${user.id} reason=banned`);
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
 
     const accessToken = this.jwtService.sign({
       sub: user.id,

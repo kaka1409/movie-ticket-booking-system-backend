@@ -9,6 +9,7 @@ import {
   Post,
   Query,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -19,7 +20,10 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { Public } from 'src/common/decorators/public';
+import { Roles } from 'src/common/decorators/roles.decorator';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
+import { Cache } from 'src/common/decorators/cache.decorator';
+import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
 import { resolveLocale } from 'src/common/utils/locale';
@@ -31,11 +35,13 @@ import { ReviewsService } from './reviews.service';
 import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 
 @ApiTags('Reviews')
+@UseInterceptors(CacheInterceptor)
 @Controller('reviews')
 export class ReviewsController {
   constructor(private readonly reviewsService: ReviewsService) {}
 
   @Get('filters')
+  @Cache(3600, 'reviews:filters')
   @Public()
   @ApiOperation({ summary: 'Get review filter and sort options' })
   @ApiResponse({
@@ -63,6 +69,7 @@ export class ReviewsController {
   }
 
   @Get()
+  @Cache(60, 'reviews:by-movie')
   @Public()
   @ApiOperation({ summary: 'Get paginated reviews for a movie' })
   @ApiResponse({
@@ -72,6 +79,19 @@ export class ReviewsController {
   @ApiResponse({ status: 404, description: 'Movie not found' })
   async getReviewsByMovieSlug(@Query() query: GetReviewsDto) {
     const result = await this.reviewsService.getReviewsByMovieSlug(query);
+    return new SuccessResponse(result);
+  }
+
+  @Get('deleted')
+  @Roles('ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Admin: moderation queue of soft-deleted reviews' })
+  @ApiResponse({
+    status: 200,
+    description: 'Moderation queue with movie cards',
+  })
+  async getModerationQueue(@Query() query: GetMyReviewsDto) {
+    const result = await this.reviewsService.getModerationQueue(query);
     return new SuccessResponse(result);
   }
 
@@ -124,7 +144,10 @@ export class ReviewsController {
 
   @Delete(':reviewId')
   @ApiBearerAuth('JWT-auth')
-  @ApiOperation({ summary: 'Delete a review' })
+  @ApiOperation({
+    summary:
+      'Delete a review (owner = hard delete; ADMIN on someone else = soft delete)',
+  })
   @ApiParam({
     name: 'reviewId',
     description: 'UUID of the review to delete',
@@ -141,7 +164,26 @@ export class ReviewsController {
     @CurrentUser() user: AuthenticatedUser,
     @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
   ) {
-    const result = await this.reviewsService.deleteReview(user.id, reviewId);
+    const result = await this.reviewsService.deleteReview(
+      user.id,
+      reviewId,
+      user.role,
+    );
     return new SuccessResponse(result);
+  }
+
+  @Patch(':reviewId/restore')
+  @Roles('ADMIN')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Admin: restore a soft-deleted review' })
+  @ApiParam({ name: 'reviewId', description: 'UUID of the review' })
+  @ApiResponse({ status: 200, description: 'Review restored' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
+  @ApiResponse({ status: 409, description: 'Not soft-deleted' })
+  async restoreReview(
+    @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
+  ) {
+    const review = await this.reviewsService.restoreReview(reviewId);
+    return new SuccessResponse(review);
   }
 }
