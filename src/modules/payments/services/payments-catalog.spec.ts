@@ -80,6 +80,7 @@ function makeService(
     {} as never,
     {} as never,
     { isEnabled } as never,
+    { invalidateNamespaces: () => Promise.resolve() } as never,
   );
 }
 

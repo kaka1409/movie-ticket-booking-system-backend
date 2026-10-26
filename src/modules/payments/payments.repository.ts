@@ -21,6 +21,23 @@ export class PaymentsRepository {
     });
   }
 
+  /** Admin table = same query, runtime `enabled` state is attached by the service. */
+  getPaymentMethodOptionById(id: string) {
+    return this.prisma.paymentMethodOption.findUnique({
+      where: { id: id as PaymentMethod },
+    });
+  }
+
+  updatePaymentMethodOptionById(
+    id: string,
+    data: Prisma.PaymentMethodOptionUpdateInput,
+  ) {
+    return this.prisma.paymentMethodOption.update({
+      where: { id: id as PaymentMethod },
+      data,
+    });
+  }
+
   getBookingById(id: string, client: DatabaseClient = this.prisma) {
     return client.booking.findUnique({
       where: { id },

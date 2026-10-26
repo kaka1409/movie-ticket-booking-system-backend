@@ -98,6 +98,7 @@ function harness(options: HarnessOptions = {}) {
     ticketsService as never,
     notificationsService as never,
     { isEnabled: () => true } as never,
+    { invalidateNamespaces: () => Promise.resolve() } as never,
   );
   jest
     .spyOn(
@@ -253,6 +254,7 @@ describe('PaymentsService.payBooking — single settle (F2/F4/F7a)', () => {
       } as never,
       { notifyPaymentSuccess: () => Promise.resolve() } as never,
       { isEnabled: () => true } as never,
+      { invalidateNamespaces: () => Promise.resolve() } as never,
     );
     jest
       .spyOn(

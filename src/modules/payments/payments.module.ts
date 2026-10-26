@@ -11,9 +11,10 @@ import { MoMoGateway } from './gateways/momo.gateway';
 import { SimulatedGateway } from './gateways/simulated.gateway';
 import { TicketsModule } from '../tickets/tickets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
+import { CacheModule } from 'src/common/cache/cache.module';
 
 @Module({
-  imports: [TicketsModule, NotificationsModule],
+  imports: [TicketsModule, NotificationsModule, CacheModule],
   // The IPN controller is registered before PaymentsController so the literal
   // `payments/ipn/:provider` route is matched before `payments/:bookingId/...`.
   controllers: [
