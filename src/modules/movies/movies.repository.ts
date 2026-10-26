@@ -37,8 +37,42 @@ export class MoviesRepository {
   private readonly FULL_MOVIE_FIELDS = {
     ageRating: { select: { name: true } },
     genres: { include: { genre: true } },
-    castMembers: { include: { castMember: true } },
+    castMembers: {
+      orderBy: [
+        { sortOrder: 'asc' as const },
+        { castMember: { name: 'asc' as const } },
+      ],
+      include: { castMember: true },
+    },
   } satisfies Prisma.MovieInclude;
+
+  private readonly MOVIE_ADMIN_FIELDS = {
+    id: true,
+    title: true,
+    slug: true,
+    status: true,
+    posterUrl: true,
+    synopsis: true,
+    synopsisVi: true,
+    director: true,
+    language: true,
+    duration: true,
+    releaseDate: true,
+    rating: true,
+    isFeatured: true,
+    featuredLabel: true,
+    featuredLabelVi: true,
+    featuredDescription: true,
+    featuredDescriptionVi: true,
+    featuredFrom: true,
+    featuredTo: true,
+    featuredOrder: true,
+    ageRating: { select: { id: true, name: true } },
+    genres: {
+      select: { genre: { select: { id: true, name: true, nameVi: true } } },
+    },
+    _count: { select: { showtimes: true, reviews: true, wishlists: true } },
+  } as const satisfies Prisma.MovieSelect;
 
   private buildMovieWhereInput(params: GetMoviesDto): Prisma.MovieWhereInput {
     const filterConditions: Prisma.MovieWhereInput = {};
@@ -181,4 +215,196 @@ export class MoviesRepository {
       include: this.FULL_MOVIE_FIELDS,
     });
   }
+
+  async getAdminMovies(params: GetMoviesDto) {
+    const page = Number(params.page) || 1;
+    const limit = Number(params.limit) || 12;
+
+    return this.prisma.movie.findMany({
+      where: this.buildMovieWhereInput({ ...params, featured: undefined }),
+      select: this.MOVIE_ADMIN_FIELDS,
+      skip: (page - 1) * limit,
+      take: limit,
+      orderBy: [{ createdAt: 'desc' }],
+    });
+  }
+
+  countAdminMovies(params: GetMoviesDto) {
+    return this.prisma.movie.count({
+      where: this.buildMovieWhereInput({ ...params, featured: undefined }),
+    });
+  }
+
+  /** Cast list for a movie (independent of the public detail mapper). */
+  getMovieCastBySlug(slug: string) {
+    return this.prisma.movie.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        castMembers: {
+          orderBy: [{ sortOrder: 'asc' }, { castMember: { name: 'asc' } }],
+          select: {
+            castId: true,
+            roleName: true,
+            sortOrder: true,
+            castMember: { select: { name: true, imageUrl: true } },
+          },
+        },
+      },
+    });
+  }
+
+  async createMovie(input: {
+    data: Prisma.MovieCreateInput;
+    castRows: CastRowInput[];
+    genreIds: string[];
+  }) {
+    return this.prisma.movie.create({
+      data: {
+        ...input.data,
+        ...(input.genreIds.length > 0
+          ? {
+              genres: {
+                create: input.genreIds.map((genreId) => ({
+                  genre: { connect: { id: genreId } },
+                })),
+              },
+            }
+          : {}),
+        ...(input.castRows.length > 0
+          ? {
+              castMembers: {
+                create: input.castRows.map((row) => ({
+                  roleName: row.roleName,
+                  sortOrder: row.sortOrder,
+                  castMember: {
+                    create: { name: row.name, imageUrl: row.imageUrl },
+                  },
+                })),
+              },
+            }
+          : {}),
+      },
+      include: this.MOVIE_ADMIN_FIELDS,
+    });
+  }
+
+  async updateMovieBySlug(slug: string, data: Prisma.MovieUpdateInput) {
+    return this.prisma.movie.update({
+      where: { slug },
+      data,
+      include: this.MOVIE_ADMIN_FIELDS,
+    });
+  }
+
+  async deleteMovieBySlug(slug: string) {
+    return this.prisma.movie.delete({ where: { slug } });
+  }
+
+  getIdBySlug(slug: string) {
+    return this.prisma.movie.findUnique({
+      where: { slug },
+      select: { id: true },
+    });
+  }
+
+  async countMovieUsage(slug: string) {
+    const movie = await this.prisma.movie.findUnique({
+      where: { slug },
+      select: {
+        _count: { select: { showtimes: true, reviews: true, wishlists: true } },
+      },
+    });
+    return {
+      showtimes: movie?._count.showtimes ?? 0,
+      reviews: movie?._count.reviews ?? 0,
+      wishlists: movie?._count.wishlists ?? 0,
+    };
+  }
+
+  getCastMemberByName(name: string) {
+    return this.prisma.castMember.findFirst({ where: { name } });
+  }
+
+  createCastMember(data: { name: string; imageUrl?: string }) {
+    return this.prisma.castMember.create({ data });
+  }
+
+  getMovieCastLink(movieId: string, castId: string) {
+    return this.prisma.movieCast.findUnique({
+      where: {
+        movieId_castId: { movieId, castId },
+      },
+      select: {
+        movieId: true,
+        castId: true,
+        roleName: true,
+        sortOrder: true,
+        castMember: { select: { name: true, imageUrl: true } },
+      },
+    });
+  }
+
+  addMovieCastRow(
+    movieId: string,
+    castId: string,
+    roleName: string | null,
+    sortOrder = 0,
+  ) {
+    return this.prisma.movieCast.create({
+      data: {
+        movieId,
+        castId,
+        roleName,
+        sortOrder,
+      },
+      select: {
+        castId: true,
+        roleName: true,
+        sortOrder: true,
+        castMember: { select: { name: true, imageUrl: true } },
+      },
+    });
+  }
+
+  updateMovieCastRow(
+    movieId: string,
+    castId: string,
+    data: Prisma.MovieCastUpdateInput,
+  ) {
+    return this.prisma.movieCast.update({
+      where: { movieId_castId: { movieId, castId } },
+      data,
+      select: {
+        castId: true,
+        roleName: true,
+        sortOrder: true,
+        castMember: { select: { name: true, imageUrl: true } },
+      },
+    });
+  }
+
+  deleteMovieCastRow(movieId: string, castId: string) {
+    return this.prisma.movieCast.deleteMany({
+      where: { movieId, castId },
+    });
+  }
+
+  getGenreIdsByIds(ids: string[]) {
+    return this.prisma.genre.findMany({
+      where: { id: { in: ids } },
+      select: { id: true },
+    });
+  }
+
+  getAgeRatingById(id: string) {
+    return this.prisma.ageRating.findUnique({ where: { id } });
+  }
+}
+
+interface CastRowInput {
+  name: string;
+  roleName: string | null;
+  imageUrl: string | null;
+  sortOrder: number;
 }

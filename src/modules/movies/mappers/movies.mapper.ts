@@ -1,6 +1,7 @@
 import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import type { MovieViewInput } from '../interfaces/movie-view-input.interface';
+import type { AdminMovieRow } from '../interfaces/admin-movie-row.interface';
 
 /**
  * Aggregate mapper for the movie card / detail payload: joins genres + cast
@@ -54,5 +55,42 @@ export function mapMovie(movie: MovieViewInput, lang: SupportedLocale) {
           src: item.castMember?.imageUrl ?? '',
         }))
       : [],
+  };
+}
+
+/**
+ * Admin row flattening: nested `ageRating` becomes `ageRatingId` +
+ * `ageRatingName` and genre entries unwrap one level, so
+ * `AdminMovieResponseSchema` parses the flat wire shape.
+ */
+export function mapAdminMovie(row: AdminMovieRow) {
+  return {
+    id: row.id,
+    title: row.title,
+    slug: row.slug,
+    status: row.status,
+    posterUrl: row.posterUrl,
+    synopsis: row.synopsis,
+    synopsisVi: row.synopsisVi,
+    director: row.director,
+    language: row.language,
+    duration: row.duration,
+    releaseDate: row.releaseDate,
+    ageRatingId: row.ageRating?.id ?? null,
+    ageRatingName: row.ageRating?.name ?? null,
+    rating: Number(row.rating),
+    isFeatured: row.isFeatured,
+    featuredLabel: row.featuredLabel,
+    featuredLabelVi: row.featuredLabelVi,
+    featuredDescription: row.featuredDescription,
+    featuredDescriptionVi: row.featuredDescriptionVi,
+    featuredFrom: row.featuredFrom,
+    featuredTo: row.featuredTo,
+    featuredOrder: row.featuredOrder,
+    genres: row.genres.map((entry) => ({
+      id: entry.genre.id,
+      name: entry.genre.name,
+      nameVi: entry.genre.nameVi,
+    })),
   };
 }
