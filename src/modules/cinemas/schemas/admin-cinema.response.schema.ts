@@ -1,0 +1,30 @@
+import { z } from 'zod';
+
+/** Admin room row inside an admin cinema detail: booking-relevant counts. */
+const AdminRoomRefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  showtimes: z.number().int(),
+  seats: z.number().int(),
+});
+
+export const AdminCinemaResponseSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  address: z.string(),
+  badge: z
+    .string()
+    .nullable()
+    .transform((value) => value ?? undefined),
+  rooms: z.array(AdminRoomRefSchema),
+});
+
+export type AdminCinemaResponse = z.infer<typeof AdminCinemaResponseSchema>;
+
+/** Standalone room write answer (create/update/seat-layout share it). */
+export const AdminRoomResponseSchema = AdminRoomRefSchema.extend({
+  cinemaId: z.string(),
+  cinemaName: z.string(),
+});
+
+export type AdminRoomResponse = z.infer<typeof AdminRoomResponseSchema>;

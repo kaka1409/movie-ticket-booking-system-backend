@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 @Injectable()
 export class CinemasRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  withTransaction<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) {
+    return this.prisma.$transaction(fn);
+  }
 
   getAllCinemasWithRooms() {
     return this.prisma.cinema.findMany({
@@ -40,4 +46,194 @@ export class CinemasRepository {
       },
     });
   }
+
+  // ─── Admin management ─────────────────────────────────────────
+
+  getCinemasWithRoomCounts() {
+    return this.prisma.cinema.findMany({
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        badge: true,
+        rooms: {
+          orderBy: { name: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            _count: {
+              select: { showtimes: true, seats: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  getCinemaWithRoomCounts(id: string) {
+    return this.prisma.cinema.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        badge: true,
+        rooms: {
+          orderBy: { name: 'asc' },
+          select: {
+            id: true,
+            name: true,
+            _count: {
+              select: { showtimes: true, seats: true },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  createCinema(data: Prisma.CinemaCreateInput) {
+    return this.prisma.cinema.create({
+      data,
+      select: this.ADMIN_CINEMA_SELECT,
+    });
+  }
+
+  updateCinemaById(id: string, data: Prisma.CinemaUpdateInput) {
+    return this.prisma.cinema.update({
+      where: { id },
+      data,
+      select: this.ADMIN_CINEMA_SELECT,
+    });
+  }
+
+  deleteCinemaById(id: string) {
+    return this.prisma.cinema.delete({ where: { id } });
+  }
+
+  countRoomsByCinema(cinemaId: string) {
+    return this.prisma.room.count({ where: { cinemaId } });
+  }
+
+  // ─── Rooms ────────────────────────────────────────────────────
+
+  getRoomWithCounts(roomId: string) {
+    return this.prisma.room.findUnique({
+      where: { id: roomId },
+      select: {
+        id: true,
+        name: true,
+        cinemaId: true,
+        cinema: { select: { id: true, name: true } },
+        _count: { select: { showtimes: true, seats: true } },
+      },
+    });
+  }
+
+  getCinemaNameById(cinemaId: string) {
+    return this.prisma.cinema.findUnique({
+      where: { id: cinemaId },
+      select: { id: true, name: true },
+    });
+  }
+
+  createRoom(
+    data: Prisma.RoomCreateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.room.create({
+      data,
+      include: { cinema: { select: { id: true, name: true } } },
+    });
+  }
+
+  updateRoomById(
+    id: string,
+    data: Prisma.RoomUpdateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.room.update({
+      where: { id },
+      data,
+      select: {
+        id: true,
+        name: true,
+        cinemaId: true,
+        cinema: { select: { id: true, name: true } },
+        _count: { select: { showtimes: true, seats: true } },
+      },
+    });
+  }
+
+  deleteRoomById(id: string, client: DatabaseClient = this.prisma) {
+    return client.room.delete({ where: { id } });
+  }
+
+  countRoomShowtimes(roomId: string) {
+    return this.prisma.showtime.count({ where: { roomId } });
+  }
+
+  getSeatTypes() {
+    return this.prisma.seatType.findMany({ select: { id: true, name: true } });
+  }
+
+  /**
+   * Replace the whole room layout in the caller's transaction: swap the
+   * `RoomSeatConfig` segments, then re-derive the `Seat` rows from them.
+   * Both tables cascade from the room on delete anyway, but an explicit wipe
+   * keeps regeneration the single entry point.
+   */
+  replaceRoomLayout(
+    roomId: string,
+    segments: {
+      rowLabel: string;
+      segmentStart: number;
+      segmentEnd: number;
+      seatTypeId: string;
+    }[],
+    seats: { rowLabel: string; seatNumber: number; seatTypeId: string }[],
+    client: Prisma.TransactionClient,
+  ) {
+    return Promise.all([
+      client.roomSeatConfig.deleteMany({ where: { roomId } }),
+      client.seat.deleteMany({ where: { roomId } }),
+      ...segments.map((segment) =>
+        client.roomSeatConfig.create({
+          data: {
+            roomId,
+            rowLabel: segment.rowLabel,
+            segmentStart: segment.segmentStart,
+            segmentEnd: segment.segmentEnd,
+            seatTypeId: segment.seatTypeId,
+          },
+        }),
+      ),
+      ...seats.map((seat) =>
+        client.seat.create({
+          data: {
+            roomId,
+            rowLabel: seat.rowLabel,
+            seatNumber: seat.seatNumber,
+            seatTypeId: seat.seatTypeId,
+          },
+        }),
+      ),
+    ]);
+  }
+
+  private readonly ADMIN_CINEMA_SELECT = {
+    id: true,
+    name: true,
+    address: true,
+    badge: true,
+    rooms: {
+      orderBy: { name: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        _count: { select: { showtimes: true, seats: true } },
+      },
+    },
+  } as const satisfies Prisma.CinemaSelect;
 }
