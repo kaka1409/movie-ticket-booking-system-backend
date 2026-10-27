@@ -6,10 +6,12 @@ import {
   Patch,
   Query,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
@@ -27,6 +29,8 @@ export class PaymentMethodsController {
   // ─── Admin management (before any future param routes) ────────
 
   @Get('all')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({
     summary:

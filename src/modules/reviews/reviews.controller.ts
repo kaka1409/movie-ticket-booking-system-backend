@@ -22,6 +22,7 @@ import { CurrentUser } from 'src/common/decorators/current-user';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
@@ -83,6 +84,8 @@ export class ReviewsController {
   }
 
   @Get('deleted')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiBearerAuth('JWT-auth')
   @ApiOperation({ summary: 'Admin: moderation queue of soft-deleted reviews' })

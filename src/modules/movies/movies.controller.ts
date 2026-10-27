@@ -24,6 +24,8 @@ import { CreateMovieCastDto } from './dto/create-movie-cast.dto';
 import { UpdateMovieCastDto } from './dto/update-movie-cast.dto';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { UseGuards } from '@nestjs/common';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
@@ -40,6 +42,8 @@ export class MoviesController {
   // be parsed as one, mirroring the payments register-order rule) ───────────
 
   @Get('list')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({
     summary: 'Admin: all movies, every status, with usage counts',
@@ -92,6 +96,8 @@ export class MoviesController {
   }
 
   @Get(':slug/cast')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: ordered cast list of a movie' })
   @ApiParam({ name: 'slug', description: 'Movie slug' })

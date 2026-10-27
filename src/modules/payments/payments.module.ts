@@ -12,9 +12,15 @@ import { SimulatedGateway } from './gateways/simulated.gateway';
 import { TicketsModule } from '../tickets/tickets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { CacheModule } from 'src/common/cache/cache.module';
+import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
 
 @Module({
-  imports: [TicketsModule, NotificationsModule, CacheModule],
+  imports: [
+    TicketsModule,
+    NotificationsModule,
+    CacheModule,
+    AdminReadAuthModule,
+  ],
   // The IPN controller is registered before PaymentsController so the literal
   // `payments/ipn/:provider` route is matched before `payments/:bookingId/...`.
   controllers: [

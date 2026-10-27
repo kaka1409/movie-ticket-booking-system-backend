@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { UsersService } from './users.service';
@@ -51,6 +52,8 @@ export class UsersController {
   // ─── Admin management (declared after `search`, before `:id`) ──
 
   @Get('list')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({
     summary: 'Admin: user table with search/role filter + pagination',
@@ -130,6 +133,8 @@ export class UsersController {
   }
 
   @Get(':id')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: user detail with booking count' })
   @ApiParam({ name: 'id', description: 'User id' })
