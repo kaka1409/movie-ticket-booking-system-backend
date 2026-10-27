@@ -8,10 +8,12 @@ import {
   Post,
   Body,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
@@ -28,6 +30,8 @@ export class CinemasController {
   // ─── Admin management ─────────────────────────────────────────
 
   @Get('admin')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: cinemas with room + showtime/seats counts' })
   @ApiResponse({ status: 200, description: 'All cinemas with counts' })

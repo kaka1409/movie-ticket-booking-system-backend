@@ -178,6 +178,15 @@ export class CinemasRepository {
     return this.prisma.seatType.findMany({ select: { id: true, name: true } });
   }
 
+  /** Current layout of one room, in draw order: rows first, then ranges. */
+  getRoomSeatLayout(roomId: string) {
+    return this.prisma.roomSeatConfig.findMany({
+      where: { roomId },
+      orderBy: [{ rowLabel: 'asc' }, { segmentStart: 'asc' }],
+      include: { seatType: { select: { id: true, name: true } } },
+    });
+  }
+
   /**
    * Replace the whole room layout in the caller's transaction: swap the
    * `RoomSeatConfig` segments, then re-derive the `Seat` rows from them.

@@ -10,9 +10,12 @@ import {
   Patch,
   Post,
   UseInterceptors,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { Cache } from 'src/common/decorators/cache.decorator';
 import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { SuccessResponse } from 'src/common/response/success.response';
@@ -33,6 +36,8 @@ export class RoomsController {
   constructor(private readonly cinemasService: CinemasService) {}
 
   @Get(':id')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: room detail with showtime/seat counts' })
   @ApiResponse({ status: 200, description: 'Room detail' })
@@ -40,6 +45,24 @@ export class RoomsController {
   async getRoom(@Param('id', ParseUUIDPipe) id: string) {
     const room = await this.cinemasService.getRoom(id);
     return new SuccessResponse(room);
+  }
+
+  @Get(':id/seat-layout')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Admin: current seat layout of a room (write payload shape)',
+  })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Rows with seat-type-labelled segments ([] before the first write)',
+  })
+  @ApiResponse({ status: 404, description: 'Room not found' })
+  async getSeatLayout(@Param('id', ParseUUIDPipe) id: string) {
+    const layout = await this.cinemasService.getSeatLayout(id);
+    return new SuccessResponse(layout);
   }
 
   @Post()
@@ -84,7 +107,11 @@ export class RoomsController {
       'Admin: replace the room seat layout (RoomSeatConfig + derived Seat rows, one tx)',
   })
   @ApiBody({ type: SetSeatLayoutDto })
-  @ApiResponse({ status: 200, description: 'Layout written' })
+  @ApiResponse({
+    status: 200,
+    description:
+      'Layout written — answers the stored layout (same shape as GET)',
+  })
   @ApiResponse({
     status: 409,
     description: 'ROOM_IN_USE (room already scheduled)',

@@ -4,9 +4,10 @@ import { RoomsController } from './controllers/rooms.controller';
 import { CinemasRepository } from './cinemas.repository';
 import { CinemasService } from './cinemas.service';
 import { CacheModule } from 'src/common/cache/cache.module';
+import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
 
 @Module({
-  imports: [CacheModule],
+  imports: [CacheModule, AdminReadAuthModule],
   controllers: [CinemasController, RoomsController],
   providers: [CinemasService, CinemasRepository],
   exports: [CinemasService, CinemasRepository],

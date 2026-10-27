@@ -1,5 +1,6 @@
 import type { AdminCinemaResponse } from '../schemas/admin-cinema.response.schema';
 import type { AdminRoomResponse } from '../schemas/admin-cinema.response.schema';
+import type { AdminSeatLayoutResponse } from '../schemas/admin-seat-layout.response.schema';
 
 /**
  * Flattens Prisma `_count` payloads into the admin wire shape:
@@ -39,5 +40,55 @@ export function mapAdminCinema(row: AdminCinemaCountRow): AdminCinemaResponse {
     address: row.address,
     badge: row.badge ?? undefined,
     rooms: row.rooms.map(mapAdminRoom),
+  };
+}
+
+interface AdminSeatConfigRow {
+  rowLabel: string;
+  segmentStart: number;
+  segmentEnd: number;
+  seatTypeId: string;
+  seatType: { id: string; name: string };
+}
+
+interface AdminRoomIdentityRow {
+  id: string;
+  name: string;
+  cinemaId: string;
+  cinema?: { id: string; name: string } | null;
+}
+
+/**
+ * Groups the flat `RoomSeatConfig` rows by row label. Input order is the draw
+ * order (repository sorts by row label, then by segment start), so grouping in
+ * one pass keeps every row and every range where the operator put it.
+ */
+export function mapAdminSeatLayout(
+  room: AdminRoomIdentityRow,
+  configs: AdminSeatConfigRow[],
+): AdminSeatLayoutResponse {
+  const rows = new Map<string, AdminSeatLayoutResponse['rows'][number]>();
+
+  for (const config of configs) {
+    let row = rows.get(config.rowLabel);
+    if (!row) {
+      row = { rowLabel: config.rowLabel, segments: [] };
+      rows.set(config.rowLabel, row);
+    }
+
+    row.segments.push({
+      start: config.segmentStart,
+      end: config.segmentEnd,
+      seatTypeId: config.seatTypeId,
+      seatTypeName: config.seatType.name,
+    });
+  }
+
+  return {
+    id: room.id,
+    name: room.name,
+    cinemaId: room.cinemaId,
+    cinemaName: room.cinema?.name ?? '',
+    rows: [...rows.values()],
   };
 }

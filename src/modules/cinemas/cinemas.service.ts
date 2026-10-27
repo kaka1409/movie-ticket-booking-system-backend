@@ -10,7 +10,12 @@ import {
   AdminCinemaResponseSchema,
   AdminRoomResponseSchema,
 } from './schemas/admin-cinema.response.schema';
-import { mapAdminCinema, mapAdminRoom } from './mappers/cinemas.mapper';
+import { AdminSeatLayoutResponseSchema } from './schemas/admin-seat-layout.response.schema';
+import {
+  mapAdminCinema,
+  mapAdminRoom,
+  mapAdminSeatLayout,
+} from './mappers/cinemas.mapper';
 import { CreateCinemaDto } from './dto/create-cinema.dto';
 import { UpdateCinemaDto } from './dto/update-cinema.dto';
 import { CreateRoomDto } from './dto/create-room.dto';
@@ -180,7 +185,7 @@ export class CinemasService {
   // ─── Admin: seat layout (the ONLY seat path) ──────────────────
 
   async setSeatLayout(roomId: string, dto: SetSeatLayoutDto) {
-    const room = await this.requireRoomRow(roomId);
+    await this.requireRoomRow(roomId);
 
     const showtimes = await this.cinemasRepository.countRoomShowtimes(roomId);
     if (showtimes > 0) {
@@ -265,15 +270,22 @@ export class CinemasService {
       `seat layout set: room=${roomId} rows=${rows.length} seats=${seats.length}`,
     );
 
-    return {
-      ...AdminRoomResponseSchema.parse(
-        mapAdminRoom({
-          ...room,
-          _count: { ...room._count, seats: seats.length },
-        }),
-      ),
-      segments,
-    };
+    // Same shape as the GET: the editor re-seeds straight from the write answer.
+    return this.getSeatLayout(roomId);
+  }
+
+  /**
+   * Current layout in the exact payload the write takes, so the editor can
+   * round-trip. A room that never had a layout answers `rows: []` — the room
+   * exists, it simply has no seats yet (404 stays reserved for unknown ids).
+   */
+  async getSeatLayout(roomId: string) {
+    const room = await this.requireRoomRow(roomId);
+    const configs = await this.cinemasRepository.getRoomSeatLayout(roomId);
+
+    return AdminSeatLayoutResponseSchema.parse(
+      mapAdminSeatLayout(room, configs),
+    );
   }
 
   // ─── helpers ─────────────────────────────────────────────────
