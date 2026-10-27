@@ -6,6 +6,7 @@ import {
   SEAT_HOLD_TTL_SECONDS,
 } from 'src/common/constants/booking';
 import { SeatHoldsService } from './seat-holds.service';
+import { SeatTypeResponseSchema } from '../schemas/seat-type.response.schema';
 import type { SeatMapResponse } from '../interfaces/seat-map-response.interface';
 import type { SeatMapRow } from '../interfaces/seat-map-row.interface';
 import type { SeatMapCellKind } from '../types/seat-map-cell-kind.type';
@@ -44,6 +45,12 @@ export class SeatsService {
       }
     }
     return segments;
+  }
+
+  /** Admin catalog: every seat type the room layout editor can assign. */
+  async getSeatTypeCatalog() {
+    const seatTypes = await this.seatsRepository.getSeatTypeCatalog();
+    return SeatTypeResponseSchema.array().parse(seatTypes);
   }
 
   /**

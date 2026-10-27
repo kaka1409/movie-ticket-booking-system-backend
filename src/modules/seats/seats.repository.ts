@@ -48,6 +48,14 @@ export class SeatsRepository {
     return this.prisma.seatType.findMany();
   }
 
+  /** Admin catalog read: the room layout editor assigns one type per segment. */
+  getSeatTypeCatalog() {
+    return this.prisma.seatType.findMany({
+      select: { id: true, name: true, basePrice: true },
+      orderBy: { name: 'asc' },
+    });
+  }
+
   /** Committed reservations for a showtime; optionally narrowed to seat ids. */
   getCommittedReservations(
     showtimeId: string,
