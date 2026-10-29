@@ -16,6 +16,7 @@ import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 import { ReviewResponseSchema } from './schemas/review.response.schema';
 import { makeMyReviewSchema } from './schemas/my-review.response.schema';
+import { makeModerationReviewSchema } from './schemas/moderation-review.response.schema';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
@@ -187,7 +188,7 @@ export class ReviewsService {
 
     return {
       reviews: reviews.map((review) =>
-        makeMyReviewSchema(locale).parse(review),
+        makeModerationReviewSchema(locale).parse(review),
       ),
       total,
     };
