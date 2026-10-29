@@ -17,6 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { Public } from 'src/common/decorators/public';
 import { Roles } from 'src/common/decorators/roles.decorator';
+import { SuccessResponse } from 'src/common/response/success.response';
 import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
@@ -60,7 +61,8 @@ export class UsersController {
   })
   @ApiResponse({ status: 200, description: 'Paginated admin user table' })
   async getAdminUsers(@Query() query: AdminGetUsersDto) {
-    return this.usersService.getAdminUsers(query);
+    const { users, pagination } = await this.usersService.getAdminUsers(query);
+    return new SuccessResponse({ users }, pagination);
   }
 
   @Get()
@@ -107,7 +109,7 @@ export class UsersController {
       id,
       dto.role,
     );
-    return { data: updated };
+    return new SuccessResponse(updated);
   }
 
   @Patch(':id/status')
@@ -129,7 +131,7 @@ export class UsersController {
       id,
       dto.status,
     );
-    return { data: updated };
+    return new SuccessResponse(updated);
   }
 
   @Get(':id')
@@ -142,6 +144,6 @@ export class UsersController {
   @ApiResponse({ status: 404, description: 'User not found' })
   async getAdminUserById(@Param('id', ParseUUIDPipe) id: string) {
     const user = await this.usersService.getAdminUserById(id);
-    return { data: user };
+    return new SuccessResponse(user);
   }
 }
