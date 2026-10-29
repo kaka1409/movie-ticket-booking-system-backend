@@ -167,7 +167,7 @@ Exact-email recipient lookup for ticket transfer — the transferor confirms who
 
 ---
 
-## 2. Movie catalog (5 endpoints)
+## 2. Movie catalog (6 endpoints)
 
 ### `GET /api/v1/movies`
 
@@ -233,6 +233,17 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 - `200` → `{"data":<movie item>}` with `synopsis`/`director`/`language`/`cast` populated
 - `404` → `NOT_FOUND` · `400` → `VALIDATION_ERROR`
+
+### `GET /api/v1/movies/:slug/related`
+
+|       |                                                  |
+| ----- | ------------------------------------------------ |
+| Auth  | public                                           |
+| Path  | `slug` — unique movie slug                       |
+| Query | `lang` (optional, §0 Localization), `limit` (1–12, default 6) |
+
+- `200` → `{"data":[<movie item>, …]}` ranked by shared genre count desc, then same status, then rating desc, then release date desc; excludes the source movie and any `ended` movie (candidates are over-fetched ×4 because Prisma cannot ORDER BY an aggregate count of shared join rows).
+- `404` → `NOT_FOUND` · `400` → `VALIDATION_ERROR` (bad `limit`)
 
 ### `GET /api/v1/genres` · `GET /api/v1/formats` · `GET /api/v1/age-ratings`
 
