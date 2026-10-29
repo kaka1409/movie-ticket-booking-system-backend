@@ -1,7 +1,7 @@
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
-import { Prisma } from 'src/generated/prisma/client';
+import { Prisma, MovieStatus } from 'src/generated/prisma/client';
 
 @Injectable()
 export class MoviesRepository {
@@ -45,6 +45,24 @@ export class MoviesRepository {
       include: { castMember: true },
     },
   } satisfies Prisma.MovieInclude;
+
+  private readonly RELATED_MOVIE_FIELDS = {
+    id: true,
+    slug: true,
+    title: true,
+    posterUrl: true,
+    rating: true,
+    duration: true,
+    ageRating: { select: { name: true } },
+    genres: {
+      select: {
+        genre: { select: { name: true, nameVi: true } },
+        genreId: true,
+      },
+    },
+    status: true,
+    releaseDate: true,
+  } as const satisfies Prisma.MovieSelect;
 
   private readonly MOVIE_ADMIN_FIELDS = {
     id: true,
@@ -213,6 +231,46 @@ export class MoviesRepository {
     return this.prisma.movie.findUnique({
       where: { slug },
       include: this.FULL_MOVIE_FIELDS,
+    });
+  }
+
+  /** Slim read used only to seed the related-movies ranking (no cast). */
+  async getMovieRecommendationSeed(slug: string) {
+    return this.prisma.movie.findUnique({
+      where: { slug },
+      select: {
+        id: true,
+        status: true,
+        genres: { select: { genreId: true } },
+      },
+    });
+  }
+
+  async getRelatedMovies(params: {
+    excludeId: string;
+    genreIds: string[];
+    status: string;
+    take: number;
+  }) {
+    const conditions: Prisma.MovieWhereInput[] = [
+      { id: { not: params.excludeId } },
+      { status: { not: MovieStatus.ended } },
+    ];
+
+    if (params.genreIds.length > 0) {
+      conditions.push({
+        OR: [
+          { genres: { some: { genreId: { in: params.genreIds } } } },
+          { status: params.status as MovieStatus },
+        ],
+      });
+    }
+
+    return this.prisma.movie.findMany({
+      where: { AND: conditions },
+      select: this.RELATED_MOVIE_FIELDS,
+      orderBy: [{ rating: 'desc' }, { releaseDate: 'desc' }],
+      take: Math.min(params.take * 4, 48),
     });
   }
 

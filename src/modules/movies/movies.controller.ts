@@ -18,6 +18,7 @@ import {
 } from '@nestjs/swagger';
 import { MoviesService } from './movies.service';
 import { GetMoviesDto } from './dto/get-movies.dto';
+import { GetRelatedMoviesDto } from './dto/get-related-movies.dto';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
 import { CreateMovieCastDto } from './dto/create-movie-cast.dto';
@@ -176,6 +177,21 @@ export class MoviesController {
     const { movies, pagination } =
       await this.moviesService.getMoviesByFilter(query);
     return new SuccessResponse(movies, pagination);
+  }
+
+  @Get(':slug/related')
+  @Public()
+  @Cache(300, 'movies:related')
+  @ApiOperation({ summary: 'Get related movies for a given movie slug' })
+  @ApiParam({ name: 'slug', description: 'Movie slug' })
+  @ApiResponse({ status: 200, description: 'Returns related movies' })
+  @ApiResponse({ status: 404, description: 'Movie not found' })
+  async getRelatedMovies(
+    @Param('slug') slug: string,
+    @Query() query: GetRelatedMoviesDto,
+  ) {
+    const movies = await this.moviesService.getRelatedMovies(slug, query);
+    return new SuccessResponse(movies);
   }
 
   @Get(':slug')

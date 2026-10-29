@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
+import { GetRelatedMoviesDto } from './dto/get-related-movies.dto';
 import { MoviesRepository } from './movies.repository';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
@@ -13,6 +14,7 @@ import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import type { MovieViewInput } from './interfaces/movie-view-input.interface';
 import { mapMovie, mapAdminMovie } from './mappers/movies.mapper';
+import { rankRelatedMovies } from './mappers/related-movies.mapper';
 import { AdminMovieResponseSchema } from './schemas/admin-movie.response.schema';
 import { MovieCastListSchema } from './schemas/movie-cast.response.schema';
 import { CreateMovieDto } from './dto/create-movie.dto';
@@ -82,6 +84,37 @@ export class MoviesService {
       throw new NotFoundException(`Movie with slug ${slug} not found`);
 
     return mapMovie(movie, resolveLocale(lang));
+  }
+
+  async getRelatedMovies(slug: string, query: GetRelatedMoviesDto) {
+    const seed = await this.moviesRepository.getMovieRecommendationSeed(slug);
+
+    if (!seed) {
+      throw new NotFoundException(`Movie with slug ${slug} not found`);
+    }
+
+    const limit = query.limit ?? 6;
+    const genreIds = seed.genres.map((entry) => entry.genreId);
+
+    const rows = await this.moviesRepository.getRelatedMovies({
+      excludeId: seed.id,
+      genreIds,
+      status: seed.status,
+      take: limit,
+    });
+
+    const ranked = rankRelatedMovies(rows, {
+      genreIds,
+      status: seed.status,
+      limit,
+    });
+
+    return ranked.map((row) =>
+      mapMovie(
+        row as unknown as Parameters<typeof mapMovie>[0],
+        resolveLocale(query.lang),
+      ),
+    );
   }
 
   // ─── Admin: list / create / update / delete ───────────────────
