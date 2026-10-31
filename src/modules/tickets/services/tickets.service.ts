@@ -117,11 +117,13 @@ export class TicketsService {
   }
 
   /**
-   * Detail — readable by the owner OR the recipient of the open transfer (they
-   * need the movie/seats/price to decide). Everyone else → 404. The QR
+   * Detail — readable by three viewers, everyone else → 404: the owner; the
+   * recipient of an **open** transfer (they need the movie/seats/price to
+   * decide and to pay); and the sender of a **settled** transfer (the ticket
+   * left their account, but their own history must stay openable). The QR
    * credential stays owner-only **and** requires a usable ticket: a pending
-   * recipient, a used/expired/refunded ticket or one mid-transfer gets
-   * `qrToken: null` (and no `qrCode`).
+   * recipient, a settled sender, a used/expired/refunded ticket or one
+   * mid-transfer gets `qrToken: null` (and no `qrCode`).
    */
   async getTicketDetail(
     ticketId: string,
@@ -135,9 +137,14 @@ export class TicketsService {
 
     const isOwner = ticket.ownerId === viewerId;
     const isOpenTransferRecipient = ticket.transfers.some(
-      (transfer) => transfer.recipientId === viewerId,
+      (transfer) =>
+        transfer.status !== 'accepted' && transfer.recipientId === viewerId,
     );
-    if (!isOwner && !isOpenTransferRecipient) {
+    const isSettledSender = ticket.transfers.some(
+      (transfer) =>
+        transfer.status === 'accepted' && transfer.senderId === viewerId,
+    );
+    if (!isOwner && !isOpenTransferRecipient && !isSettledSender) {
       throw new NotFoundException('Ticket not found');
     }
 

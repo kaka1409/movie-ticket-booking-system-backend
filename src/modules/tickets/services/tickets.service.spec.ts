@@ -3,7 +3,10 @@ import { TicketsService } from './tickets.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { getShowtimeEnd } from 'src/common/utils/showtime-time';
-import { showtimeEndingInMinutes } from 'src/common/utils/showtime-fixture';
+import {
+  showtimeEndingInMinutes,
+  wallClockTime,
+} from 'src/common/utils/showtime-fixture';
 
 // ESM-only (@nestjs/config, @nestjs/schedule) and the generated Prisma client
 // cannot load under jest — injected fakes only, so mock the modules away.
@@ -376,5 +379,218 @@ describe('TicketsService.moveTicketOwnership', () => {
     await expect(
       service.moveTicketOwnership('t-1', 'u-1', 'u-2', {} as never),
     ).resolves.toBeNull();
+  });
+});
+
+describe('TicketsService.getTicketDetail', () => {
+  /** A transfer row as `TICKET_DETAIL_INCLUDE` returns it. */
+  function transferRow({
+    id,
+    status,
+    senderId,
+    recipientId,
+  }: {
+    id: string;
+    status: string;
+    senderId: string;
+    recipientId: string;
+  }) {
+    return {
+      id,
+      status,
+      senderId,
+      recipientId,
+      amount: 150000,
+      paymentExpiresAt: null,
+      createdAt: new Date('2026-10-11T11:00:00Z'),
+      updatedAt: new Date('2026-10-11T11:20:00Z'),
+      sender: {
+        id: senderId,
+        fullname: 'Nguyen Van A',
+        email: 'a@example.com',
+        avatarUrl: null,
+      },
+      recipient: {
+        id: recipientId,
+        fullname: 'Nguyen Van B',
+        email: 'b@example.com',
+        avatarUrl: null,
+      },
+    };
+  }
+
+  /**
+   * Full detail row — the service maps it through the real ticket mapper, so
+   * the booking subtree has to satisfy `toBookingDetail`.
+   */
+  function detailRow({
+    ownerId = 'u-1',
+    status = 'active',
+    transfers = [] as ReturnType<typeof transferRow>[],
+  } = {}) {
+    return {
+      id: 't-1',
+      ownerId,
+      status,
+      qrToken: 'raw-token',
+      issuedAt: new Date('2026-10-11T10:05:00Z'),
+      usedAt: null,
+      revokedAt: null,
+      transfers,
+      booking: {
+        id: 'b-1',
+        status: 'paid',
+        totalPrice: 150000,
+        contactName: null,
+        contactPhone: null,
+        contactEmail: null,
+        expiresAt: null,
+        createdAt: new Date('2026-10-11T10:00:00Z'),
+        payments: [],
+        seats: [],
+        combos: [],
+        foods: [],
+        showtime: {
+          id: 'st-1',
+          date: new Date('2026-10-20T00:00:00Z'),
+          startTime: wallClockTime(19, 0),
+          endTime: wallClockTime(21, 0),
+          format: { name: '2D' },
+          movie: {
+            id: 'm-1',
+            title: 'Test Movie',
+            slug: 'test-movie',
+            posterUrl: null,
+            duration: 120,
+            ageRating: { name: 'P' },
+          },
+          room: {
+            id: 'room-1',
+            name: 'Room 1',
+            cinema: { id: 'c-1', name: 'PrimeSeat', address: 'Address' },
+          },
+        },
+      },
+    };
+  }
+
+  function detailService(ticket: unknown) {
+    const built: string[] = [];
+    const service = new TicketsService(
+      {
+        getTicketDetail: () => Promise.resolve(ticket),
+      } as unknown as import('../tickets.repository').TicketsRepository,
+      {
+        loadSweetboxSegments: () => Promise.resolve(new Map()),
+      } as unknown as import('../../seats/services/seats.service').SeatsService,
+      {
+        buildQrScanPayload: (id: string, token: string) => {
+          built.push(token);
+          return `${id}.${token}.sig`;
+        },
+      } as unknown as import('./ticket-qr.service').TicketQrService,
+    );
+    return { service, built };
+  }
+
+  const accepted = transferRow({
+    id: 'tr-1',
+    status: 'accepted',
+    senderId: 'u-1',
+    recipientId: 'u-2',
+  });
+
+  it('serves the owner the credential plus a signed scan payload', async () => {
+    const { service, built } = detailService(detailRow());
+
+    const detail = await service.getTicketDetail('t-1', 'u-1');
+
+    expect(detail.viewerRole).toBe('owner');
+    expect(detail.qrToken).toBe('raw-token');
+    expect(detail.qrCode).toBe('t-1.raw-token.sig');
+    expect(built).toEqual(['raw-token']);
+  });
+
+  it('lets the settled sender reopen their own history without a credential', async () => {
+    // Ownership moved: the row belongs to the recipient, yet the sender must
+    // still be able to open the ticket from Past Tickets.
+    const { service, built } = detailService(
+      detailRow({ ownerId: 'u-2', transfers: [accepted] }),
+    );
+
+    const detail = await service.getTicketDetail('t-1', 'u-1');
+
+    expect(detail.viewerRole).toBe('sender');
+    expect(detail.qrToken).toBeNull();
+    expect(detail.qrCode).toBeUndefined();
+    expect(detail.transferredAway).toEqual({
+      id: 'tr-1',
+      recipient: {
+        id: 'u-2',
+        name: 'Nguyen Van B',
+        email: 'b@example.com',
+        avatarUrl: null,
+      },
+      amount: 150000,
+      transferredAt: '2026-10-11T11:20:00.000Z',
+    });
+    // No signed payload is minted for a ticket the viewer no longer holds.
+    expect(built).toHaveLength(0);
+  });
+
+  it('serves the recipient of an open offer but not the credential', async () => {
+    const { service } = detailService(
+      detailRow({
+        transfers: [
+          transferRow({
+            id: 'tr-2',
+            status: 'awaiting_payment',
+            senderId: 'u-1',
+            recipientId: 'u-3',
+          }),
+        ],
+      }),
+    );
+
+    const detail = await service.getTicketDetail('t-1', 'u-3');
+
+    expect(detail.viewerRole).toBe('recipient');
+    expect(detail.qrToken).toBeNull();
+    expect(detail.incomingTransfer?.id).toBe('tr-2');
+  });
+
+  it('hides the ticket from everyone else behind the same 404', async () => {
+    const { service } = detailService(
+      detailRow({ ownerId: 'u-2', transfers: [accepted] }),
+    );
+
+    // u-9 was never on either side of the deal.
+    await expect(service.getTicketDetail('t-1', 'u-9')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('does not treat an accepted row as an open offer', async () => {
+    // The viewer was the recipient, then transferred it away themselves: the
+    // accepted row must not make the new sender look like a pending recipient.
+    const { service } = detailService(
+      detailRow({
+        ownerId: 'u-3',
+        transfers: [
+          accepted,
+          transferRow({
+            id: 'tr-2',
+            status: 'accepted',
+            senderId: 'u-2',
+            recipientId: 'u-3',
+          }),
+        ],
+      }),
+    );
+
+    await expect(service.getTicketDetail('t-1', 'u-2')).resolves.toMatchObject({
+      viewerRole: 'sender',
+      incomingTransfer: null,
+    });
   });
 });

@@ -11,15 +11,18 @@ import type { TicketSummary } from '../interfaces/ticket-summary.interface';
 
 /**
  * Ticket include tree; booking subtree shared with GET /bookings/:id so same
- * order renders identically (+≤1 open transfer, either waiting for a decision
- * or waiting for the recipient's payment).
+ * order renders identically. Both open rows (waiting for a decision, or waiting
+ * for the recipient's payment) **and** the settled row that moved ownership are
+ * loaded: the sender of a finished deal may still read their own history, and
+ * the mapper picks per viewer. No `take` — a ticket's transfer history is a
+ * handful of rows, while a limit would silently drop the viewer's own row after
+ * the ticket changed hands twice.
  */
 export const TICKET_DETAIL_INCLUDE = {
   booking: { include: BOOKING_DETAIL_INCLUDE },
   transfers: {
-    where: { status: { in: OPEN_TRANSFER_STATUSES } },
+    where: { status: { in: [...OPEN_TRANSFER_STATUSES, 'accepted'] } },
     orderBy: { createdAt: 'desc' },
-    take: 1,
     include: {
       sender: {
         select: { id: true, fullname: true, email: true, avatarUrl: true },
@@ -74,12 +77,27 @@ export type TicketWithSummary = Prisma.TicketGetPayload<{
 }>;
 
 /** Person on either side of a transfer (`fullname` → `name` on the wire). */
+function toTransferParty(person: {
+  id: string;
+  fullname: string;
+  email: string;
+  avatarUrl: string | null;
+}) {
+  return {
+    id: person.id,
+    name: person.fullname,
+    email: person.email,
+    avatarUrl: person.avatarUrl,
+  };
+}
+
 /**
  * Ticket detail — the booking half is delegated, this function only adds the
  * entitlement half (status, credential, transfer view). `viewerId` picks the
  * view: the owner sees the QR credential plus who they sent the ticket to; the
  * recipient of an open deal sees who sent it, what it costs, and never the
- * credential.
+ * credential; the sender of a settled deal sees where it went, since ownership
+ * (and every action) has left them.
  *
  * The credential is gated on usability, not just ownership: once the ticket is
  * used/expired/refunded (or mid-transfer, which revokes it) there is nothing
@@ -91,7 +109,15 @@ export function toTicketDetail(
   viewerId: string,
 ): TicketDetail {
   const booking = toBookingDetail(ticket.booking, segments);
-  const transfer = ticket.transfers[0];
+  // The newest open row belongs to the current holder; an accepted row is the
+  // settled deal — and only one the viewer was the sender of says anything
+  // about a ticket they no longer own.
+  const openTransfer = ticket.transfers.find(
+    (row) => row.status !== 'accepted',
+  );
+  const settledSent = ticket.transfers.find(
+    (row) => row.status === 'accepted' && row.senderId === viewerId,
+  );
   const isOwner = ticket.ownerId === viewerId;
   const canScan = ticket.status === 'active' && !ticket.revokedAt;
 
@@ -101,41 +127,44 @@ export function toTicketDetail(
     ticketStatus: ticket.status,
     issuedAt: ticket.issuedAt.toISOString(),
     usedAt: ticket.usedAt ? ticket.usedAt.toISOString() : null,
-    viewerRole: isOwner ? 'owner' : 'recipient',
+    viewerRole: isOwner ? 'owner' : settledSent ? 'sender' : 'recipient',
     qrToken: isOwner && canScan ? ticket.qrToken : null,
     pendingTransfer:
-      isOwner && transfer
+      isOwner && openTransfer
         ? {
-            id: transfer.id,
-            status: transfer.status,
-            recipientId: transfer.recipientId,
-            recipient: {
-              id: transfer.recipient.id,
-              name: transfer.recipient.fullname,
-              email: transfer.recipient.email,
-              avatarUrl: transfer.recipient.avatarUrl,
-            },
-            amount: Number(transfer.amount),
-            paymentExpiresAt: transfer.paymentExpiresAt?.toISOString() ?? null,
-            createdAt: transfer.createdAt.toISOString(),
+            id: openTransfer.id,
+            status: openTransfer.status,
+            recipientId: openTransfer.recipientId,
+            recipient: toTransferParty(openTransfer.recipient),
+            amount: Number(openTransfer.amount),
+            paymentExpiresAt:
+              openTransfer.paymentExpiresAt?.toISOString() ?? null,
+            createdAt: openTransfer.createdAt.toISOString(),
           }
         : null,
+    // Gated on the viewer being the row's recipient: the current holder can
+    // open a deal of their own, and that offer is none of the sender's business.
     incomingTransfer:
-      !isOwner && transfer
+      !isOwner && openTransfer?.recipientId === viewerId
         ? {
-            id: transfer.id,
-            status: transfer.status,
-            sender: {
-              id: transfer.sender.id,
-              name: transfer.sender.fullname,
-              email: transfer.sender.email,
-              avatarUrl: transfer.sender.avatarUrl,
-            },
-            amount: Number(transfer.amount),
-            paymentExpiresAt: transfer.paymentExpiresAt?.toISOString() ?? null,
-            createdAt: transfer.createdAt.toISOString(),
+            id: openTransfer.id,
+            status: openTransfer.status,
+            sender: toTransferParty(openTransfer.sender),
+            amount: Number(openTransfer.amount),
+            paymentExpiresAt:
+              openTransfer.paymentExpiresAt?.toISOString() ?? null,
+            createdAt: openTransfer.createdAt.toISOString(),
           }
         : null,
+    transferredAway: settledSent
+      ? {
+          id: settledSent.id,
+          recipient: toTransferParty(settledSent.recipient),
+          amount: Number(settledSent.amount),
+          // The settle write is the last one an accepted row ever takes.
+          transferredAt: settledSent.updatedAt.toISOString(),
+        }
+      : null,
   };
 }
 

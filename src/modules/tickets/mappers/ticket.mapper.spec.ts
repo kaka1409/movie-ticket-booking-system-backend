@@ -112,7 +112,7 @@ describe('ticket.mapper', () => {
     expect(result.qrToken).toBe('raw-token');
     expect(result.pendingTransfer).toBeNull();
     expect(result.incomingTransfer).toBeNull();
-    // Booking half delegated untouched.
+    expect(result.transferredAway).toBeNull();
     expect(result.id).toBe('b-1');
     expect(result.totalPrice).toBe(150000);
     expect(result.seats).toHaveLength(2);
@@ -242,6 +242,161 @@ describe('ticket.mapper', () => {
       paymentExpiresAt: null,
       createdAt: '2026-10-11T11:00:00.000Z',
     });
+  });
+
+  it('shapes the settled sender view around where the ticket went', () => {
+    const result = toTicketDetail(
+      ticket({
+        // Ownership already moved: the row belongs to the recipient now.
+        ownerId: 'u-2',
+        qrToken: 'recipient-token',
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: {
+              id: 'u-1',
+              fullname: 'Nguyen Van A',
+              email: 'a@example.com',
+              avatarUrl: null,
+            },
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            amount: dec(150000),
+            paymentExpiresAt: null,
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+            // The settle write is the last one an accepted row ever takes.
+            updatedAt: new Date('2026-10-11T11:20:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    expect(result.viewerRole).toBe('sender');
+    // Not theirs any more — the credential never comes back.
+    expect(result.qrToken).toBeNull();
+    expect(result.pendingTransfer).toBeNull();
+    expect(result.incomingTransfer).toBeNull();
+    expect(result.transferredAway).toEqual({
+      id: 'tr-1',
+      recipient: {
+        id: 'u-2',
+        name: 'Nguyen Van B',
+        email: 'b@example.com',
+        avatarUrl: null,
+      },
+      amount: 150000,
+      transferredAt: '2026-10-11T11:20:00.000Z',
+    });
+  });
+
+  it('never shows the settled sender the new owner’s open deal', () => {
+    // The recipient re-listed the ticket; that offer is between them and a
+    // third party, so the sender's view must stay a closed history page.
+    const result = toTicketDetail(
+      ticket({
+        ownerId: 'u-2',
+        transfers: [
+          {
+            id: 'tr-2',
+            status: 'pending',
+            senderId: 'u-2',
+            recipientId: 'u-3',
+            sender: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            recipient: {
+              id: 'u-3',
+              fullname: 'Nguyen Van C',
+              email: 'c@example.com',
+              avatarUrl: null,
+            },
+            amount: dec(150000),
+            paymentExpiresAt: null,
+            createdAt: new Date('2026-10-12T09:00:00Z'),
+          },
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: {
+              id: 'u-1',
+              fullname: 'Nguyen Van A',
+              email: 'a@example.com',
+              avatarUrl: null,
+            },
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            amount: dec(150000),
+            paymentExpiresAt: null,
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+            updatedAt: new Date('2026-10-11T11:20:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-1',
+    );
+
+    expect(result.viewerRole).toBe('sender');
+    expect(result.incomingTransfer).toBeNull();
+    expect(result.transferredAway?.id).toBe('tr-1');
+  });
+
+  it('keeps the accepted deal off the new owner’s own view', () => {
+    const result = toTicketDetail(
+      ticket({
+        ownerId: 'u-2',
+        transfers: [
+          {
+            id: 'tr-1',
+            status: 'accepted',
+            senderId: 'u-1',
+            recipientId: 'u-2',
+            sender: {
+              id: 'u-1',
+              fullname: 'Nguyen Van A',
+              email: 'a@example.com',
+              avatarUrl: null,
+            },
+            recipient: {
+              id: 'u-2',
+              fullname: 'Nguyen Van B',
+              email: 'b@example.com',
+              avatarUrl: null,
+            },
+            amount: dec(150000),
+            paymentExpiresAt: null,
+            createdAt: new Date('2026-10-11T11:00:00Z'),
+            updatedAt: new Date('2026-10-11T11:20:00Z'),
+          },
+        ],
+      }),
+      new Map(),
+      'u-2',
+    );
+
+    // The recipient is the owner now: full owner view, no provenance block.
+    expect(result.viewerRole).toBe('owner');
+    expect(result.qrToken).toBe('raw-token');
+    expect(result.pendingTransfer).toBeNull();
+    expect(result.transferredAway).toBeNull();
   });
 
   it('withholds the credential once the ticket is no longer usable', () => {

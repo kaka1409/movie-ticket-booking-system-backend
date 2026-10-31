@@ -68,6 +68,42 @@ const row = {
   },
 };
 
+describe('TicketsRepository.getTicketDetail', () => {
+  it('loads open and settled transfer rows so the sender keeps read access', async () => {
+    // The detail query is the seam behind the `sender` view: if `accepted`
+    // rows are filtered out here, the service can never recognise the sender
+    // and the ticket answers 404 for the person who sent it away.
+    let captured: { where: unknown; include: Record<string, unknown> } | null =
+      null;
+    const repository = new TicketsRepository({
+      ticket: {
+        findUnique: (args: {
+          where: unknown;
+          include: Record<string, unknown>;
+        }) => {
+          captured = args;
+          return Promise.resolve(null);
+        },
+      },
+    } as unknown as PrismaService);
+
+    await repository.getTicketDetail('t-1');
+
+    expect(captured).not.toBeNull();
+    expect(captured!.where).toEqual({ id: 't-1' });
+    const transfers = captured!.include.transfers as {
+      where: { status: { in: string[] } };
+      take?: number;
+    };
+    expect(transfers.where.status.in).toEqual(
+      expect.arrayContaining(['accepted']),
+    );
+    // No `take`: a limit could drop the viewer's own settled row after the
+    // ticket changed hands more than once.
+    expect(transfers.take).toBeUndefined();
+  });
+});
+
 describe('TicketsRepository.getEligibleShowtimes', () => {
   it('pins the query to the ticket movie and cinema, excluding its own showtime', async () => {
     const { repository, captured } = makeRepository();

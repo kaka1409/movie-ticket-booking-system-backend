@@ -9,9 +9,11 @@ export interface TicketDetail extends BookingDetail {
   /**
    * Which side of the ticket this payload was shaped for. An open transfer is
    * readable by its recipient (they need the movie/seats/price to decide and to
-   * pay), but the credential stays owner-only until they own it.
+   * pay), but the credential stays owner-only until they own it. `sender` is
+   * the viewer who transferred the ticket away: the entitlement is theirs no
+   * longer, yet their history must stay readable.
    */
-  viewerRole: 'owner' | 'recipient';
+  viewerRole: 'owner' | 'recipient' | 'sender';
   /**
    * Raw credential — present only when the viewer could actually scan it:
    * owner **and** a usable ticket (`active`, not revoked). `null` for the
@@ -48,5 +50,16 @@ export interface TicketDetail extends BookingDetail {
     amount: number;
     paymentExpiresAt: string | null;
     createdAt: string;
+  } | null;
+  /**
+   * Sender view — the settled deal that moved this ticket out of the viewer's
+   * account. `transferredAt` is the settle write; a future job that touches an
+   * `accepted` row would make this a stored `accepted_at` column instead.
+   */
+  transferredAway: {
+    id: string;
+    recipient: TicketTransferParty;
+    amount: number;
+    transferredAt: string;
   } | null;
 }
