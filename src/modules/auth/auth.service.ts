@@ -60,7 +60,11 @@ export class AuthService {
 
     if (!user) {
       this.logger.warn(`login failed: email=${dto.email} reason=unknown_email`);
-      throw new UnauthorizedException('Invalid email or password');
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid email or password',
+        status: HttpStatus.UNAUTHORIZED,
+      });
     }
 
     if (user.status === 'banned') {
@@ -76,7 +80,11 @@ export class AuthService {
 
     if (!isValid) {
       this.logger.warn(`login failed: email=${dto.email} reason=bad_password`);
-      throw new UnauthorizedException('Invalid email or password');
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid email or password',
+        status: HttpStatus.UNAUTHORIZED,
+      });
     }
 
     const payload = {
