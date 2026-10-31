@@ -3,6 +3,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 export interface ErrorDetail {
   code: string;
   message: string;
+  field?: string;
   detail?: string;
 }
 

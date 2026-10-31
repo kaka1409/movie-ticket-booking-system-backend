@@ -1,5 +1,6 @@
 import { NestFactory, Reflector } from '@nestjs/core';
 import { ValidationPipe, Logger, type LogLevel } from '@nestjs/common';
+import type { ValidationError } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import {
   json,
@@ -15,6 +16,8 @@ import { IdempotencyService } from './common/idempotency/idempotency.service';
 import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 import { PrismaExceptionFilter } from './common/filters/prisma-exception.filter';
 import { UnknownExceptionFilter } from './common/filters/unknown-exception.filter';
+import { AppException } from './common/response/error.response';
+import { ERROR_CODES } from './common/constants/error-codes';
 import { RequestIdMiddleware } from './common/middlewares/request-id.middleware';
 import { AccessLogMiddleware } from './common/middlewares/access-log.middleware';
 import { RedisIoAdapter } from './integrations/redis/redis-io.adapter';
@@ -124,6 +127,29 @@ async function bootstrap() {
       whitelist: true,
       forbidNonWhitelisted: true,
       transform: true,
+      exceptionFactory: (errors: ValidationError[]) => {
+        const details: { code: string; message: string; field: string }[] = [];
+        const collect = (items: ValidationError[], parent = '') => {
+          for (const item of items) {
+            const field = parent ? `${parent}.${item.property}` : item.property;
+            for (const message of Object.values(item.constraints ?? {})) {
+              details.push({
+                code: ERROR_CODES.VALIDATION_ERROR,
+                message,
+                field,
+              });
+            }
+            collect(item.children ?? [], field);
+          }
+        };
+        collect(errors);
+        return new AppException({
+          code: ERROR_CODES.VALIDATION_ERROR,
+          message: 'Validation failed',
+          status: 400,
+          details,
+        });
+      },
     }),
   );
 
