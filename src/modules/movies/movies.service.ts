@@ -23,7 +23,8 @@ import { CreateMovieCastDto } from './dto/create-movie-cast.dto';
 import { UpdateMovieCastDto } from './dto/update-movie-cast.dto';
 import { ensureUniqueSlug, slugifyTitle } from './utils/slug.util';
 import type { AdminMovieRow } from './interfaces/admin-movie-row.interface';
-import type { MovieStatus } from 'src/generated/prisma/client';
+import type { DatabaseClient } from 'src/common/types/database-client.type';
+import type { MovieStatus, Prisma } from 'src/generated/prisma/client';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 /**
@@ -117,6 +118,15 @@ export class MoviesService {
     );
   }
 
+  /**
+   * Recomputes `movie.rating` from the live reviews (fallback: the editorial
+   * score). Called by the reviews module inside ITS transaction, so the caller
+   * threads the client in — the transaction boundary stays with the writer.
+   */
+  async refreshRating(movieId: string, client: DatabaseClient) {
+    await this.moviesRepository.refreshRating(client, movieId);
+  }
+
   // ─── Admin: list / create / update / delete ───────────────────
 
   async getAdminMovies(query: GetMoviesDto) {
@@ -185,6 +195,9 @@ export class MoviesService {
         }),
         ...(dto.posterUrl !== undefined && { posterUrl: dto.posterUrl }),
         ...(dto.status !== undefined && { status: dto.status }),
+        // A fresh movie has no reviews, so the editorial score IS the effective one.
+        editorialRating: dto.editorialRating ?? 0,
+        rating: dto.editorialRating ?? 0,
       },
       castRows: (dto.cast ?? []).map((cast, index) => ({
         name: cast.name,
@@ -227,7 +240,7 @@ export class MoviesService {
 
     this.assertFeaturedWindow(movie, dto);
 
-    const updated = await this.moviesRepository.updateMovieBySlug(slug, {
+    const data: Prisma.MovieUpdateInput = {
       ...(dto.title !== undefined && { title: dto.title }),
       ...(dto.status !== undefined && { status: dto.status }),
       ...(dto.synopsis !== undefined && { synopsis: dto.synopsis }),
@@ -268,6 +281,9 @@ export class MoviesService {
       ...(dto.featuredOrder !== undefined && {
         featuredOrder: dto.featuredOrder,
       }),
+      ...(dto.editorialRating !== undefined && {
+        editorialRating: dto.editorialRating,
+      }),
       ...(dto.genreIds !== undefined && {
         genres: {
           deleteMany: {},
@@ -280,7 +296,23 @@ export class MoviesService {
             : {}),
         },
       }),
-    });
+    };
+
+    // The effective score has to follow the editorial one — but only while the
+    // movie has no live reviews (the crowd average wins once it has any), which
+    // is exactly what `refreshRating` decides.
+    const updated =
+      dto.editorialRating === undefined
+        ? await this.moviesRepository.updateMovieBySlug(slug, data)
+        : await this.moviesRepository.withTransaction(async (tx) => {
+            const row = await this.moviesRepository.updateMovieBySlug(
+              slug,
+              data,
+              tx,
+            );
+            await this.moviesRepository.refreshRating(tx, row.id);
+            return row;
+          });
 
     await this.invalidateMovieNamespace();
     this.logger.log(`movie updated: id=${updated.id} slug=${updated.slug}`);

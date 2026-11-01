@@ -11,6 +11,7 @@ import { GetReviewsDto } from './dto/get-reviews.dto';
 import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsRepository } from './reviews.repository';
+import { MoviesService } from 'src/modules/movies/movies.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
@@ -32,6 +33,7 @@ export class ReviewsService {
 
   constructor(
     private readonly reviewsRepository: ReviewsRepository,
+    private readonly moviesService: MoviesService,
     private readonly cacheInvalidation: CacheInvalidationService,
   ) {}
 
@@ -74,7 +76,8 @@ export class ReviewsService {
       ratingSummary: {
         average: Number(aggregate._avg.rating ?? 0),
         total: aggregate._count,
-        ratingSummary: [5, 4, 3, 2, 1].map((stars) => ({
+        // 10 buckets, highest first — one per point of the 1–10 scale.
+        ratingSummary: [10, 9, 8, 7, 6, 5, 4, 3, 2, 1].map((stars) => ({
           stars,
           count: countByRating.get(stars) ?? 0,
         })),
@@ -114,11 +117,16 @@ export class ReviewsService {
 
     let review: Awaited<ReturnType<ReviewsRepository['createReview']>>;
     try {
-      review = await this.reviewsRepository.createReview({
-        userId,
-        movieId: movie.id,
-        rating: input.rating,
-        comment: input.comment,
+      review = await this.reviewsRepository.withTransaction(async (tx) => {
+        const created = await this.reviewsRepository.createReview(tx, {
+          userId,
+          movieId: movie.id,
+          rating: input.rating,
+          comment: input.comment,
+        });
+        // Same transaction: the score never disagrees with the review list.
+        await this.moviesService.refreshRating(movie.id, tx);
+        return created;
       });
     } catch (error) {
       if (this.isDuplicateReviewError(error)) {
@@ -143,11 +151,16 @@ export class ReviewsService {
       throw new BadRequestException('Provide a rating or comment to update');
     }
 
-    await this.getOwnedReview(userId, reviewId);
-    const review = await this.reviewsRepository.updateReviewById(
-      reviewId,
-      input,
-    );
+    const owned = await this.getOwnedReview(userId, reviewId);
+    const review = await this.reviewsRepository.withTransaction(async (tx) => {
+      const updated = await this.reviewsRepository.updateReviewById(
+        tx,
+        reviewId,
+        input,
+      );
+      await this.moviesService.refreshRating(owned.movieId, tx);
+      return updated;
+    });
     await this.invalidateReviewAggregates();
     this.logger.log(
       `review updated: user=${userId} reviewId=${reviewId} rating=${input.rating ?? 'unchanged'}`,
@@ -160,19 +173,27 @@ export class ReviewsService {
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
     if (!review) throw new NotFoundException('Review not found');
 
-    if (review.userId === userId) {
-      // Owner path: hard delete (schema says owner deletes stay hard).
-      await this.reviewsRepository.deleteReviewById(reviewId);
-      this.logger.log(`review deleted: user=${userId} reviewId=${reviewId}`);
-    } else if (requesterRole === 'ADMIN') {
-      // Moderation path: soft delete so the trail (and restore) survive.
-      await this.reviewsRepository.softDeleteReviewById(reviewId, new Date());
-      this.logger.warn(
-        `review moderated: admin=${userId} reviewId=${reviewId} owner=${review.userId}`,
-      );
-    } else {
-      throw new ForbiddenException('You can only manage your own reviews');
-    }
+    await this.reviewsRepository.withTransaction(async (tx) => {
+      if (review.userId === userId) {
+        // Owner path: hard delete (schema says owner deletes stay hard).
+        await this.reviewsRepository.deleteReviewById(tx, reviewId);
+        this.logger.log(`review deleted: user=${userId} reviewId=${reviewId}`);
+      } else if (requesterRole === 'ADMIN') {
+        // Moderation path: soft delete so the trail (and restore) survive.
+        await this.reviewsRepository.softDeleteReviewById(
+          tx,
+          reviewId,
+          new Date(),
+        );
+        this.logger.warn(
+          `review moderated: admin=${userId} reviewId=${reviewId} owner=${review.userId}`,
+        );
+      } else {
+        throw new ForbiddenException('You can only manage your own reviews');
+      }
+
+      await this.moviesService.refreshRating(review.movieId, tx);
+    });
 
     await this.invalidateReviewAggregates();
     return { id: reviewId, deleted: true };
@@ -200,14 +221,21 @@ export class ReviewsService {
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
     if (!review) throw new NotFoundException('Review not found');
 
-    const { count } = await this.reviewsRepository.restoreReviewById(reviewId);
-    if (count === 0) {
-      throw new AppException({
-        code: ERROR_CODES.INVALID_STATE,
-        message: 'Review is not soft-deleted — nothing to restore',
-        status: HttpStatus.CONFLICT,
-      });
-    }
+    await this.reviewsRepository.withTransaction(async (tx) => {
+      const { count } = await this.reviewsRepository.restoreReviewById(
+        tx,
+        reviewId,
+      );
+      if (count === 0) {
+        throw new AppException({
+          code: ERROR_CODES.INVALID_STATE,
+          message: 'Review is not soft-deleted — nothing to restore',
+          status: HttpStatus.CONFLICT,
+        });
+      }
+
+      await this.moviesService.refreshRating(review.movieId, tx);
+    });
 
     await this.invalidateReviewAggregates();
     this.logger.warn(

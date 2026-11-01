@@ -1,0 +1,183 @@
+import { ForbiddenException } from '@nestjs/common';
+import { ReviewsService } from './reviews.service';
+import { AppException } from 'src/common/response/error.response';
+import { ERROR_CODES } from 'src/common/constants/error-codes';
+import type { ReviewsRepository } from './reviews.repository';
+import type { MoviesService } from 'src/modules/movies/movies.service';
+import type { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
+
+// ESM-only (@nestjs/config) and the generated Prisma client cannot load under
+// jest — injected fakes only, so mock the modules away.
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {},
+}));
+jest.mock('src/database/prisma/prisma.service', () => ({
+  PrismaService: class PrismaService {},
+}));
+jest.mock('src/modules/movies/movies.service', () => ({
+  MoviesService: class MoviesService {},
+}));
+
+const MOVIE_ID = 'movie-1';
+const TX = { name: 'tx' };
+
+function reviewRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'review-1',
+    userId: 'user-1',
+    movieId: MOVIE_ID,
+    rating: 8,
+    comment: 'Good',
+    createdAt: new Date('2026-11-01T10:00:00.000Z'),
+    user: { id: 'user-1', fullname: 'Alice', avatarUrl: null },
+    ...overrides,
+  };
+}
+
+/**
+ * Every review write must recompute the movie's effective score in the SAME
+ * transaction — the score and the review list can never disagree.
+ */
+function harness() {
+  const refreshCalls: { movieId: string; client: unknown }[] = [];
+  const hardDeleted: string[] = [];
+  const softDeleted: string[] = [];
+  const restored: string[] = [];
+
+  const repository = {
+    getMovieIdBySlug: () => Promise.resolve({ id: MOVIE_ID }),
+    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn(TX),
+    createReview: () => Promise.resolve(reviewRow()),
+    updateReviewById: () => Promise.resolve(reviewRow({ rating: 9 })),
+    getReviewById: () => Promise.resolve(reviewRow()),
+    getReviewByIdIncludingDeleted: () => Promise.resolve(reviewRow()),
+    deleteReviewById: (_client: unknown, id: string) => {
+      hardDeleted.push(id);
+      return Promise.resolve(reviewRow());
+    },
+    softDeleteReviewById: (_client: unknown, id: string) => {
+      softDeleted.push(id);
+      return Promise.resolve({ count: 1 });
+    },
+    restoreReviewById: (_client: unknown, id: string) => {
+      restored.push(id);
+      return Promise.resolve({ count: 1 });
+    },
+  };
+
+  const movies = {
+    refreshRating: (movieId: string, client: unknown) => {
+      refreshCalls.push({ movieId, client });
+      return Promise.resolve();
+    },
+  };
+
+  const cacheInvalidation = { invalidateNamespaces: () => Promise.resolve() };
+
+  const service = new ReviewsService(
+    repository as unknown as ReviewsRepository,
+    movies as unknown as MoviesService,
+    cacheInvalidation as unknown as CacheInvalidationService,
+  );
+
+  return {
+    service,
+    repository,
+    refreshCalls,
+    hardDeleted,
+    softDeleted,
+    restored,
+  };
+}
+
+describe('ReviewsService — effective movie score', () => {
+  it('recomputes the score inside the transaction of a new review', async () => {
+    const harnessed = harness();
+
+    const result = await harnessed.service.createReview('user-1', {
+      movieSlug: 'dune',
+      rating: 8,
+      comment: 'Good',
+    });
+
+    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(result.rating).toBe(8);
+  });
+
+  it('leaves the score alone when the review is a duplicate', async () => {
+    const harnessed = harness();
+    harnessed.repository.createReview = () =>
+      Promise.reject(Object.assign(new Error('duplicate'), { code: 'P2002' }));
+
+    await expect(
+      harnessed.service.createReview('user-1', {
+        movieSlug: 'dune',
+        rating: 8,
+        comment: 'Good',
+      }),
+    ).rejects.toMatchObject({ code: ERROR_CODES.ALREADY_REVIEWED });
+
+    expect(harnessed.refreshCalls).toHaveLength(0);
+  });
+
+  it('recomputes the score when a review is edited', async () => {
+    const harnessed = harness();
+
+    await harnessed.service.updateReview('user-1', 'review-1', { rating: 9 });
+
+    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+  });
+
+  it('recomputes the score after the owner hard-deletes a review', async () => {
+    const harnessed = harness();
+
+    await harnessed.service.deleteReview('user-1', 'review-1', 'USER');
+
+    expect(harnessed.hardDeleted).toEqual(['review-1']);
+    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+  });
+
+  it('recomputes the score after an admin soft-deletes someone else review', async () => {
+    const harnessed = harness();
+
+    await harnessed.service.deleteReview('admin-1', 'review-1', 'ADMIN');
+
+    expect(harnessed.softDeleted).toEqual(['review-1']);
+    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+  });
+
+  it('writes nothing when a user tries to delete another user review', async () => {
+    const harnessed = harness();
+
+    await expect(
+      harnessed.service.deleteReview('user-2', 'review-1', 'USER'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+
+    expect(harnessed.hardDeleted).toHaveLength(0);
+    expect(harnessed.softDeleted).toHaveLength(0);
+    expect(harnessed.refreshCalls).toHaveLength(0);
+  });
+
+  it('recomputes the score when a soft-deleted review is restored', async () => {
+    const harnessed = harness();
+
+    await harnessed.service.restoreReview('review-1');
+
+    expect(harnessed.restored).toEqual(['review-1']);
+    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+  });
+
+  it('refuses to restore a live review and keeps the score untouched', async () => {
+    const harnessed = harness();
+    harnessed.repository.restoreReviewById = () =>
+      Promise.resolve({ count: 0 });
+
+    const restoring = harnessed.service.restoreReview('review-1');
+
+    await expect(restoring).rejects.toBeInstanceOf(AppException);
+    await expect(restoring).rejects.toMatchObject({
+      code: ERROR_CODES.INVALID_STATE,
+    });
+    expect(harnessed.refreshCalls).toHaveLength(0);
+  });
+});

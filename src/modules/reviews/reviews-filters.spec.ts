@@ -5,12 +5,15 @@ import { ReviewsService } from './reviews.service';
 jest.mock('./reviews.repository', () => ({
   ReviewsRepository: class ReviewsRepository {},
 }));
+jest.mock('src/modules/movies/movies.service', () => ({
+  MoviesService: class MoviesService {},
+}));
 jest.mock('src/common/cache/cache-invalidation.service', () => ({
   CacheInvalidationService: class CacheInvalidationService {},
 }));
 
 describe('ReviewsService.getReviewSortOptions', () => {
-  const service = new ReviewsService({} as never, {} as never);
+  const service = new ReviewsService({} as never, {} as never, {} as never);
 
   it('returns English labels by default', () => {
     expect(service.getReviewSortOptions()).toEqual([

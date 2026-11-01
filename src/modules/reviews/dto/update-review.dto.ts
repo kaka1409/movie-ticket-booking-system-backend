@@ -12,16 +12,16 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class UpdateReviewDto {
   @ApiPropertyOptional({
-    example: 4,
-    description: 'Updated rating score from 1 to 5',
+    example: 8,
+    description: 'Updated rating score from 1 to 10',
     minimum: 1,
-    maximum: 5,
+    maximum: 10,
   })
   @ValidateIf((_object, value) => value !== undefined)
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(5)
+  @Max(10)
   rating?: number;
 
   @ApiPropertyOptional({

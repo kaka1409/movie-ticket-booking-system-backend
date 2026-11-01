@@ -79,6 +79,7 @@ export function mapAdminMovie(row: AdminMovieRow) {
     ageRatingId: row.ageRating?.id ?? null,
     ageRatingName: row.ageRating?.name ?? null,
     rating: Number(row.rating),
+    editorialRating: Number(row.editorialRating),
     isFeatured: row.isFeatured,
     featuredLabel: row.featuredLabel,
     featuredLabelVi: row.featuredLabelVi,

@@ -19,15 +19,15 @@ export class CreateReviewDto {
   movieSlug: string;
 
   @ApiProperty({
-    example: 5,
-    description: 'Rating score from 1 to 5',
+    example: 9,
+    description: 'Rating score from 1 to 10 (same scale as the movie score)',
     minimum: 1,
-    maximum: 5,
+    maximum: 10,
   })
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  @Max(5)
+  @Max(10)
   rating: number;
 
   @ApiProperty({

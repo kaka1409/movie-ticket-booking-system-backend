@@ -2,10 +2,15 @@ import { PrismaService } from 'src/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
 import { Prisma, MovieStatus } from 'src/generated/prisma/client';
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 @Injectable()
 export class MoviesRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  withTransaction<T>(fn: (client: Prisma.TransactionClient) => Promise<T>) {
+    return this.prisma.$transaction(fn);
+  }
 
   private readonly REGULAR_MOVIE_FIELDS = {
     id: true,
@@ -77,6 +82,7 @@ export class MoviesRepository {
     duration: true,
     releaseDate: true,
     rating: true,
+    editorialRating: true,
     isFeatured: true,
     featuredLabel: true,
     featuredLabelVi: true,
@@ -347,11 +353,40 @@ export class MoviesRepository {
     });
   }
 
-  async updateMovieBySlug(slug: string, data: Prisma.MovieUpdateInput) {
-    return this.prisma.movie.update({
+  async updateMovieBySlug(
+    slug: string,
+    data: Prisma.MovieUpdateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.movie.update({
       where: { slug },
       data,
       include: this.MOVIE_ADMIN_FIELDS,
+    });
+  }
+
+  /**
+   * Recomputes the effective score (`movie.rating`) from the live reviews,
+   * falling back to the editorial score when the last review is gone. The
+   * caller supplies the client so this can join the review write's transaction.
+   */
+  async refreshRating(client: DatabaseClient, movieId: string) {
+    const [aggregate, movie] = await Promise.all([
+      client.review.aggregate({
+        where: { movieId, deletedAt: null },
+        _avg: { rating: true },
+      }),
+      client.movie.findUnique({
+        where: { id: movieId },
+        select: { editorialRating: true },
+      }),
+    ]);
+
+    if (!movie) return;
+
+    await client.movie.update({
+      where: { id: movieId },
+      data: { rating: aggregate._avg.rating ?? Number(movie.editorialRating) },
     });
   }
 

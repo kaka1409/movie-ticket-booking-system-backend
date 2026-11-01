@@ -46,7 +46,10 @@ export const AdminMovieResponseSchema = z.object({
     .string()
     .nullable()
     .transform((value) => value ?? undefined),
+  /** Effective score (0–10): live-review average, else the editorial score. */
   rating: z.unknown().transform((value) => Number(value)),
+  /** Curated score (0–10) the edit form reads back. */
+  editorialRating: z.unknown().transform((value) => Number(value)),
   isFeatured: z.boolean(),
   featuredLabel: z
     .string()

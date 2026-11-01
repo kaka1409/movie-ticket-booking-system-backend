@@ -6,6 +6,7 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -79,6 +80,18 @@ export class CreateMovieDto {
   @IsString()
   @MaxLength(1024)
   posterUrl?: string;
+
+  /**
+   * Curated score, 0–10 with one decimal. It is also the initial effective
+   * score (`rating`) because a brand-new movie has no reviews yet.
+   */
+  @ApiPropertyOptional({ example: 8.2, minimum: 0, maximum: 10 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 1 })
+  @Min(0)
+  @Max(10)
+  editorialRating?: number;
 
   @ApiPropertyOptional({ enum: MovieStatus })
   @IsOptional()

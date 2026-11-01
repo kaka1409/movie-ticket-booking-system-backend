@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
+import type { DatabaseClient } from 'src/common/types/database-client.type';
 import type { ReviewSort } from './types/review-sort.type';
 const REVIEW_USER_SELECT = {
   id: true,
@@ -11,6 +12,36 @@ const REVIEW_USER_SELECT = {
 @Injectable()
 export class ReviewsRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Review writes also recompute the movie's effective score (a read followed
+   * by a write), so the boundary runs `Serializable`: two simultaneous reviews
+   * of the same movie would otherwise each compute an average that misses the
+   * other row and the loser would store a stale score. A write conflict
+   * (`P2034`) is retried once — the whole unit is idempotent by construction.
+   */
+  async withTransaction<T>(
+    fn: (client: Prisma.TransactionClient) => Promise<T>,
+  ): Promise<T> {
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        return await this.prisma.$transaction(fn, {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        });
+      } catch (error) {
+        if (attempt > 0 || !this.isWriteConflict(error)) throw error;
+      }
+    }
+  }
+
+  private isWriteConflict(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2034'
+    );
+  }
 
   getMovieIdBySlug(slug: string) {
     return this.prisma.movie.findUnique({
@@ -115,13 +146,16 @@ export class ReviewsRepository {
     ]);
   }
 
-  createReview(data: {
-    userId: string;
-    movieId: string;
-    rating: number;
-    comment: string;
-  }) {
-    return this.prisma.review.create({
+  createReview(
+    client: DatabaseClient,
+    data: {
+      userId: string;
+      movieId: string;
+      rating: number;
+      comment: string;
+    },
+  ) {
+    return client.review.create({
       data,
       include: { user: { select: REVIEW_USER_SELECT } },
     });
@@ -143,8 +177,12 @@ export class ReviewsRepository {
     });
   }
 
-  updateReviewById(id: string, data: { rating?: number; comment?: string }) {
-    return this.prisma.review.update({
+  updateReviewById(
+    client: DatabaseClient,
+    id: string,
+    data: { rating?: number; comment?: string },
+  ) {
+    return client.review.update({
       where: { id },
       data,
       include: { user: { select: REVIEW_USER_SELECT } },
@@ -152,21 +190,21 @@ export class ReviewsRepository {
   }
 
   /** Owner path keeps hard delete (schema comment on Review.deletedAt). */
-  deleteReviewById(id: string) {
-    return this.prisma.review.delete({ where: { id } });
+  deleteReviewById(client: DatabaseClient, id: string) {
+    return client.review.delete({ where: { id } });
   }
 
   /** Moderation: stamp deletedAt on a LIVE row; the guard is in the WHERE so a restore race cannot double-stamp. */
-  softDeleteReviewById(id: string, now: Date) {
-    return this.prisma.review.updateMany({
+  softDeleteReviewById(client: DatabaseClient, id: string, now: Date) {
+    return client.review.updateMany({
       where: { id, deletedAt: null },
       data: { deletedAt: now },
     });
   }
 
   /** Undelete: only a soft-deleted row counts; owner deletes cannot be restored. */
-  restoreReviewById(id: string) {
-    return this.prisma.review.updateMany({
+  restoreReviewById(client: DatabaseClient, id: string) {
+    return client.review.updateMany({
       where: { id, deletedAt: { not: null } },
       data: { deletedAt: null },
     });
