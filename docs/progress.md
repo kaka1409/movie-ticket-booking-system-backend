@@ -355,7 +355,7 @@ src/modules/tickets/
     └── ticket-refund.service.ts   # cancel + refund path
 ```
 
-All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie — not JWT-only). Ownership enforced owner-or-404 on every path. Ticket detail is the one exception to owner-only: the recipient of the ticket's open transfer may also read it (`viewerRole: "owner" | "recipient"`), because they need movie/seats/price to decide. The QR credential is issued only for a usable ticket (owner + `active` + not revoked): a recipient never gets it, and neither does a used/expired/refunded ticket or one whose QR an open transfer revoked (`qrToken: null`, no `qrCode`) — no dead QR is ever rendered. The owner view embeds `pendingTransfer` (`{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`), the recipient view embeds `incomingTransfer` (`{id, status, sender, amount, paymentExpiresAt, createdAt}`); both are `null` unless a deal is `pending` or `awaiting_payment`. List rows (`/upcoming`, `/past`) embed `pendingTransfer: {id, recipientName} | null` (a transfer-in-flight pill, no second request) and `transfer: {direction: "sent" | "received", counterpartyName} | null` (settled-transfer provenance for the card). The past listing is **not** owner-only: it also returns the tickets the viewer transferred away (accepted transfer with `senderId = viewer`), so a ticket that left the account still shows in that account's history — while `/upcoming` stays the owned set.
+All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie — not JWT-only). Ownership enforced owner-or-404 on every path. Ticket detail is the one exception to owner-only: two more viewers may read it — the recipient of the ticket's open transfer (`viewerRole: "recipient"`), because they need movie/seats/price to decide, and the **sender of a settled** transfer (`viewerRole: "sender"`, `transferredAway: {id, recipient, amount, transferredAt}`), because the ticket they gave away must stay openable from their history. The QR credential is issued only for a usable ticket (owner + `active` + not revoked): a recipient or a settled sender never gets it, and neither does a used/expired/refunded ticket or one whose QR an open transfer revoked (`qrToken: null`, no `qrCode`) — no dead QR is ever rendered. The owner view embeds `pendingTransfer` (`{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`), the recipient view embeds `incomingTransfer` (`{id, status, sender, amount, paymentExpiresAt, createdAt}` — only when the viewer is that row's `recipientId`, so the current holder's new deal never leaks to the previous sender); both are `null` unless a deal is `pending` or `awaiting_payment`. List rows (`/upcoming`, `/past`) embed `pendingTransfer: {id, recipientName} | null` (a transfer-in-flight pill, no second request) and `transfer: {direction: "sent" | "received", counterpartyName} | null` (settled-transfer provenance for the card). The past listing is **not** owner-only: it also returns the tickets the viewer transferred away (accepted transfer with `senderId = viewer`), so a ticket that left the account still shows in that account's history — while `/upcoming` stays the owned set.
 
 A transfer trades the **whole ticket** — there is no seat subset and no snack flag. `ticket_transfer.amount` freezes the booking total (seats + snacks) when the offer opens, and the invariant is recipient pays exactly that, sender is refunded exactly that. Ownership moves only when the recipient's charge captures, so an accepted-but-unpaid deal leaves the ticket (and its QR) with the sender. One **open** transfer per ticket is enforced **in the database** (partial unique index `ticket_transfer_one_open_per_ticket` over `status IN ('pending','awaiting_payment')`, raw SQL — see [`database.md`](database.md) §6): the service pre-checks, and a lost race surfaces as `P2002` → mapped back to the same 409 `CONFLICT` ("This ticket already has a pending transfer").
 
@@ -365,7 +365,7 @@ A transfer trades the **whole ticket** — there is no seat subset and no snack 
 | ------ | ----------------------------------------------- | ---------------------- | ------------------------------------------------------------ |
 | GET    | `/api/v1/tickets/upcoming`                      | Bearer/cookie          | Upcoming tickets for current user                            |
 | GET    | `/api/v1/tickets/past`                          | Bearer/cookie          | Past tickets for current user                                |
-| GET    | `/api/v1/tickets/:id`                           | Bearer/cookie          | Ticket detail + QR (owner **or** pending transfer recipient) |
+| GET    | `/api/v1/tickets/:id`                           | Bearer/cookie          | Ticket detail + QR (owner, open-transfer recipient, or settled sender) |
 | GET    | `/api/v1/tickets/:id/modify/eligible-showtimes` | Bearer/cookie          | Same-movie, same-cinema candidates (+ `requiresSeatSelection`) |
 | POST   | `/api/v1/tickets/:id/transfer`                  | Bearer/cookie          | Open a whole-ticket offer (`{recipientEmail}`)                |
 | DELETE | `/api/v1/tickets/:id/transfer`                  | Bearer/cookie          | Withdraw it (`409 TRANSFER_PAYMENT_IN_PROGRESS` while paying) |
@@ -435,13 +435,13 @@ src/modules/tickets/
 src/modules/reviews/
 ├── reviews.module.ts
 ├── reviews.controller.ts        # GET /, GET /filters, GET /me, POST /, PATCH /:reviewId, DELETE /:reviewId
-├── reviews.service.ts           # CRUD + filters + rating summary + my-reviews
+├── reviews.service.ts           # CRUD + filters + 10-bucket rating summary (1–10) + my-reviews + syncs movie.rating
 ├── reviews.repository.ts        # Prisma queries (countByMovie, getRatingSummary, ...)
 ├── types/review-sort.type.ts    # REVIEW_SORT_OPTIONS + ReviewSort
 ├── dto/
 │   ├── get-reviews.dto.ts       # movieSlug, sort, pagination, lang
 │   ├── get-my-reviews.dto.ts    # skip, limit, sort, lang (user from auth)
-│   ├── create-review.dto.ts     # movieSlug, rating, comment
+│   ├── create-review.dto.ts     # movieSlug, rating (int 1–10), comment
 │   └── update-review.dto.ts     # rating?, comment?
 └── schemas/
     ├── review.response.schema.ts       # public review shape (+ spec)

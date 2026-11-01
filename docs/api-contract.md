@@ -28,7 +28,7 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
   "error": {
     "code": "ERROR_CODE",
     "message": "human readable",
-    "details": "optional (AppException only)"
+    "details": [{ "code": "VALIDATION_ERROR", "message": "must be an email", "field": "email" }]
   }
 }
 ```
@@ -48,7 +48,7 @@ Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh t
 ### Validation
 
 - Global `ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true })` — unknown fields are a 400 (not stripped); known fields are type-coerced (query strings → number/boolean) and validated.
-- Failure → `400` with `code: "VALIDATION_ERROR"`, `message` = constraint messages joined by `", "`.
+- DTO validation failure → `400` with `code: "VALIDATION_ERROR"`, `message: "Validation failed"`, and `details[]` entries containing the field path and constraint message. Nested DTO paths use dot notation (for example `contact.email`).
 - Path params typed with `ParseUUIDPipe` → invalid UUID is `400 VALIDATION_ERROR` (e.g. `GET /cinemas/:id`).
 
 ### Idempotency (`Idempotency-Key`)
@@ -184,7 +184,7 @@ Query parameters (all optional):
 | `status`                      | `now_showing` \| `coming_soon` \| `ended` |                                                                                                       |
 | `search`                      | string                                    | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive       |
 | `genres`                      | string                                    | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match                |
-| `ratingMin` / `ratingMax`     | number 0–10                               | inclusive rating window (e.g. `ratingMin=4.5&ratingMax=9`); `0` and `10` are real bounds, not "unset" |
+| `ratingMin` / `ratingMax`     | number 0–10                               | inclusive window on the **effective score** (e.g. `ratingMin=4.5&ratingMax=9`); `0` and `10` are real bounds, not "unset" |
 | `ageRating`                   | string                                    | e.g. `PG-13`                                                                                          |
 | `durationMin` / `durationMax` | int ≥ 0                                   | inclusive minutes                                                                                     |
 | `format`                      | string                                    | movie must have ≥1 showtime with this format (e.g. `IMAX`)                                            |
@@ -221,7 +221,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 }
 ```
 
-`rating` is converted with `Number()` (DB stores `Decimal(2,1)`).
+`rating` is converted with `Number()` (DB stores `Decimal(3,1)`) and is the **effective score**: the live-review average while the movie has at least one non-deleted review, otherwise the admin-curated `editorialRating`. Every screen, sort and filter uses this single field, so the hero, the cards, `ratingMin/Max` and the reviews block can never disagree. Admin reads/writes `editorialRating` (§12).
 
 ### `GET /api/v1/movies/:slug`
 
@@ -400,7 +400,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 | Auth  | Bearer/cookie (always the current user's rows)                                                                   |
 | Query | `skip` (default `0`) · `limit` 1–20 (default `10`) · `sort` (`recent` default \| `highest` \| `lowest`) · `lang` |
 
-- `200` → `{"data":{"reviews":[{"id":"uuid","rating":5,"comment":"…","createdAt":"2026-10-01T10:00:00.000Z","movie":{"id":"uuid","slug":"…","title":"…","genre":"Sci-Fi","src":"https://…","posterUrl":"https://…"}}],"total":3}}` (`genre` localized per `lang` with EN fallback)
+- `200` → `{"data":{"reviews":[{"id":"uuid","rating":8,"comment":"…","createdAt":"2026-10-01T10:00:00.000Z","movie":{"id":"uuid","slug":"…","title":"…","genre":"Sci-Fi","src":"https://…","posterUrl":"https://…"}}],"total":3}}` (`genre` localized per `lang` with EN fallback; `rating` is 1–10)
 
 ### `GET /api/v1/reviews/filters`
 
@@ -442,13 +442,18 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
     ],
     "total": 12,
     "ratingSummary": {
-      "average": 4.5,
+      "average": 8.3,
       "total": 12,
       "ratingSummary": [
-        { "stars": 5, "count": 6 },
-        { "stars": 4, "count": 4 },
-        { "stars": 3, "count": 1 },
-        { "stars": 2, "count": 1 },
+        { "stars": 10, "count": 2 },
+        { "stars": 9, "count": 3 },
+        { "stars": 8, "count": 4 },
+        { "stars": 7, "count": 1 },
+        { "stars": 6, "count": 1 },
+        { "stars": 5, "count": 1 },
+        { "stars": 4, "count": 0 },
+        { "stars": 3, "count": 0 },
+        { "stars": 2, "count": 0 },
         { "stars": 1, "count": 0 }
       ]
     }
@@ -456,14 +461,14 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 }
 ```
 
-(`comment` and `avatarUrl` are `""` when the DB value is null; `ratingSummary` has exactly 5 entries, stars 5→1.)
+(`comment` and `avatarUrl` are `""` when the DB value is null; `ratingSummary` has exactly 10 entries, stars 10→1, and `average` is on the same 0–10 scale as `movie.rating`.)
 
 ### `POST /api/v1/reviews`
 
 |      |                                                                                             |
 | ---- | ------------------------------------------------------------------------------------------- |
 | Auth | Bearer JWT                                                                                  |
-| Body | `movieSlug` (string) · `rating` (int 1–5) · `comment` (string, trimmed, non-empty, max 500) |
+| Body | `movieSlug` (string) · `rating` (int 1–10) · `comment` (string, trimmed, non-empty, max 500) |
 
 - `201` → `{"data":<review object>}`
 - `409` → `ALREADY_REVIEWED` (one review per user per movie — unique constraint)
@@ -475,7 +480,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 | ---- | ---------------------------------------------------------------------------- |
 | Auth | Bearer JWT, **owner only**                                                   |
 | Path | `reviewId` (UUID)                                                            |
-| Body | at least one of `rating` (int 1–5) · `comment` (trimmed, non-empty, max 500) |
+| Body | at least one of `rating` (int 1–10) · `comment` (trimmed, non-empty, max 500) |
 
 - `200` → `{"data":<review object>}`
 - `400` → `VALIDATION_ERROR` (neither field supplied / invalid UUID)
@@ -582,7 +587,7 @@ Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`book
 | ---------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                 |
 | `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                     |
-| `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner **or** pending transfer recipient                                                                                                                |
+| `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner, pending transfer recipient **or** settled transfer sender                                                                                       |
 | `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes still outside the change window; each row carries `requiresSeatSelection`; `?lang=` localizes `format`                              |
 | `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: `{recipientEmail}` — opens a **whole-ticket** offer priced at `Booking.totalPrice` (one open per ticket, DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) — §7.4 |
 | `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender withdraws the offer (refused while the recipient's checkout is live: `TRANSFER_PAYMENT_IN_PROGRESS`)                                                                  |
@@ -594,15 +599,16 @@ Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`book
 
 `GET /tickets/:id` is view-dependent — the same ticket returns different transfer data depending on who asks:
 
-| Field                          | Owner                                                                         | Open-transfer recipient                            |
-| ------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- |
-| `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                      |
-| `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                             |
-| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                            |
-| `pendingTransfer`              | `{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`   | `null`                                             |
-| `incomingTransfer`             | `null`                                                                        | `{id, status, sender, amount, paymentExpiresAt, createdAt}` |
+| Field                          | Owner                                                                         | Open-transfer recipient                            | Settled-transfer sender           |
+| ------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------- |
+| `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                      | `"sender"`                        |
+| `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                             | `null`                            |
+| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                            | omitted                           |
+| `pendingTransfer`              | `{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`   | `null`                                             | `null`                            |
+| `incomingTransfer`             | `null`                                                                        | `{id, status, sender, amount, paymentExpiresAt, createdAt}` | `null`                    |
+| `transferredAway`              | `null`                                                                        | `null`                                             | `{id, recipient, amount, transferredAt}` |
 
-`status` is `pending` (the recipient has not answered) or `awaiting_payment` (they accepted and owe `amount`); a settled or closed deal is not an open transfer, so both fields go `null`. `amount` is frozen when the offer is created and `paymentExpiresAt` is `null` until the accept — a new payment attempt never extends it (§7.4).
+`status` is `pending` (the recipient has not answered) or `awaiting_payment` (they accepted and owe `amount`); a settled or closed deal is not an open transfer, so both fields go `null`. `amount` is frozen when the offer is created and `paymentExpiresAt` is `null` until the accept — a new payment attempt never extends it (§7.4). `incomingTransfer` is only filled when the viewer is the open row's `recipientId` — the current holder can re-list the ticket, and that new deal is not the previous sender's business.
 
 The scan credential is only issued when it could actually be scanned: owner **and** `status = 'active'` **and** `revokedAt IS NULL`. A `used`, `expired`, `refunded` or `cancelled` ticket — and one whose QR is revoked by an open transfer — returns `qrToken: null` and no `qrCode`, so the frontend never renders a dead QR the gate would reject.
 
@@ -610,7 +616,7 @@ The scan credential is only issued when it could actually be scanned: owner **an
 
 List summaries are leaner: each `GET /tickets/upcoming` / `GET /tickets/past` row carries two transfer fields — `pendingTransfer: {id, recipientName} | null`, the **viewer's own** open transfer on the ticket (the DB enforces at most one; `null` when the ticket is free or the row is one the viewer transferred away, whose new owner's transfers are none of the viewer's business), and `transfer: {direction: "sent" | "received", counterpartyName} | null`, a **settled** transfer the viewer was party to (`null` when the ticket was never transferred for them). They feed the card's "transfer pending" pill and the past-card provenance without a follow-up request; only the counterparty's name is exposed on a list.
 
-Because a settled transfer moves `Ticket.ownerId`, `GET /tickets/past` is not owner-only: it returns the viewer's own tickets **plus** every ticket they transferred away (an accepted transfer with `senderId = viewer` — indexed by `TicketTransfer @@index([senderId])`, and `some` compiles to an `IN (subquery)`, so a ticket matched by both arms comes back once). Those rows answer with `transfer.direction = "sent"` from the moment the recipient accepts, before the showtime ends. The detail page stays owner-or-pending-recipient only, so `GET /tickets/:id` answers 404 for the sender — the list card shows where the ticket went instead of a link. `GET /tickets/upcoming` stays the owned set: a ticket you gave away is not yours to use.
+Because a settled transfer moves `Ticket.ownerId`, `GET /tickets/past` is not owner-only: it returns the viewer's own tickets **plus** every ticket they transferred away (an accepted transfer with `senderId = viewer` — indexed by `TicketTransfer @@index([senderId])`, and `some` compiles to an `IN (subquery)`, so a ticket matched by both arms comes back once). Those rows answer with `transfer.direction = "sent"` from the moment the recipient accepts, before the showtime ends. The detail read mirrors that: `GET /tickets/:id` accepts three viewers — the owner, the recipient of an **open** offer, and the **sender of a settled** offer (`viewerRole: "sender"`, `transferredAway` filled, no credential, no actions) — so a past card can link straight to the ticket's history page. Everyone else still gets a 404. `GET /tickets/upcoming` stays the owned set: a ticket you gave away is not yours to use.
 
 Domain errors: `TICKET_NOT_ACTIVE`, `TICKET_TRANSFER_PENDING`, `TRANSFER_NOT_PENDING`, `TRANSFER_PAYMENT_IN_PROGRESS`, `NOT_TRANSFER_RECIPIENT`, `MODIFICATION_NOT_ALLOWED`, `MODIFICATION_REQUIRES_PAYMENT`, `MODIFICATION_LIMIT_REACHED`, `MODIFICATION_SEAT_COUNT_MISMATCH`, `RECIPIENT_NOT_FOUND`, `REFUND_NOT_ALLOWED`, plus the check-in codes in §7.1 (see §8).
 
@@ -876,7 +882,7 @@ Common error semantics across this section:
 
 | Domain | Verbs | Paths | Notes |
 | ------ | ----- | ----- | ----- |
-| Movies | GET·POST·PATCH·DELETE | `/movies/list`, `/movies`, `/movies/:slug` | Keyed on `:slug`; `/list` is declared before public reads. DELETE → 409 `MOVIE_IN_USE` |
+| Movies | GET·POST·PATCH·DELETE | `/movies/list`, `/movies`, `/movies/:slug` | Keyed on `:slug`; `/list` is declared before public reads. `POST`/`PATCH` accept `editorialRating` (0–10, one decimal) — the curated score that becomes the effective `rating` until the movie gets its first review (the crowd average wins afterwards). DELETE → 409 `MOVIE_IN_USE` |
 | Movie cast | GET·POST·PATCH·DELETE | `/movies/:slug/cast`, `/movies/:slug/cast/:castId` | `sort_order` per movie (billing order) |
 | Genres / Formats / Age ratings | GET·POST·PATCH·DELETE | `/{genres,formats,age-ratings}/admin`, `/:id` | `isActive` filter toggle + `sortOrder`; delete referenced by movies/showtimes → 409 `IN_USE`; writes invalidate `movies` (and `showtimes` for formats) |
 | Cinemas | GET·POST·PATCH·DELETE | `/cinemas/admin`, `/cinemas`, `/cinemas/:id` | Admin rows embed per-room showtime/seat counts; cinema delete only when room-free (409 `IN_USE`); writes invalidate `cinemas`+`showtimes`+`movies` |

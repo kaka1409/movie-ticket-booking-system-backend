@@ -24,7 +24,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 | Table         | Model        | Purpose                                                                                                                                                                                                                                                                    |
 | ------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `movie`       | `Movie`      | Films. `status` (`MovieStatus` enum: `now_showing`/`coming_soon`/`ended`), `slug` unique, `age_rating_id` FK→`age_rating`, featured fields (`is_featured`, `featured_from/to`, `featured_label`, `featured_description`), `rating` `Decimal(3,1)`, `language` plain string |
+| `movie`       | `Movie`      | Films. `status` (`MovieStatus` enum: `now_showing`/`coming_soon`/`ended`), `slug` unique, `age_rating_id` FK→`age_rating`, featured fields (`is_featured`, `featured_from/to`, `featured_label`, `featured_description`), `rating` `Decimal(3,1)` = effective score (live-review average, else `editorial_rating`), `editorial_rating` `Decimal(3,1)` = admin-curated fallback, `language` plain string |
 | `genre`       | `Genre`      | Genre lookup (`name` unique, `sort_order`, `is_active`)                                                                                                                                                                                                                    |
 | `movie_genre` | `MovieGenre` | movie ↔ genre (N:1)                                                                                                                                                                                                                                                        |
 | `format`      | `Format`     | Showtime format lookup (`name` unique: `2D`, `IMAX`, `4DX`)                                                                                                                                                                                                                |
@@ -178,7 +178,8 @@ Open catalogs stay plain strings: `notification.type`, `food_item.category`. `re
 
 - **VND amounts** are `Decimal(12, 2)`: `seat_type.base_price`, `combo.price`, `food_item.price`, `booking.total_price`, `booking_seat.price`, `booking_combo.price`, `booking_food.price`, `payment.amount`, `refund.amount`, `ticket_transfer.amount`. Prices are integers in practice; the booking flow prices **server-side** (contract §4.9). `ticket_transfer.amount` is a snapshot of `booking.total_price` at offer time — the money invariant is recipient pays exactly that, sender is refunded exactly that.
 - **Snapshots**: `booking_seat.price` / `booking_combo.price` / `booking_food.price` freeze the price at purchase time so a later catalog change never rewrites what the buyer paid (sum equals `booking.total_price`).
-- `movie.rating` is `Decimal(3, 1)` (0–10 scale) — the API converts it with `Number()`.
+- `movie.rating` is `Decimal(3, 1)` (0–10 scale) — the **effective score**: the live-review average while any non-deleted review exists, otherwise the admin-curated `editorial_rating`. All read paths, filters, sorts and rankings use this single field.
+- `movie.editorial_rating` is `Decimal(3, 1)` (0–10) — the curated fallback edited from the admin console (`POST`/`PATCH /movies` → `editorialRating`). It only drives `rating` while the movie has no reviews; once reviews exist the crowd average wins and editing the editorial score does not move `rating`.
 - Seat prices are derived from `seat_type.base_price` per room/row via `room_seat_config` segments; SweetBox pair price = 2 × 280 000 VND.
 
 ### Timezone convention
@@ -197,7 +198,7 @@ Consequence: booking/payment windows are compared **in SQL** (`expires_at > now`
 
 These live **only** in the migration SQL (`prisma/migrations/20261017094938_harden_schema_enums_and_constraints/` + `20261022050304_add_payment_intent/` + `20261024043952_transfer_whole_ticket_payment/`) — Prisma's schema language cannot express them, so `prisma migrate diff` ignores them (no drift). All present in the running DB:
 
-- **`CHECK` — numeric ranges / non-negativity**: `movie_rating_range` (0–10), `review_rating_range` (1–5), `seat_type_base_price_nonneg`, `combo_price_nonneg`, `food_item_price_nonneg`, `booking_total_price_nonneg`, `booking_seat_price_nonneg`, `booking_combo_price_nonneg`, `booking_food_price_nonneg`, `payment_amount_nonneg`, `refund_amount_nonneg`, `booking_combo_quantity_pos` (`> 0`), `booking_food_quantity_pos` (`> 0`).
+- **`CHECK` — numeric ranges / non-negativity**: `movie_rating_range` (0–10), `movie_editorial_rating_range` (0–10), `review_rating_range` (1–10), `seat_type_base_price_nonneg`, `combo_price_nonneg`, `food_item_price_nonneg`, `booking_total_price_nonneg`, `booking_seat_price_nonneg`, `booking_combo_price_nonneg`, `booking_food_price_nonneg`, `payment_amount_nonneg`, `refund_amount_nonneg`, `booking_combo_quantity_pos` (`> 0`), `booking_food_quantity_pos` (`> 0`).
 - **`EXCLUDE` — no double-booked room**: `showtime_room_no_overlap` uses `btree_gist` to forbid two showtimes in the same room whose `[start, end)` ranges overlap.
   ```sql
   EXCLUDE USING gist (

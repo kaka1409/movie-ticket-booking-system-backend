@@ -45,6 +45,8 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 
 **Registered feature modules** (`app.module.ts`): Auth, Users, Movies, Reviews, Showtimes, Cinemas, Genres, MovieFormats, AgeRatings, Combo, Food, Payments, Seats, Bookings, Tickets, Wishlist, Notifications — plus `ConfigModule` (global, `.env.local`), `PrismaModule` (global), `RedisModule` (global — connection only, §7), `IdempotencyModule` (`common/idempotency/` — infrastructure, no controller), `ScheduleModule`, `HealthModule`, `ThrottlerModule`. `NotificationsModule` also hosts the push-only `NotificationsGateway` (Socket.IO, §Realtime in `api-contract.md`), which is served by a `RedisIoAdapter` installed in `main.ts` (Redis pub/sub fan-out). Empty placeholder directories are kept for future work: `cast`, `refunds`; check-in is not a module of its own (it lives in `tickets/`).
 
+**Rating sync**: `ReviewsModule` imports `MoviesModule` so a review write can recompute `movie.rating` inside its own `Serializable` transaction (`ReviewsService` → `MoviesService.refreshRating(movieId, tx)`). `MoviesRepository.refreshRating` reads the live-review average (or falls back to `editorial_rating`). Admin edits of `editorialRating` run `update + refreshRating` in one transaction, so the crowd average still wins once any review exists.
+
 ---
 
 ## 2. Request lifecycle
