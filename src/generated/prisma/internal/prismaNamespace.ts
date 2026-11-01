@@ -2896,6 +2896,7 @@ export const MovieScalarFieldEnum = {
   ageRatingId: 'ageRatingId',
   posterUrl: 'posterUrl',
   rating: 'rating',
+  editorialRating: 'editorialRating',
   status: 'status',
   isFeatured: 'isFeatured',
   featuredLabel: 'featuredLabel',

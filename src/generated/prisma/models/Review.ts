@@ -781,6 +781,9 @@ export type $ReviewPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     id: string
     userId: string
     movieId: string
+    /**
+     * 1–10 (same scale as `movie.rating`, so the average needs no conversion).
+     */
     rating: number
     comment: string | null
     /**

@@ -177,8 +177,13 @@ model Movie {
   releaseDate DateTime?   @map("release_date") @db.Date
   ageRatingId String?     @map("age_rating_id") @db.Uuid
   posterUrl   String?     @map("poster_url")
-  rating      Decimal     @default(0) @db.Decimal(3, 1)
-  status      MovieStatus @default(coming_soon)
+  /// Effective score shown everywhere (cards, hero, filters, related ranking):
+  /// the live-review average while any review exists, otherwise `editorialRating`.
+  /// Denormalized on purpose — Prisma cannot ORDER BY / filter on an aggregate.
+  rating          Decimal     @default(0) @db.Decimal(3, 1)
+  /// Admin-curated score; the fallback used before the first live review.
+  editorialRating Decimal     @default(0) @map("editorial_rating") @db.Decimal(3, 1)
+  status          MovieStatus @default(coming_soon)
 
   // featured fields
   isFeatured          Boolean   @default(false) @map("is_featured")
@@ -787,6 +792,7 @@ model Review {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   movieId   String    @map("movie_id") @db.Uuid
+  /// 1–10 (same scale as `movie.rating`, so the average needs no conversion).
   rating    Int
   comment   String?   @db.Text
   /// Moderation soft delete: set by the admin branch of DELETE /reviews/:id
