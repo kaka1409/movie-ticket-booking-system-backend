@@ -13,6 +13,7 @@ import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { TicketQrService } from './ticket-qr.service';
 import { SweetboxPolicy } from 'src/modules/seats/services/sweetbox-policy';
+import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { getShowtimeStart } from 'src/common/utils/showtime-time';
 import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
 import { getSeatSwapPrices } from '../utils/seat-type-mix.util';
@@ -40,6 +41,7 @@ export class TicketModifyService {
     private readonly ticketsService: TicketsService,
     private readonly sweetboxPolicy: SweetboxPolicy,
     private readonly qrService: TicketQrService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async getEligibleShowtimes(
@@ -203,6 +205,16 @@ export class TicketModifyService {
     this.logger.log(
       `ticket modified: ticket=${ticketId} user=${ownerId} showtime ${currentShowtime.id} -> ${targetShowtime.id} seats=${newSeatIds.length} delta=0`,
     );
+    // The QR was rotated: the screenshot the user holds is dead, and the notice
+    // is what tells them the new time — a seat-only swap has no time to state.
+    void this.notificationsService.notifyTicketModified({
+      userId: ownerId,
+      ticketId,
+      showtimeStartAt:
+        targetShowtime.id === currentShowtime.id
+          ? undefined
+          : getShowtimeStart(targetShowtime).toISOString(),
+    });
     return {
       ticketId,
       showtimeId: targetShowtime.id,

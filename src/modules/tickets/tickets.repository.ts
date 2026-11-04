@@ -174,6 +174,58 @@ export class TicketsRepository {
   }
 
   /**
+   * Reminder candidates. `date` is cinema wall clock (UTC-encoded) while the
+   * window is a real instant, so the caller widens the bound by one day and the
+   * exact `start within lead` check per row stays in the service. A revoked
+   * ticket is skipped: its QR is frozen by an open transfer, so the current
+   * owner cannot use it — the row stays unstamped for whoever ends up owning it.
+   */
+  getTicketsDueForReminder(earliestDate: Date, latestDate: Date) {
+    return this.prisma.ticket.findMany({
+      where: {
+        status: 'active',
+        revokedAt: null,
+        reminderSentAt: null,
+        booking: {
+          showtime: { date: { gte: earliestDate, lte: latestDate } },
+        },
+      },
+      select: {
+        id: true,
+        ownerId: true,
+        issuedAt: true,
+        booking: {
+          select: {
+            showtime: {
+              select: {
+                date: true,
+                startTime: true,
+                movie: { select: { title: true } },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Claim the one-shot reminder. `reminderSentAt: null` in the WHERE is the
+   * dedupe: a second instance (or a second tick) matches 0 rows.
+   */
+  claimReminder(ticketId: string, sentAt: Date) {
+    return this.prisma.ticket.updateMany({
+      where: {
+        id: ticketId,
+        reminderSentAt: null,
+        status: 'active',
+        revokedAt: null,
+      },
+      data: { reminderSentAt: sentAt },
+    });
+  }
+
+  /**
    * The showtime of an expired ticket is over, so every open transfer on it is
    * dead too. Without this the row stays open forever: the badge keeps claiming
    * a transfer in flight and the detail panel offers an offer nobody can accept

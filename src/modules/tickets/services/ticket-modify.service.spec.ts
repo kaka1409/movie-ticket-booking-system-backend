@@ -15,6 +15,9 @@ jest.mock('src/database/prisma/prisma.service', () => ({
 jest.mock('./tickets.service', () => ({
   TicketsService: class TicketsService {},
 }));
+jest.mock('../../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
 
 const STANDARD = 'type-standard';
 const VIP = 'type-vip';
@@ -102,6 +105,11 @@ function harness(options: HarnessOptions = {}) {
     ticketUpdates: [] as Record<string, unknown>[],
     paymentsCreated: 0,
     refundsCreated: 0,
+    notices: [] as {
+      userId: string;
+      ticketId: string;
+      showtimeStartAt?: string;
+    }[],
   };
 
   const ticketsRepository = {
@@ -193,12 +201,23 @@ function harness(options: HarnessOptions = {}) {
         : Promise.resolve(),
   };
   const qrService = { mintQrToken: () => 'qr-rotated' };
+  const notificationsService = {
+    notifyTicketModified: (input: {
+      userId: string;
+      ticketId: string;
+      showtimeStartAt?: string;
+    }) => {
+      calls.notices.push(input);
+      return Promise.resolve();
+    },
+  };
 
   const service = new TicketModifyService(
     ticketsRepository as unknown as import('../tickets.repository').TicketsRepository,
     tickets as unknown as import('./tickets.service').TicketsService,
     sweetboxPolicy as unknown as import('src/modules/seats/services/sweetbox-policy').SweetboxPolicy,
     qrService as unknown as import('./ticket-qr.service').TicketQrService,
+    notificationsService as unknown as import('../../notifications/notifications.service').NotificationsService,
   );
 
   return { service, calls };
@@ -258,6 +277,10 @@ describe('TicketModifyService.modifyTicket', () => {
     // The whole point of the feature: no money row is ever written.
     expect(calls.paymentsCreated).toBe(0);
     expect(calls.refundsCreated).toBe(0);
+    // Same showtime, so the notice must not claim a reschedule.
+    expect(calls.notices).toEqual([
+      { userId: 'u-1', ticketId: 't-1', showtimeStartAt: undefined },
+    ]);
   });
 
   it('moves a showtime in the same room carrying the seats over', async () => {
@@ -271,6 +294,12 @@ describe('TicketModifyService.modifyTicket', () => {
     expect(calls.bookingUpdates).toEqual([
       { id: 'b-1', data: { showtimeId: 'st-new' } },
     ]);
+    // The rotated QR alone does not tell the user the new time.
+    expect(calls.notices).toHaveLength(1);
+    expect(calls.notices[0].showtimeStartAt).toEqual(expect.any(String));
+    expect(
+      new Date(calls.notices[0].showtimeStartAt!).getTime(),
+    ).toBeGreaterThan(Date.now());
     // Same room: the paid seat snapshot is not rewritten.
     expect(calls.bookingSeatDeletes).toHaveLength(0);
     expect(calls.bookingSeatCreates).toHaveLength(0);

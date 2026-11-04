@@ -12,7 +12,13 @@ import { SeatsService } from '../../seats/services/seats.service';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketQrService } from './ticket-qr.service';
 import { SeatSegmentRange } from 'src/common/utils/seat-label';
-import { getShowtimeEnd } from 'src/common/utils/showtime-time';
+import {
+  getShowtimeEnd,
+  getShowtimeStart,
+} from 'src/common/utils/showtime-time';
+import { todayInZone } from 'src/common/utils/time-zone';
+import { SHOWTIME_REMINDER_LEAD_HOURS } from 'src/common/constants/booking';
+import { NotificationsService } from '../../notifications/notifications.service';
 import type { TicketPage } from '../interfaces/ticket-page.interface';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
@@ -27,6 +33,7 @@ export class TicketsService {
     private readonly repository: TicketsRepository,
     private readonly seatsService: SeatsService,
     private readonly qrService: TicketQrService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /** Mint inside pay tx — paid-without-ticket (or vice versa) must never exist. */
@@ -248,6 +255,46 @@ export class TicketsService {
     this.logger.log(
       `cleanup: ${expired.count} expired tickets, ${closedTransfers.count} transfers closed`,
     );
+  }
+
+  /**
+   * "Don't forget" sweep, every minute: an `active` ticket whose showtime starts
+   * inside the reminder window gets one notice (12 h ahead by default).
+   *
+   * At-most-once by construction: `reminderSentAt` is claimed with a conditional
+   * update BEFORE the notice is published, so a concurrent instance — or the
+   * next tick — matches 0 rows. A delivery failure loses that reminder on
+   * purpose: a duplicate nags, a miss just means the user relies on their ticket.
+   *
+   * A ticket sold inside the window is skipped (`issuedAt` after the reminder
+   * mark) — the buyer cannot have forgotten a showtime they just booked.
+   */
+  @Cron(CronExpression.EVERY_MINUTE)
+  async sendShowtimeReminders() {
+    const now = new Date();
+    const leadMs = SHOWTIME_REMINDER_LEAD_HOURS * 3_600_000;
+
+    const candidates = await this.repository.getTicketsDueForReminder(
+      todayInZone(now),
+      new Date(now.getTime() + leadMs + 24 * 3_600_000),
+    );
+
+    for (const ticket of candidates) {
+      const start = getShowtimeStart(ticket.booking.showtime);
+      const lead = start.getTime() - now.getTime();
+      if (lead <= 0 || lead > leadMs) continue;
+      if (ticket.issuedAt.getTime() > start.getTime() - leadMs) continue;
+
+      const claimed = await this.repository.claimReminder(ticket.id, now);
+      if (claimed.count === 0) continue;
+
+      void this.notificationsService.notifyShowtimeReminder({
+        userId: ticket.ownerId,
+        ticketId: ticket.id,
+        movieTitle: ticket.booking.showtime.movie.title,
+        showtimeStartAt: start.toISOString(),
+      });
+    }
   }
 
   private async toSummaries(

@@ -157,3 +157,89 @@ describe('TicketsRepository.getEligibleShowtimes', () => {
     });
   });
 });
+
+describe('TicketsRepository reminder sweep queries', () => {
+  /** Stub client recording the args of both queries the sweep uses. */
+  function makeReminderRepository() {
+    const findManyArgs: {
+      where: Record<string, unknown>;
+      select: Record<string, unknown>;
+    }[] = [];
+    const updateManyArgs: {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    }[] = [];
+
+    const repository = new TicketsRepository({
+      ticket: {
+        findMany: (args: (typeof findManyArgs)[number]) => {
+          findManyArgs.push(args);
+          return Promise.resolve([]);
+        },
+        updateMany: (args: (typeof updateManyArgs)[number]) => {
+          updateManyArgs.push(args);
+          return Promise.resolve({ count: 1 });
+        },
+      },
+    } as unknown as PrismaService);
+
+    return { repository, findManyArgs, updateManyArgs };
+  }
+
+  const earliest = wallClockDate(2026, 11, 2);
+  const latest = wallClockDate(2026, 11, 4);
+
+  it('filters on the uncompromised, unreminded active ticket', async () => {
+    const { repository, findManyArgs } = makeReminderRepository();
+
+    await repository.getTicketsDueForReminder(earliest, latest);
+
+    expect(findManyArgs[0].where).toEqual({
+      status: 'active',
+      revokedAt: null,
+      reminderSentAt: null,
+      booking: { showtime: { date: { gte: earliest, lte: latest } } },
+    });
+  });
+
+  it('brings the movie title along so the sweep needs no extra read', async () => {
+    const { repository, findManyArgs } = makeReminderRepository();
+
+    await repository.getTicketsDueForReminder(earliest, latest);
+
+    expect(findManyArgs[0].select).toEqual({
+      id: true,
+      ownerId: true,
+      issuedAt: true,
+      booking: {
+        select: {
+          showtime: {
+            select: {
+              date: true,
+              startTime: true,
+              movie: { select: { title: true } },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  it('claims with the flag still null, never by id alone', async () => {
+    const { repository, updateManyArgs } = makeReminderRepository();
+    const sentAt = new Date('2026-11-02T09:00:00.000Z');
+
+    await repository.claimReminder('t-1', sentAt);
+
+    // `reminderSentAt: null` IS the dedupe: a second instance matches 0 rows.
+    expect(updateManyArgs[0]).toEqual({
+      where: {
+        id: 't-1',
+        reminderSentAt: null,
+        status: 'active',
+        revokedAt: null,
+      },
+      data: { reminderSentAt: sentAt },
+    });
+  });
+});

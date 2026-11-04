@@ -5,6 +5,7 @@ import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { getShowtimeEnd } from 'src/common/utils/showtime-time';
 import {
   showtimeEndingInMinutes,
+  showtimeStartingInMinutes,
   wallClockTime,
 } from 'src/common/utils/showtime-fixture';
 
@@ -22,6 +23,9 @@ jest.mock('src/database/prisma/prisma.service', () => ({
 }));
 jest.mock('../../seats/services/seats.service', () => ({
   SeatsService: class SeatsService {},
+}));
+jest.mock('../../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
 }));
 
 /** Showtime ending `minutesFromNow` from now (negative = already ended). */
@@ -66,6 +70,7 @@ function harness(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     {} as unknown as import('../../seats/services/seats.service').SeatsService,
     {} as unknown as import('./ticket-qr.service').TicketQrService,
+    {} as unknown as import('../../notifications/notifications.service').NotificationsService,
   );
 
   return { service, expireCalls, closedCalls };
@@ -101,6 +106,143 @@ describe('TicketsService.expireOverdueTickets', () => {
 
     expect(expireCalls).toHaveLength(0);
     expect(closedCalls).toHaveLength(0);
+  });
+});
+
+interface ReminderNotice {
+  userId: string;
+  ticketId: string;
+  movieTitle?: string;
+  showtimeStartAt: string;
+}
+
+/**
+ * Reminder sweep harness. The showtime columns come from
+ * `showtimeStartingInMinutes`, so the window math runs against the same
+ * encoded wall clock the repository reads in production.
+ */
+function reminderHarness({
+  minutesToStart,
+  issuedMinutesBeforeStart = 48 * 60,
+  claimCount = 1,
+}: {
+  minutesToStart: number;
+  issuedMinutesBeforeStart?: number;
+  claimCount?: number;
+}) {
+  const now = Date.now();
+  const start = new Date(now + minutesToStart * 60_000);
+  const showtime = showtimeStartingInMinutes(minutesToStart, 120, now);
+
+  const claimCalls: string[] = [];
+  const notices: ReminderNotice[] = [];
+  const windows: { earliest: Date; latest: Date }[] = [];
+
+  const repository = {
+    getTicketsDueForReminder: (earliest: Date, latest: Date) => {
+      windows.push({ earliest, latest });
+      return Promise.resolve([
+        {
+          id: 't-1',
+          ownerId: 'u-1',
+          issuedAt: new Date(
+            start.getTime() - issuedMinutesBeforeStart * 60_000,
+          ),
+          booking: {
+            showtime: { ...showtime, movie: { title: 'Dune: Part Two' } },
+          },
+        },
+      ]);
+    },
+    claimReminder: (ticketId: string) => {
+      claimCalls.push(ticketId);
+      return Promise.resolve({ count: claimCount });
+    },
+  };
+
+  const service = new TicketsService(
+    repository as unknown as import('../tickets.repository').TicketsRepository,
+    {} as unknown as import('../../seats/services/seats.service').SeatsService,
+    {} as unknown as import('./ticket-qr.service').TicketQrService,
+    {
+      notifyShowtimeReminder: (input: ReminderNotice) => {
+        notices.push(input);
+        return Promise.resolve();
+      },
+    } as unknown as import('../../notifications/notifications.service').NotificationsService,
+  );
+
+  return { service, claimCalls, notices, windows };
+}
+
+describe('TicketsService.sendShowtimeReminders', () => {
+  it('claims the one-shot flag and notifies the owner inside the window', async () => {
+    const h = reminderHarness({ minutesToStart: 6 * 60 });
+
+    await h.service.sendShowtimeReminders();
+
+    expect(h.claimCalls).toEqual(['t-1']);
+    expect(h.notices).toHaveLength(1);
+    expect(h.notices[0]).toMatchObject({
+      userId: 'u-1',
+      ticketId: 't-1',
+      movieTitle: 'Dune: Part Two',
+    });
+    // The notice states the real start instant, not the raw wall-clock columns.
+    expect(new Date(h.notices[0].showtimeStartAt).getTime()).toBeGreaterThan(
+      Date.now() + 5.9 * 3_600_000,
+    );
+  });
+
+  it('skips a showtime further out than the lead window', async () => {
+    const h = reminderHarness({ minutesToStart: 20 * 60 });
+
+    await h.service.sendShowtimeReminders();
+
+    expect(h.claimCalls).toEqual([]);
+    expect(h.notices).toEqual([]);
+  });
+
+  it('skips a showtime that already started', async () => {
+    const h = reminderHarness({ minutesToStart: -30 });
+
+    await h.service.sendShowtimeReminders();
+
+    expect(h.claimCalls).toEqual([]);
+    expect(h.notices).toEqual([]);
+  });
+
+  it('skips a ticket sold inside the window — the buyer cannot have forgotten', async () => {
+    const h = reminderHarness({
+      minutesToStart: 6 * 60,
+      issuedMinutesBeforeStart: 60,
+    });
+
+    await h.service.sendShowtimeReminders();
+
+    expect(h.claimCalls).toEqual([]);
+    expect(h.notices).toEqual([]);
+  });
+
+  it('stays silent when the claim loses (another instance, or the ticket changed)', async () => {
+    const h = reminderHarness({ minutesToStart: 6 * 60, claimCount: 0 });
+
+    await h.service.sendShowtimeReminders();
+
+    expect(h.claimCalls).toEqual(['t-1']);
+    expect(h.notices).toEqual([]);
+  });
+
+  it('asks for a date window that also covers tomorrow', async () => {
+    const h = reminderHarness({ minutesToStart: 6 * 60 });
+
+    await h.service.sendShowtimeReminders();
+
+    // `date` is UTC-encoded wall clock while the lead is a real instant, so the
+    // bound must reach past the lead itself or a near-midnight showtime is missed.
+    expect(h.windows[0].latest.getTime()).toBeGreaterThan(
+      Date.now() + 12 * 3_600_000,
+    );
   });
 });
 
@@ -155,6 +297,7 @@ function listingHarness(rows: ReturnType<typeof summaryRow>[]) {
     repository as unknown as import('../tickets.repository').TicketsRepository,
     seatsService as unknown as import('../../seats/services/seats.service').SeatsService,
     {} as unknown as import('./ticket-qr.service').TicketQrService,
+    {} as unknown as import('../../notifications/notifications.service').NotificationsService,
   );
   return { service };
 }
@@ -244,6 +387,7 @@ describe('TicketsService mutation preambles', () => {
       } as unknown as import('../tickets.repository').TicketsRepository,
       {} as unknown as import('../../seats/services/seats.service').SeatsService,
       {} as unknown as import('./ticket-qr.service').TicketQrService,
+      {} as unknown as import('../../notifications/notifications.service').NotificationsService,
     );
   }
 
@@ -346,6 +490,7 @@ describe('TicketsService.moveTicketOwnership', () => {
       {
         mintQrToken: () => 'new-qr-token',
       } as unknown as import('./ticket-qr.service').TicketQrService,
+      {} as unknown as import('../../notifications/notifications.service').NotificationsService,
     );
     return { service, claims };
   }
@@ -489,6 +634,7 @@ describe('TicketsService.getTicketDetail', () => {
           return `${id}.${token}.sig`;
         },
       } as unknown as import('./ticket-qr.service').TicketQrService,
+      {} as unknown as import('../../notifications/notifications.service').NotificationsService,
     );
     return { service, built };
   }
