@@ -84,6 +84,16 @@ export class NotificationsService {
     }));
   }
 
+  /** Money refused. Resolved from the booking: a declined attempt never mints a ticket. */
+  async notifyPaymentFailed(input: { userId: string; bookingId: string }) {
+    await this.deliver(input.userId, async () => ({
+      code: 'payment_failed',
+      params: {
+        movieTitle: await this.resolveMovieTitleByBookingId(input.bookingId),
+      },
+    }));
+  }
+
   async notifyTransferReceived(input: {
     recipientId: string;
     senderId: string;
@@ -134,6 +144,28 @@ export class NotificationsService {
       ]);
       return {
         code: 'transfer_accepted',
+        params: { ticketId: input.ticketId, personName, movieTitle },
+      };
+    });
+  }
+
+  /**
+   * The payer's copy of a settled transfer: the recipient's money leaves and
+   * the ticket changes hands in the same transaction, so both sides get a
+   * notice. Without this the recipient only sees the ticket appear in a list.
+   */
+  async notifyTransferPaymentSuccess(input: {
+    recipientId: string;
+    senderId: string;
+    ticketId: string;
+  }) {
+    await this.deliver(input.recipientId, async () => {
+      const [personName, movieTitle] = await Promise.all([
+        this.resolveUserName(input.senderId),
+        this.resolveMovieTitle(input.ticketId),
+      ]);
+      return {
+        code: 'transfer_payment_success',
         params: { ticketId: input.ticketId, personName, movieTitle },
       };
     });
@@ -217,6 +249,76 @@ export class NotificationsService {
   }
 
   /**
+   * Expiry sweep: the caller already loaded the movie title with the candidate
+   * rows, so it is passed in rather than re-read once per expired booking.
+   */
+  async notifyBookingExpired(input: {
+    userId: string;
+    movieTitle?: string;
+    movieSlug?: string;
+  }) {
+    await this.deliver(input.userId, () => ({
+      code: 'booking_expired',
+      params: { movieTitle: input.movieTitle, movieSlug: input.movieSlug },
+    }));
+  }
+
+  /** Post-purchase change: `showtimeStartAt` is absent for a seat-only swap. */
+  async notifyTicketModified(input: {
+    userId: string;
+    ticketId: string;
+    showtimeStartAt?: string;
+  }) {
+    await this.deliver(input.userId, async () => ({
+      code: 'ticket_modified',
+      params: {
+        ticketId: input.ticketId,
+        movieTitle: await this.resolveMovieTitle(input.ticketId),
+        showtimeStartAt: input.showtimeStartAt,
+      },
+    }));
+  }
+
+  /** The reminder sweep already holds the title (one join for the whole tick). */
+  async notifyShowtimeReminder(input: {
+    userId: string;
+    ticketId: string;
+    movieTitle?: string;
+    showtimeStartAt: string;
+  }) {
+    await this.deliver(input.userId, () => ({
+      code: 'showtime_reminder',
+      params: {
+        ticketId: input.ticketId,
+        movieTitle: input.movieTitle,
+        showtimeStartAt: input.showtimeStartAt,
+      },
+    }));
+  }
+
+  async notifyReviewRemoved(input: {
+    userId: string;
+    movieTitle?: string;
+    movieSlug?: string;
+  }) {
+    await this.deliver(input.userId, () => ({
+      code: 'review_removed',
+      params: { movieTitle: input.movieTitle, movieSlug: input.movieSlug },
+    }));
+  }
+
+  async notifyReviewRestored(input: {
+    userId: string;
+    movieTitle?: string;
+    movieSlug?: string;
+  }) {
+    await this.deliver(input.userId, () => ({
+      code: 'review_restored',
+      params: { movieTitle: input.movieTitle, movieSlug: input.movieSlug },
+    }));
+  }
+
+  /**
    * Persist then push. The row keeps the code + params (the source of the wire
    * text) and the canonical English render, so an unreadable legacy code still
    * has something to show. The push payload is canonical English too: the server
@@ -227,7 +329,7 @@ export class NotificationsService {
    */
   private async deliver(
     userId: string,
-    build: () => Promise<NoticeDraft>,
+    build: () => NoticeDraft | Promise<NoticeDraft>,
   ): Promise<void> {
     try {
       const { code, params } = await build();
@@ -279,5 +381,14 @@ export class NotificationsService {
     const ticket =
       await this.notificationsRepository.getMovieTitleByTicketId(ticketId);
     return ticket?.booking.showtime.movie.title;
+  }
+
+  /** Same fallback as {@link resolveMovieTitle}, for a charge with no ticket yet. */
+  private async resolveMovieTitleByBookingId(
+    bookingId: string,
+  ): Promise<string | undefined> {
+    const booking =
+      await this.notificationsRepository.getMovieTitleByBookingId(bookingId);
+    return booking?.showtime.movie.title;
   }
 }

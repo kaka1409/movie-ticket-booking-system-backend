@@ -68,4 +68,17 @@ export class NotificationsRepository {
       },
     });
   }
+
+  /**
+   * Movie title behind a booking. A failed charge is the one notice with no
+   * ticket to resolve from — the entitlement is only minted on success.
+   */
+  getMovieTitleByBookingId(bookingId: string) {
+    return this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        showtime: { select: { movie: { select: { title: true } } } },
+      },
+    });
+  }
 }

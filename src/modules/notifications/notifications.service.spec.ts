@@ -41,6 +41,9 @@ function harness() {
     movieTitle: {
       booking: { showtime: { movie: { title: 'Dune: Part Two' } } },
     } as { booking: { showtime: { movie: { title: string } } } } | null,
+    bookingMovieTitle: {
+      showtime: { movie: { title: 'Dune: Part Two' } },
+    } as { showtime: { movie: { title: string } } } | null,
     markAllCount: 0,
     createThrows: false,
   };
@@ -82,6 +85,9 @@ function harness() {
     getMovieTitleByTicketId: (): Promise<{
       booking: { showtime: { movie: { title: string } } };
     } | null> => Promise.resolve(state.movieTitle),
+    getMovieTitleByBookingId: (): Promise<{
+      showtime: { movie: { title: string } };
+    } | null> => Promise.resolve(state.bookingMovieTitle),
   };
 
   const publisher: NotificationPublisher = {
@@ -310,6 +316,125 @@ describe('NotificationsService', () => {
       await service.notifyTicketCancelled({ userId: 'u-1', ticketId: 't-1' });
 
       expect(String(createCalls[0].message)).toContain('your movie');
+    });
+
+    it('payment failed resolves the movie from the booking, not a ticket', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyPaymentFailed({ userId: 'u-1', bookingId: 'b-1' });
+
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'error',
+        code: 'payment_failed',
+        href: null,
+        actionLabel: null,
+      });
+      expect(String(createCalls[0].message)).toContain('Dune: Part Two');
+      expect(publisherCalls[0].userId).toBe('u-1');
+    });
+
+    it('transfer payment success notifies the recipient, not the sender', async () => {
+      const { service, createCalls, publisherCalls } = harness();
+
+      await service.notifyTransferPaymentSuccess({
+        recipientId: 'u-2',
+        senderId: 'u-1',
+        ticketId: 't-1',
+      });
+
+      // The recipient now owns the ticket: the CTA must open it.
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-2',
+        type: 'success',
+        code: 'transfer_payment_success',
+        href: '/tickets/t-1',
+      });
+      expect(String(createCalls[0].message)).toContain('Minh');
+      expect(publisherCalls[0].userId).toBe('u-2');
+    });
+
+    it('booking expired links to the movie so the user can rebook', async () => {
+      const { service, createCalls } = harness();
+
+      await service.notifyBookingExpired({
+        userId: 'u-1',
+        movieTitle: 'Dune: Part Two',
+        movieSlug: 'dune-part-two',
+      });
+
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'warning',
+        code: 'booking_expired',
+        href: '/movies/dune-part-two',
+        actionLabel: 'Book again',
+      });
+    });
+
+    it('ticket modified states the new time only when the showtime moved', async () => {
+      const { service, createCalls } = harness();
+
+      await service.notifyTicketModified({
+        userId: 'u-1',
+        ticketId: 't-1',
+        showtimeStartAt: '2026-11-02T09:30:00.000Z',
+      });
+      await service.notifyTicketModified({ userId: 'u-1', ticketId: 't-1' });
+
+      expect(createCalls[0]).toMatchObject({
+        code: 'ticket_modified',
+        href: '/tickets/t-1',
+      });
+      // 09:30Z is 16:30 in the cinema zone.
+      expect(String(createCalls[0].message)).toContain('16:30');
+      expect(String(createCalls[1].message)).toContain('seats');
+    });
+
+    it('showtime reminder carries the localized showtime', async () => {
+      const { service, createCalls } = harness();
+
+      await service.notifyShowtimeReminder({
+        userId: 'u-1',
+        ticketId: 't-1',
+        movieTitle: 'Dune: Part Two',
+        showtimeStartAt: '2026-11-02T09:30:00.000Z',
+      });
+
+      expect(createCalls[0]).toMatchObject({
+        userId: 'u-1',
+        type: 'info',
+        code: 'showtime_reminder',
+        href: '/tickets/t-1',
+        meta: { ticketId: 't-1' },
+      });
+      expect(String(createCalls[0].message)).toContain('16:30');
+    });
+
+    it('moderation notices link to the movie in both directions', async () => {
+      const { service, createCalls } = harness();
+
+      await service.notifyReviewRemoved({
+        userId: 'u-1',
+        movieTitle: 'Dune: Part Two',
+        movieSlug: 'dune-part-two',
+      });
+      await service.notifyReviewRestored({
+        userId: 'u-1',
+        movieTitle: 'Dune: Part Two',
+        movieSlug: 'dune-part-two',
+      });
+
+      expect(createCalls[0]).toMatchObject({
+        type: 'warning',
+        code: 'review_removed',
+        href: '/movies/dune-part-two',
+      });
+      expect(createCalls[1]).toMatchObject({
+        type: 'success',
+        code: 'review_restored',
+        href: '/movies/dune-part-two',
+      });
     });
 
     it('swallows persistence errors so a producer flow never fails', async () => {

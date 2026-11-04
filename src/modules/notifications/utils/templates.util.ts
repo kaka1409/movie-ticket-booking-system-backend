@@ -6,6 +6,7 @@ import {
   type NotificationCode,
 } from '../types/notification-code.type';
 import type { NotificationType } from '../types/notification-type.type';
+import { formatShowtimeNotice } from './showtime-text.util';
 
 export function isNotificationCode(value: string): value is NotificationCode {
   return (NOTIFICATION_CODES as readonly string[]).includes(value);
@@ -30,10 +31,29 @@ const UNKNOWN_MOVIE: LocalizedText = {
   en: 'your movie',
   vn: 'phim của bạn',
 };
+const BOOK_AGAIN: LocalizedText = {
+  en: 'Book again',
+  vn: 'Đặt lại vé',
+};
+const VIEW_MOVIE: LocalizedText = { en: 'View movie', vn: 'Xem phim' };
 
 /** Ticket the notice is about; `null` when the row carries no ticket id. */
 const ticketHref = (params: NotificationParams) =>
   params.ticketId ? `/tickets/${params.ticketId}` : null;
+
+/** Movie detail; `null` when the row carries no slug. */
+const movieHref = (params: NotificationParams) =>
+  params.movieSlug ? `/movies/${params.movieSlug}` : null;
+
+/** The same instant rendered for both locales (the row is read in either). */
+const showtimeText = (params: NotificationParams) => ({
+  en: params.showtimeStartAt
+    ? formatShowtimeNotice(params.showtimeStartAt, 'en')
+    : '',
+  vn: params.showtimeStartAt
+    ? formatShowtimeNotice(params.showtimeStartAt, 'vn')
+    : '',
+});
 
 interface NoticeTemplate {
   type: NotificationType;
@@ -41,7 +61,11 @@ interface NoticeTemplate {
   actionLabel: LocalizedText | null;
   title: LocalizedText;
   /** Message body; `person` and `movie` arrive already resolved. */
-  message: (names: { person: string; movie: string }) => LocalizedText;
+  message: (names: {
+    person: string;
+    movie: string;
+    params: NotificationParams;
+  }) => LocalizedText;
 }
 
 const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
@@ -53,6 +77,19 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
     message: ({ movie }) => ({
       en: `Your booking for ${movie} is confirmed. Your tickets are ready.`,
       vn: `Đơn đặt vé cho ${movie} đã được xác nhận. Vé của bạn đã sẵn sàng.`,
+    }),
+  },
+
+  payment_failed: {
+    type: 'error',
+    // Money was refused, so nothing moved: no CTA, because the seats are only
+    // held until the booking window closes and the retry path is the QR page.
+    href: () => null,
+    actionLabel: null,
+    title: { en: 'Payment failed', vn: 'Thanh toán thất bại' },
+    message: ({ movie }) => ({
+      en: `Your payment for ${movie} could not be completed. No money was taken from your account.`,
+      vn: `Thanh toán cho ${movie} không hoàn tất. Bạn chưa bị trừ tiền.`,
     }),
   },
 
@@ -94,6 +131,22 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
     message: ({ person, movie }) => ({
       en: `${person} paid for and received your ${movie} tickets. Your refund is being processed.`,
       vn: `${person} đã thanh toán và nhận vé phim ${movie} của bạn. Khoản hoàn tiền đang được xử lý.`,
+    }),
+  },
+
+  // The payer's side of `transfer_accepted`: without it the recipient's money
+  // leaves and the only feedback is a ticket appearing in their list.
+  transfer_payment_success: {
+    type: 'success',
+    href: ticketHref,
+    actionLabel: VIEW_TICKET,
+    title: {
+      en: 'Transfer payment successful',
+      vn: 'Thanh toán chuyển nhượng thành công',
+    },
+    message: ({ person, movie }) => ({
+      en: `You paid ${person} for the ${movie} ticket — it is now yours.`,
+      vn: `Bạn đã thanh toán cho ${person} vé phim ${movie} — vé giờ thuộc về bạn.`,
     }),
   },
 
@@ -157,6 +210,75 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
       vn: `Vé phim ${movie} của bạn đã bị hủy. Khoản hoàn tiền đang được xử lý.`,
     }),
   },
+
+  booking_expired: {
+    type: 'warning',
+    // The order is gone, so the useful next step is the movie page.
+    href: movieHref,
+    actionLabel: BOOK_AGAIN,
+    title: { en: 'Booking expired', vn: 'Đơn đặt vé đã hết hạn' },
+    message: ({ movie }) => ({
+      en: `Your booking for ${movie} expired before payment, so the seats were released.`,
+      vn: `Đơn đặt vé phim ${movie} đã hết hạn trước khi thanh toán, ghế đã được trả lại.`,
+    }),
+  },
+
+  ticket_modified: {
+    type: 'info',
+    href: ticketHref,
+    actionLabel: VIEW_TICKET,
+    title: { en: 'Ticket updated', vn: 'Vé đã được cập nhật' },
+    // A seat-only swap keeps the same showtime; only a reschedule mentions the
+    // time, so the message never claims a move that did not happen.
+    message: ({ movie, params }) => {
+      const showtime = showtimeText(params);
+      return params.showtimeStartAt
+        ? {
+            en: `Your ticket for ${movie} moved to ${showtime.en}.`,
+            vn: `Vé phim ${movie} của bạn đã được chuyển sang ${showtime.vn}.`,
+          }
+        : {
+            en: `Your seats for ${movie} were changed.`,
+            vn: `Ghế của vé phim ${movie} đã được thay đổi.`,
+          };
+    },
+  },
+
+  showtime_reminder: {
+    type: 'info',
+    href: ticketHref,
+    actionLabel: VIEW_TICKET,
+    title: { en: 'Showtime reminder', vn: 'Nhắc giờ chiếu' },
+    message: ({ movie, params }) => {
+      const showtime = showtimeText(params);
+      return {
+        en: `Your ticket for ${movie} starts at ${showtime.en}. Arrive a little early.`,
+        vn: `Vé phim ${movie} của bạn bắt đầu lúc ${showtime.vn}. Hãy đến sớm một chút.`,
+      };
+    },
+  },
+
+  review_removed: {
+    type: 'warning',
+    href: movieHref,
+    actionLabel: VIEW_MOVIE,
+    title: { en: 'Review removed', vn: 'Đánh giá đã bị gỡ' },
+    message: ({ movie }) => ({
+      en: `A moderator removed your review of ${movie}.`,
+      vn: `Quản trị viên đã gỡ đánh giá của bạn về phim ${movie}.`,
+    }),
+  },
+
+  review_restored: {
+    type: 'success',
+    href: movieHref,
+    actionLabel: VIEW_MOVIE,
+    title: { en: 'Review restored', vn: 'Đánh giá đã được khôi phục' },
+    message: ({ movie }) => ({
+      en: `Your review of ${movie} is published again.`,
+      vn: `Đánh giá của bạn về phim ${movie} đã được hiển thị lại.`,
+    }),
+  },
 };
 
 /**
@@ -176,7 +298,7 @@ export function renderNotice(
   return {
     type: template.type,
     title: template.title[lang],
-    message: template.message({ person, movie })[lang],
+    message: template.message({ person, movie, params })[lang],
     href: template.href(params),
     actionLabel: template.actionLabel?.[lang] ?? null,
   };
