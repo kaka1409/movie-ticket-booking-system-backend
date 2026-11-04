@@ -108,6 +108,21 @@ const envSchema = z
       .max(60_000)
       .optional()
       .default(10_000),
+    TMDB_API_KEY: z.string().optional(),
+    TMDB_API_BASE_URL: z
+      .url()
+      .optional()
+      .default('https://api.themoviedb.org/3'),
+    TMDB_IMAGE_BASE_URL: z
+      .url()
+      .optional()
+      .default('https://image.tmdb.org/t/p/w500'),
+    OPENROUTER_API_KEY: z.string().optional(),
+    OPENROUTER_MODEL: z.string().optional().default('openai/gpt-4o-mini'),
+    MOVIE_RESEARCH_ENABLED: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('true'),
   })
   .superRefine((env, ctx) => {
     // A "live" deployment pointed at the sandbox host would look healthy while
