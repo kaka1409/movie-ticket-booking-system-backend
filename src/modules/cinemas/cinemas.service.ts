@@ -70,6 +70,8 @@ export class CinemasService {
     const created = await this.cinemasRepository.createCinema({
       name: dto.name,
       address: dto.address,
+      ...(dto.latitude !== undefined && { latitude: dto.latitude }),
+      ...(dto.longitude !== undefined && { longitude: dto.longitude }),
       ...(dto.badge !== undefined && { badge: dto.badge }),
     });
 
@@ -85,6 +87,8 @@ export class CinemasService {
     const updated = await this.cinemasRepository.updateCinemaById(id, {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.address !== undefined && { address: dto.address }),
+      ...(dto.latitude !== undefined && { latitude: dto.latitude }),
+      ...(dto.longitude !== undefined && { longitude: dto.longitude }),
       ...(dto.badge !== undefined && { badge: dto.badge }),
     });
 

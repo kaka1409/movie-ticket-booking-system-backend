@@ -29,6 +29,8 @@ interface AdminCinemaCountRow {
   id: string;
   name: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   badge: string | null;
   rooms: AdminRoomCountRow[];
 }
@@ -38,6 +40,8 @@ export function mapAdminCinema(row: AdminCinemaCountRow): AdminCinemaResponse {
     id: row.id,
     name: row.name,
     address: row.address,
+    latitude: row.latitude,
+    longitude: row.longitude,
     badge: row.badge ?? undefined,
     rooms: row.rooms.map(mapAdminRoom),
   };

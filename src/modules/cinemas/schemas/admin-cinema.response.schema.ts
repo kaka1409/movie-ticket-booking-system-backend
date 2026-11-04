@@ -12,6 +12,8 @@ export const AdminCinemaResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   address: z.string(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
   badge: z
     .string()
     .nullable()

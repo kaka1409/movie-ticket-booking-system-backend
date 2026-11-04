@@ -18,6 +18,8 @@ export class CinemasRepository {
         id: true,
         name: true,
         address: true,
+        latitude: true,
+        longitude: true,
         badge: true,
         rooms: {
           select: {
@@ -36,6 +38,8 @@ export class CinemasRepository {
         id: true,
         name: true,
         address: true,
+        latitude: true,
+        longitude: true,
         badge: true,
         rooms: {
           select: {
@@ -56,6 +60,8 @@ export class CinemasRepository {
         id: true,
         name: true,
         address: true,
+        latitude: true,
+        longitude: true,
         badge: true,
         rooms: {
           orderBy: { name: 'asc' },
@@ -78,6 +84,8 @@ export class CinemasRepository {
         id: true,
         name: true,
         address: true,
+        latitude: true,
+        longitude: true,
         badge: true,
         rooms: {
           orderBy: { name: 'asc' },
@@ -235,6 +243,8 @@ export class CinemasRepository {
     id: true,
     name: true,
     address: true,
+    latitude: true,
+    longitude: true,
     badge: true,
     rooms: {
       orderBy: { name: 'asc' },

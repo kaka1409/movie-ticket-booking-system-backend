@@ -10,6 +10,8 @@ const CinemaWithRoomsRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   address: z.string(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
   badge: z.string().nullable(),
   rooms: z.array(RoomRefRowSchema),
 });
@@ -19,6 +21,8 @@ export const CinemaWithRoomsResponseSchema = CinemaWithRoomsRowSchema.transform(
     id: cinema.id,
     name: cinema.name,
     address: cinema.address,
+    latitude: cinema.latitude,
+    longitude: cinema.longitude,
     badge: cinema.badge ?? '',
     roomCount: cinema.rooms.length,
     rooms: cinema.rooms,
