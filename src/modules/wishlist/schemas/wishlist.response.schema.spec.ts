@@ -69,6 +69,19 @@ describe('makeWishlistItemSchema(en)', () => {
       },
     });
   });
+
+  it('keeps an unreviewed movie rating as null', () => {
+    expect(
+      makeWishlistItemSchema('en').parse(
+        row({
+          movie: {
+            ...(row().movie as Record<string, unknown>),
+            rating: null,
+          },
+        }),
+      ),
+    ).toMatchObject({ movie: { rating: null } });
+  });
 });
 
 describe('makeWishlistItemSchema(vn)', () => {

@@ -9,7 +9,9 @@ const WishlistMovieRowSchema = z.object({
   slug: z.string(),
   title: z.string(),
   posterUrl: z.string().nullable(),
-  rating: z.unknown().transform((value) => Number(value)),
+  rating: z
+    .unknown()
+    .transform((value) => (value == null ? null : Number(value))),
   duration: z.number().nullable(),
   ageRating: z.object({ name: z.string() }).nullable(),
   status: z.enum(MovieStatus),
