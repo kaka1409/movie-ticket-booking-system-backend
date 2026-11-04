@@ -20,8 +20,20 @@ export type CinemaModel = runtime.Types.Result.DefaultSelection<Prisma.$CinemaPa
 
 export type AggregateCinema = {
   _count: CinemaCountAggregateOutputType | null
+  _avg: CinemaAvgAggregateOutputType | null
+  _sum: CinemaSumAggregateOutputType | null
   _min: CinemaMinAggregateOutputType | null
   _max: CinemaMaxAggregateOutputType | null
+}
+
+export type CinemaAvgAggregateOutputType = {
+  latitude: number | null
+  longitude: number | null
+}
+
+export type CinemaSumAggregateOutputType = {
+  latitude: number | null
+  longitude: number | null
 }
 
 export type CinemaMinAggregateOutputType = {
@@ -29,6 +41,8 @@ export type CinemaMinAggregateOutputType = {
   name: string | null
   address: string | null
   badge: string | null
+  latitude: number | null
+  longitude: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -38,6 +52,8 @@ export type CinemaMaxAggregateOutputType = {
   name: string | null
   address: string | null
   badge: string | null
+  latitude: number | null
+  longitude: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -47,17 +63,31 @@ export type CinemaCountAggregateOutputType = {
   name: number
   address: number
   badge: number
+  latitude: number
+  longitude: number
   createdAt: number
   updatedAt: number
   _all: number
 }
 
 
+export type CinemaAvgAggregateInputType = {
+  latitude?: true
+  longitude?: true
+}
+
+export type CinemaSumAggregateInputType = {
+  latitude?: true
+  longitude?: true
+}
+
 export type CinemaMinAggregateInputType = {
   id?: true
   name?: true
   address?: true
   badge?: true
+  latitude?: true
+  longitude?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -67,6 +97,8 @@ export type CinemaMaxAggregateInputType = {
   name?: true
   address?: true
   badge?: true
+  latitude?: true
+  longitude?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -76,6 +108,8 @@ export type CinemaCountAggregateInputType = {
   name?: true
   address?: true
   badge?: true
+  latitude?: true
+  longitude?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -119,6 +153,18 @@ export type CinemaAggregateArgs<ExtArgs extends runtime.Types.Extensions.Interna
   /**
    * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
    * 
+   * Select which fields to average
+  **/
+  _avg?: CinemaAvgAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
+   * Select which fields to sum
+  **/
+  _sum?: CinemaSumAggregateInputType
+  /**
+   * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+   * 
    * Select which fields to find the minimum value
   **/
   _min?: CinemaMinAggregateInputType
@@ -149,6 +195,8 @@ export type CinemaGroupByArgs<ExtArgs extends runtime.Types.Extensions.InternalA
   take?: number
   skip?: number
   _count?: CinemaCountAggregateInputType | true
+  _avg?: CinemaAvgAggregateInputType
+  _sum?: CinemaSumAggregateInputType
   _min?: CinemaMinAggregateInputType
   _max?: CinemaMaxAggregateInputType
 }
@@ -158,9 +206,13 @@ export type CinemaGroupByOutputType = {
   name: string
   address: string
   badge: string | null
+  latitude: number | null
+  longitude: number | null
   createdAt: Date
   updatedAt: Date
   _count: CinemaCountAggregateOutputType | null
+  _avg: CinemaAvgAggregateOutputType | null
+  _sum: CinemaSumAggregateOutputType | null
   _min: CinemaMinAggregateOutputType | null
   _max: CinemaMaxAggregateOutputType | null
 }
@@ -188,6 +240,8 @@ export type CinemaWhereInput = {
   name?: Prisma.StringFilter<"Cinema"> | string
   address?: Prisma.StringFilter<"Cinema"> | string
   badge?: Prisma.StringNullableFilter<"Cinema"> | string | null
+  latitude?: Prisma.FloatNullableFilter<"Cinema"> | number | null
+  longitude?: Prisma.FloatNullableFilter<"Cinema"> | number | null
   createdAt?: Prisma.DateTimeFilter<"Cinema"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Cinema"> | Date | string
   rooms?: Prisma.RoomListRelationFilter
@@ -198,6 +252,8 @@ export type CinemaOrderByWithRelationInput = {
   name?: Prisma.SortOrder
   address?: Prisma.SortOrder
   badge?: Prisma.SortOrderInput | Prisma.SortOrder
+  latitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  longitude?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   rooms?: Prisma.RoomOrderByRelationAggregateInput
@@ -211,6 +267,8 @@ export type CinemaWhereUniqueInput = Prisma.AtLeast<{
   name?: Prisma.StringFilter<"Cinema"> | string
   address?: Prisma.StringFilter<"Cinema"> | string
   badge?: Prisma.StringNullableFilter<"Cinema"> | string | null
+  latitude?: Prisma.FloatNullableFilter<"Cinema"> | number | null
+  longitude?: Prisma.FloatNullableFilter<"Cinema"> | number | null
   createdAt?: Prisma.DateTimeFilter<"Cinema"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Cinema"> | Date | string
   rooms?: Prisma.RoomListRelationFilter
@@ -221,11 +279,15 @@ export type CinemaOrderByWithAggregationInput = {
   name?: Prisma.SortOrder
   address?: Prisma.SortOrder
   badge?: Prisma.SortOrderInput | Prisma.SortOrder
+  latitude?: Prisma.SortOrderInput | Prisma.SortOrder
+  longitude?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.CinemaCountOrderByAggregateInput
+  _avg?: Prisma.CinemaAvgOrderByAggregateInput
   _max?: Prisma.CinemaMaxOrderByAggregateInput
   _min?: Prisma.CinemaMinOrderByAggregateInput
+  _sum?: Prisma.CinemaSumOrderByAggregateInput
 }
 
 export type CinemaScalarWhereWithAggregatesInput = {
@@ -236,6 +298,8 @@ export type CinemaScalarWhereWithAggregatesInput = {
   name?: Prisma.StringWithAggregatesFilter<"Cinema"> | string
   address?: Prisma.StringWithAggregatesFilter<"Cinema"> | string
   badge?: Prisma.StringNullableWithAggregatesFilter<"Cinema"> | string | null
+  latitude?: Prisma.FloatNullableWithAggregatesFilter<"Cinema"> | number | null
+  longitude?: Prisma.FloatNullableWithAggregatesFilter<"Cinema"> | number | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Cinema"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Cinema"> | Date | string
 }
@@ -245,6 +309,8 @@ export type CinemaCreateInput = {
   name: string
   address: string
   badge?: string | null
+  latitude?: number | null
+  longitude?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   rooms?: Prisma.RoomCreateNestedManyWithoutCinemaInput
@@ -255,6 +321,8 @@ export type CinemaUncheckedCreateInput = {
   name: string
   address: string
   badge?: string | null
+  latitude?: number | null
+  longitude?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
   rooms?: Prisma.RoomUncheckedCreateNestedManyWithoutCinemaInput
@@ -265,6 +333,8 @@ export type CinemaUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rooms?: Prisma.RoomUpdateManyWithoutCinemaNestedInput
@@ -275,6 +345,8 @@ export type CinemaUncheckedUpdateInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   rooms?: Prisma.RoomUncheckedUpdateManyWithoutCinemaNestedInput
@@ -285,6 +357,8 @@ export type CinemaCreateManyInput = {
   name: string
   address: string
   badge?: string | null
+  latitude?: number | null
+  longitude?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -294,6 +368,8 @@ export type CinemaUpdateManyMutationInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -303,6 +379,8 @@ export type CinemaUncheckedUpdateManyInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -312,8 +390,15 @@ export type CinemaCountOrderByAggregateInput = {
   name?: Prisma.SortOrder
   address?: Prisma.SortOrder
   badge?: Prisma.SortOrder
+  latitude?: Prisma.SortOrder
+  longitude?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type CinemaAvgOrderByAggregateInput = {
+  latitude?: Prisma.SortOrder
+  longitude?: Prisma.SortOrder
 }
 
 export type CinemaMaxOrderByAggregateInput = {
@@ -321,6 +406,8 @@ export type CinemaMaxOrderByAggregateInput = {
   name?: Prisma.SortOrder
   address?: Prisma.SortOrder
   badge?: Prisma.SortOrder
+  latitude?: Prisma.SortOrder
+  longitude?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -330,13 +417,28 @@ export type CinemaMinOrderByAggregateInput = {
   name?: Prisma.SortOrder
   address?: Prisma.SortOrder
   badge?: Prisma.SortOrder
+  latitude?: Prisma.SortOrder
+  longitude?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+}
+
+export type CinemaSumOrderByAggregateInput = {
+  latitude?: Prisma.SortOrder
+  longitude?: Prisma.SortOrder
 }
 
 export type CinemaScalarRelationFilter = {
   is?: Prisma.CinemaWhereInput
   isNot?: Prisma.CinemaWhereInput
+}
+
+export type NullableFloatFieldUpdateOperationsInput = {
+  set?: number | null
+  increment?: number
+  decrement?: number
+  multiply?: number
+  divide?: number
 }
 
 export type CinemaCreateNestedOneWithoutRoomsInput = {
@@ -358,6 +460,8 @@ export type CinemaCreateWithoutRoomsInput = {
   name: string
   address: string
   badge?: string | null
+  latitude?: number | null
+  longitude?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -367,6 +471,8 @@ export type CinemaUncheckedCreateWithoutRoomsInput = {
   name: string
   address: string
   badge?: string | null
+  latitude?: number | null
+  longitude?: number | null
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -392,6 +498,8 @@ export type CinemaUpdateWithoutRoomsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -401,6 +509,8 @@ export type CinemaUncheckedUpdateWithoutRoomsInput = {
   name?: Prisma.StringFieldUpdateOperationsInput | string
   address?: Prisma.StringFieldUpdateOperationsInput | string
   badge?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  latitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
+  longitude?: Prisma.NullableFloatFieldUpdateOperationsInput | number | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -441,6 +551,8 @@ export type CinemaSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   name?: boolean
   address?: boolean
   badge?: boolean
+  latitude?: boolean
+  longitude?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   rooms?: boolean | Prisma.Cinema$roomsArgs<ExtArgs>
@@ -452,6 +564,8 @@ export type CinemaSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   name?: boolean
   address?: boolean
   badge?: boolean
+  latitude?: boolean
+  longitude?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["cinema"]>
@@ -461,6 +575,8 @@ export type CinemaSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   name?: boolean
   address?: boolean
   badge?: boolean
+  latitude?: boolean
+  longitude?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }, ExtArgs["result"]["cinema"]>
@@ -470,11 +586,13 @@ export type CinemaSelectScalar = {
   name?: boolean
   address?: boolean
   badge?: boolean
+  latitude?: boolean
+  longitude?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type CinemaOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "address" | "badge" | "createdAt" | "updatedAt", ExtArgs["result"]["cinema"]>
+export type CinemaOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "address" | "badge" | "latitude" | "longitude" | "createdAt" | "updatedAt", ExtArgs["result"]["cinema"]>
 export type CinemaInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   rooms?: boolean | Prisma.Cinema$roomsArgs<ExtArgs>
   _count?: boolean | Prisma.CinemaCountOutputTypeDefaultArgs<ExtArgs>
@@ -492,6 +610,8 @@ export type $CinemaPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     name: string
     address: string
     badge: string | null
+    latitude: number | null
+    longitude: number | null
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["cinema"]>
@@ -922,6 +1042,8 @@ export interface CinemaFieldRefs {
   readonly name: Prisma.FieldRef<"Cinema", 'String'>
   readonly address: Prisma.FieldRef<"Cinema", 'String'>
   readonly badge: Prisma.FieldRef<"Cinema", 'String'>
+  readonly latitude: Prisma.FieldRef<"Cinema", 'Float'>
+  readonly longitude: Prisma.FieldRef<"Cinema", 'Float'>
   readonly createdAt: Prisma.FieldRef<"Cinema", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Cinema", 'DateTime'>
 }

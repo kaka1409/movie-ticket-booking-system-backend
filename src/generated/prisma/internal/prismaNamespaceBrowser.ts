@@ -54,6 +54,8 @@ export const ModelName = {
   User: 'User',
   RefreshToken: 'RefreshToken',
   Movie: 'Movie',
+  MovieResearchCandidate: 'MovieResearchCandidate',
+  MovieResearchRun: 'MovieResearchRun',
   Genre: 'Genre',
   MovieGenre: 'MovieGenre',
   Format: 'Format',
@@ -81,6 +83,7 @@ export const ModelName = {
   Refund: 'Refund',
   IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
+  ReviewVote: 'ReviewVote',
   Wishlist: 'Wishlist',
   Notification: 'Notification'
 } as const
@@ -142,7 +145,6 @@ export const MovieScalarFieldEnum = {
   ageRatingId: 'ageRatingId',
   posterUrl: 'posterUrl',
   rating: 'rating',
-  editorialRating: 'editorialRating',
   status: 'status',
   isFeatured: 'isFeatured',
   featuredLabel: 'featuredLabel',
@@ -158,6 +160,46 @@ export const MovieScalarFieldEnum = {
 } as const
 
 export type MovieScalarFieldEnum = (typeof MovieScalarFieldEnum)[keyof typeof MovieScalarFieldEnum]
+
+
+export const MovieResearchCandidateScalarFieldEnum = {
+  id: 'id',
+  tmdbId: 'tmdbId',
+  title: 'title',
+  originalTitle: 'originalTitle',
+  synopsis: 'synopsis',
+  synopsisVi: 'synopsisVi',
+  director: 'director',
+  language: 'language',
+  duration: 'duration',
+  releaseDate: 'releaseDate',
+  posterUrl: 'posterUrl',
+  genres: 'genres',
+  markets: 'markets',
+  sourceUrl: 'sourceUrl',
+  aiReason: 'aiReason',
+  aiConfidence: 'aiConfidence',
+  aiModel: 'aiModel',
+  status: 'status',
+  importedMovieId: 'importedMovieId',
+  discoveredAt: 'discoveredAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MovieResearchCandidateScalarFieldEnum = (typeof MovieResearchCandidateScalarFieldEnum)[keyof typeof MovieResearchCandidateScalarFieldEnum]
+
+
+export const MovieResearchRunScalarFieldEnum = {
+  id: 'id',
+  status: 'status',
+  discovered: 'discovered',
+  enriched: 'enriched',
+  error: 'error',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt'
+} as const
+
+export type MovieResearchRunScalarFieldEnum = (typeof MovieResearchRunScalarFieldEnum)[keyof typeof MovieResearchRunScalarFieldEnum]
 
 
 export const GenreScalarFieldEnum = {
@@ -231,6 +273,8 @@ export const CinemaScalarFieldEnum = {
   name: 'name',
   address: 'address',
   badge: 'badge',
+  latitude: 'latitude',
+  longitude: 'longitude',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -460,6 +504,7 @@ export const TicketScalarFieldEnum = {
   issuedAt: 'issuedAt',
   usedAt: 'usedAt',
   revokedAt: 'revokedAt',
+  reminderSentAt: 'reminderSentAt',
   updatedAt: 'updatedAt'
 } as const
 
@@ -521,11 +566,24 @@ export const ReviewScalarFieldEnum = {
   rating: 'rating',
   comment: 'comment',
   deletedAt: 'deletedAt',
+  upvoteCount: 'upvoteCount',
+  downvoteCount: 'downvoteCount',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof ReviewScalarFieldEnum]
+
+
+export const ReviewVoteScalarFieldEnum = {
+  reviewId: 'reviewId',
+  userId: 'userId',
+  value: 'value',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ReviewVoteScalarFieldEnum = (typeof ReviewVoteScalarFieldEnum)[keyof typeof ReviewVoteScalarFieldEnum]
 
 
 export const WishlistScalarFieldEnum = {
@@ -562,6 +620,13 @@ export const SortOrder = {
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const NullableJsonNullValueInput = {

@@ -405,14 +405,6 @@ export type GenreScalarRelationFilter = {
   isNot?: Prisma.GenreWhereInput
 }
 
-export type IntFieldUpdateOperationsInput = {
-  set?: number
-  increment?: number
-  decrement?: number
-  multiply?: number
-  divide?: number
-}
-
 export type GenreCreateNestedOneWithoutMoviesInput = {
   create?: Prisma.XOR<Prisma.GenreCreateWithoutMoviesInput, Prisma.GenreUncheckedCreateWithoutMoviesInput>
   connectOrCreate?: Prisma.GenreCreateOrConnectWithoutMoviesInput

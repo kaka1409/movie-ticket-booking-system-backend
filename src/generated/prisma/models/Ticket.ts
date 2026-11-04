@@ -33,6 +33,7 @@ export type TicketMinAggregateOutputType = {
   issuedAt: Date | null
   usedAt: Date | null
   revokedAt: Date | null
+  reminderSentAt: Date | null
   updatedAt: Date | null
 }
 
@@ -45,6 +46,7 @@ export type TicketMaxAggregateOutputType = {
   issuedAt: Date | null
   usedAt: Date | null
   revokedAt: Date | null
+  reminderSentAt: Date | null
   updatedAt: Date | null
 }
 
@@ -57,6 +59,7 @@ export type TicketCountAggregateOutputType = {
   issuedAt: number
   usedAt: number
   revokedAt: number
+  reminderSentAt: number
   updatedAt: number
   _all: number
 }
@@ -71,6 +74,7 @@ export type TicketMinAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  reminderSentAt?: true
   updatedAt?: true
 }
 
@@ -83,6 +87,7 @@ export type TicketMaxAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  reminderSentAt?: true
   updatedAt?: true
 }
 
@@ -95,6 +100,7 @@ export type TicketCountAggregateInputType = {
   issuedAt?: true
   usedAt?: true
   revokedAt?: true
+  reminderSentAt?: true
   updatedAt?: true
   _all?: true
 }
@@ -180,6 +186,7 @@ export type TicketGroupByOutputType = {
   issuedAt: Date
   usedAt: Date | null
   revokedAt: Date | null
+  reminderSentAt: Date | null
   updatedAt: Date
   _count: TicketCountAggregateOutputType | null
   _min: TicketMinAggregateOutputType | null
@@ -213,6 +220,7 @@ export type TicketWhereInput = {
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  reminderSentAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -229,6 +237,7 @@ export type TicketOrderByWithRelationInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reminderSentAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   booking?: Prisma.BookingOrderByWithRelationInput
   owner?: Prisma.UserOrderByWithRelationInput
@@ -248,6 +257,7 @@ export type TicketWhereUniqueInput = Prisma.AtLeast<{
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  reminderSentAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   booking?: Prisma.XOR<Prisma.BookingScalarRelationFilter, Prisma.BookingWhereInput>
   owner?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
@@ -264,6 +274,7 @@ export type TicketOrderByWithAggregationInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reminderSentAt?: Prisma.SortOrderInput | Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.TicketCountOrderByAggregateInput
   _max?: Prisma.TicketMaxOrderByAggregateInput
@@ -282,6 +293,7 @@ export type TicketScalarWhereWithAggregatesInput = {
   issuedAt?: Prisma.DateTimeWithAggregatesFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Ticket"> | Date | string | null
+  reminderSentAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Ticket"> | Date | string | null
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Ticket"> | Date | string
 }
 
@@ -292,6 +304,7 @@ export type TicketCreateInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
@@ -308,6 +321,7 @@ export type TicketUncheckedCreateInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
   modification?: Prisma.TicketModificationUncheckedCreateNestedOneWithoutTicketInput
@@ -320,6 +334,7 @@ export type TicketUpdateInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
@@ -336,6 +351,7 @@ export type TicketUncheckedUpdateInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
   modification?: Prisma.TicketModificationUncheckedUpdateOneWithoutTicketNestedInput
@@ -350,6 +366,7 @@ export type TicketCreateManyInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -360,6 +377,7 @@ export type TicketUpdateManyMutationInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -372,6 +390,7 @@ export type TicketUncheckedUpdateManyInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -404,6 +423,7 @@ export type TicketCountOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  reminderSentAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -416,6 +436,7 @@ export type TicketMaxOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  reminderSentAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -428,6 +449,7 @@ export type TicketMinOrderByAggregateInput = {
   issuedAt?: Prisma.SortOrder
   usedAt?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
+  reminderSentAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
@@ -544,6 +566,7 @@ export type TicketCreateWithoutOwnerInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   transfers?: Prisma.TicketTransferCreateNestedManyWithoutTicketInput
@@ -558,6 +581,7 @@ export type TicketUncheckedCreateWithoutOwnerInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
   modification?: Prisma.TicketModificationUncheckedCreateNestedOneWithoutTicketInput
@@ -601,6 +625,7 @@ export type TicketScalarWhereInput = {
   issuedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
   usedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   revokedAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
+  reminderSentAt?: Prisma.DateTimeNullableFilter<"Ticket"> | Date | string | null
   updatedAt?: Prisma.DateTimeFilter<"Ticket"> | Date | string
 }
 
@@ -611,6 +636,7 @@ export type TicketCreateWithoutBookingInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
   transfers?: Prisma.TicketTransferCreateNestedManyWithoutTicketInput
@@ -625,6 +651,7 @@ export type TicketUncheckedCreateWithoutBookingInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
   modification?: Prisma.TicketModificationUncheckedCreateNestedOneWithoutTicketInput
@@ -653,6 +680,7 @@ export type TicketUpdateWithoutBookingInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
   transfers?: Prisma.TicketTransferUpdateManyWithoutTicketNestedInput
@@ -667,6 +695,7 @@ export type TicketUncheckedUpdateWithoutBookingInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
   modification?: Prisma.TicketModificationUncheckedUpdateOneWithoutTicketNestedInput
@@ -679,6 +708,7 @@ export type TicketCreateWithoutTransfersInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
@@ -694,6 +724,7 @@ export type TicketUncheckedCreateWithoutTransfersInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   modification?: Prisma.TicketModificationUncheckedCreateNestedOneWithoutTicketInput
 }
@@ -721,6 +752,7 @@ export type TicketUpdateWithoutTransfersInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
@@ -736,6 +768,7 @@ export type TicketUncheckedUpdateWithoutTransfersInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   modification?: Prisma.TicketModificationUncheckedUpdateOneWithoutTicketNestedInput
 }
@@ -747,6 +780,7 @@ export type TicketCreateWithoutModificationInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   booking: Prisma.BookingCreateNestedOneWithoutTicketInput
   owner: Prisma.UserCreateNestedOneWithoutOwnedTicketsInput
@@ -762,6 +796,7 @@ export type TicketUncheckedCreateWithoutModificationInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
   transfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutTicketInput
 }
@@ -789,6 +824,7 @@ export type TicketUpdateWithoutModificationInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   owner?: Prisma.UserUpdateOneRequiredWithoutOwnedTicketsNestedInput
@@ -804,6 +840,7 @@ export type TicketUncheckedUpdateWithoutModificationInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
 }
@@ -816,6 +853,7 @@ export type TicketCreateManyOwnerInput = {
   issuedAt?: Date | string
   usedAt?: Date | string | null
   revokedAt?: Date | string | null
+  reminderSentAt?: Date | string | null
   updatedAt?: Date | string
 }
 
@@ -826,6 +864,7 @@ export type TicketUpdateWithoutOwnerInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   booking?: Prisma.BookingUpdateOneRequiredWithoutTicketNestedInput
   transfers?: Prisma.TicketTransferUpdateManyWithoutTicketNestedInput
@@ -840,6 +879,7 @@ export type TicketUncheckedUpdateWithoutOwnerInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   transfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutTicketNestedInput
   modification?: Prisma.TicketModificationUncheckedUpdateOneWithoutTicketNestedInput
@@ -853,6 +893,7 @@ export type TicketUncheckedUpdateManyWithoutOwnerInput = {
   issuedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   usedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reminderSentAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
@@ -896,6 +937,7 @@ export type TicketSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  reminderSentAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -913,6 +955,7 @@ export type TicketSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  reminderSentAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -927,6 +970,7 @@ export type TicketSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  reminderSentAt?: boolean
   updatedAt?: boolean
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -941,10 +985,11 @@ export type TicketSelectScalar = {
   issuedAt?: boolean
   usedAt?: boolean
   revokedAt?: boolean
+  reminderSentAt?: boolean
   updatedAt?: boolean
 }
 
-export type TicketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "ownerId" | "qrToken" | "status" | "issuedAt" | "usedAt" | "revokedAt" | "updatedAt", ExtArgs["result"]["ticket"]>
+export type TicketOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "bookingId" | "ownerId" | "qrToken" | "status" | "issuedAt" | "usedAt" | "revokedAt" | "reminderSentAt" | "updatedAt", ExtArgs["result"]["ticket"]>
 export type TicketInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   booking?: boolean | Prisma.BookingDefaultArgs<ExtArgs>
   owner?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -978,6 +1023,12 @@ export type $TicketPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     issuedAt: Date
     usedAt: Date | null
     revokedAt: Date | null
+    /**
+     * One-time "showtime starts soon" reminder. Doubles as the dedupe key: the
+     * sweep claims it with a conditional `updateMany`, so concurrent instances
+     * cannot send the same reminder twice.
+     */
+    reminderSentAt: Date | null
     updatedAt: Date
   }, ExtArgs["result"]["ticket"]>
   composites: {}
@@ -1414,6 +1465,7 @@ export interface TicketFieldRefs {
   readonly issuedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
   readonly usedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
   readonly revokedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
+  readonly reminderSentAt: Prisma.FieldRef<"Ticket", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Ticket", 'DateTime'>
 }
     

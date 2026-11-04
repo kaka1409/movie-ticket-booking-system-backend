@@ -135,3 +135,11 @@ export const UserStatus = {
 } as const
 
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
+
+
+export const ReviewVoteValue = {
+  up: 'up',
+  down: 'down'
+} as const
+
+export type ReviewVoteValue = (typeof ReviewVoteValue)[keyof typeof ReviewVoteValue]

@@ -241,6 +241,7 @@ export type UserWhereInput = {
   ownedTickets?: Prisma.TicketListRelationFilter
   idempotencyKeys?: Prisma.IdempotencyKeyListRelationFilter
   ticketModifications?: Prisma.TicketModificationListRelationFilter
+  reviewVotes?: Prisma.ReviewVoteListRelationFilter
 }
 
 export type UserOrderByWithRelationInput = {
@@ -266,6 +267,7 @@ export type UserOrderByWithRelationInput = {
   ownedTickets?: Prisma.TicketOrderByRelationAggregateInput
   idempotencyKeys?: Prisma.IdempotencyKeyOrderByRelationAggregateInput
   ticketModifications?: Prisma.TicketModificationOrderByRelationAggregateInput
+  reviewVotes?: Prisma.ReviewVoteOrderByRelationAggregateInput
 }
 
 export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -294,6 +296,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   ownedTickets?: Prisma.TicketListRelationFilter
   idempotencyKeys?: Prisma.IdempotencyKeyListRelationFilter
   ticketModifications?: Prisma.TicketModificationListRelationFilter
+  reviewVotes?: Prisma.ReviewVoteListRelationFilter
 }, "id" | "email">
 
 export type UserOrderByWithAggregationInput = {
@@ -353,6 +356,7 @@ export type UserCreateInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateInput = {
@@ -378,6 +382,7 @@ export type UserUncheckedCreateInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserUpdateInput = {
@@ -403,6 +408,7 @@ export type UserUpdateInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateInput = {
@@ -428,6 +434,7 @@ export type UserUncheckedUpdateInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateManyInput = {
@@ -669,6 +676,20 @@ export type UserUpdateOneRequiredWithoutReviewsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutReviewsInput, Prisma.UserUpdateWithoutReviewsInput>, Prisma.UserUncheckedUpdateWithoutReviewsInput>
 }
 
+export type UserCreateNestedOneWithoutReviewVotesInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutReviewVotesInput, Prisma.UserUncheckedCreateWithoutReviewVotesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutReviewVotesInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutReviewVotesNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutReviewVotesInput, Prisma.UserUncheckedCreateWithoutReviewVotesInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutReviewVotesInput
+  upsert?: Prisma.UserUpsertWithoutReviewVotesInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutReviewVotesInput, Prisma.UserUpdateWithoutReviewVotesInput>, Prisma.UserUncheckedUpdateWithoutReviewVotesInput>
+}
+
 export type UserCreateNestedOneWithoutWishlistsInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutWishlistsInput, Prisma.UserUncheckedCreateWithoutWishlistsInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutWishlistsInput
@@ -719,6 +740,7 @@ export type UserCreateWithoutRefreshTokensInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutRefreshTokensInput = {
@@ -743,6 +765,7 @@ export type UserUncheckedCreateWithoutRefreshTokensInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutRefreshTokensInput = {
@@ -783,6 +806,7 @@ export type UserUpdateWithoutRefreshTokensInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutRefreshTokensInput = {
@@ -807,6 +831,7 @@ export type UserUncheckedUpdateWithoutRefreshTokensInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutBookingsInput = {
@@ -831,6 +856,7 @@ export type UserCreateWithoutBookingsInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutBookingsInput = {
@@ -855,6 +881,7 @@ export type UserUncheckedCreateWithoutBookingsInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutBookingsInput = {
@@ -895,6 +922,7 @@ export type UserUpdateWithoutBookingsInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutBookingsInput = {
@@ -919,6 +947,7 @@ export type UserUncheckedUpdateWithoutBookingsInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutSeatReservationsInput = {
@@ -943,6 +972,7 @@ export type UserCreateWithoutSeatReservationsInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSeatReservationsInput = {
@@ -967,6 +997,7 @@ export type UserUncheckedCreateWithoutSeatReservationsInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSeatReservationsInput = {
@@ -1007,6 +1038,7 @@ export type UserUpdateWithoutSeatReservationsInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSeatReservationsInput = {
@@ -1031,6 +1063,7 @@ export type UserUncheckedUpdateWithoutSeatReservationsInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutSentTransfersInput = {
@@ -1055,6 +1088,7 @@ export type UserCreateWithoutSentTransfersInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutSentTransfersInput = {
@@ -1079,6 +1113,7 @@ export type UserUncheckedCreateWithoutSentTransfersInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutSentTransfersInput = {
@@ -1108,6 +1143,7 @@ export type UserCreateWithoutReceivedTransfersInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutReceivedTransfersInput = {
@@ -1132,6 +1168,7 @@ export type UserUncheckedCreateWithoutReceivedTransfersInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutReceivedTransfersInput = {
@@ -1172,6 +1209,7 @@ export type UserUpdateWithoutSentTransfersInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutSentTransfersInput = {
@@ -1196,6 +1234,7 @@ export type UserUncheckedUpdateWithoutSentTransfersInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserUpsertWithoutReceivedTransfersInput = {
@@ -1231,6 +1270,7 @@ export type UserUpdateWithoutReceivedTransfersInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutReceivedTransfersInput = {
@@ -1255,6 +1295,7 @@ export type UserUncheckedUpdateWithoutReceivedTransfersInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutOwnedTicketsInput = {
@@ -1279,6 +1320,7 @@ export type UserCreateWithoutOwnedTicketsInput = {
   receivedTransfers?: Prisma.TicketTransferCreateNestedManyWithoutRecipientInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutOwnedTicketsInput = {
@@ -1303,6 +1345,7 @@ export type UserUncheckedCreateWithoutOwnedTicketsInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutRecipientInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutOwnedTicketsInput = {
@@ -1343,6 +1386,7 @@ export type UserUpdateWithoutOwnedTicketsInput = {
   receivedTransfers?: Prisma.TicketTransferUpdateManyWithoutRecipientNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutOwnedTicketsInput = {
@@ -1367,6 +1411,7 @@ export type UserUncheckedUpdateWithoutOwnedTicketsInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutTicketModificationsInput = {
@@ -1391,6 +1436,7 @@ export type UserCreateWithoutTicketModificationsInput = {
   receivedTransfers?: Prisma.TicketTransferCreateNestedManyWithoutRecipientInput
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutTicketModificationsInput = {
@@ -1415,6 +1461,7 @@ export type UserUncheckedCreateWithoutTicketModificationsInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutRecipientInput
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutTicketModificationsInput = {
@@ -1455,6 +1502,7 @@ export type UserUpdateWithoutTicketModificationsInput = {
   receivedTransfers?: Prisma.TicketTransferUpdateManyWithoutRecipientNestedInput
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutTicketModificationsInput = {
@@ -1479,6 +1527,7 @@ export type UserUncheckedUpdateWithoutTicketModificationsInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutIdempotencyKeysInput = {
@@ -1503,6 +1552,7 @@ export type UserCreateWithoutIdempotencyKeysInput = {
   receivedTransfers?: Prisma.TicketTransferCreateNestedManyWithoutRecipientInput
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutIdempotencyKeysInput = {
@@ -1527,6 +1577,7 @@ export type UserUncheckedCreateWithoutIdempotencyKeysInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutRecipientInput
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutIdempotencyKeysInput = {
@@ -1567,6 +1618,7 @@ export type UserUpdateWithoutIdempotencyKeysInput = {
   receivedTransfers?: Prisma.TicketTransferUpdateManyWithoutRecipientNestedInput
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutIdempotencyKeysInput = {
@@ -1591,6 +1643,7 @@ export type UserUncheckedUpdateWithoutIdempotencyKeysInput = {
   receivedTransfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutReviewsInput = {
@@ -1615,6 +1668,7 @@ export type UserCreateWithoutReviewsInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutReviewsInput = {
@@ -1639,6 +1693,7 @@ export type UserUncheckedCreateWithoutReviewsInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutReviewsInput = {
@@ -1679,6 +1734,7 @@ export type UserUpdateWithoutReviewsInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutReviewsInput = {
@@ -1695,6 +1751,123 @@ export type UserUncheckedUpdateWithoutReviewsInput = {
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
   bookings?: Prisma.BookingUncheckedUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
+  seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutUserNestedInput
+  sentTransfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutSenderNestedInput
+  receivedTransfers?: Prisma.TicketTransferUncheckedUpdateManyWithoutRecipientNestedInput
+  ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
+  idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
+  ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutReviewVotesInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  fullname: string
+  phone?: string | null
+  dob?: Date | string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  status?: $Enums.UserStatus
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  refreshTokens?: Prisma.RefreshTokenCreateNestedManyWithoutUserInput
+  bookings?: Prisma.BookingCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationCreateNestedManyWithoutUserInput
+  seatReservations?: Prisma.SeatReservationCreateNestedManyWithoutUserInput
+  sentTransfers?: Prisma.TicketTransferCreateNestedManyWithoutSenderInput
+  receivedTransfers?: Prisma.TicketTransferCreateNestedManyWithoutRecipientInput
+  ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
+  idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
+  ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+}
+
+export type UserUncheckedCreateWithoutReviewVotesInput = {
+  id?: string
+  email: string
+  passwordHash: string
+  fullname: string
+  phone?: string | null
+  dob?: Date | string | null
+  avatarUrl?: string | null
+  role?: $Enums.UserRole
+  status?: $Enums.UserStatus
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  refreshTokens?: Prisma.RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+  bookings?: Prisma.BookingUncheckedCreateNestedManyWithoutUserInput
+  reviews?: Prisma.ReviewUncheckedCreateNestedManyWithoutUserInput
+  wishlists?: Prisma.WishlistUncheckedCreateNestedManyWithoutUserInput
+  notifications?: Prisma.NotificationUncheckedCreateNestedManyWithoutUserInput
+  seatReservations?: Prisma.SeatReservationUncheckedCreateNestedManyWithoutUserInput
+  sentTransfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutSenderInput
+  receivedTransfers?: Prisma.TicketTransferUncheckedCreateNestedManyWithoutRecipientInput
+  ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
+  idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
+  ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+}
+
+export type UserCreateOrConnectWithoutReviewVotesInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutReviewVotesInput, Prisma.UserUncheckedCreateWithoutReviewVotesInput>
+}
+
+export type UserUpsertWithoutReviewVotesInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutReviewVotesInput, Prisma.UserUncheckedUpdateWithoutReviewVotesInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutReviewVotesInput, Prisma.UserUncheckedCreateWithoutReviewVotesInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutReviewVotesInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutReviewVotesInput, Prisma.UserUncheckedUpdateWithoutReviewVotesInput>
+}
+
+export type UserUpdateWithoutReviewVotesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  fullname?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dob?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  refreshTokens?: Prisma.RefreshTokenUpdateManyWithoutUserNestedInput
+  bookings?: Prisma.BookingUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUpdateManyWithoutUserNestedInput
+  wishlists?: Prisma.WishlistUpdateManyWithoutUserNestedInput
+  notifications?: Prisma.NotificationUpdateManyWithoutUserNestedInput
+  seatReservations?: Prisma.SeatReservationUpdateManyWithoutUserNestedInput
+  sentTransfers?: Prisma.TicketTransferUpdateManyWithoutSenderNestedInput
+  receivedTransfers?: Prisma.TicketTransferUpdateManyWithoutRecipientNestedInput
+  ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
+  idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
+  ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+}
+
+export type UserUncheckedUpdateWithoutReviewVotesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  passwordHash?: Prisma.StringFieldUpdateOperationsInput | string
+  fullname?: Prisma.StringFieldUpdateOperationsInput | string
+  phone?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  dob?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  avatarUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  role?: Prisma.EnumUserRoleFieldUpdateOperationsInput | $Enums.UserRole
+  status?: Prisma.EnumUserStatusFieldUpdateOperationsInput | $Enums.UserStatus
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  refreshTokens?: Prisma.RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+  bookings?: Prisma.BookingUncheckedUpdateManyWithoutUserNestedInput
+  reviews?: Prisma.ReviewUncheckedUpdateManyWithoutUserNestedInput
   wishlists?: Prisma.WishlistUncheckedUpdateManyWithoutUserNestedInput
   notifications?: Prisma.NotificationUncheckedUpdateManyWithoutUserNestedInput
   seatReservations?: Prisma.SeatReservationUncheckedUpdateManyWithoutUserNestedInput
@@ -1727,6 +1900,7 @@ export type UserCreateWithoutWishlistsInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutWishlistsInput = {
@@ -1751,6 +1925,7 @@ export type UserUncheckedCreateWithoutWishlistsInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutWishlistsInput = {
@@ -1791,6 +1966,7 @@ export type UserUpdateWithoutWishlistsInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutWishlistsInput = {
@@ -1815,6 +1991,7 @@ export type UserUncheckedUpdateWithoutWishlistsInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 export type UserCreateWithoutNotificationsInput = {
@@ -1839,6 +2016,7 @@ export type UserCreateWithoutNotificationsInput = {
   ownedTickets?: Prisma.TicketCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteCreateNestedManyWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutNotificationsInput = {
@@ -1863,6 +2041,7 @@ export type UserUncheckedCreateWithoutNotificationsInput = {
   ownedTickets?: Prisma.TicketUncheckedCreateNestedManyWithoutOwnerInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedCreateNestedManyWithoutUserInput
   ticketModifications?: Prisma.TicketModificationUncheckedCreateNestedManyWithoutActorInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutNotificationsInput = {
@@ -1903,6 +2082,7 @@ export type UserUpdateWithoutNotificationsInput = {
   ownedTickets?: Prisma.TicketUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUpdateManyWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutNotificationsInput = {
@@ -1927,6 +2107,7 @@ export type UserUncheckedUpdateWithoutNotificationsInput = {
   ownedTickets?: Prisma.TicketUncheckedUpdateManyWithoutOwnerNestedInput
   idempotencyKeys?: Prisma.IdempotencyKeyUncheckedUpdateManyWithoutUserNestedInput
   ticketModifications?: Prisma.TicketModificationUncheckedUpdateManyWithoutActorNestedInput
+  reviewVotes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutUserNestedInput
 }
 
 
@@ -1946,6 +2127,7 @@ export type UserCountOutputType = {
   ownedTickets: number
   idempotencyKeys: number
   ticketModifications: number
+  reviewVotes: number
 }
 
 export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1960,6 +2142,7 @@ export type UserCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.I
   ownedTickets?: boolean | UserCountOutputTypeCountOwnedTicketsArgs
   idempotencyKeys?: boolean | UserCountOutputTypeCountIdempotencyKeysArgs
   ticketModifications?: boolean | UserCountOutputTypeCountTicketModificationsArgs
+  reviewVotes?: boolean | UserCountOutputTypeCountReviewVotesArgs
 }
 
 /**
@@ -2049,6 +2232,13 @@ export type UserCountOutputTypeCountTicketModificationsArgs<ExtArgs extends runt
   where?: Prisma.TicketModificationWhereInput
 }
 
+/**
+ * UserCountOutputType without action
+ */
+export type UserCountOutputTypeCountReviewVotesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ReviewVoteWhereInput
+}
+
 
 export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -2073,6 +2263,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   ownedTickets?: boolean | Prisma.User$ownedTicketsArgs<ExtArgs>
   idempotencyKeys?: boolean | Prisma.User$idempotencyKeysArgs<ExtArgs>
   ticketModifications?: boolean | Prisma.User$ticketModificationsArgs<ExtArgs>
+  reviewVotes?: boolean | Prisma.User$reviewVotesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
 
@@ -2131,6 +2322,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   ownedTickets?: boolean | Prisma.User$ownedTicketsArgs<ExtArgs>
   idempotencyKeys?: boolean | Prisma.User$idempotencyKeysArgs<ExtArgs>
   ticketModifications?: boolean | Prisma.User$ticketModificationsArgs<ExtArgs>
+  reviewVotes?: boolean | Prisma.User$reviewVotesArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type UserIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -2150,6 +2342,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     ownedTickets: Prisma.$TicketPayload<ExtArgs>[]
     idempotencyKeys: Prisma.$IdempotencyKeyPayload<ExtArgs>[]
     ticketModifications: Prisma.$TicketModificationPayload<ExtArgs>[]
+    reviewVotes: Prisma.$ReviewVotePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2568,6 +2761,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   ownedTickets<T extends Prisma.User$ownedTicketsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ownedTicketsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TicketPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   idempotencyKeys<T extends Prisma.User$idempotencyKeysArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$idempotencyKeysArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$IdempotencyKeyPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   ticketModifications<T extends Prisma.User$ticketModificationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$ticketModificationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TicketModificationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  reviewVotes<T extends Prisma.User$reviewVotesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$reviewVotesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReviewVotePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -3262,6 +3456,30 @@ export type User$ticketModificationsArgs<ExtArgs extends runtime.Types.Extension
   take?: number
   skip?: number
   distinct?: Prisma.TicketModificationScalarFieldEnum | Prisma.TicketModificationScalarFieldEnum[]
+}
+
+/**
+ * User.reviewVotes
+ */
+export type User$reviewVotesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ReviewVote
+   */
+  select?: Prisma.ReviewVoteSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ReviewVote
+   */
+  omit?: Prisma.ReviewVoteOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ReviewVoteInclude<ExtArgs> | null
+  where?: Prisma.ReviewVoteWhereInput
+  orderBy?: Prisma.ReviewVoteOrderByWithRelationInput | Prisma.ReviewVoteOrderByWithRelationInput[]
+  cursor?: Prisma.ReviewVoteWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ReviewVoteScalarFieldEnum | Prisma.ReviewVoteScalarFieldEnum[]
 }
 
 /**

@@ -146,6 +146,7 @@ model User {
   ownedTickets        Ticket[]             @relation("TicketOwner")
   idempotencyKeys     IdempotencyKey[]
   ticketModifications TicketModification[] @relation("TicketModifier")
+  reviewVotes         ReviewVote[]
 
   @@map("user")
 }
@@ -177,12 +178,10 @@ model Movie {
   releaseDate DateTime?   @map("release_date") @db.Date
   ageRatingId String?     @map("age_rating_id") @db.Uuid
   posterUrl   String?     @map("poster_url")
-  /// Effective score shown everywhere (cards, hero, filters, related ranking):
-  /// the live-review average while any review exists, otherwise `editorialRating`.
-  /// Denormalized on purpose — Prisma cannot ORDER BY / filter on an aggregate.
-  rating          Decimal     @default(0) @db.Decimal(3, 1)
-  /// Admin-curated score; the fallback used before the first live review.
-  editorialRating Decimal     @default(0) @map("editorial_rating") @db.Decimal(3, 1)
+  /// Live-review average (0–10, one decimal) — the only score the app shows.
+  /// NULL = the movie has no visible review yet; there is deliberately no
+  /// fallback score. Denormalized because Prisma cannot ORDER BY an aggregate.
+  rating          Decimal?    @db.Decimal(3, 1)
   status          MovieStatus @default(coming_soon)
 
   // featured fields
@@ -209,11 +208,53 @@ model Movie {
   showtimes   Showtime[]
   reviews     Review[]
   wishlists   Wishlist[]
+  researchCandidate MovieResearchCandidate?
 
   @@index([ageRatingId])
   @@index([status, releaseDate])
   @@index([isFeatured])
   @@map("movie")
+}
+
+model MovieResearchCandidate {
+  id              String   @id @default(uuid()) @db.Uuid
+  tmdbId          Int      @unique @map("tmdb_id")
+  title           String
+  originalTitle   String?  @map("original_title")
+  synopsis        String?  @db.Text
+  synopsisVi      String?  @map("synopsis_vi") @db.Text
+  director        String?
+  language        String?
+  duration        Int?
+  releaseDate     DateTime? @map("release_date") @db.Date
+  posterUrl       String?  @map("poster_url")
+  genres          Json     @default("[]")
+  markets         Json     @default("[]")
+  sourceUrl       String   @map("source_url")
+  aiReason        String?  @map("ai_reason") @db.Text
+  aiConfidence    Int?     @map("ai_confidence")
+  aiModel         String?  @map("ai_model")
+  status          String   @default("pending")
+  importedMovieId String?  @unique @map("imported_movie_id") @db.Uuid
+  importedMovie   Movie?   @relation(fields: [importedMovieId], references: [id], onDelete: SetNull)
+  discoveredAt    DateTime @default(now()) @map("discovered_at") @db.Timestamptz
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
+
+  @@index([status, releaseDate])
+  @@map("movie_research_candidate")
+}
+
+model MovieResearchRun {
+  id             String   @id @default(uuid()) @db.Uuid
+  status         String   @default("running")
+  discovered     Int      @default(0)
+  enriched       Int      @default(0)
+  error          String?  @db.Text
+  startedAt      DateTime @default(now()) @map("started_at") @db.Timestamptz
+  finishedAt     DateTime? @map("finished_at") @db.Timestamptz
+
+  @@index([startedAt])
+  @@map("movie_research_run")
 }
 
 // ─── Genre ─────────────────────────────────────────
@@ -320,6 +361,8 @@ model Cinema {
   name      String
   address   String
   badge     String?
+  latitude  Float?   @db.DoublePrecision
+  longitude Float?  @db.DoublePrecision
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -697,6 +740,10 @@ model Ticket {
   issuedAt  DateTime     @default(now()) @map("issued_at") @db.Timestamptz
   usedAt    DateTime?    @map("used_at") @db.Timestamptz
   revokedAt DateTime?    @map("revoked_at") @db.Timestamptz
+  /// One-time "showtime starts soon" reminder. Doubles as the dedupe key: the
+  /// sweep claims it with a conditional `updateMany`, so concurrent instances
+  /// cannot send the same reminder twice.
+  reminderSentAt DateTime? @map("reminder_sent_at") @db.Timestamptz
   updatedAt DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
   booking      Booking             @relation(fields: [bookingId], references: [id], onDelete: Restrict)
@@ -788,6 +835,15 @@ model IdempotencyKey {
 
 // ─── Review ────────────────────────────────────────
 
+/// Helpfulness vote on a review. One row per (review, user): a vote is either
+/// up or down, switching rewrites `value`, clicking the same side deletes it.
+enum ReviewVoteValue {
+  up
+  down
+
+  @@map("review_vote_value")
+}
+
 model Review {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid
@@ -798,15 +854,37 @@ model Review {
   /// Moderation soft delete: set by the admin branch of DELETE /reviews/:id
   /// (owner deletes stay hard). Null = live; indexed live-only below.
   deletedAt DateTime? @map("deleted_at") @db.Timestamptz
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  /// Denormalized vote tallies. Prisma cannot ORDER BY an aggregate, so the
+  /// `helpful` sort needs real columns; both are recomputed from
+  /// `ReviewVote` inside the vote transaction (never incremented by a delta).
+  upvoteCount   Int @default(0) @map("upvote_count")
+  downvoteCount Int @default(0) @map("downvote_count")
+  createdAt     DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt     DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  movie Movie @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  user  User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  movie Movie        @relation(fields: [movieId], references: [id], onDelete: Cascade)
+  votes ReviewVote[]
 
   @@unique([userId, movieId])
   @@index([movieId])
+  @@index([movieId, upvoteCount(sort: Desc)])
   @@map("review")
+}
+
+model ReviewVote {
+  reviewId  String          @map("review_id") @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  value     ReviewVoteValue
+  createdAt DateTime        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  review Review @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([reviewId, userId])
+  @@index([userId])
+  @@map("review_vote")
 }
 
 // ─── Wishlist ──────────────────────────────────────

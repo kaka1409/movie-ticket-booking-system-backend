@@ -28,10 +28,14 @@ export type AggregateReview = {
 
 export type ReviewAvgAggregateOutputType = {
   rating: number | null
+  upvoteCount: number | null
+  downvoteCount: number | null
 }
 
 export type ReviewSumAggregateOutputType = {
   rating: number | null
+  upvoteCount: number | null
+  downvoteCount: number | null
 }
 
 export type ReviewMinAggregateOutputType = {
@@ -41,6 +45,8 @@ export type ReviewMinAggregateOutputType = {
   rating: number | null
   comment: string | null
   deletedAt: Date | null
+  upvoteCount: number | null
+  downvoteCount: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -52,6 +58,8 @@ export type ReviewMaxAggregateOutputType = {
   rating: number | null
   comment: string | null
   deletedAt: Date | null
+  upvoteCount: number | null
+  downvoteCount: number | null
   createdAt: Date | null
   updatedAt: Date | null
 }
@@ -63,6 +71,8 @@ export type ReviewCountAggregateOutputType = {
   rating: number
   comment: number
   deletedAt: number
+  upvoteCount: number
+  downvoteCount: number
   createdAt: number
   updatedAt: number
   _all: number
@@ -71,10 +81,14 @@ export type ReviewCountAggregateOutputType = {
 
 export type ReviewAvgAggregateInputType = {
   rating?: true
+  upvoteCount?: true
+  downvoteCount?: true
 }
 
 export type ReviewSumAggregateInputType = {
   rating?: true
+  upvoteCount?: true
+  downvoteCount?: true
 }
 
 export type ReviewMinAggregateInputType = {
@@ -84,6 +98,8 @@ export type ReviewMinAggregateInputType = {
   rating?: true
   comment?: true
   deletedAt?: true
+  upvoteCount?: true
+  downvoteCount?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -95,6 +111,8 @@ export type ReviewMaxAggregateInputType = {
   rating?: true
   comment?: true
   deletedAt?: true
+  upvoteCount?: true
+  downvoteCount?: true
   createdAt?: true
   updatedAt?: true
 }
@@ -106,6 +124,8 @@ export type ReviewCountAggregateInputType = {
   rating?: true
   comment?: true
   deletedAt?: true
+  upvoteCount?: true
+  downvoteCount?: true
   createdAt?: true
   updatedAt?: true
   _all?: true
@@ -204,6 +224,8 @@ export type ReviewGroupByOutputType = {
   rating: number
   comment: string | null
   deletedAt: Date | null
+  upvoteCount: number
+  downvoteCount: number
   createdAt: Date
   updatedAt: Date
   _count: ReviewCountAggregateOutputType | null
@@ -238,10 +260,13 @@ export type ReviewWhereInput = {
   rating?: Prisma.IntFilter<"Review"> | number
   comment?: Prisma.StringNullableFilter<"Review"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Review"> | Date | string | null
+  upvoteCount?: Prisma.IntFilter<"Review"> | number
+  downvoteCount?: Prisma.IntFilter<"Review"> | number
   createdAt?: Prisma.DateTimeFilter<"Review"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Review"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
+  votes?: Prisma.ReviewVoteListRelationFilter
 }
 
 export type ReviewOrderByWithRelationInput = {
@@ -251,10 +276,13 @@ export type ReviewOrderByWithRelationInput = {
   rating?: Prisma.SortOrder
   comment?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   user?: Prisma.UserOrderByWithRelationInput
   movie?: Prisma.MovieOrderByWithRelationInput
+  votes?: Prisma.ReviewVoteOrderByRelationAggregateInput
 }
 
 export type ReviewWhereUniqueInput = Prisma.AtLeast<{
@@ -268,10 +296,13 @@ export type ReviewWhereUniqueInput = Prisma.AtLeast<{
   rating?: Prisma.IntFilter<"Review"> | number
   comment?: Prisma.StringNullableFilter<"Review"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Review"> | Date | string | null
+  upvoteCount?: Prisma.IntFilter<"Review"> | number
+  downvoteCount?: Prisma.IntFilter<"Review"> | number
   createdAt?: Prisma.DateTimeFilter<"Review"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Review"> | Date | string
   user?: Prisma.XOR<Prisma.UserScalarRelationFilter, Prisma.UserWhereInput>
   movie?: Prisma.XOR<Prisma.MovieScalarRelationFilter, Prisma.MovieWhereInput>
+  votes?: Prisma.ReviewVoteListRelationFilter
 }, "id" | "userId_movieId">
 
 export type ReviewOrderByWithAggregationInput = {
@@ -281,6 +312,8 @@ export type ReviewOrderByWithAggregationInput = {
   rating?: Prisma.SortOrder
   comment?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
   _count?: Prisma.ReviewCountOrderByAggregateInput
@@ -300,6 +333,8 @@ export type ReviewScalarWhereWithAggregatesInput = {
   rating?: Prisma.IntWithAggregatesFilter<"Review"> | number
   comment?: Prisma.StringNullableWithAggregatesFilter<"Review"> | string | null
   deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Review"> | Date | string | null
+  upvoteCount?: Prisma.IntWithAggregatesFilter<"Review"> | number
+  downvoteCount?: Prisma.IntWithAggregatesFilter<"Review"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Review"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Review"> | Date | string
 }
@@ -309,10 +344,13 @@ export type ReviewCreateInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutReviewsInput
   movie: Prisma.MovieCreateNestedOneWithoutReviewsInput
+  votes?: Prisma.ReviewVoteCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewUncheckedCreateInput = {
@@ -322,8 +360,11 @@ export type ReviewUncheckedCreateInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  votes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewUpdateInput = {
@@ -331,10 +372,13 @@ export type ReviewUpdateInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutReviewsNestedInput
   movie?: Prisma.MovieUpdateOneRequiredWithoutReviewsNestedInput
+  votes?: Prisma.ReviewVoteUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewUncheckedUpdateInput = {
@@ -344,8 +388,11 @@ export type ReviewUncheckedUpdateInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  votes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewCreateManyInput = {
@@ -355,6 +402,8 @@ export type ReviewCreateManyInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -364,6 +413,8 @@ export type ReviewUpdateManyMutationInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -375,6 +426,8 @@ export type ReviewUncheckedUpdateManyInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -401,12 +454,16 @@ export type ReviewCountOrderByAggregateInput = {
   rating?: Prisma.SortOrder
   comment?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type ReviewAvgOrderByAggregateInput = {
   rating?: Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
 }
 
 export type ReviewMaxOrderByAggregateInput = {
@@ -416,6 +473,8 @@ export type ReviewMaxOrderByAggregateInput = {
   rating?: Prisma.SortOrder
   comment?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
@@ -427,12 +486,21 @@ export type ReviewMinOrderByAggregateInput = {
   rating?: Prisma.SortOrder
   comment?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
 }
 
 export type ReviewSumOrderByAggregateInput = {
   rating?: Prisma.SortOrder
+  upvoteCount?: Prisma.SortOrder
+  downvoteCount?: Prisma.SortOrder
+}
+
+export type ReviewScalarRelationFilter = {
+  is?: Prisma.ReviewWhereInput
+  isNot?: Prisma.ReviewWhereInput
 }
 
 export type ReviewCreateNestedManyWithoutUserInput = {
@@ -519,14 +587,31 @@ export type ReviewUncheckedUpdateManyWithoutMovieNestedInput = {
   deleteMany?: Prisma.ReviewScalarWhereInput | Prisma.ReviewScalarWhereInput[]
 }
 
+export type ReviewCreateNestedOneWithoutVotesInput = {
+  create?: Prisma.XOR<Prisma.ReviewCreateWithoutVotesInput, Prisma.ReviewUncheckedCreateWithoutVotesInput>
+  connectOrCreate?: Prisma.ReviewCreateOrConnectWithoutVotesInput
+  connect?: Prisma.ReviewWhereUniqueInput
+}
+
+export type ReviewUpdateOneRequiredWithoutVotesNestedInput = {
+  create?: Prisma.XOR<Prisma.ReviewCreateWithoutVotesInput, Prisma.ReviewUncheckedCreateWithoutVotesInput>
+  connectOrCreate?: Prisma.ReviewCreateOrConnectWithoutVotesInput
+  upsert?: Prisma.ReviewUpsertWithoutVotesInput
+  connect?: Prisma.ReviewWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ReviewUpdateToOneWithWhereWithoutVotesInput, Prisma.ReviewUpdateWithoutVotesInput>, Prisma.ReviewUncheckedUpdateWithoutVotesInput>
+}
+
 export type ReviewCreateWithoutUserInput = {
   id?: string
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   movie: Prisma.MovieCreateNestedOneWithoutReviewsInput
+  votes?: Prisma.ReviewVoteCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewUncheckedCreateWithoutUserInput = {
@@ -535,8 +620,11 @@ export type ReviewUncheckedCreateWithoutUserInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  votes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewCreateOrConnectWithoutUserInput = {
@@ -575,6 +663,8 @@ export type ReviewScalarWhereInput = {
   rating?: Prisma.IntFilter<"Review"> | number
   comment?: Prisma.StringNullableFilter<"Review"> | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Review"> | Date | string | null
+  upvoteCount?: Prisma.IntFilter<"Review"> | number
+  downvoteCount?: Prisma.IntFilter<"Review"> | number
   createdAt?: Prisma.DateTimeFilter<"Review"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Review"> | Date | string
 }
@@ -584,9 +674,12 @@ export type ReviewCreateWithoutMovieInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
   user: Prisma.UserCreateNestedOneWithoutReviewsInput
+  votes?: Prisma.ReviewVoteCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewUncheckedCreateWithoutMovieInput = {
@@ -595,8 +688,11 @@ export type ReviewUncheckedCreateWithoutMovieInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
+  votes?: Prisma.ReviewVoteUncheckedCreateNestedManyWithoutReviewInput
 }
 
 export type ReviewCreateOrConnectWithoutMovieInput = {
@@ -625,12 +721,82 @@ export type ReviewUpdateManyWithWhereWithoutMovieInput = {
   data: Prisma.XOR<Prisma.ReviewUpdateManyMutationInput, Prisma.ReviewUncheckedUpdateManyWithoutMovieInput>
 }
 
+export type ReviewCreateWithoutVotesInput = {
+  id?: string
+  rating: number
+  comment?: string | null
+  deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  user: Prisma.UserCreateNestedOneWithoutReviewsInput
+  movie: Prisma.MovieCreateNestedOneWithoutReviewsInput
+}
+
+export type ReviewUncheckedCreateWithoutVotesInput = {
+  id?: string
+  userId: string
+  movieId: string
+  rating: number
+  comment?: string | null
+  deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
+  createdAt?: Date | string
+  updatedAt?: Date | string
+}
+
+export type ReviewCreateOrConnectWithoutVotesInput = {
+  where: Prisma.ReviewWhereUniqueInput
+  create: Prisma.XOR<Prisma.ReviewCreateWithoutVotesInput, Prisma.ReviewUncheckedCreateWithoutVotesInput>
+}
+
+export type ReviewUpsertWithoutVotesInput = {
+  update: Prisma.XOR<Prisma.ReviewUpdateWithoutVotesInput, Prisma.ReviewUncheckedUpdateWithoutVotesInput>
+  create: Prisma.XOR<Prisma.ReviewCreateWithoutVotesInput, Prisma.ReviewUncheckedCreateWithoutVotesInput>
+  where?: Prisma.ReviewWhereInput
+}
+
+export type ReviewUpdateToOneWithWhereWithoutVotesInput = {
+  where?: Prisma.ReviewWhereInput
+  data: Prisma.XOR<Prisma.ReviewUpdateWithoutVotesInput, Prisma.ReviewUncheckedUpdateWithoutVotesInput>
+}
+
+export type ReviewUpdateWithoutVotesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  rating?: Prisma.IntFieldUpdateOperationsInput | number
+  comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  user?: Prisma.UserUpdateOneRequiredWithoutReviewsNestedInput
+  movie?: Prisma.MovieUpdateOneRequiredWithoutReviewsNestedInput
+}
+
+export type ReviewUncheckedUpdateWithoutVotesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  movieId?: Prisma.StringFieldUpdateOperationsInput | string
+  rating?: Prisma.IntFieldUpdateOperationsInput | number
+  comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+}
+
 export type ReviewCreateManyUserInput = {
   id?: string
   movieId: string
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -640,9 +806,12 @@ export type ReviewUpdateWithoutUserInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   movie?: Prisma.MovieUpdateOneRequiredWithoutReviewsNestedInput
+  votes?: Prisma.ReviewVoteUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewUncheckedUpdateWithoutUserInput = {
@@ -651,8 +820,11 @@ export type ReviewUncheckedUpdateWithoutUserInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  votes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewUncheckedUpdateManyWithoutUserInput = {
@@ -661,6 +833,8 @@ export type ReviewUncheckedUpdateManyWithoutUserInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -671,6 +845,8 @@ export type ReviewCreateManyMovieInput = {
   rating: number
   comment?: string | null
   deletedAt?: Date | string | null
+  upvoteCount?: number
+  downvoteCount?: number
   createdAt?: Date | string
   updatedAt?: Date | string
 }
@@ -680,9 +856,12 @@ export type ReviewUpdateWithoutMovieInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   user?: Prisma.UserUpdateOneRequiredWithoutReviewsNestedInput
+  votes?: Prisma.ReviewVoteUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewUncheckedUpdateWithoutMovieInput = {
@@ -691,8 +870,11 @@ export type ReviewUncheckedUpdateWithoutMovieInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  votes?: Prisma.ReviewVoteUncheckedUpdateManyWithoutReviewNestedInput
 }
 
 export type ReviewUncheckedUpdateManyWithoutMovieInput = {
@@ -701,10 +883,41 @@ export type ReviewUncheckedUpdateManyWithoutMovieInput = {
   rating?: Prisma.IntFieldUpdateOperationsInput | number
   comment?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  upvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
+  downvoteCount?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
 
+
+/**
+ * Count Type ReviewCountOutputType
+ */
+
+export type ReviewCountOutputType = {
+  votes: number
+}
+
+export type ReviewCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  votes?: boolean | ReviewCountOutputTypeCountVotesArgs
+}
+
+/**
+ * ReviewCountOutputType without action
+ */
+export type ReviewCountOutputTypeDefaultArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ReviewCountOutputType
+   */
+  select?: Prisma.ReviewCountOutputTypeSelect<ExtArgs> | null
+}
+
+/**
+ * ReviewCountOutputType without action
+ */
+export type ReviewCountOutputTypeCountVotesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.ReviewVoteWhereInput
+}
 
 
 export type ReviewSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -714,10 +927,14 @@ export type ReviewSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   rating?: boolean
   comment?: boolean
   deletedAt?: boolean
+  upvoteCount?: boolean
+  downvoteCount?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
+  votes?: boolean | Prisma.Review$votesArgs<ExtArgs>
+  _count?: boolean | Prisma.ReviewCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["review"]>
 
 export type ReviewSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -727,6 +944,8 @@ export type ReviewSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   rating?: boolean
   comment?: boolean
   deletedAt?: boolean
+  upvoteCount?: boolean
+  downvoteCount?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -740,6 +959,8 @@ export type ReviewSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   rating?: boolean
   comment?: boolean
   deletedAt?: boolean
+  upvoteCount?: boolean
+  downvoteCount?: boolean
   createdAt?: boolean
   updatedAt?: boolean
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -753,14 +974,18 @@ export type ReviewSelectScalar = {
   rating?: boolean
   comment?: boolean
   deletedAt?: boolean
+  upvoteCount?: boolean
+  downvoteCount?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type ReviewOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "movieId" | "rating" | "comment" | "deletedAt" | "createdAt" | "updatedAt", ExtArgs["result"]["review"]>
+export type ReviewOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "movieId" | "rating" | "comment" | "deletedAt" | "upvoteCount" | "downvoteCount" | "createdAt" | "updatedAt", ExtArgs["result"]["review"]>
 export type ReviewInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
   movie?: boolean | Prisma.MovieDefaultArgs<ExtArgs>
+  votes?: boolean | Prisma.Review$votesArgs<ExtArgs>
+  _count?: boolean | Prisma.ReviewCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ReviewIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   user?: boolean | Prisma.UserDefaultArgs<ExtArgs>
@@ -776,6 +1001,7 @@ export type $ReviewPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
   objects: {
     user: Prisma.$UserPayload<ExtArgs>
     movie: Prisma.$MoviePayload<ExtArgs>
+    votes: Prisma.$ReviewVotePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -791,6 +1017,13 @@ export type $ReviewPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
      * (owner deletes stay hard). Null = live; indexed live-only below.
      */
     deletedAt: Date | null
+    /**
+     * Denormalized vote tallies. Prisma cannot ORDER BY an aggregate, so the
+     * `helpful` sort needs real columns; both are recomputed from
+     * `ReviewVote` inside the vote transaction (never incremented by a delta).
+     */
+    upvoteCount: number
+    downvoteCount: number
     createdAt: Date
     updatedAt: Date
   }, ExtArgs["result"]["review"]>
@@ -1189,6 +1422,7 @@ export interface Prisma__ReviewClient<T, Null = never, ExtArgs extends runtime.T
   readonly [Symbol.toStringTag]: "PrismaPromise"
   user<T extends Prisma.UserDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.UserDefaultArgs<ExtArgs>>): Prisma.Prisma__UserClient<runtime.Types.Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
   movie<T extends Prisma.MovieDefaultArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.MovieDefaultArgs<ExtArgs>>): Prisma.Prisma__MovieClient<runtime.Types.Result.GetResult<Prisma.$MoviePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+  votes<T extends Prisma.Review$votesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Review$votesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ReviewVotePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1224,6 +1458,8 @@ export interface ReviewFieldRefs {
   readonly rating: Prisma.FieldRef<"Review", 'Int'>
   readonly comment: Prisma.FieldRef<"Review", 'String'>
   readonly deletedAt: Prisma.FieldRef<"Review", 'DateTime'>
+  readonly upvoteCount: Prisma.FieldRef<"Review", 'Int'>
+  readonly downvoteCount: Prisma.FieldRef<"Review", 'Int'>
   readonly createdAt: Prisma.FieldRef<"Review", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Review", 'DateTime'>
 }
@@ -1624,6 +1860,30 @@ export type ReviewDeleteManyArgs<ExtArgs extends runtime.Types.Extensions.Intern
    * Limit how many Reviews to delete.
    */
   limit?: number
+}
+
+/**
+ * Review.votes
+ */
+export type Review$votesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the ReviewVote
+   */
+  select?: Prisma.ReviewVoteSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the ReviewVote
+   */
+  omit?: Prisma.ReviewVoteOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.ReviewVoteInclude<ExtArgs> | null
+  where?: Prisma.ReviewVoteWhereInput
+  orderBy?: Prisma.ReviewVoteOrderByWithRelationInput | Prisma.ReviewVoteOrderByWithRelationInput[]
+  cursor?: Prisma.ReviewVoteWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.ReviewVoteScalarFieldEnum | Prisma.ReviewVoteScalarFieldEnum[]
 }
 
 /**

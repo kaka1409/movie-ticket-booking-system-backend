@@ -33,6 +33,16 @@ export type RefreshToken = Prisma.RefreshTokenModel
  */
 export type Movie = Prisma.MovieModel
 /**
+ * Model MovieResearchCandidate
+ * 
+ */
+export type MovieResearchCandidate = Prisma.MovieResearchCandidateModel
+/**
+ * Model MovieResearchRun
+ * 
+ */
+export type MovieResearchRun = Prisma.MovieResearchRunModel
+/**
  * Model Genre
  * 
  */
@@ -171,6 +181,11 @@ export type IdempotencyKey = Prisma.IdempotencyKeyModel
  * 
  */
 export type Review = Prisma.ReviewModel
+/**
+ * Model ReviewVote
+ * 
+ */
+export type ReviewVote = Prisma.ReviewVoteModel
 /**
  * Model Wishlist
  * 

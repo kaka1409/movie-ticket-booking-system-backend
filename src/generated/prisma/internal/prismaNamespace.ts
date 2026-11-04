@@ -400,6 +400,8 @@ export const ModelName = {
   User: 'User',
   RefreshToken: 'RefreshToken',
   Movie: 'Movie',
+  MovieResearchCandidate: 'MovieResearchCandidate',
+  MovieResearchRun: 'MovieResearchRun',
   Genre: 'Genre',
   MovieGenre: 'MovieGenre',
   Format: 'Format',
@@ -427,6 +429,7 @@ export const ModelName = {
   Refund: 'Refund',
   IdempotencyKey: 'IdempotencyKey',
   Review: 'Review',
+  ReviewVote: 'ReviewVote',
   Wishlist: 'Wishlist',
   Notification: 'Notification'
 } as const
@@ -444,7 +447,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "refreshToken" | "movie" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "paymentMethodOption" | "payment" | "ticketTransfer" | "ticket" | "ticketModification" | "refund" | "idempotencyKey" | "review" | "wishlist" | "notification"
+    modelProps: "user" | "refreshToken" | "movie" | "movieResearchCandidate" | "movieResearchRun" | "genre" | "movieGenre" | "format" | "ageRating" | "castMember" | "movieCast" | "cinema" | "room" | "seatType" | "seat" | "roomSeatConfig" | "showtime" | "booking" | "bookingSeat" | "seatReservation" | "combo" | "bookingCombo" | "foodItem" | "bookingFood" | "paymentMethodOption" | "payment" | "ticketTransfer" | "ticket" | "ticketModification" | "refund" | "idempotencyKey" | "review" | "reviewVote" | "wishlist" | "notification"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -667,6 +670,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.MovieCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.MovieCountAggregateOutputType> | number
+        }
+      }
+    }
+    MovieResearchCandidate: {
+      payload: Prisma.$MovieResearchCandidatePayload<ExtArgs>
+      fields: Prisma.MovieResearchCandidateFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MovieResearchCandidateFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MovieResearchCandidateFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        findFirst: {
+          args: Prisma.MovieResearchCandidateFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MovieResearchCandidateFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        findMany: {
+          args: Prisma.MovieResearchCandidateFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>[]
+        }
+        create: {
+          args: Prisma.MovieResearchCandidateCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        createMany: {
+          args: Prisma.MovieResearchCandidateCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MovieResearchCandidateCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>[]
+        }
+        delete: {
+          args: Prisma.MovieResearchCandidateDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        update: {
+          args: Prisma.MovieResearchCandidateUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        deleteMany: {
+          args: Prisma.MovieResearchCandidateDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MovieResearchCandidateUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MovieResearchCandidateUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>[]
+        }
+        upsert: {
+          args: Prisma.MovieResearchCandidateUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchCandidatePayload>
+        }
+        aggregate: {
+          args: Prisma.MovieResearchCandidateAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMovieResearchCandidate>
+        }
+        groupBy: {
+          args: Prisma.MovieResearchCandidateGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MovieResearchCandidateGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MovieResearchCandidateCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MovieResearchCandidateCountAggregateOutputType> | number
+        }
+      }
+    }
+    MovieResearchRun: {
+      payload: Prisma.$MovieResearchRunPayload<ExtArgs>
+      fields: Prisma.MovieResearchRunFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MovieResearchRunFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MovieResearchRunFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        findFirst: {
+          args: Prisma.MovieResearchRunFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MovieResearchRunFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        findMany: {
+          args: Prisma.MovieResearchRunFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>[]
+        }
+        create: {
+          args: Prisma.MovieResearchRunCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        createMany: {
+          args: Prisma.MovieResearchRunCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MovieResearchRunCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>[]
+        }
+        delete: {
+          args: Prisma.MovieResearchRunDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        update: {
+          args: Prisma.MovieResearchRunUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        deleteMany: {
+          args: Prisma.MovieResearchRunDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MovieResearchRunUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MovieResearchRunUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>[]
+        }
+        upsert: {
+          args: Prisma.MovieResearchRunUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MovieResearchRunPayload>
+        }
+        aggregate: {
+          args: Prisma.MovieResearchRunAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMovieResearchRun>
+        }
+        groupBy: {
+          args: Prisma.MovieResearchRunGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MovieResearchRunGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MovieResearchRunCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MovieResearchRunCountAggregateOutputType> | number
         }
       }
     }
@@ -2668,6 +2819,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    ReviewVote: {
+      payload: Prisma.$ReviewVotePayload<ExtArgs>
+      fields: Prisma.ReviewVoteFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ReviewVoteFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ReviewVoteFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        findFirst: {
+          args: Prisma.ReviewVoteFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ReviewVoteFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        findMany: {
+          args: Prisma.ReviewVoteFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>[]
+        }
+        create: {
+          args: Prisma.ReviewVoteCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        createMany: {
+          args: Prisma.ReviewVoteCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ReviewVoteCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>[]
+        }
+        delete: {
+          args: Prisma.ReviewVoteDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        update: {
+          args: Prisma.ReviewVoteUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        deleteMany: {
+          args: Prisma.ReviewVoteDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ReviewVoteUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ReviewVoteUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>[]
+        }
+        upsert: {
+          args: Prisma.ReviewVoteUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ReviewVotePayload>
+        }
+        aggregate: {
+          args: Prisma.ReviewVoteAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateReviewVote>
+        }
+        groupBy: {
+          args: Prisma.ReviewVoteGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReviewVoteGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ReviewVoteCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ReviewVoteCountAggregateOutputType> | number
+        }
+      }
+    }
     Wishlist: {
       payload: Prisma.$WishlistPayload<ExtArgs>
       fields: Prisma.WishlistFieldRefs
@@ -2896,7 +3121,6 @@ export const MovieScalarFieldEnum = {
   ageRatingId: 'ageRatingId',
   posterUrl: 'posterUrl',
   rating: 'rating',
-  editorialRating: 'editorialRating',
   status: 'status',
   isFeatured: 'isFeatured',
   featuredLabel: 'featuredLabel',
@@ -2912,6 +3136,46 @@ export const MovieScalarFieldEnum = {
 } as const
 
 export type MovieScalarFieldEnum = (typeof MovieScalarFieldEnum)[keyof typeof MovieScalarFieldEnum]
+
+
+export const MovieResearchCandidateScalarFieldEnum = {
+  id: 'id',
+  tmdbId: 'tmdbId',
+  title: 'title',
+  originalTitle: 'originalTitle',
+  synopsis: 'synopsis',
+  synopsisVi: 'synopsisVi',
+  director: 'director',
+  language: 'language',
+  duration: 'duration',
+  releaseDate: 'releaseDate',
+  posterUrl: 'posterUrl',
+  genres: 'genres',
+  markets: 'markets',
+  sourceUrl: 'sourceUrl',
+  aiReason: 'aiReason',
+  aiConfidence: 'aiConfidence',
+  aiModel: 'aiModel',
+  status: 'status',
+  importedMovieId: 'importedMovieId',
+  discoveredAt: 'discoveredAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type MovieResearchCandidateScalarFieldEnum = (typeof MovieResearchCandidateScalarFieldEnum)[keyof typeof MovieResearchCandidateScalarFieldEnum]
+
+
+export const MovieResearchRunScalarFieldEnum = {
+  id: 'id',
+  status: 'status',
+  discovered: 'discovered',
+  enriched: 'enriched',
+  error: 'error',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt'
+} as const
+
+export type MovieResearchRunScalarFieldEnum = (typeof MovieResearchRunScalarFieldEnum)[keyof typeof MovieResearchRunScalarFieldEnum]
 
 
 export const GenreScalarFieldEnum = {
@@ -2985,6 +3249,8 @@ export const CinemaScalarFieldEnum = {
   name: 'name',
   address: 'address',
   badge: 'badge',
+  latitude: 'latitude',
+  longitude: 'longitude',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
@@ -3214,6 +3480,7 @@ export const TicketScalarFieldEnum = {
   issuedAt: 'issuedAt',
   usedAt: 'usedAt',
   revokedAt: 'revokedAt',
+  reminderSentAt: 'reminderSentAt',
   updatedAt: 'updatedAt'
 } as const
 
@@ -3275,11 +3542,24 @@ export const ReviewScalarFieldEnum = {
   rating: 'rating',
   comment: 'comment',
   deletedAt: 'deletedAt',
+  upvoteCount: 'upvoteCount',
+  downvoteCount: 'downvoteCount',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt'
 } as const
 
 export type ReviewScalarFieldEnum = (typeof ReviewScalarFieldEnum)[keyof typeof ReviewScalarFieldEnum]
+
+
+export const ReviewVoteScalarFieldEnum = {
+  reviewId: 'reviewId',
+  userId: 'userId',
+  value: 'value',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type ReviewVoteScalarFieldEnum = (typeof ReviewVoteScalarFieldEnum)[keyof typeof ReviewVoteScalarFieldEnum]
 
 
 export const WishlistScalarFieldEnum = {
@@ -3316,6 +3596,13 @@ export const SortOrder = {
 } as const
 
 export type SortOrder = (typeof SortOrder)[keyof typeof SortOrder]
+
+
+export const JsonNullValueInput = {
+  JsonNull: JsonNull
+} as const
+
+export type JsonNullValueInput = (typeof JsonNullValueInput)[keyof typeof JsonNullValueInput]
 
 
 export const NullableJsonNullValueInput = {
@@ -3463,6 +3750,34 @@ export type ListEnumMovieStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$
 
 
 /**
+ * Reference to a field of type 'Json'
+ */
+export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
+    
+
+
+/**
+ * Reference to a field of type 'QueryMode'
+ */
+export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
+    
+
+
+/**
+ * Reference to a field of type 'Float'
+ */
+export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+    
+
+
+/**
+ * Reference to a field of type 'Float[]'
+ */
+export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+    
+
+
+/**
  * Reference to a field of type 'BookingStatus'
  */
 export type EnumBookingStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BookingStatus'>
@@ -3529,20 +3844,6 @@ export type EnumPaymentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$Pris
  * Reference to a field of type 'PaymentKind[]'
  */
 export type ListEnumPaymentKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'PaymentKind[]'>
-    
-
-
-/**
- * Reference to a field of type 'Json'
- */
-export type JsonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Json'>
-    
-
-
-/**
- * Reference to a field of type 'QueryMode'
- */
-export type EnumQueryModeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'QueryMode'>
     
 
 
@@ -3617,16 +3918,16 @@ export type ListEnumIdempotencyStatusFieldRefInput<$PrismaModel> = FieldRefInput
 
 
 /**
- * Reference to a field of type 'Float'
+ * Reference to a field of type 'ReviewVoteValue'
  */
-export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
+export type EnumReviewVoteValueFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReviewVoteValue'>
     
 
 
 /**
- * Reference to a field of type 'Float[]'
+ * Reference to a field of type 'ReviewVoteValue[]'
  */
-export type ListFloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float[]'>
+export type ListEnumReviewVoteValueFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'ReviewVoteValue[]'>
     
 
 /**
@@ -3783,6 +4084,8 @@ export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
   refreshToken?: Prisma.RefreshTokenOmit
   movie?: Prisma.MovieOmit
+  movieResearchCandidate?: Prisma.MovieResearchCandidateOmit
+  movieResearchRun?: Prisma.MovieResearchRunOmit
   genre?: Prisma.GenreOmit
   movieGenre?: Prisma.MovieGenreOmit
   format?: Prisma.FormatOmit
@@ -3810,6 +4113,7 @@ export type GlobalOmitConfig = {
   refund?: Prisma.RefundOmit
   idempotencyKey?: Prisma.IdempotencyKeyOmit
   review?: Prisma.ReviewOmit
+  reviewVote?: Prisma.ReviewVoteOmit
   wishlist?: Prisma.WishlistOmit
   notification?: Prisma.NotificationOmit
 }
