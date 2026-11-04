@@ -82,7 +82,6 @@ export class MoviesRepository {
     duration: true,
     releaseDate: true,
     rating: true,
-    editorialRating: true,
     isFeatured: true,
     featuredLabel: true,
     featuredLabelVi: true,
@@ -275,7 +274,12 @@ export class MoviesRepository {
     return this.prisma.movie.findMany({
       where: { AND: conditions },
       select: this.RELATED_MOVIE_FIELDS,
-      orderBy: [{ rating: 'desc' }, { releaseDate: 'desc' }],
+      // Unrated movies ("no review yet") must never top a "top rated" ranking:
+      // PostgreSQL's DESC default puts NULLs first.
+      orderBy: [
+        { rating: { sort: 'desc', nulls: 'last' } },
+        { releaseDate: 'desc' },
+      ],
       take: Math.min(params.take * 4, 48),
     });
   }
@@ -366,27 +370,19 @@ export class MoviesRepository {
   }
 
   /**
-   * Recomputes the effective score (`movie.rating`) from the live reviews,
-   * falling back to the editorial score when the last review is gone. The
-   * caller supplies the client so this can join the review write's transaction.
+   * Recomputes `movie.rating` from the live reviews only: the average of the
+   * non-deleted rows, or NULL when the movie has none. Conditional write so a
+   * movie removed mid-transaction is a no-op instead of a P2025.
    */
   async refreshRating(client: DatabaseClient, movieId: string) {
-    const [aggregate, movie] = await Promise.all([
-      client.review.aggregate({
-        where: { movieId, deletedAt: null },
-        _avg: { rating: true },
-      }),
-      client.movie.findUnique({
-        where: { id: movieId },
-        select: { editorialRating: true },
-      }),
-    ]);
+    const aggregate = await client.review.aggregate({
+      where: { movieId, deletedAt: null },
+      _avg: { rating: true },
+    });
 
-    if (!movie) return;
-
-    await client.movie.update({
+    await client.movie.updateMany({
       where: { id: movieId },
-      data: { rating: aggregate._avg.rating ?? Number(movie.editorialRating) },
+      data: { rating: aggregate._avg.rating ?? null },
     });
   }
 

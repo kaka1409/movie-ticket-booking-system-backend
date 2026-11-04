@@ -90,14 +90,13 @@ describe('MoviesRepository — rating range filter', () => {
 });
 
 describe('MoviesRepository — refreshRating', () => {
-  /** Effective score = live-review average, editorial score when there is none. */
-  function makeRatingRepository(options: {
-    average: number | null;
-    editorialRating?: number;
-    movieExists?: boolean;
-  }) {
+  /** The crowd's score only: review average, NULL when the movie has none. */
+  function makeRatingRepository(options: { average: number | null }) {
     const aggregateCalls: Record<string, unknown>[] = [];
-    const updates: { where: { id: string }; data: { rating: number } }[] = [];
+    const updates: {
+      where: { id: string };
+      data: { rating: number | null };
+    }[] = [];
     const client = {
       review: {
         aggregate: (args: Record<string, unknown>) => {
@@ -106,15 +105,12 @@ describe('MoviesRepository — refreshRating', () => {
         },
       },
       movie: {
-        findUnique: () =>
-          Promise.resolve(
-            options.movieExists === false
-              ? null
-              : { editorialRating: options.editorialRating ?? 0 },
-          ),
-        update: (args: { where: { id: string }; data: { rating: number } }) => {
+        updateMany: (args: {
+          where: { id: string };
+          data: { rating: number | null };
+        }) => {
           updates.push(args);
-          return Promise.resolve(args);
+          return Promise.resolve({ count: 1 });
         },
       },
     };
@@ -129,7 +125,7 @@ describe('MoviesRepository — refreshRating', () => {
 
   it('stores the live-review average when the movie has reviews', async () => {
     const { repository, client, aggregateCalls, updates } =
-      makeRatingRepository({ average: 8.666666, editorialRating: 7.5 });
+      makeRatingRepository({ average: 8.666666 });
 
     await repository.refreshRating(
       client as unknown as DatabaseClient,
@@ -145,10 +141,9 @@ describe('MoviesRepository — refreshRating', () => {
     ]);
   });
 
-  it('falls back to the editorial score once the last review is gone', async () => {
+  it('clears the score once the last live review is gone', async () => {
     const { repository, client, updates } = makeRatingRepository({
       average: null,
-      editorialRating: 7.5,
     });
 
     await repository.refreshRating(
@@ -156,20 +151,6 @@ describe('MoviesRepository — refreshRating', () => {
       'movie-1',
     );
 
-    expect(updates[0].data.rating).toBe(7.5);
-  });
-
-  it('does not write when the movie no longer exists', async () => {
-    const { repository, client, updates } = makeRatingRepository({
-      average: 9,
-      movieExists: false,
-    });
-
-    await repository.refreshRating(
-      client as unknown as DatabaseClient,
-      'movie-1',
-    );
-
-    expect(updates).toHaveLength(0);
+    expect(updates[0].data.rating).toBeNull();
   });
 });

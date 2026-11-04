@@ -6,6 +6,7 @@ export interface MovieViewInput {
   id: string;
   title: string;
   slug?: string;
+  /** Decimal | null — `null` means the movie has no live review yet. */
   rating?: unknown;
   duration?: number | null;
   posterUrl?: string | null;

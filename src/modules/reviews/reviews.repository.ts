@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from 'src/generated/prisma/client';
+import { Prisma, ReviewVoteValue } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 import type { ReviewSort } from './types/review-sort.type';
@@ -173,7 +173,11 @@ export class ReviewsRepository {
   getReviewByIdIncludingDeleted(id: string) {
     return this.prisma.review.findUnique({
       where: { id },
-      include: { user: { select: REVIEW_USER_SELECT } },
+      // The movie is what the moderation notice names and links to.
+      include: {
+        user: { select: REVIEW_USER_SELECT },
+        movie: { select: { title: true, slug: true } },
+      },
     });
   }
 
@@ -238,9 +242,98 @@ export class ReviewsRepository {
     return this.prisma.review.count({ where: { deletedAt: { not: null } } });
   }
 
+  /** Every vote the caller cast on a live review of one movie (all list pages). */
+  getVotesByUserAndMovie(userId: string, movieId: string) {
+    return this.prisma.reviewVote.findMany({
+      where: { userId, review: { movieId, deletedAt: null } },
+      select: { reviewId: true, value: true },
+    });
+  }
+
+  /**
+   * Sets the caller's vote to an explicit side. `updateMany` first (the common
+   * path: switching sides) and only inserts when no row exists, so the write is
+   * never a read-then-write; a double-click race lands on P2002 and is replayed
+   * as the update it was meant to be.
+   */
+  async setReviewVote(
+    client: DatabaseClient,
+    data: { reviewId: string; userId: string; value: ReviewVoteValue },
+  ): Promise<void> {
+    const { reviewId, userId, value } = data;
+    const updated = await client.reviewVote.updateMany({
+      where: { reviewId, userId },
+      data: { value },
+    });
+    if (updated.count > 0) return;
+
+    try {
+      await client.reviewVote.create({ data: { reviewId, userId, value } });
+    } catch (error) {
+      if (!this.isUniqueViolation(error)) throw error;
+      await client.reviewVote.updateMany({
+        where: { reviewId, userId },
+        data: { value },
+      });
+    }
+  }
+
+  /** Idempotent: clearing a vote that is already gone is not an error. */
+  deleteReviewVote(
+    client: DatabaseClient,
+    data: { reviewId: string; userId: string },
+  ) {
+    return client.reviewVote.deleteMany({
+      where: { reviewId: data.reviewId, userId: data.userId },
+    });
+  }
+
+  /**
+   * Recomputes both tallies from the vote rows inside the caller's transaction.
+   * Deriving them (never applying a delta) keeps the columns honest after a lost
+   * race, and the conditional `updateMany` turns a review deleted mid-flight
+   * into a no-op instead of a P2025.
+   */
+  async refreshVoteCounts(
+    client: DatabaseClient,
+    reviewId: string,
+  ): Promise<{ upvoteCount: number; downvoteCount: number }> {
+    const grouped = await client.reviewVote.groupBy({
+      by: ['value'],
+      where: { reviewId },
+      _count: true,
+    });
+
+    let upvoteCount = 0;
+    let downvoteCount = 0;
+    for (const row of grouped) {
+      if (row.value === ReviewVoteValue.up) upvoteCount = row._count;
+      else downvoteCount = row._count;
+    }
+
+    await client.review.updateMany({
+      where: { id: reviewId },
+      data: { upvoteCount, downvoteCount },
+    });
+
+    return { upvoteCount, downvoteCount };
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      error.code === 'P2002'
+    );
+  }
+
   private buildReviewOrderBy(
     sort: ReviewSort,
   ): Prisma.ReviewOrderByWithRelationInput[] {
+    if (sort === 'helpful') {
+      return [{ upvoteCount: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }];
+    }
     if (sort === 'highest') {
       return [{ rating: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }];
     }

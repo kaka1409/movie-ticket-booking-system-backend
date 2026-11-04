@@ -34,6 +34,10 @@ describe('movies.mapper', () => {
     expect(mapMovie(base, 'en').rating).toBe(8.4);
   });
 
+  it('keeps a missing review score as null instead of 0', () => {
+    expect(mapMovie({ ...base, rating: null }, 'en').rating).toBeNull();
+  });
+
   it('defaults duration to 0 and poster to undefined when null', () => {
     const result = mapMovie({ ...base, duration: null, posterUrl: null }, 'en');
     expect(result.duration).toBe(0);

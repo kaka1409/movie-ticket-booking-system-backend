@@ -18,6 +18,8 @@ const ReviewResponseRowSchema = z.object({
   userId: z.string(),
   rating: z.number(),
   comment: z.string().nullable(),
+  upvoteCount: z.number(),
+  downvoteCount: z.number(),
   createdAt: z.date(),
   user: ReviewUserRowSchema,
 });
@@ -28,6 +30,8 @@ export const ReviewResponseSchema = ReviewResponseRowSchema.transform(
     userId: review.userId,
     rating: review.rating,
     comment: review.comment ?? '',
+    upvoteCount: review.upvoteCount,
+    downvoteCount: review.downvoteCount,
     createdAt: review.createdAt.toISOString(),
     user: ReviewUserResponseSchema.parse(review.user),
   }),

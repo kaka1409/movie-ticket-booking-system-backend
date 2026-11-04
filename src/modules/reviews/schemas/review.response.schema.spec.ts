@@ -6,6 +6,8 @@ function row(overrides: Record<string, unknown> = {}) {
     userId: 'u-1',
     rating: 5,
     comment: 'Hay!',
+    upvoteCount: 3,
+    downvoteCount: 1,
     createdAt: new Date('2026-10-01T10:00:00.000Z'),
     user: { id: 'u-1', fullname: 'Nguyen Van A', avatarUrl: null },
     movieId: 'm-1',
@@ -20,6 +22,8 @@ describe('ReviewResponseSchema', () => {
       userId: 'u-1',
       rating: 5,
       comment: 'Hay!',
+      upvoteCount: 3,
+      downvoteCount: 1,
       createdAt: '2026-10-01T10:00:00.000Z',
       user: { id: 'u-1', name: 'Nguyen Van A', avatarUrl: '' },
     });
@@ -38,6 +42,8 @@ describe('ReviewResponseSchema', () => {
       userId: 'u-1',
       rating: 5,
       comment: '',
+      upvoteCount: 3,
+      downvoteCount: 1,
       createdAt: '2026-10-01T10:00:00.000Z',
       user: { id: 'u-2', name: 'B', avatarUrl: 'https://img/b.png' },
     });

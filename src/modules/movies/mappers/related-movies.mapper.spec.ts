@@ -5,7 +5,7 @@ describe('rankRelatedMovies', () => {
     overrides: Partial<{
       id: string;
       status: string;
-      rating: number;
+      rating: number | null;
       releaseDate: string;
       genres: { genreId: string }[];
     }>,
@@ -48,6 +48,19 @@ describe('rankRelatedMovies', () => {
     const rows = [
       base({ id: 'a', rating: 6, genres: [{ genreId: 'g1' }] }),
       base({ id: 'b', rating: 8, genres: [{ genreId: 'g1' }] }),
+    ];
+    const result = rankRelatedMovies(rows, {
+      genreIds: ['g1'],
+      status: 'now_showing',
+      limit: 2,
+    });
+    expect(result.map((row) => row.id)).toEqual(['b', 'a']);
+  });
+
+  it('ranks an unrated movie below every rated one', () => {
+    const rows = [
+      base({ id: 'a', rating: null, genres: [{ genreId: 'g1' }] }),
+      base({ id: 'b', rating: 3, genres: [{ genreId: 'g1' }] }),
     ];
     const result = rankRelatedMovies(rows, {
       genreIds: ['g1'],

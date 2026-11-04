@@ -18,7 +18,6 @@ export interface AdminMovieRow {
   duration: number | null;
   releaseDate: Date | null;
   rating: unknown;
-  editorialRating: unknown;
   isFeatured: boolean;
   featuredLabel: string | null;
   featuredLabelVi: string | null;

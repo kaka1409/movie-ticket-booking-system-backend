@@ -15,14 +15,18 @@ import { MoviesService } from 'src/modules/movies/movies.service';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
+import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { ReviewResponseSchema } from './schemas/review.response.schema';
 import { makeMyReviewSchema } from './schemas/my-review.response.schema';
 import { makeModerationReviewSchema } from './schemas/moderation-review.response.schema';
 import { resolveLocale } from 'src/common/utils/locale';
+import type { ReviewVoteValue } from 'src/generated/prisma/client';
+import type { ReviewVoteState } from './interfaces/review-vote-state.interface';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
 const REVIEW_FILTERS = [
   { key: 'recent', label: { en: 'Recent', vn: 'Gần đây' } },
+  { key: 'helpful', label: { en: 'Most Helpful', vn: 'Hữu ích nhất' } },
   { key: 'highest', label: { en: 'Highest Rated', vn: 'Đánh giá cao nhất' } },
   { key: 'lowest', label: { en: 'Lowest Rated', vn: 'Đánh giá thấp nhất' } },
 ] as const;
@@ -35,6 +39,7 @@ export class ReviewsService {
     private readonly reviewsRepository: ReviewsRepository,
     private readonly moviesService: MoviesService,
     private readonly cacheInvalidation: CacheInvalidationService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   getReviewSortOptions(lang: SupportedLocale = 'en') {
@@ -173,8 +178,9 @@ export class ReviewsService {
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
     if (!review) throw new NotFoundException('Review not found');
 
+    const isModeration = review.userId !== userId;
     await this.reviewsRepository.withTransaction(async (tx) => {
-      if (review.userId === userId) {
+      if (!isModeration) {
         // Owner path: hard delete (schema says owner deletes stay hard).
         await this.reviewsRepository.deleteReviewById(tx, reviewId);
         this.logger.log(`review deleted: user=${userId} reviewId=${reviewId}`);
@@ -196,6 +202,14 @@ export class ReviewsService {
     });
 
     await this.invalidateReviewAggregates();
+    // Only moderation is news to the owner: deleting your own review is not.
+    if (isModeration) {
+      void this.notificationsService.notifyReviewRemoved({
+        userId: review.userId,
+        movieTitle: review.movie.title,
+        movieSlug: review.movie.slug,
+      });
+    }
     return { id: reviewId, deleted: true };
   }
 
@@ -242,9 +256,91 @@ export class ReviewsService {
       `review restored: reviewId=${reviewId} owner=${review.userId}`,
     );
 
+    void this.notificationsService.notifyReviewRestored({
+      userId: review.userId,
+      movieTitle: review.movie.title,
+      movieSlug: review.movie.slug,
+    });
+
     const restored =
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
     return ReviewResponseSchema.parse(restored);
+  }
+
+  /** Votes the caller already cast on this movie's live reviews (every list page). */
+  async getMyReviewVotes(userId: string, movieSlug: string) {
+    const movie = await this.reviewsRepository.getMovieIdBySlug(movieSlug);
+    if (!movie) {
+      throw new NotFoundException(`Movie with slug ${movieSlug} not found`);
+    }
+
+    const votes = await this.reviewsRepository.getVotesByUserAndMovie(
+      userId,
+      movie.id,
+    );
+    return { votes };
+  }
+
+  /** Sets the caller's vote to an explicit side (see `ReviewVoteState`). */
+  async voteReview(
+    userId: string,
+    reviewId: string,
+    value: ReviewVoteValue,
+  ): Promise<ReviewVoteState> {
+    await this.requireVotableReview(userId, reviewId);
+
+    const counts = await this.reviewsRepository.withTransaction(async (tx) => {
+      await this.reviewsRepository.setReviewVote(tx, {
+        reviewId,
+        userId,
+        value,
+      });
+      return this.reviewsRepository.refreshVoteCounts(tx, reviewId);
+    });
+
+    await this.invalidateReviewLists();
+    this.logger.debug(
+      `review vote: user=${userId} reviewId=${reviewId} value=${value}`,
+    );
+    return { reviewId, ...counts, myVote: value };
+  }
+
+  /** Removes the caller's vote; repeating it is a no-op (idempotent). */
+  async clearReviewVote(
+    userId: string,
+    reviewId: string,
+  ): Promise<ReviewVoteState> {
+    await this.requireVotableReview(userId, reviewId);
+
+    const counts = await this.reviewsRepository.withTransaction(async (tx) => {
+      await this.reviewsRepository.deleteReviewVote(tx, { reviewId, userId });
+      return this.reviewsRepository.refreshVoteCounts(tx, reviewId);
+    });
+
+    await this.invalidateReviewLists();
+    this.logger.debug(
+      `review vote cleared: user=${userId} reviewId=${reviewId}`,
+    );
+    return { reviewId, ...counts, myVote: null };
+  }
+
+  /** A vote needs a live review the caller did not write. */
+  private async requireVotableReview(userId: string, reviewId: string) {
+    const review = await this.reviewsRepository.getReviewById(reviewId);
+    if (!review) throw new NotFoundException('Review not found');
+    if (review.userId === userId) {
+      throw new AppException({
+        code: ERROR_CODES.SELF_VOTE,
+        message: 'You cannot vote on your own review',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+    return review;
+  }
+
+  /** Votes only change list tallies — the movie score never moves. */
+  private async invalidateReviewLists(): Promise<void> {
+    await this.cacheInvalidation.invalidateNamespaces('reviews');
   }
 
   /** Reviews change their own list + movie aggregates → drop both namespaces. Keep the pattern for future cached-write paths. */

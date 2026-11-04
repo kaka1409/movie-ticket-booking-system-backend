@@ -6,7 +6,6 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
-  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -81,18 +80,6 @@ export class UpdateMovieDto {
   @IsString()
   @MaxLength(1024)
   posterUrl?: string | null;
-
-  /**
-   * Curated score, 0–10 with one decimal. It only drives the effective score
-   * while the movie has no live reviews — the crowd average wins afterwards.
-   */
-  @ApiPropertyOptional({ example: 8.2, minimum: 0, maximum: 10 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsNumber({ maxDecimalPlaces: 1 })
-  @Min(0)
-  @Max(10)
-  editorialRating?: number;
 
   @ApiPropertyOptional({ description: 'Replaces the genre list when sent' })
   @IsOptional()

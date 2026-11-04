@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   UseGuards,
   UseInterceptors,
@@ -29,8 +30,10 @@ import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
 import { resolveLocale } from 'src/common/utils/locale';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { CreateReviewVoteDto } from './dto/create-review-vote.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
 import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
+import { GetReviewVotesDto } from './dto/get-review-votes.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsService } from './reviews.service';
 import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
@@ -66,6 +69,30 @@ export class ReviewsController {
     @CurrentUser() user: AuthenticatedUser,
   ) {
     const result = await this.reviewsService.getMyReviews(user.id, query);
+    return new SuccessResponse(result);
+  }
+
+  @Get('votes')
+  @Public()
+  @UseGuards(ReadAuthGuard)
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({
+    summary: "Votes the caller cast on one movie's reviews",
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'One entry per review the caller voted on',
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 404, description: 'Movie not found' })
+  async getMyReviewVotes(
+    @Query() query: GetReviewVotesDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const result = await this.reviewsService.getMyReviewVotes(
+      user.id,
+      query.movieSlug,
+    );
     return new SuccessResponse(result);
   }
 
@@ -114,6 +141,43 @@ export class ReviewsController {
   ) {
     const review = await this.reviewsService.createReview(user.id, input);
     return new SuccessResponse(review);
+  }
+
+  @Put(':reviewId/vote')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: 'Vote a review up or down (switch = overwrite)' })
+  @ApiParam({ name: 'reviewId', description: 'UUID of the review being voted' })
+  @ApiResponse({ status: 200, description: 'Tallies after the vote' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Cannot vote on your own review' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
+  async voteReview(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
+    @Body() input: CreateReviewVoteDto,
+  ) {
+    const state = await this.reviewsService.voteReview(
+      user.id,
+      reviewId,
+      input.value,
+    );
+    return new SuccessResponse(state);
+  }
+
+  @Delete(':reviewId/vote')
+  @ApiBearerAuth('JWT-auth')
+  @ApiOperation({ summary: "Remove the caller's vote from a review" })
+  @ApiParam({ name: 'reviewId', description: 'UUID of the voted review' })
+  @ApiResponse({ status: 200, description: 'Tallies after clearing the vote' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Cannot vote on your own review' })
+  @ApiResponse({ status: 404, description: 'Review not found' })
+  async clearReviewVote(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('reviewId', new ParseUUIDPipe()) reviewId: string,
+  ) {
+    const state = await this.reviewsService.clearReviewVote(user.id, reviewId);
+    return new SuccessResponse(state);
   }
 
   @Patch(':reviewId')

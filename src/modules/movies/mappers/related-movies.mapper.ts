@@ -36,8 +36,9 @@ export function rankRelatedMovies<T extends RelatedMovieRow>(
     const sameStatusRight = right.row.status === context.status ? 1 : 0;
     if (sameStatusRight !== sameStatusLeft)
       return sameStatusRight - sameStatusLeft;
-    const ratingLeft = Number(left.row.rating ?? 0);
-    const ratingRight = Number(right.row.rating ?? 0);
+    // NULL means "no review yet" — it ranks below every real score.
+    const ratingLeft = Number(left.row.rating ?? -1);
+    const ratingRight = Number(right.row.rating ?? -1);
     if (ratingRight !== ratingLeft) return ratingRight - ratingLeft;
     const dateLeft = left.row.releaseDate
       ? new Date(left.row.releaseDate).getTime()
