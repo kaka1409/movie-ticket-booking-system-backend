@@ -2,6 +2,8 @@ export interface GroupedShowtimeCinema {
   id: string;
   name: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   badge: string;
   showtimes: {
     id: string;

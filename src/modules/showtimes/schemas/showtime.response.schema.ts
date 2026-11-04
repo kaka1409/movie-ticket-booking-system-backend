@@ -26,6 +26,8 @@ const ShowtimeCinemaRowSchema = z.object({
   id: z.string(),
   name: z.string(),
   address: z.string(),
+  latitude: z.number().nullable(),
+  longitude: z.number().nullable(),
   badge: z.string().nullable(),
 });
 
@@ -34,6 +36,8 @@ const ShowtimeCinemaResponseSchema = ShowtimeCinemaRowSchema.transform(
     id: cinema.id,
     name: cinema.name,
     address: cinema.address,
+    latitude: cinema.latitude,
+    longitude: cinema.longitude,
     badge: cinema.badge ?? '',
   }),
 );

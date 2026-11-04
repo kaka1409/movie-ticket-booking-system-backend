@@ -80,6 +80,8 @@ export class ShowtimesService {
           id: cinema.id,
           name: cinema.name,
           address: cinema.address,
+          latitude: cinema.latitude,
+          longitude: cinema.longitude,
           badge: cinema.badge ?? '',
           showtimes: [],
         };
