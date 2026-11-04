@@ -498,6 +498,11 @@ export class PaymentIpnService {
         recipientId: transfer.recipientId,
         ticketId: transfer.ticketId,
       });
+      void this.notificationsService.notifyTransferPaymentSuccess({
+        recipientId: transfer.recipientId,
+        senderId: transfer.senderId,
+        ticketId: transfer.ticketId,
+      });
     } else if (
       result.settlement === 'transfer_expired' ||
       result.settlement === 'duplicate_charge'
@@ -602,6 +607,13 @@ export class PaymentIpnService {
     this.logger.warn(
       `payment declined: payment=${payment.id} booking=${payment.bookingId} kind=${payment.kind} reason=${input.reason}`,
     );
+
+    // The payer, not the order owner: a transfer charge's `booking_id` points at
+    // the ticket's ORIGINAL order, whose user is the sender.
+    void this.notificationsService.notifyPaymentFailed({
+      userId: payment.transfer?.recipientId ?? payment.booking.userId,
+      bookingId: payment.bookingId,
+    });
 
     return {
       settlement: 'declined',

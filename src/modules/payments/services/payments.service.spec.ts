@@ -53,6 +53,7 @@ function harness(options: HarnessOptions = {}) {
   const settleCalls: unknown[] = [];
   const tickets: string[] = [];
   const notifications: string[] = [];
+  const failedNotices: { userId: string; bookingId: string }[] = [];
 
   const repository = {
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
@@ -91,6 +92,10 @@ function harness(options: HarnessOptions = {}) {
       notifications.push(`${payload.userId}:${payload.ticketId}`);
       return Promise.resolve();
     },
+    notifyPaymentFailed: (payload: { userId: string; bookingId: string }) => {
+      failedNotices.push(payload);
+      return Promise.resolve();
+    },
   };
 
   const service = new PaymentsService(
@@ -121,6 +126,7 @@ function harness(options: HarnessOptions = {}) {
     settleCalls,
     tickets,
     notifications,
+    failedNotices,
     reads: () => reads,
   };
 }
@@ -230,6 +236,8 @@ describe('PaymentsService.payBooking — single settle (F2/F4/F7a)', () => {
     });
     expect(h.settleCalls).toEqual([]);
     expect(h.notifications).toEqual([]);
+    // The user must learn the money did not move before the hold expires.
+    expect(h.failedNotices).toEqual([{ userId: 'u-1', bookingId: 'b-1' }]);
   });
 
   it('retries once when a concurrent attempt owns the row', async () => {

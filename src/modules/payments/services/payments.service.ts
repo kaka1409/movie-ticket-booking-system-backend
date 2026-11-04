@@ -211,6 +211,9 @@ export class PaymentsService {
       this.logger.warn(
         `payment failed: booking=${bookingId} user=${userId} amount=${amount} method=${method} reason=${attempt.reason}`,
       );
+      // After the attempt row is committed as `failed`: the user has to know
+      // the money did not move before the hold expires.
+      void this.notificationsService.notifyPaymentFailed({ userId, bookingId });
       return { status: 'failed', transactionRef: null, reason: attempt.reason };
     }
 

@@ -266,6 +266,14 @@ function harness(options: HarnessOptions = {}) {
       Promise<void>,
       [{ senderId: string; recipientId: string; ticketId: string }]
     >(() => Promise.resolve()),
+    notifyTransferPaymentSuccess: jest.fn<
+      Promise<void>,
+      [{ recipientId: string; senderId: string; ticketId: string }]
+    >(() => Promise.resolve()),
+    notifyPaymentFailed: jest.fn<
+      Promise<void>,
+      [{ userId: string; bookingId: string }]
+    >(() => Promise.resolve()),
   };
 
   const service = new PaymentIpnService(
@@ -431,6 +439,31 @@ describe('PaymentIpnService.handleIpn', () => {
       reason: 'user_cancelled',
     });
     expect(h.billing.settlePendingBooking).not.toHaveBeenCalled();
+    expect(h.notifications.notifyPaymentFailed).toHaveBeenCalledWith({
+      userId: 'u-1',
+      bookingId: 'b-1',
+    });
+  });
+
+  it('notifies the payer of a declined transfer charge, not the order owner', async () => {
+    const h = harness({ payment: transferPaymentRow() });
+
+    await h.service.handleIpn(
+      'simulated',
+      h.simulated.buildIpnPayload({
+        orderId: ORDER_ID,
+        requestId: 'req-1',
+        amount: 125000,
+        outcome: 'cancelled',
+      }),
+    );
+
+    // A transfer charge's `booking_id` is the ticket's ORIGINAL order, so its
+    // owner is the sender — telling them "your payment failed" would be wrong.
+    expect(h.notifications.notifyPaymentFailed).toHaveBeenCalledWith({
+      userId: 'u-2',
+      bookingId: 'b-1',
+    });
   });
 
   it('ignores a decline that arrives after the attempt closed', async () => {
@@ -447,6 +480,8 @@ describe('PaymentIpnService.handleIpn', () => {
     );
 
     expect(outcome.settlement).toBe('no_change');
+    // The earlier outcome already notified; a late duplicate must stay silent.
+    expect(h.notifications.notifyPaymentFailed).not.toHaveBeenCalled();
   });
 
   it('acks an authorised-but-not-captured webhook without writing', async () => {
@@ -634,6 +669,13 @@ describe('PaymentIpnService — transfer charges', () => {
     expect(h.notifications.notifyTransferAccepted).toHaveBeenCalledWith({
       senderId: 'u-1',
       recipientId: 'u-2',
+      ticketId: 't-1',
+    });
+    // Both sides of the deal are told: the recipient's money left, and the
+    // ticket only appears in their list otherwise.
+    expect(h.notifications.notifyTransferPaymentSuccess).toHaveBeenCalledWith({
+      recipientId: 'u-2',
+      senderId: 'u-1',
       ticketId: 't-1',
     });
     expect(h.notifications.notifyPaymentSuccess).not.toHaveBeenCalled();
