@@ -16,6 +16,12 @@ export const MAX_FOODS_PER_BOOKING = 15;
  */
 export const MUTATION_WINDOW_SECONDS = 7200;
 
+/**
+ * How long before the showtime the "don't forget" notice goes out. A ticket
+ * sold inside this window gets no reminder — the buyer cannot have forgotten.
+ */
+export const SHOWTIME_REMINDER_LEAD_HOURS = 12;
+
 /** Failure reasons are the canonical `PaymentFailReason` enum values. */
 const PAYMENT_FAIL_REASONS = Object.values(PaymentFailReason);
 

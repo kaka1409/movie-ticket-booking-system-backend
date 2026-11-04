@@ -174,7 +174,15 @@ export class BookingsRepository {
   getExpiredPendingBookingIds(now: Date) {
     return this.prisma.booking.findMany({
       where: { status: 'pending', expiresAt: { lte: now } },
-      select: { id: true },
+      // The movie travels with the candidate so the sweep can word one notice
+      // per row without an extra read in the loop.
+      select: {
+        id: true,
+        userId: true,
+        showtime: {
+          select: { movie: { select: { title: true, slug: true } } },
+        },
+      },
     });
   }
 }

@@ -4,9 +4,10 @@ import { BookingsService } from './bookings.service';
 import { BookingsRepository } from './bookings.repository';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { SeatsModule } from '../seats/seats.module';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
-  imports: [SeatsModule],
+  imports: [SeatsModule, NotificationsModule],
   controllers: [BookingsController],
   providers: [BookingsService, BookingsRepository, ReadAuthGuard],
   exports: [BookingsService],

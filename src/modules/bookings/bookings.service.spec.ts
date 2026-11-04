@@ -21,6 +21,15 @@ jest.mock('../seats/services/seat-holds.service', () => ({
 jest.mock('../seats/services/seats.service', () => ({
   SeatsService: class SeatsService {},
 }));
+jest.mock('../notifications/notifications.service', () => ({
+  NotificationsService: class NotificationsService {},
+}));
+
+interface ExpiryNotice {
+  userId: string;
+  movieTitle?: string;
+  movieSlug?: string;
+}
 
 interface SweepOptions {
   candidates?: string[];
@@ -32,11 +41,20 @@ function sweepHarness(options: SweepOptions = {}) {
   const calls: string[] = [];
   const expiredPayments: string[] = [];
   const deletedReservations: string[] = [];
+  const notices: ExpiryNotice[] = [];
   let transactions = 0;
 
   const repository = {
     getExpiredPendingBookingIds: () =>
-      Promise.resolve((options.candidates ?? []).map((id) => ({ id }))),
+      Promise.resolve(
+        (options.candidates ?? []).map((id) => ({
+          id,
+          userId: `user-of-${id}`,
+          showtime: {
+            movie: { title: 'Dune: Part Two', slug: 'dune-part-two' },
+          },
+        })),
+      ),
     withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
       transactions++;
       return fn({});
@@ -55,11 +73,19 @@ function sweepHarness(options: SweepOptions = {}) {
     },
   };
 
+  const notificationsService = {
+    notifyBookingExpired: (input: ExpiryNotice) => {
+      notices.push(input);
+      return Promise.resolve();
+    },
+  };
+
   const service = new BookingsService(
     repository as never,
     {} as never,
     {} as never,
     { assertComplete: () => Promise.resolve() } as never,
+    notificationsService as never,
   );
 
   return {
@@ -67,6 +93,7 @@ function sweepHarness(options: SweepOptions = {}) {
     calls,
     expiredPayments,
     deletedReservations,
+    notices,
     transactions: () => transactions,
     log: jest
       .spyOn(
@@ -111,6 +138,7 @@ function replaceHarness(options: ReplaceOptions) {
     seatHoldsService as never,
     {} as never,
     { assertComplete: () => Promise.resolve() } as never,
+    {} as never,
   );
 
   return { service, deletedReservations, expiredPayments };
@@ -126,6 +154,13 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
 
     expect(h.expiredPayments).toEqual(['b-1']);
     expect(h.deletedReservations).toEqual(['b-1']);
+    expect(h.notices).toEqual([
+      {
+        userId: 'user-of-b-1',
+        movieTitle: 'Dune: Part Two',
+        movieSlug: 'dune-part-two',
+      },
+    ]);
     expect(h.log).toHaveBeenCalledWith('cleanup: 1 expired bookings');
   });
 
@@ -137,6 +172,9 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
     expect(h.calls).toEqual(['expire:b-1']);
     expect(h.expiredPayments).toEqual([]);
     expect(h.deletedReservations).toEqual([]);
+    // A booking paid between the scan and the flip keeps its seats — telling the
+    // owner it "expired" would be a lie about an order that was just paid.
+    expect(h.notices).toEqual([]);
     expect(h.log).not.toHaveBeenCalled();
   });
 
@@ -157,6 +195,10 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
     await h.service.expireOverduePendingBookings();
 
     expect(h.deletedReservations).toEqual(['b-1', 'b-3']);
+    expect(h.notices.map((notice) => notice.userId)).toEqual([
+      'user-of-b-1',
+      'user-of-b-3',
+    ]);
     expect(h.log).toHaveBeenCalledWith('cleanup: 2 expired bookings');
   });
 });

@@ -15,6 +15,7 @@ import { CreateBookingDto } from './dto/create-booking.dto';
 import { SeatHoldsService } from '../seats/services/seat-holds.service';
 import { SeatsService } from '../seats/services/seats.service';
 import { SweetboxPolicy } from '../seats/services/sweetbox-policy';
+import { NotificationsService } from '../notifications/notifications.service';
 import type { BookingDetail } from './interfaces/booking-detail.interface';
 import { toBookingDetail } from './mappers/booking-detail.mapper';
 
@@ -27,6 +28,7 @@ export class BookingsService {
     private readonly seatHoldsService: SeatHoldsService,
     private readonly seatsService: SeatsService,
     private readonly sweetboxPolicy: SweetboxPolicy,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   /**
@@ -332,20 +334,35 @@ export class BookingsService {
     if (candidates.length === 0) return;
 
     let expired = 0;
-    for (const { id } of candidates) {
+    for (const booking of candidates) {
       const closed = await this.bookingsRepository.withTransaction(
         async (tx) => {
           const flipped = await this.bookingsRepository.expireBookingIfPending(
-            id,
+            booking.id,
             tx,
           );
           if (flipped.count === 0) return false;
-          await this.bookingsRepository.expirePendingPaymentsForBooking(id, tx);
-          await this.bookingsRepository.deleteReservationsForBooking(id, tx);
+          await this.bookingsRepository.expirePendingPaymentsForBooking(
+            booking.id,
+            tx,
+          );
+          await this.bookingsRepository.deleteReservationsForBooking(
+            booking.id,
+            tx,
+          );
           return true;
         },
       );
-      if (closed) expired++;
+      if (!closed) continue;
+
+      expired++;
+      // Only the row that actually flipped notifies: a booking paid in the race
+      // keeps its seats and must never receive an "expired" notice.
+      void this.notificationsService.notifyBookingExpired({
+        userId: booking.userId,
+        movieTitle: booking.showtime.movie.title,
+        movieSlug: booking.showtime.movie.slug,
+      });
     }
 
     if (expired > 0) {
