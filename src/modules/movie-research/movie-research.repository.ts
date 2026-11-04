@@ -1,0 +1,99 @@
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from 'src/database/prisma/prisma.service';
+import { Prisma } from 'src/generated/prisma/client';
+
+@Injectable()
+export class MovieResearchRepository {
+  constructor(private readonly prisma: PrismaService) {}
+
+  createRun() {
+    return this.prisma.movieResearchRun.create({ data: {} });
+  }
+
+  finishRun(
+    id: string,
+    data: {
+      status: string;
+      discovered?: number;
+      enriched?: number;
+      error?: string;
+    },
+  ) {
+    return this.prisma.movieResearchRun.update({
+      where: { id },
+      data: { ...data, finishedAt: new Date() },
+    });
+  }
+
+  recentRuns() {
+    return this.prisma.movieResearchRun.findMany({
+      orderBy: { startedAt: 'desc' },
+      take: 10,
+    });
+  }
+
+  candidates(status?: string) {
+    return this.prisma.movieResearchCandidate.findMany({
+      where: status ? { status } : undefined,
+      orderBy: [{ releaseDate: 'asc' }, { discoveredAt: 'desc' }],
+      take: 100,
+    });
+  }
+
+  candidate(id: string) {
+    return this.prisma.movieResearchCandidate.findUnique({ where: { id } });
+  }
+
+  upsertCandidate(
+    tmdbId: number,
+    data: Prisma.MovieResearchCandidateUncheckedCreateInput,
+  ) {
+    const refreshable = { ...data };
+    delete refreshable.status;
+    delete refreshable.importedMovieId;
+    return this.prisma.movieResearchCandidate.upsert({
+      where: { tmdbId },
+      create: data,
+      update: refreshable,
+    });
+  }
+
+  setStatus(id: string, status: string) {
+    return this.prisma.movieResearchCandidate.updateMany({
+      where: { id, status: { in: ['pending', 'rejected'] } },
+      data: { status },
+    });
+  }
+
+  setImportedMovie(id: string, movieId: string) {
+    return this.prisma.movieResearchCandidate.update({
+      where: { id },
+      data: { status: 'imported', importedMovieId: movieId },
+    });
+  }
+
+  claimCandidateImport(id: string) {
+    return this.prisma.movieResearchCandidate.updateMany({
+      where: { id, status: 'pending', importedMovieId: null },
+      data: { status: 'importing' },
+    });
+  }
+
+  releaseCandidateImport(id: string) {
+    return this.prisma.movieResearchCandidate.updateMany({
+      where: { id, status: 'importing', importedMovieId: null },
+      data: { status: 'pending' },
+    });
+  }
+
+  activeGenres() {
+    return this.prisma.genre.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true, nameVi: true },
+    });
+  }
+
+  movieTitles() {
+    return this.prisma.movie.findMany({ select: { title: true } });
+  }
+}

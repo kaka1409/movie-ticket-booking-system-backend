@@ -1,0 +1,366 @@
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Cron } from '@nestjs/schedule';
+import { MovieStatus } from 'src/generated/prisma/client';
+import { MoviesService } from '../movies/movies.service';
+import { CreateMovieDto } from '../movies/dto/create-movie.dto';
+import { MovieResearchRepository } from './movie-research.repository';
+
+type TmdbMovie = {
+  id: number;
+  title: string;
+  original_title?: string;
+  overview?: string;
+  poster_path?: string;
+  release_date?: string;
+  genre_ids?: number[];
+  original_language?: string;
+};
+type TmdbDetails = TmdbMovie & {
+  runtime?: number | null;
+  genres?: { id: number; name: string }[];
+  credits?: { crew?: { job: string; name: string }[] };
+  release_dates?: {
+    results?: {
+      iso_3166_1: string;
+      release_dates: { release_date: string }[];
+    }[];
+  };
+};
+
+@Injectable()
+export class MovieResearchService {
+  private readonly logger = new Logger(MovieResearchService.name);
+  private running = false;
+
+  constructor(
+    private readonly repo: MovieResearchRepository,
+    private readonly config: ConfigService,
+    private readonly movies: MoviesService,
+  ) {}
+
+  @Cron('0 6 * * *', { timeZone: 'Asia/Bangkok' })
+  async scheduledResearch() {
+    if (this.config.get('MOVIE_RESEARCH_ENABLED') !== 'true') return;
+    if (
+      !this.config.get('TMDB_API_KEY') ||
+      !this.config.get('OPENROUTER_API_KEY')
+    ) {
+      this.logger.warn(
+        'Scheduled movie research is enabled but provider keys are missing',
+      );
+      return;
+    }
+    await this.runResearch();
+  }
+
+  async listCandidates(status?: string) {
+    return this.repo.candidates(status);
+  }
+  async listRuns() {
+    return this.repo.recentRuns();
+  }
+
+  async runNow() {
+    if (
+      !this.config.get('TMDB_API_KEY') ||
+      !this.config.get('OPENROUTER_API_KEY')
+    ) {
+      throw new BadRequestException(
+        'Configure TMDB_API_KEY and OPENROUTER_API_KEY before running research',
+      );
+    }
+    if (this.running)
+      throw new BadRequestException(
+        'A movie research run is already in progress',
+      );
+    void this.runResearch().catch((error) =>
+      this.logger.error(`Manual movie research failed: ${String(error)}`),
+    );
+    return { status: 'started' };
+  }
+
+  private async runResearch() {
+    if (this.running)
+      throw new BadRequestException(
+        'A movie research run is already in progress',
+      );
+    this.running = true;
+    let run: Awaited<ReturnType<MovieResearchRepository['createRun']>> | null =
+      null;
+    let discovered = 0;
+    let enriched = 0;
+    try {
+      run = await this.repo.createRun();
+      const source = new Map<number, Set<string>>();
+      const normalize = (title: string) =>
+        title
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, '');
+      const existingTitles = new Set(
+        (await this.repo.movieTitles()).map((movie) => normalize(movie.title)),
+      );
+      for (const region of ['GLOBAL', 'VN']) {
+        for (const category of ['upcoming', 'now_playing']) {
+          const movies = await this.fetchTmdb<{ results: TmdbMovie[] }>(
+            `/movie/${category}`,
+            {
+              language: 'en-US',
+              ...(region === 'GLOBAL' ? {} : { region }),
+            },
+          );
+          for (const item of movies.results ?? []) {
+            if (!source.has(item.id)) source.set(item.id, new Set());
+            source.get(item.id)!.add(`${region}:${category}`);
+          }
+        }
+      }
+
+      const seenTitles = new Set(existingTitles);
+      for (const [tmdbId, markets] of [...source.entries()].slice(0, 20)) {
+        try {
+          const detail = await this.fetchTmdb<TmdbDetails>(`/movie/${tmdbId}`, {
+            language: 'en-US',
+            append_to_response: 'credits,release_dates',
+          });
+          if (
+            seenTitles.has(normalize(detail.title)) ||
+            (detail.original_title &&
+              seenTitles.has(normalize(detail.original_title)))
+          )
+            continue;
+          const releaseDate = this.getReleaseDate(detail);
+          const genres = (detail.genres ?? []).map((genre) => genre.name);
+          let ai = {
+            synopsisVi: null as string | null,
+            reason: 'Chưa tạo được nhận xét AI.',
+            confidence: 0,
+          };
+          try {
+            ai = await this.enrich(detail, genres);
+            enriched++;
+          } catch (error) {
+            this.logger.warn(
+              `AI enrichment failed for TMDB movie ${tmdbId}: ${String(error)}`,
+            );
+          }
+          await this.repo.upsertCandidate(tmdbId, {
+            tmdbId,
+            title: detail.title,
+            originalTitle: detail.original_title ?? null,
+            synopsis: detail.overview || null,
+            synopsisVi: ai.synopsisVi,
+            director:
+              detail.credits?.crew?.find((person) => person.job === 'Director')
+                ?.name ?? null,
+            language: detail.original_language ?? null,
+            duration: detail.runtime ?? null,
+            releaseDate: releaseDate
+              ? new Date(`${releaseDate}T00:00:00.000Z`)
+              : null,
+            posterUrl: detail.poster_path
+              ? `${this.config.get('TMDB_IMAGE_BASE_URL')}${detail.poster_path}`
+              : null,
+            genres,
+            markets: [...markets],
+            sourceUrl: `https://www.themoviedb.org/movie/${tmdbId}`,
+            aiReason: ai.reason,
+            aiConfidence: ai.confidence,
+            aiModel: this.config.get('OPENROUTER_MODEL'),
+            status: 'pending',
+            importedMovieId: null,
+          });
+          seenTitles.add(normalize(detail.title));
+          if (detail.original_title)
+            seenTitles.add(normalize(detail.original_title));
+          discovered++;
+        } catch (error) {
+          this.logger.warn(
+            `Could not enrich TMDB movie ${tmdbId}: ${String(error)}`,
+          );
+        }
+      }
+      await this.repo.finishRun(run.id, {
+        status: 'completed',
+        discovered,
+        enriched,
+      });
+      return { id: run.id, status: 'completed', discovered, enriched };
+    } catch (error) {
+      if (run)
+        await this.repo.finishRun(run.id, {
+          status: 'failed',
+          discovered,
+          enriched,
+          error: String(error).slice(0, 2000),
+        });
+      throw error;
+    } finally {
+      this.running = false;
+    }
+  }
+
+  private async fetchTmdb<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<T> {
+    const url = new URL(`${this.config.get('TMDB_API_BASE_URL')}${path}`);
+    url.searchParams.set('api_key', this.config.get('TMDB_API_KEY')!);
+    for (const [key, value] of Object.entries(params))
+      url.searchParams.set(key, value);
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    if (!response.ok) throw new Error(`TMDB returned ${response.status}`);
+    return response.json() as Promise<T>;
+  }
+
+  private getReleaseDate(detail: TmdbDetails) {
+    const vn = detail.release_dates?.results?.find(
+      (entry) => entry.iso_3166_1 === 'VN',
+    )?.release_dates?.[0]?.release_date;
+    const us = detail.release_dates?.results?.find(
+      (entry) => entry.iso_3166_1 === 'US',
+    )?.release_dates?.[0]?.release_date;
+    return (
+      vn?.slice(0, 10) ||
+      us?.slice(0, 10) ||
+      detail.release_date?.slice(0, 10) ||
+      null
+    );
+  }
+
+  private async enrich(
+    movie: TmdbDetails,
+    genres: string[],
+  ): Promise<{
+    synopsisVi: string | null;
+    reason: string;
+    confidence: number;
+  }> {
+    const response = await fetch(
+      'https://openrouter.ai/api/v1/chat/completions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.config.get('OPENROUTER_API_KEY')}`,
+          'Content-Type': 'application/json',
+        'HTTP-Referer': this.config.get<string>('FE_BASE_URL') ?? 'http://localhost:3000',
+          'X-Title': 'PrimeSeat Movie Research',
+        },
+        body: JSON.stringify({
+          model: this.config.get('OPENROUTER_MODEL'),
+          temperature: 0.2,
+          response_format: { type: 'json_object' },
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Return JSON only with synopsisVi (Vietnamese translation of the supplied synopsis; null if empty), reason (brief Vietnamese explanation based only on supplied facts), confidence (integer 0-100). Never invent release dates, ratings, popularity, or box-office facts.',
+            },
+            {
+              role: 'user',
+              content: JSON.stringify({
+                title: movie.title,
+                overview: movie.overview,
+                releaseDate: movie.release_date,
+                genres,
+              }),
+            },
+          ],
+        }),
+        signal: AbortSignal.timeout(30_000),
+      },
+    );
+    if (!response.ok) throw new Error(`OpenRouter returned ${response.status}`);
+    const payload = (await response.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    const content = payload.choices?.[0]?.message?.content;
+    if (!content) throw new Error('OpenRouter returned an empty response');
+    const parsed = JSON.parse(content) as {
+      synopsisVi?: unknown;
+      reason?: unknown;
+      confidence?: unknown;
+    };
+    return {
+      synopsisVi:
+        typeof parsed.synopsisVi === 'string'
+          ? parsed.synopsisVi.slice(0, 5000)
+          : null,
+      reason:
+        typeof parsed.reason === 'string'
+          ? parsed.reason.slice(0, 2000)
+          : 'Phim được tìm thấy từ dữ liệu TMDB.',
+      confidence: Math.max(0, Math.min(100, Number(parsed.confidence) || 0)),
+    };
+  }
+
+  async reviewCandidate(id: string, status: 'pending' | 'rejected') {
+    const candidate = await this.repo.candidate(id);
+    if (!candidate) throw new NotFoundException('Movie suggestion not found');
+    if (candidate.status === 'imported' || candidate.status === 'importing')
+      throw new BadRequestException('This suggestion can no longer be changed');
+    const updated = await this.repo.setStatus(id, status);
+    if (!updated.count)
+      throw new BadRequestException(
+        'Suggestion is already being imported or has been imported',
+      );
+    return { id, status };
+  }
+
+  async importCandidate(id: string) {
+    const candidate = await this.repo.candidate(id);
+    if (!candidate) throw new NotFoundException('Movie suggestion not found');
+    if (candidate.status !== 'pending' || candidate.importedMovieId)
+      throw new BadRequestException('Only pending suggestions can be imported');
+    const claimed = await this.repo.claimCandidateImport(id);
+    if (claimed.count !== 1)
+      throw new BadRequestException(
+        'Suggestion is already being reviewed or imported',
+      );
+    let movieCreated = false;
+    try {
+      const genres = await this.repo.activeGenres();
+      const genreNames = Array.isArray(candidate.genres)
+        ? candidate.genres.filter(
+            (value): value is string => typeof value === 'string',
+          )
+        : [];
+      const genreIds = genres
+        .filter((genre) =>
+          genreNames.some(
+            (name) => name.toLowerCase() === genre.name.toLowerCase(),
+          ),
+        )
+        .map((genre) => genre.id);
+      const dto: CreateMovieDto = {
+        title: candidate.title,
+        synopsis: candidate.synopsis ?? undefined,
+        synopsisVi: candidate.synopsisVi ?? undefined,
+        director: candidate.director ?? undefined,
+        language: candidate.language ?? undefined,
+        releaseDate: candidate.releaseDate?.toISOString().slice(0, 10),
+        duration: candidate.duration ?? undefined,
+        posterUrl: candidate.posterUrl ?? undefined,
+        genreIds,
+        status:
+          candidate.releaseDate && candidate.releaseDate > new Date()
+            ? MovieStatus.coming_soon
+            : MovieStatus.now_showing,
+      };
+      const movie = await this.movies.createMovie(dto);
+      movieCreated = true;
+      await this.repo.setImportedMovie(id, movie.id);
+      return movie;
+    } catch (error) {
+      if (!movieCreated) await this.repo.releaseCandidateImport(id);
+      throw error;
+    }
+  }
+}
