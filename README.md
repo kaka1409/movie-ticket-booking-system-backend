@@ -32,7 +32,7 @@ pnpm infra:start                  # Postgres on :9000 + Redis on :9001 (coexists
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL (user/db must match POSTGRES_*)
 pnpm prisma generate                # generate Prisma Client
-pnpm prisma migrate dev           # apply all migrations (creates 32 tables)
+pnpm prisma migrate dev           # apply all migrations (creates 33 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
 
@@ -160,7 +160,7 @@ src/
 
 Schema reference: [`docs/database.md`](docs/database.md) — table inventory, FK/restore order, unique constraints, status vocabularies.
 
-- 32 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment_method, payment, ticket, ticket_transfer, ticket_modification, refund, review, wishlist, notification, idempotency_key)
+- 33 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment_method, payment, ticket, ticket_transfer, ticket_modification, refund, review, review_vote, wishlist, notification, idempotency_key)
 - Paid transfer is whole-ticket: `ticket_transfer` carries `amount` (the booking total frozen at offer time) and `payment_expires_at`; the recipient's charge is a `payment` row with `kind = 'transfer'` + `transfer_id`. There is no seat-subset table and no snack flag.
 - `format` and `age_rating` are real lookups (`showtime.format_id` / `movie.age_rating_id` FKs) seeded with `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; `GET /movies` filters by name (`?format=IMAX&ageRating=PG-13`)
 - Demo data (36 movies, 6 cinemas / 30 rooms, 750 showtimes, 4 combos, 8 food items — dump snapshot 2026-10-21) — full pg_dump backup: `prisma/sql/backup.sql`
@@ -197,6 +197,9 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Reviews       | POST               | `/api/v1/reviews`                               | JWT                    | Create review (movieSlug, rating, comment)                                                                                                                    |
 | Reviews       | PATCH              | `/api/v1/reviews/:reviewId`                     | JWT                    | Update own review                                                                                                                                             |
 | Reviews       | DELETE             | `/api/v1/reviews/:reviewId`                     | JWT                    | Delete own review                                                                                                                                             |
+| Reviews       | GET                | `/api/v1/reviews/votes`                         | Bearer/cookie          | The caller's own votes on one movie's reviews (query: movieSlug)                                                                                              |
+| Reviews       | PUT                | `/api/v1/reviews/:reviewId/vote`                | JWT                    | Set the caller's helpfulness vote (body `value`: up \| down; no self-vote)                                                                                    |
+| Reviews       | DELETE             | `/api/v1/reviews/:reviewId/vote`                | JWT                    | Clear the caller's vote (idempotent)                                                                                                                          |
 | Seats         | GET                | `/api/v1/seats?showtimeId=`                     | No (optional identity) | Seat map for showtime (prices + maxSeats + holdTTL embedded — contract §4.1)                                                                                  |
 | Seat holds    | PUT / GET / DELETE | `/api/v1/seat-holds`                            | JWT                    | Soft seat hold with TTL (contract §4.6–4.8)                                                                                                                   |
 | Combo         | GET                | `/api/v1/combos`                                | No                     | List combos                                                                                                                                                   |

@@ -28,7 +28,13 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
   "error": {
     "code": "ERROR_CODE",
     "message": "human readable",
-    "details": [{ "code": "VALIDATION_ERROR", "message": "must be an email", "field": "email" }]
+    "details": [
+      {
+        "code": "VALIDATION_ERROR",
+        "message": "must be an email",
+        "field": "email"
+      }
+    ]
   }
 }
 ```
@@ -37,11 +43,11 @@ Produced by `HttpExceptionFilter` (generic `HttpException` → code mapped from 
 
 ### Authentication modes
 
-| Mode           | Endpoints                                                                                          | Credentials                           |
-| -------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| **Public**     | everything in §2–§3, `GET /reviews*`, auth endpoints, `GET /health` (§9)                           | none                                  |
-| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, all booking-flow endpoints (§6)                           | `Authorization: Bearer <accessToken>` |
-| **Read auth**  | `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7), all `/notifications*` (§10) | Bearer **or** `refreshToken` cookie   |
+| Mode           | Endpoints                                                                                                                                   | Credentials                           |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| **Public**     | everything in §2–§3, `GET /reviews`, `GET /reviews/filters`, auth endpoints, `GET /health` (§9)                                             | none                                  |
+| **Bearer JWT** | `/user*`, `POST/PATCH/DELETE /reviews*`, `PUT /reviews/:id/vote`, all booking-flow endpoints (§6)                                           | `Authorization: Bearer <accessToken>` |
+| **Read auth**  | `GET /reviews/me`, `GET /reviews/votes`, `GET /bookings/:id` (§6), all `/wishlist*` (§5), all `/tickets*` (§7), all `/notifications*` (§10) | Bearer **or** `refreshToken` cookie   |
 
 Access tokens come from `POST /auth/login` / `POST /auth/refresh`; the refresh token travels only in an `HttpOnly` cookie. See [`docs/architecture.md`](architecture.md) §3 for the full session flow.
 
@@ -169,6 +175,10 @@ Exact-email recipient lookup for ticket transfer — the transferor confirms who
 
 ## 2. Movie catalog (6 endpoints)
 
+### Admin movie research
+
+`GET /api/v1/movie-research/candidates?status=pending` returns up to 100 candidates from TMDB; `GET /api/v1/movie-research/runs` returns the latest 10 jobs. `POST /api/v1/movie-research/runs` starts an asynchronous discovery run. `PATCH /api/v1/movie-research/candidates/:id` accepts `{ "status": "pending" | "rejected" }`. `POST /api/v1/movie-research/candidates/:id/import` creates the movie through the regular movie service and links the candidate. Every endpoint requires the `ADMIN` role. The daily job runs at 06:00 Asia/Bangkok when `MOVIE_RESEARCH_ENABLED=true`.
+
 ### `GET /api/v1/movies`
 
 |      |        |
@@ -177,20 +187,20 @@ Exact-email recipient lookup for ticket transfer — the transferor confirms who
 
 Query parameters (all optional):
 
-| Param                         | Type                                      | Notes                                                                                                 |
-| ----------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `lang`                        | `en` \| `vn`, default `en`                | response language for localizable content (§0 Localization)                                           |
-| `featured`                    | boolean-ish                               | only the exact string `"true"` enables it; returns the featured list with `meta: {}`                  |
-| `status`                      | `now_showing` \| `coming_soon` \| `ended` |                                                                                                       |
-| `search`                      | string                                    | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive       |
-| `genres`                      | string                                    | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match                |
-| `ratingMin` / `ratingMax`     | number 0–10                               | inclusive window on the **effective score** (e.g. `ratingMin=4.5&ratingMax=9`); `0` and `10` are real bounds, not "unset" |
-| `ageRating`                   | string                                    | e.g. `PG-13`                                                                                          |
-| `durationMin` / `durationMax` | int ≥ 0                                   | inclusive minutes                                                                                     |
-| `format`                      | string                                    | movie must have ≥1 showtime with this format (e.g. `IMAX`)                                            |
-| `releaseFrom` / `releaseTo`   | `YYYY-MM-DD`                              | inclusive release window                                                                              |
-| `page`                        | int 1–50, default `1`                     |                                                                                                       |
-| `limit`                       | int ≥ 1, default `12`                     |                                                                                                       |
+| Param                         | Type                                      | Notes                                                                                                                                                                                             |
+| ----------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lang`                        | `en` \| `vn`, default `en`                | response language for localizable content (§0 Localization)                                                                                                                                       |
+| `featured`                    | boolean-ish                               | only the exact string `"true"` enables it; returns the featured list with `meta: {}`                                                                                                              |
+| `status`                      | `now_showing` \| `coming_soon` \| `ended` |                                                                                                                                                                                                   |
+| `search`                      | string                                    | matches title, director, synopsis (both locales) or genre name (both locales), case-insensitive                                                                                                   |
+| `genres`                      | string                                    | comma-separated names, e.g. `Action,Sci-Fi` — canonical or Vietnamese names both match                                                                                                            |
+| `ratingMin` / `ratingMax`     | number 0–10                               | inclusive window on `rating` (e.g. `ratingMin=4.5&ratingMax=9`); a bound means "the movie has a score", so unreviewed movies (`rating: null`) drop out; `0` and `10` are real bounds, not "unset" |
+| `ageRating`                   | string                                    | e.g. `PG-13`                                                                                                                                                                                      |
+| `durationMin` / `durationMax` | int ≥ 0                                   | inclusive minutes                                                                                                                                                                                 |
+| `format`                      | string                                    | movie must have ≥1 showtime with this format (e.g. `IMAX`)                                                                                                                                        |
+| `releaseFrom` / `releaseTo`   | `YYYY-MM-DD`                              | inclusive release window                                                                                                                                                                          |
+| `page`                        | int 1–50, default `1`                     |                                                                                                                                                                                                   |
+| `limit`                       | int ≥ 1, default `12`                     |                                                                                                                                                                                                   |
 
 Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `releaseFrom`/`releaseTo`) is an inclusive range: both bounds are optional, and a lower bound **greater than** its upper bound is a `400` (`ratingMax must be greater than or equal to ratingMin`). The old single-bound `?rating=` param was removed — unknown query params are rejected by `forbidNonWhitelisted`, so a client still sending `rating` gets a `400`.
 
@@ -221,7 +231,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 }
 ```
 
-`rating` is converted with `Number()` (DB stores `Decimal(3,1)`) and is the **effective score**: the live-review average while the movie has at least one non-deleted review, otherwise the admin-curated `editorialRating`. Every screen, sort and filter uses this single field, so the hero, the cards, `ratingMin/Max` and the reviews block can never disagree. Admin reads/writes `editorialRating` (§12).
+`rating` is `number | null` (DB stores `Decimal(3,1)`): the average of the movie's non-deleted reviews, or `null` when it has none — there is no editorial fallback, so every score on screen came from a review. Every read path uses this single field (hero, cards, `ratingMin/Max`), and `null` means "not rated yet": consumers hide the score instead of printing `0`. `review.rating` is 1–10 (same scale).
 
 ### `GET /api/v1/movies/:slug`
 
@@ -236,10 +246,10 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 ### `GET /api/v1/movies/:slug/related`
 
-|       |                                                  |
-| ----- | ------------------------------------------------ |
-| Auth  | public                                           |
-| Path  | `slug` — unique movie slug                       |
+|       |                                                               |
+| ----- | ------------------------------------------------------------- |
+| Auth  | public                                                        |
+| Path  | `slug` — unique movie slug                                    |
 | Query | `lang` (optional, §0 Localization), `limit` (1–12, default 6) |
 
 - `200` → `{"data":[<movie item>, …]}` ranked by shared genre count desc, then same status, then rating desc, then release date desc; excludes the source movie and any `ended` movie (candidates are over-fetched ×4 because Prisma cannot ORDER BY an aggregate count of shared join rows).
@@ -391,14 +401,14 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 ---
 
-## 4. Reviews (6 endpoints)
+## 4. Reviews (9 endpoints)
 
 ### `GET /api/v1/reviews/me`
 
-|       |                                                                                                                  |
-| ----- | ---------------------------------------------------------------------------------------------------------------- |
-| Auth  | Bearer/cookie (always the current user's rows)                                                                   |
-| Query | `skip` (default `0`) · `limit` 1–20 (default `10`) · `sort` (`recent` default \| `highest` \| `lowest`) · `lang` |
+|       |                                                                                                                               |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Auth  | Bearer/cookie (always the current user's rows)                                                                                |
+| Query | `skip` (default `0`) · `limit` 1–20 (default `10`) · `sort` (`recent` default \| `helpful` \| `highest` \| `lowest`) · `lang` |
 
 - `200` → `{"data":{"reviews":[{"id":"uuid","rating":8,"comment":"…","createdAt":"2026-10-01T10:00:00.000Z","movie":{"id":"uuid","slug":"…","title":"…","genre":"Sci-Fi","src":"https://…","posterUrl":"https://…"}}],"total":3}}` (`genre` localized per `lang` with EN fallback; `rating` is 1–10)
 
@@ -409,7 +419,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 | Auth  | public                             |
 | Query | `lang` (optional, §0 Localization) |
 
-- `200` → `{"data":[{"key":"recent","label":"Recent"},{"key":"highest","label":"Highest Rated"},{"key":"lowest","label":"Lowest Rated"}]}` (labels resolve per `lang`)
+- `200` → `{"data":[{"key":"recent","label":"Recent"},{"key":"helpful","label":"Most Helpful"},{"key":"highest","label":"Highest Rated"},{"key":"lowest","label":"Lowest Rated"}]}` (labels resolve per `lang`; `helpful` ranks by `upvote_count` desc, ties newest first)
 
 ### `GET /api/v1/reviews`
 
@@ -422,7 +432,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 | `movieSlug` | ✅       | unknown slug → `404`                                                                                     |
 | `skip`      | —        | int ≥ 0, default `0`                                                                                     |
 | `limit`     | —        | int 1–20, default `10`                                                                                   |
-| `sort`      | —        | `recent` (default) \| `highest` \| `lowest`                                                              |
+| `sort`      | —        | `recent` (default) \| `helpful` (upvotes desc) \| `highest` \| `lowest`                                  |
 | `lang`      | —        | `en` (default) \| `vn`; accepted for catalog-wide uniformity, the review payload itself is not localized |
 
 - `200` →
@@ -436,6 +446,8 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
         "userId": "uuid",
         "rating": 5,
         "comment": "…",
+        "upvoteCount": 7,
+        "downvoteCount": 1,
         "createdAt": "2026-10-01T09:00:00.000Z",
         "user": { "id": "uuid", "name": "…", "avatarUrl": "https://… | \"\"" }
       }
@@ -463,11 +475,46 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 (`comment` and `avatarUrl` are `""` when the DB value is null; `ratingSummary` has exactly 10 entries, stars 10→1, and `average` is on the same 0–10 scale as `movie.rating`.)
 
+`upvoteCount`/`downvoteCount` are denormalized columns recomputed from `review_vote` inside the vote transaction. This route is cached and anonymous, so it never carries `myVote` — the caller's own side comes from `GET /reviews/votes`.
+
+### `GET /api/v1/reviews/votes`
+
+The caller's own votes for one movie, every list page in a single read (the detail list pages client-side).
+
+|       |                                                                                |
+| ----- | ------------------------------------------------------------------------------ |
+| Auth  | Bearer/cookie (`@Public` + `ReadAuthGuard`, always scoped to the current user) |
+| Query | `movieSlug` (required)                                                         |
+
+- `200` → `{"data":{"votes":[{"reviewId":"uuid","value":"up"}]}}` (`value`: `up` \| `down`; reviews the caller skipped are absent — untested ids mean "no vote")
+- `404` → `NOT_FOUND` (unknown slug) · `401` → `UNAUTHORIZED`
+
+### `PUT /api/v1/reviews/:reviewId/vote`
+
+Sets the caller's vote to an explicit side — the body carries the **desired end state**, not a toggle, so a retried request is idempotent (switching `up` → `down` overwrites the row; re-sending the same side keeps it).
+
+|      |                         |
+| ---- | ----------------------- |
+| Auth | Bearer JWT              |
+| Path | `reviewId` (UUID)       |
+| Body | `value`: `up` \| `down` |
+
+- `200` → `{"data":{"reviewId":"uuid","upvoteCount":8,"downvoteCount":1,"myVote":"up"}}` (tallies are recomputed from the rows, never a `+1`)
+- `403` → `SELF_VOTE` (the caller wrote the review) · `404` → `NOT_FOUND` · `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR` (bad value / UUID)
+
+### `DELETE /api/v1/reviews/:reviewId/vote`
+
+Clears the caller's vote; repeating it is a no-op. Same response shape as `PUT`, with `myVote: null`.
+
+- `403` → `SELF_VOTE` · `404` → `NOT_FOUND` · `401` → `UNAUTHORIZED`
+
+Votes invalidate only the `reviews` cache namespace (the movie score is the review average — a vote never moves it), and no notification is sent to the author.
+
 ### `POST /api/v1/reviews`
 
-|      |                                                                                             |
-| ---- | ------------------------------------------------------------------------------------------- |
-| Auth | Bearer JWT                                                                                  |
+|      |                                                                                              |
+| ---- | -------------------------------------------------------------------------------------------- |
+| Auth | Bearer JWT                                                                                   |
 | Body | `movieSlug` (string) · `rating` (int 1–10) · `comment` (string, trimmed, non-empty, max 500) |
 
 - `201` → `{"data":<review object>}`
@@ -476,10 +523,10 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 ### `PATCH /api/v1/reviews/:reviewId`
 
-|      |                                                                              |
-| ---- | ---------------------------------------------------------------------------- |
-| Auth | Bearer JWT, **owner only**                                                   |
-| Path | `reviewId` (UUID)                                                            |
+|      |                                                                               |
+| ---- | ----------------------------------------------------------------------------- |
+| Auth | Bearer JWT, **owner only**                                                    |
+| Path | `reviewId` (UUID)                                                             |
 | Body | at least one of `rating` (int 1–10) · `comment` (trimmed, non-empty, max 500) |
 
 - `200` → `{"data":<review object>}`
@@ -488,10 +535,10 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
 
 ### `DELETE /api/v1/reviews/:reviewId`
 
-|      |                                        |
-| ---- | -------------------------------------- |
+|      |                                                       |
+| ---- | ----------------------------------------------------- |
 | Auth | Bearer JWT — **owner hard-delete, ADMIN soft-delete** |
-| Path | `reviewId` (UUID)                      |
+| Path | `reviewId` (UUID)                                     |
 
 Branches by identity: the **owner** deleting their own review hard-deletes (the row and its `userId+movieId` unique slot disappear — they may write a new review). An **ADMIN** deleting someone else's review stamps `deleted_at` (moderation soft delete — restorable) instead. Any non-owner non-admin → `403 FORBIDDEN`.
 
@@ -554,28 +601,28 @@ All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), a
 
 The 11 booking-flow endpoints are specified in full (payloads, concurrency, transactions) in [`booking-api-contract.md`](booking-api-contract.md) §4:
 
-| Endpoint                                    | Auth                                     | Contract section                                                                                        |
-| ------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/seats?showtimeId=`             | public                                   | §4.1 seat map                                                                                           |
-| `PUT /api/v1/seat-holds`                    | Bearer JWT                               | §4.6 upsert hold (TTL 600 s; a partial SweetBox cell → `400 VALIDATION_ERROR`)                          |
-| `GET /api/v1/seat-holds?showtimeId=`        | Bearer JWT                               | §4.7 restore own hold                                                                                   |
-| `DELETE /api/v1/seat-holds?showtimeId=`     | Bearer JWT                               | §4.8 release hold                                                                                       |
-| `GET /api/v1/combos`                        | public                                   | §4.2                                                                                                    |
-| `GET /api/v1/food-items?category=`          | public                                   | §4.3                                                                                                    |
-| `GET /api/v1/food-categories`               | public                                   | §4.4                                                                                                    |
-| `GET /api/v1/payment-methods`               | public                                   | §4.5 catalog read from the `payment_method` table (`enabled` computed per mode)                         |
-| `POST /api/v1/bookings`                     | Bearer JWT                               | §4.9 server-priced transaction (`Idempotency-Key` supported)                                            |
-| `GET /api/v1/bookings/:id`                  | Bearer **or** refresh cookie             | §4.11                                                                                                   |
-| `POST /api/v1/payments/:bookingId/create`   | Bearer JWT                               | open a payment intent — returns the QR the app renders itself (`Idempotency-Key` supported) — §4.12     |
-| `GET /api/v1/payments/:bookingId/intent`    | Bearer JWT                               | current intent (survives a reload; never mints a charge) — §4.13                                        |
-| `POST /api/v1/payments/:bookingId/sync`     | Bearer JWT                               | reconcile the attempt with the provider when the webhook never arrived — §4.15                          |
-| `POST /api/v1/payments/:bookingId/simulate` | Bearer JWT                               | **demo only** — mint a _signed_ provider IPN for the open intent and run the real webhook path — §4.14  |
-| `POST /api/v1/payments/ipn/:provider`       | provider signature (public, unthrottled) | webhook: verify → capture → settle **or** refund; answers `204` with **no** `{ data }` envelope — §4.16 |
-| `POST /api/v1/payments/:bookingId/pay`      | Bearer JWT                               | §4.10 legacy 50/50 simulation — single-settle, a repeated submit replays the settled result             |
-| `POST /api/v1/payments/transfers/:transferId/create`   | Bearer JWT                    | open the recipient's charge for an accepted transfer (`Idempotency-Key` supported) — §7.4               |
-| `GET /api/v1/payments/transfers/:transferId/intent`    | Bearer JWT                    | current transfer intent (survives a reload; `404` = never opened) — §7.4                               |
-| `POST /api/v1/payments/transfers/:transferId/simulate` | Bearer JWT                    | **demo only** — signed provider IPN for the transfer attempt — §7.4                                    |
-| `POST /api/v1/payments/transfers/:transferId/sync`     | Bearer JWT                    | reconcile the transfer attempt with the provider — §7.4                                                 |
+| Endpoint                                               | Auth                                     | Contract section                                                                                        |
+| ------------------------------------------------------ | ---------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/seats?showtimeId=`                        | public                                   | §4.1 seat map                                                                                           |
+| `PUT /api/v1/seat-holds`                               | Bearer JWT                               | §4.6 upsert hold (TTL 600 s; a partial SweetBox cell → `400 VALIDATION_ERROR`)                          |
+| `GET /api/v1/seat-holds?showtimeId=`                   | Bearer JWT                               | §4.7 restore own hold                                                                                   |
+| `DELETE /api/v1/seat-holds?showtimeId=`                | Bearer JWT                               | §4.8 release hold                                                                                       |
+| `GET /api/v1/combos`                                   | public                                   | §4.2                                                                                                    |
+| `GET /api/v1/food-items?category=`                     | public                                   | §4.3                                                                                                    |
+| `GET /api/v1/food-categories`                          | public                                   | §4.4                                                                                                    |
+| `GET /api/v1/payment-methods`                          | public                                   | §4.5 catalog read from the `payment_method` table (`enabled` computed per mode)                         |
+| `POST /api/v1/bookings`                                | Bearer JWT                               | §4.9 server-priced transaction (`Idempotency-Key` supported)                                            |
+| `GET /api/v1/bookings/:id`                             | Bearer **or** refresh cookie             | §4.11                                                                                                   |
+| `POST /api/v1/payments/:bookingId/create`              | Bearer JWT                               | open a payment intent — returns the QR the app renders itself (`Idempotency-Key` supported) — §4.12     |
+| `GET /api/v1/payments/:bookingId/intent`               | Bearer JWT                               | current intent (survives a reload; never mints a charge) — §4.13                                        |
+| `POST /api/v1/payments/:bookingId/sync`                | Bearer JWT                               | reconcile the attempt with the provider when the webhook never arrived — §4.15                          |
+| `POST /api/v1/payments/:bookingId/simulate`            | Bearer JWT                               | **demo only** — mint a _signed_ provider IPN for the open intent and run the real webhook path — §4.14  |
+| `POST /api/v1/payments/ipn/:provider`                  | provider signature (public, unthrottled) | webhook: verify → capture → settle **or** refund; answers `204` with **no** `{ data }` envelope — §4.16 |
+| `POST /api/v1/payments/:bookingId/pay`                 | Bearer JWT                               | §4.10 legacy 50/50 simulation — single-settle, a repeated submit replays the settled result             |
+| `POST /api/v1/payments/transfers/:transferId/create`   | Bearer JWT                               | open the recipient's charge for an accepted transfer (`Idempotency-Key` supported) — §7.4               |
+| `GET /api/v1/payments/transfers/:transferId/intent`    | Bearer JWT                               | current transfer intent (survives a reload; `404` = never opened) — §7.4                                |
+| `POST /api/v1/payments/transfers/:transferId/simulate` | Bearer JWT                               | **demo only** — signed provider IPN for the transfer attempt — §7.4                                     |
+| `POST /api/v1/payments/transfers/:transferId/sync`     | Bearer JWT                               | reconcile the transfer attempt with the provider — §7.4                                                 |
 
 ---
 
@@ -583,30 +630,30 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 
 Ticket = entitlement (`ownerId`) issued by the pay transaction; the payer (`booking.userId`) owns the refund route. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) with owner-or-404 enforcement — except `GET /tickets/:id`, which is readable by the owner **or** the recipient of the ticket's one open transfer (a pending recipient needs the movie/seats/price to decide).
 
-| Endpoint                                             | Auth                           | Notes                                                                                                                                                                       |
-| ---------------------------------------------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                 |
-| `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                     |
-| `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner, pending transfer recipient **or** settled transfer sender                                                                                       |
-| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes still outside the change window; each row carries `requiresSeatSelection`; `?lang=` localizes `format`                              |
+| Endpoint                                             | Auth                           | Notes                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/v1/tickets/upcoming`                       | Bearer/cookie                  | current user's upcoming tickets, paginated (`page`/`limit`)                                                                                                                                              |
+| `GET /api/v1/tickets/past`                           | Bearer/cookie                  | past tickets — own history **plus** tickets transferred away, paginated                                                                                                                                  |
+| `GET /api/v1/tickets/:id`                            | Bearer/cookie                  | detail + QR payload; owner, pending transfer recipient **or** settled transfer sender                                                                                                                    |
+| `GET /api/v1/tickets/:id/modify/eligible-showtimes`  | Bearer/cookie                  | same-movie, same-cinema showtimes still outside the change window; each row carries `requiresSeatSelection`; `?lang=` localizes `format`                                                                 |
 | `POST /api/v1/tickets/:id/transfer`                  | Bearer/cookie                  | body: `{recipientEmail}` — opens a **whole-ticket** offer priced at `Booking.totalPrice` (one open per ticket, DB-enforced by a partial unique index, so a lost race also answers 409 `CONFLICT`) — §7.4 |
-| `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender withdraws the offer (refused while the recipient's checkout is live: `TRANSFER_PAYMENT_IN_PROGRESS`)                                                                  |
-| `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window; moves the deal to `awaiting_payment` — §7.4                                                                                  |
-| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only (`pending` or `awaiting_payment`; a pending attempt is expired)                                                                                              |
-| `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | same-price change only (showtime in the same cinema and/or same-type seat swap); delta must be 0 — §7.2                                                                     |
-| `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund **the full amount paid** against the original booking payment, until the 2 h cutoff (`Idempotency-Key` supported) — §7.3                                       |
-| `POST /api/v1/tickets/check-in`                      | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below)                                                                                                    |
+| `DELETE /api/v1/tickets/:id/transfer`                | Bearer/cookie                  | sender withdraws the offer (refused while the recipient's checkout is live: `TRANSFER_PAYMENT_IN_PROGRESS`)                                                                                              |
+| `POST /api/v1/tickets/transfers/:transferId/accept`  | Bearer/cookie                  | recipient only; re-checks the mutation window; moves the deal to `awaiting_payment` — §7.4                                                                                                               |
+| `POST /api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie                  | recipient only (`pending` or `awaiting_payment`; a pending attempt is expired)                                                                                                                           |
+| `PATCH /api/v1/tickets/:id/modify`                   | Bearer/cookie                  | same-price change only (showtime in the same cinema and/or same-type seat swap); delta must be 0 — §7.2                                                                                                  |
+| `POST /api/v1/tickets/:id/cancel`                    | Bearer/cookie                  | cancel + refund **the full amount paid** against the original booking payment, until the 2 h cutoff (`Idempotency-Key` supported) — §7.3                                                                 |
+| `POST /api/v1/tickets/check-in`                      | Bearer JWT + `@Roles('ADMIN')` | gate scan — verify the QR payload and mark the ticket `used` (see below)                                                                                                                                 |
 
 `GET /tickets/:id` is view-dependent — the same ticket returns different transfer data depending on who asks:
 
-| Field                          | Owner                                                                         | Open-transfer recipient                            | Settled-transfer sender           |
-| ------------------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- | --------------------------------- |
-| `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                      | `"sender"`                        |
-| `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                             | `null`                            |
-| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                            | omitted                           |
-| `pendingTransfer`              | `{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`   | `null`                                             | `null`                            |
-| `incomingTransfer`             | `null`                                                                        | `{id, status, sender, amount, paymentExpiresAt, createdAt}` | `null`                    |
-| `transferredAway`              | `null`                                                                        | `null`                                             | `{id, recipient, amount, transferredAt}` |
+| Field                          | Owner                                                                         | Open-transfer recipient                                     | Settled-transfer sender                  |
+| ------------------------------ | ----------------------------------------------------------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
+| `viewerRole`                   | `"owner"`                                                                     | `"recipient"`                                               | `"sender"`                               |
+| `qrToken` (raw credential)     | the token **while the ticket is usable** (`active`, not revoked), else `null` | `null`                                                      | `null`                                   |
+| `qrCode` (signed scan payload) | `ticketId.qrToken.signature` under the same rule, else omitted                | omitted                                                     | omitted                                  |
+| `pendingTransfer`              | `{id, status, recipientId, recipient, amount, paymentExpiresAt, createdAt}`   | `null`                                                      | `null`                                   |
+| `incomingTransfer`             | `null`                                                                        | `{id, status, sender, amount, paymentExpiresAt, createdAt}` | `null`                                   |
+| `transferredAway`              | `null`                                                                        | `null`                                                      | `{id, recipient, amount, transferredAt}` |
 
 `status` is `pending` (the recipient has not answered) or `awaiting_payment` (they accepted and owe `amount`); a settled or closed deal is not an open transfer, so both fields go `null`. `amount` is frozen when the offer is created and `paymentExpiresAt` is `null` until the accept — a new payment attempt never extends it (§7.4). `incomingTransfer` is only filled when the viewer is the open row's `recipientId` — the current holder can re-list the ticket, and that new deal is not the previous sender's business.
 
@@ -622,11 +669,11 @@ Domain errors: `TICKET_NOT_ACTIVE`, `TICKET_TRANSFER_PENDING`, `TRANSFER_NOT_PEN
 
 Three preambles guard a mutation, and they differ by what the operation has to survive:
 
-| Guard                     | Answers                                                                 | Used by                                         |
-| ------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------- |
-| `requireOwnedTicket`      | exists + mine (`404`)                                                   | cancel a pending transfer (it revoked the QR itself) |
-| `requireActiveOwnedTicket`| … + `active` and not revoked (`TICKET_NOT_ACTIVE`)                      | transfer create, cancel + refund, check-in      |
-| `requireModifiableTicket` | … + no open transfer (`TICKET_TRANSFER_PENDING`), then the active rule   | modify (PATCH + eligible-showtimes)             |
+| Guard                      | Answers                                                                | Used by                                              |
+| -------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
+| `requireOwnedTicket`       | exists + mine (`404`)                                                  | cancel a pending transfer (it revoked the QR itself) |
+| `requireActiveOwnedTicket` | … + `active` and not revoked (`TICKET_NOT_ACTIVE`)                     | transfer create, cancel + refund, check-in           |
+| `requireModifiableTicket`  | … + no open transfer (`TICKET_TRANSFER_PENDING`), then the active rule | modify (PATCH + eligible-showtimes)                  |
 
 `TICKET_TRANSFER_PENDING` exists because opening a transfer **revokes** the ticket's QR: reporting `TICKET_NOT_ACTIVE` would be true but useless. The modify path rejects instead of auto-cancelling the offer — the sender's recipient decision is not the caller's to discard.
 
@@ -686,20 +733,20 @@ A modification is **free by construction**: the server accepts only changes that
 
 Checks, in this order (all server-side):
 
-| Check                                                               | Failure                                        |
-| ------------------------------------------------------------------- | ---------------------------------------------- |
-| ticket exists and is mine                                           | `404`                                          |
-| the ticket has no open transfer                                     | `TICKET_TRANSFER_PENDING`                      |
-| ticket `active`, QR not revoked                                     | `TICKET_NOT_ACTIVE`                            |
-| current showtime is ≥ 2 h out                                       | `MODIFICATION_NOT_ALLOWED`                     |
-| no `ticket_modification` row yet (one change per ticket, DB-unique) | `MODIFICATION_LIMIT_REACHED`                   |
-| target showtime exists, same movie, same cinema, itself ≥ 2 h out   | `404` / `MODIFICATION_NOT_ALLOWED`             |
-| the target is the current showtime **and** the same seat set        | `400 VALIDATION_ERROR`                         |
-| a room change carries `newSeatIds`                                  | `400 VALIDATION_ERROR`                         |
-| seat count equals the ticket's                                      | `MODIFICATION_SEAT_COUNT_MISMATCH`             |
-| new seats are the **same multiset of seat types**                   | `MODIFICATION_REQUIRES_PAYMENT`                |
-| SweetBox pair rule                                                  | `400 VALIDATION_ERROR`                         |
-| seats still free in the target showtime                             | `SEAT_TAKEN`                                   |
+| Check                                                               | Failure                            |
+| ------------------------------------------------------------------- | ---------------------------------- |
+| ticket exists and is mine                                           | `404`                              |
+| the ticket has no open transfer                                     | `TICKET_TRANSFER_PENDING`          |
+| ticket `active`, QR not revoked                                     | `TICKET_NOT_ACTIVE`                |
+| current showtime is ≥ 2 h out                                       | `MODIFICATION_NOT_ALLOWED`         |
+| no `ticket_modification` row yet (one change per ticket, DB-unique) | `MODIFICATION_LIMIT_REACHED`       |
+| target showtime exists, same movie, same cinema, itself ≥ 2 h out   | `404` / `MODIFICATION_NOT_ALLOWED` |
+| the target is the current showtime **and** the same seat set        | `400 VALIDATION_ERROR`             |
+| a room change carries `newSeatIds`                                  | `400 VALIDATION_ERROR`             |
+| seat count equals the ticket's                                      | `MODIFICATION_SEAT_COUNT_MISMATCH` |
+| new seats are the **same multiset of seat types**                   | `MODIFICATION_REQUIRES_PAYMENT`    |
+| SweetBox pair rule                                                  | `400 VALIDATION_ERROR`             |
+| seats still free in the target showtime                             | `SEAT_TAKEN`                       |
 
 The no-op rule is not cosmetic: the seat map paints the ticket's own seats as occupied, so only a direct API call can send them back — accepting it would spend the one allowed change and rotate the QR without moving anything. The same seats on a **different** showtime stay legal (that is a real move).
 
@@ -727,23 +774,23 @@ A transfer trades the **whole ticket**, never a seat subset: there is no seat pi
 
 Lifecycle (`ticket_transfer.status`):
 
-| From                            | To                 | Trigger                                                                                                       |
-| ------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------- |
-| `pending`                       | `awaiting_payment` | `POST /tickets/transfers/:transferId/accept` (recipient, inside the 2 h window) — sets `paymentExpiresAt = now + 900 s` |
-| `awaiting_payment`              | `accepted`         | the recipient's charge captures (settle branch below)                                                          |
-| `pending` / `awaiting_payment`  | `declined`         | recipient declines (a live attempt is expired first)                                                           |
-| `pending` / `awaiting_payment`  | `cancelled`        | sender withdraws — `409 TRANSFER_PAYMENT_IN_PROGRESS` while the recipient's checkout is live                    |
-| `pending` / `awaiting_payment`  | `expired`          | accept window or payment deadline lapsed (cron, or a later attempt finding the deal closed)                     |
+| From                           | To                 | Trigger                                                                                                                 |
+| ------------------------------ | ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `pending`                      | `awaiting_payment` | `POST /tickets/transfers/:transferId/accept` (recipient, inside the 2 h window) — sets `paymentExpiresAt = now + 900 s` |
+| `awaiting_payment`             | `accepted`         | the recipient's charge captures (settle branch below)                                                                   |
+| `pending` / `awaiting_payment` | `declined`         | recipient declines (a live attempt is expired first)                                                                    |
+| `pending` / `awaiting_payment` | `cancelled`        | sender withdraws — `409 TRANSFER_PAYMENT_IN_PROGRESS` while the recipient's checkout is live                            |
+| `pending` / `awaiting_payment` | `expired`          | accept window or payment deadline lapsed (cron, or a later attempt finding the deal closed)                             |
 
 Accept is a pure DB transition: it creates **no** charge, so a recipient who closes the tab after accepting returns to `awaiting_payment` with nothing owed yet. The checkout is `POST /payments/transfers/:transferId/create` (get-or-create; the recipient must own the deal and it must still be `awaiting_payment` inside its window). The attempt is `payment.kind = 'transfer'` with `transferId` set and its `expiresAt` **pinned to `transfer.paymentExpiresAt`** — a retry after the code lapses never buys more time. A partial unique index keeps one live transfer attempt per deal, so a replay returns the winner instead of minting a second charge. `GET …/intent` answers `404` until an attempt exists, which is where the FE starts its method picker; `simulate` / `sync` mirror the booking routes (demo-only and provider reconcile respectively) and both answer `{ settlement, paymentId, refundId, ticketId, transferId, bookingStatus, intent }`.
 
 Capture runs inside the same IPN transaction as an order (`PaymentIpnService.captureCharge` branches on `payment.kind`):
 
-| Situation                                                     | Result                                                                                                              |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Situation                                                        | Result                                                                                                                                                                                                                                                       |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | deal still `awaiting_payment` and the ticket still changes hands | `settlement: "transfer_settled"` — `Ticket.ownerId` moves to the recipient, the deal is `accepted`, `qrToken` is rotated **once**, the sender's original booking payment gets `Refund { reason: transfer_settlement }`, both parties get `transfer_accepted` |
-| deal already `accepted` (a second capture)                     | `settlement: "duplicate_charge"` — captured amount refunded to the recipient (`reason: duplicate_payment`), nothing moves |
-| deal expired / declined / cancelled                            | `settlement: "transfer_expired"` — captured amount refunded to the recipient (`reason: payment_after_expiry`), nothing moves |
+| deal already `accepted` (a second capture)                       | `settlement: "duplicate_charge"` — captured amount refunded to the recipient (`reason: duplicate_payment`), nothing moves                                                                                                                                    |
+| deal expired / declined / cancelled                              | `settlement: "transfer_expired"` — captured amount refunded to the recipient (`reason: payment_after_expiry`), nothing moves                                                                                                                                 |
 
 Late money is **always refunded, never settled** — the payment stays `success` and the refund row is the proof. Like every refund in this codebase the row is recorded (`status: pending`) and the provider move is the separate outbox worker, so the endpoints never call a gateway.
 
@@ -777,12 +824,12 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `TRANSFER_NOT_PENDING`                  | 409/404 | no open transfer (cancel/accept/decline on settled, expired or missing transfer; also a transfer checkout whose window closed)                                                                                                                                                                                                     |
 | `TRANSFER_PAYMENT_IN_PROGRESS`          | 409     | the sender tried to withdraw while the recipient's checkout is live — wait for the attempt to finish or expire (§7.4)                                                                                                                                                                                                              |
 | `NOT_TRANSFER_RECIPIENT`                | 403     | accept/decline by anyone but the recipient; sender-only cancel by others (`FORBIDDEN` family)                                                                                                                                                                                                                                      |
-| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 2 h of showtime; modify to another movie or another cinema                                                                                                                                                                                                                                          |
+| `MODIFICATION_NOT_ALLOWED`              | 409     | transfer/modify/cancel inside 2 h of showtime; modify to another movie or another cinema                                                                                                                                                                                                                                           |
 | `MODIFICATION_REQUIRES_PAYMENT`         | 409     | modify to seats of a different type mix — the amount paid would change; cancel + rebook instead (§7.2)                                                                                                                                                                                                                             |
 | `MODIFICATION_LIMIT_REACHED`            | 409     | second modify of the same ticket (DB-unique `ticket_modification.ticket_id`)                                                                                                                                                                                                                                                       |
 | `MODIFICATION_SEAT_COUNT_MISMATCH`      | 409     | modify to a different number of seats than the ticket covers (§7.2)                                                                                                                                                                                                                                                                |
 | `RECIPIENT_NOT_FOUND`                   | 422     | transfer to a nonexistent user (ticket exists, recipient does not)                                                                                                                                                                                                                                                                 |
-| `REFUND_NOT_ALLOWED`                    | 409     | cancel with no original booking payment to refund against                                                                                                                                                                                                                                                                         |
+| `REFUND_NOT_ALLOWED`                    | 409     | cancel with no original booking payment to refund against                                                                                                                                                                                                                                                                          |
 | `IDEMPOTENCY_IN_PROGRESS`               | 409     | `Idempotency-Key` still held by an in-flight twin of the same request (§0)                                                                                                                                                                                                                                                         |
 | `IDEMPOTENCY_KEY_REUSED`                | 422     | the same `Idempotency-Key` sent with a different body/params (§0)                                                                                                                                                                                                                                                                  |
 | `INVALID_SIGNATURE`                     | 400     | `POST /payments/ipn/:provider`: the payload signature does not verify — nothing is read or written (§4.16)                                                                                                                                                                                                                         |
@@ -820,7 +867,38 @@ Downstream semantics of `redis: down`: [`booking-api-contract.md`](booking-api-c
 
 ## 10. Notifications (3 endpoints)
 
-Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) and always scoped to the current user; the id route is owner-or-404 (no 403 path). Notification content is generated **server-side from real activity** (payment / transfer / cancel). Each row stores a stable `code` plus its display `params` (ids + canonical names — titles and user names are the same in both languages), and the wire text is rendered from them **at read time**, so `?lang=vn` reads the same inbox in Vietnamese without any row being rewritten. `title`/`message`/`href`/`actionLabel` keep the canonical English render as the fallback for rows written before the codes existed.
+Per-user inbox. All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie) and always scoped to the current user; the id route is owner-or-404 (no 403 path). Notification content is generated **server-side from real activity** (payment / transfer / cancel / expiry / modify / moderation / reminder). Each row stores a stable `code` plus its display `params` (ids + canonical names — titles and user names are the same in both languages), and the wire text is rendered from them **at read time**, so `?lang=vn` reads the same inbox in Vietnamese without any row being rewritten. `title`/`message`/`href`/`actionLabel` keep the canonical English render as the fallback for rows written before the codes existed.
+
+### Notice codes
+
+`code` is internal (never rendered); `type` is the only field the client switches on.
+
+| `code`                      | `type`  | Recipient     | Emitted when                                                                     | CTA             |
+| --------------------------- | ------- | ------------- | -------------------------------------------------------------------------------- | --------------- |
+| `payment_success`           | success | payer         | a charge settles and the ticket is minted                                        | `/tickets/:id`  |
+| `payment_failed`            | error   | payer¹        | every declined capture: provider IPN, `/simulate`, legacy `/pay`                 | —               |
+| `transfer_received`         | info    | recipient     | a sender offers the ticket                                                       | `/tickets/:id`  |
+| `transfer_awaiting_payment` | info    | sender        | the recipient accepted and is paying                                             | `/tickets/:id`  |
+| `transfer_accepted`         | success | sender        | the deal settled — the money arrives, the ticket left                            | `/tickets/:id`  |
+| `transfer_payment_success`  | success | recipient     | the same settlement, from the payer's side                                       | `/tickets/:id`  |
+| `transfer_declined`         | warning | sender        | the recipient declined                                                           | `/tickets/:id`  |
+| `transfer_cancelled`        | warning | recipient     | the sender withdrew the offer                                                    | `/tickets/:id`  |
+| `transfer_expired`          | warning | sender        | the accepted deal was not paid inside its window                                 | `/tickets/:id`  |
+| `transfer_offer_expired`    | warning | sender        | the recipient never answered                                                     | `/tickets/:id`  |
+| `ticket_cancelled`          | warning | owner         | the owner cancelled and a refund was queued                                      | `/tickets/:id`  |
+| `booking_expired`           | warning | booking owner | the expiry sweep flipped a pending order (`pending → expired`)                   | `/movies/:slug` |
+| `ticket_modified`           | info    | owner         | a modification committed; the time is stated only when the showtime moved        | `/tickets/:id`  |
+| `showtime_reminder`         | info    | ticket owner  | cron, once per ticket, 12 h before its showtime (`SHOWTIME_REMINDER_LEAD_HOURS`) | `/tickets/:id`  |
+| `review_removed`            | warning | review author | an admin soft-deleted someone else's review                                      | `/movies/:slug` |
+| `review_restored`           | success | review author | the moderated review was restored                                                | `/movies/:slug` |
+
+¹ On a `kind = 'transfer'` charge, `payment.booking.userId` is the **sender** of the original order — the notice goes to `payment.transfer.recipientId` instead.
+
+Rules that hold for every code:
+
+- **After commit, fire-and-forget.** A producer is called with `void` once its transaction has committed; delivery failure is logged and never fails the request (money has already moved).
+- **Idempotent by the same conditional write that decided the state.** A replayed IPN (`captured.count === 0`), a duplicate decline (`claimPendingPayment.count === 0`) or a booking that lost the expiry race emits nothing.
+- `showtime_reminder` is **at-most-once**: `ticket.reminder_sent_at` is stamped by a conditional `updateMany` _before_ publishing, so concurrent instances cannot send twice, and a lost delivery is not retried (a duplicate nags; a miss leaves the ticket in the inbox). Tickets bought inside the window (`issued_at > start − 12 h`), started showtimes, non-`active` tickets and tickets with an open transfer (`revokedAt != null`) are skipped.
 
 ### `GET /api/v1/notifications`
 
@@ -865,7 +943,7 @@ A push layer sits **on top of** the REST inbox (§10). REST stays the source of 
 | Fan-out   | Redis pub/sub adapter (`@socket.io/redis-adapter`) lets every API instance reach any instance's sockets — **no sticky sessions** required                                                                                                                                                       |
 | Reconnect | On (re)connect the client re-fetches `GET /notifications` (§10) to resync anything missed while offline                                                                                                                                                                                         |
 
-Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, transfer received, transfer awaiting payment (the recipient accepted), transfer accepted (settled — both parties), transfer declined, transfer cancelled, transfer expired (both parties — see §7.4), ticket cancelled + refund.
+Producers emit after their DB transaction commits, fire-and-forget (delivery failure never fails the request): payment success, **payment failed (every declined capture)**, transfer received, transfer awaiting payment (the recipient accepted), transfer accepted (settled — both parties, plus `transfer_payment_success` to the payer), transfer declined, transfer cancelled, transfer expired (both parties — see §7.4), ticket cancelled + refund, **booking expired (expiry sweep)**, **ticket modified (reschedule/seat swap)**, **showtime reminder (cron, 12 h ahead)**, **review removed / review restored (admin moderation)**.
 
 ---
 
@@ -880,20 +958,20 @@ Common error semantics across this section:
 - `404 NOT_FOUND` — unknown id/slug
 - `409 IN_USE` (`MOVIE_IN_USE`, `SHOWTIME_IN_USE`, `ROOM_IN_USE`, or shared `IN_USE`) — **referenced rows are deactivated, never deleted** (`requireNotInUse` in `food/utils/snack-in-use.util.ts` is reused by food, combos, genres, formats and age-ratings)
 
-| Domain | Verbs | Paths | Notes |
-| ------ | ----- | ----- | ----- |
-| Movies | GET·POST·PATCH·DELETE | `/movies/list`, `/movies`, `/movies/:slug` | Keyed on `:slug`; `/list` is declared before public reads. `POST`/`PATCH` accept `editorialRating` (0–10, one decimal) — the curated score that becomes the effective `rating` until the movie gets its first review (the crowd average wins afterwards). DELETE → 409 `MOVIE_IN_USE` |
-| Movie cast | GET·POST·PATCH·DELETE | `/movies/:slug/cast`, `/movies/:slug/cast/:castId` | `sort_order` per movie (billing order) |
-| Genres / Formats / Age ratings | GET·POST·PATCH·DELETE | `/{genres,formats,age-ratings}/admin`, `/:id` | `isActive` filter toggle + `sortOrder`; delete referenced by movies/showtimes → 409 `IN_USE`; writes invalidate `movies` (and `showtimes` for formats) |
-| Cinemas | GET·POST·PATCH·DELETE | `/cinemas/admin`, `/cinemas`, `/cinemas/:id` | Admin rows embed per-room showtime/seat counts; cinema delete only when room-free (409 `IN_USE`); writes invalidate `cinemas`+`showtimes`+`movies` |
-| Rooms | GET·POST·PATCH·DELETE | `/rooms`, `/rooms/:id`, `/rooms/:id/seat-layout` | Admin-only controller. **Seat layout is the ONLY seat write path**: one transaction swaps `RoomSeatConfig` segments and re-derives `Seat` rows (seat ids rotate → refused for scheduled rooms, 409 `ROOM_IN_USE`). `GET /rooms/:id/seat-layout` returns the stored layout in the exact write-payload shape (`rows: []` before the first write), and `POST` now answers the same shape so the editor re-seeds from the write result. Rename/move (`PATCH`) always allowed — history travels with the room |
-| Seat types | GET | `/seat-types` | Admin-only catalog behind the room layout editor: `id`/`name`/`basePrice`. No public read — only admins assign types to segments; the editor picks a type per segment from this list |
-| Showtimes | POST·PATCH·DELETE | `/showtimes`, `/showtimes/:id` | POST rejects room overlap → 409 `SHOWTIME_CONFLICT` (same `btree_gist` window as booking conflicts); `end_time = start + duration + 15 min` (`SHOWTIME_CLEANING_BUFFER_MINUTES`); DELETE with booked seats → 409 `SHOWTIME_IN_USE` |
-| Food items | GET·POST·PATCH·DELETE | `/food-items/admin`, `/food-items`, `/food-items/:id` | Public snack step reads `isActive: true` only; admin rows carry `bookingCount`; delete with history → 409 `IN_USE` (deactivate instead) |
-| Combos | GET·POST·PATCH·DELETE | `/combos/admin`, `/combos`, `/combos/:id` | Same semantics as food |
-| Users | GET·PATCH | `/user/list`, `/user/:id`, `/user/:id/role`, `/user/:id/:status` | `/user/search` is public and declared before. Role change: `403 SELF_ROLE_CHANGE` on self, `409` when demoting the last active admin (checked inside one tx). Status ban/unban: ban revokes every live refresh token and login/refresh refuse `403 ACCOUNT_BANNED`; self-ban refused |
-| Payment methods | GET·PATCH | `/payment-methods/all`, `/payment-methods/:id` | `:id` **is** the `PaymentMethod` enum (unknown → clean 404). PATCH edits localized labels/name/sortOrder/`isActive`; sellability stays `isActive && registry.isEnabled(id)` — never a stored state. Cache: `payment-methods` |
-| Reviews moderation | GET·PATCH | `/reviews/deleted`, `/reviews/:reviewId/restore` | See §4: ADMIN soft-deletes others' reviews, moderation queue + restore |
+| Domain                         | Verbs                 | Paths                                                            | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------ | --------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Movies                         | GET·POST·PATCH·DELETE | `/movies/list`, `/movies`, `/movies/:slug`                       | Keyed on `:slug`; `/list` is declared before public reads. `rating` is read-only everywhere: it is the review average and starts as `null`, so no create/update payload accepts a score (sending `editorialRating` is a 400). DELETE → 409 `MOVIE_IN_USE`                                                                                                                                                                                                                                                |
+| Movie cast                     | GET·POST·PATCH·DELETE | `/movies/:slug/cast`, `/movies/:slug/cast/:castId`               | `sort_order` per movie (billing order)                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Genres / Formats / Age ratings | GET·POST·PATCH·DELETE | `/{genres,formats,age-ratings}/admin`, `/:id`                    | `isActive` filter toggle + `sortOrder`; delete referenced by movies/showtimes → 409 `IN_USE`; writes invalidate `movies` (and `showtimes` for formats)                                                                                                                                                                                                                                                                                                                                                   |
+| Cinemas                        | GET·POST·PATCH·DELETE | `/cinemas/admin`, `/cinemas`, `/cinemas/:id`                     | Admin rows embed per-room showtime/seat counts; cinema delete only when room-free (409 `IN_USE`); writes invalidate `cinemas`+`showtimes`+`movies`                                                                                                                                                                                                                                                                                                                                                       |
+| Rooms                          | GET·POST·PATCH·DELETE | `/rooms`, `/rooms/:id`, `/rooms/:id/seat-layout`                 | Admin-only controller. **Seat layout is the ONLY seat write path**: one transaction swaps `RoomSeatConfig` segments and re-derives `Seat` rows (seat ids rotate → refused for scheduled rooms, 409 `ROOM_IN_USE`). `GET /rooms/:id/seat-layout` returns the stored layout in the exact write-payload shape (`rows: []` before the first write), and `POST` now answers the same shape so the editor re-seeds from the write result. Rename/move (`PATCH`) always allowed — history travels with the room |
+| Seat types                     | GET                   | `/seat-types`                                                    | Admin-only catalog behind the room layout editor: `id`/`name`/`basePrice`. No public read — only admins assign types to segments; the editor picks a type per segment from this list                                                                                                                                                                                                                                                                                                                     |
+| Showtimes                      | POST·PATCH·DELETE     | `/showtimes`, `/showtimes/:id`                                   | POST rejects room overlap → 409 `SHOWTIME_CONFLICT` (same `btree_gist` window as booking conflicts); `end_time = start + duration + 15 min` (`SHOWTIME_CLEANING_BUFFER_MINUTES`); DELETE with booked seats → 409 `SHOWTIME_IN_USE`                                                                                                                                                                                                                                                                       |
+| Food items                     | GET·POST·PATCH·DELETE | `/food-items/admin`, `/food-items`, `/food-items/:id`            | Public snack step reads `isActive: true` only; admin rows carry `bookingCount`; delete with history → 409 `IN_USE` (deactivate instead)                                                                                                                                                                                                                                                                                                                                                                  |
+| Combos                         | GET·POST·PATCH·DELETE | `/combos/admin`, `/combos`, `/combos/:id`                        | Same semantics as food                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Users                          | GET·PATCH             | `/user/list`, `/user/:id`, `/user/:id/role`, `/user/:id/:status` | `/user/search` is public and declared before. Role change: `403 SELF_ROLE_CHANGE` on self, `409` when demoting the last active admin (checked inside one tx). Status ban/unban: ban revokes every live refresh token and login/refresh refuse `403 ACCOUNT_BANNED`; self-ban refused                                                                                                                                                                                                                     |
+| Payment methods                | GET·PATCH             | `/payment-methods/all`, `/payment-methods/:id`                   | `:id` **is** the `PaymentMethod` enum (unknown → clean 404). PATCH edits localized labels/name/sortOrder/`isActive`; sellability stays `isActive && registry.isEnabled(id)` — never a stored state. Cache: `payment-methods`                                                                                                                                                                                                                                                                             |
+| Reviews moderation             | GET·PATCH             | `/reviews/deleted`, `/reviews/:reviewId/restore`                 | See §4: ADMIN soft-deletes others' reviews, moderation queue + restore                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ---
 

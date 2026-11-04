@@ -411,6 +411,8 @@ src/modules/tickets/
 
 **Lapsed-transfer sweep:** `TicketTransferService.expireLapsedTransfers` (`@Cron(EVERY_MINUTE)`) handles both deadlines: a `pending` offer past `showtimeStart − 2 h` (it can never be accepted — `MODIFICATION_NOT_ALLOWED` — yet it keeps the sender's QR revoked, i.e. the owner cannot check in, since `markTicketUsed` requires `revokedAt: null`), and an `awaiting_payment` deal past its `payment_expires_at`. It reads the open transfers (`getOpenTransfers`, no date pre-filter — the set is tiny and `ticket_transfer_one_open_per_ticket` covers it) and per row runs one transaction: conditional `status → expired` (`count === 0` ⇒ a concurrent accept/decline/capture won, back off), expire its still-`pending` attempt, then `clearTicketRevokeIfNoOpenTransfer` (guarded with `transfers: { none: { status: { in: OPEN_TRANSFER_STATUSES } } }` so a _newer_ transfer's revoke is never wiped). Notifications (`transfer_expired` for the sender, `transfer_offer_expired` for the recipient — the same pair for both deadlines) go out after commit.
 
+**Reminder sweep:** `TicketsService.sendShowtimeReminders` (`@Cron(EVERY_MINUTE)`) sends one `showtime_reminder` per ticket 12 h (`SHOWTIME_REMINDER_LEAD_HOURS`) before its showtime. `ticket.reminder_sent_at` is claimed with a conditional `updateMany` **before** publishing (at-most-once: an instance or tick that loses the claim stays silent, and a lost delivery is deliberately not retried). Skipped: a showtime that already started, a ticket bought inside the window (`issued_at > start − 12 h`), a non-`active` ticket, and a ticket with an open transfer (`revokedAt != null` — its QR is frozen and the current owner cannot use it). The `showtime.date` pre-filter is widened by one day because the column is cinema wall clock while the window is a real instant.
+
 **Endpoints:**
 
 | Method | Path                       | Auth                           | Description                                                                  |
@@ -434,30 +436,36 @@ src/modules/tickets/
 ```
 src/modules/reviews/
 ├── reviews.module.ts
-├── reviews.controller.ts        # GET /, GET /filters, GET /me, POST /, PATCH /:reviewId, DELETE /:reviewId
-├── reviews.service.ts           # CRUD + filters + 10-bucket rating summary (1–10) + my-reviews + syncs movie.rating
-├── reviews.repository.ts        # Prisma queries (countByMovie, getRatingSummary, ...)
+├── reviews.controller.ts        # GET /, GET /filters, GET /me, GET /votes, GET /deleted, POST /, PUT|DELETE /:reviewId/vote, PATCH /:reviewId, PATCH /:reviewId/restore, DELETE /:reviewId
+├── reviews.service.ts           # CRUD + votes + filters + 10-bucket rating summary (1–10) + my-reviews + syncs movie.rating
+├── reviews.repository.ts        # Prisma queries (countByMovie, getRatingSummary, setReviewVote, refreshVoteCounts, ...)
 ├── types/review-sort.type.ts    # REVIEW_SORT_OPTIONS + ReviewSort
+├── interfaces/review-vote-state.interface.ts
 ├── dto/
 │   ├── get-reviews.dto.ts       # movieSlug, sort, pagination, lang
 │   ├── get-my-reviews.dto.ts    # skip, limit, sort, lang (user from auth)
+│   ├── get-review-votes.dto.ts  # movieSlug
 │   ├── create-review.dto.ts     # movieSlug, rating (int 1–10), comment
+│   ├── create-review-vote.dto.ts # value (up | down)
 │   └── update-review.dto.ts     # rating?, comment?
 └── schemas/
-    ├── review.response.schema.ts       # public review shape (+ spec)
+    ├── review.response.schema.ts       # public review shape (+ vote counts) (+ spec)
     └── my-review.response.schema.ts    # own review + movie card (+ spec)
 ```
 
 **Endpoints:**
 
-| Method | Path                        | Auth          | Description                                                                               |
-| ------ | --------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
-| GET    | `/api/v1/reviews`           | No            | Paginated reviews for a movie + rating summary (query: movieSlug, sort, pagination, lang) |
-| GET    | `/api/v1/reviews/filters`   | No            | List review filter options (recent, highest, lowest)                                      |
-| GET    | `/api/v1/reviews/me`        | Bearer/cookie | Current user's reviews with movie cards (query: skip, limit, sort, lang)                  |
-| POST   | `/api/v1/reviews`           | JWT           | Create review (movieSlug, rating, comment)                                                |
-| PATCH  | `/api/v1/reviews/:reviewId` | JWT           | Update own review                                                                         |
-| DELETE | `/api/v1/reviews/:reviewId` | JWT           | Delete own review                                                                         |
+| Method | Path                             | Auth          | Description                                                                               |
+| ------ | -------------------------------- | ------------- | ----------------------------------------------------------------------------------------- |
+| GET    | `/api/v1/reviews`                | No            | Paginated reviews for a movie + rating summary (query: movieSlug, sort, pagination, lang) |
+| GET    | `/api/v1/reviews/filters`        | No            | List review filter options (recent, helpful, highest, lowest)                              |
+| GET    | `/api/v1/reviews/me`             | Bearer/cookie | Current user's reviews with movie cards (query: skip, limit, sort, lang)                  |
+| GET    | `/api/v1/reviews/votes`          | Bearer/cookie | The caller's own votes on one movie (query: movieSlug)                                    |
+| POST   | `/api/v1/reviews`                | JWT           | Create review (movieSlug, rating, comment)                                                |
+| PUT    | `/api/v1/reviews/:reviewId/vote` | JWT           | Set the caller's vote (`value`: up \| down; switch overwrites; `403 SELF_VOTE`)            |
+| DELETE | `/api/v1/reviews/:reviewId/vote` | JWT           | Clear the caller's vote (idempotent)                                                      |
+| PATCH  | `/api/v1/reviews/:reviewId`      | JWT           | Update own review                                                                         |
+| DELETE | `/api/v1/reviews/:reviewId`      | JWT           | Delete own review (ADMIN on another's = soft delete)                                      |
 
 ### 3.14 Wishlist Module ✅ IMPLEMENTED
 
@@ -499,13 +507,16 @@ src/modules/notifications/
 │   ├── notification-type.type.ts  # NOTIFICATION_TYPES + NotificationType
 │   └── notification-code.type.ts  # NOTIFICATION_CODES + NotificationCode
 ├── utils/templates.util.ts      # notice codes → locale-aware renderers (`renderNotice(code, params, lang)` + spec)
+├── utils/showtime-text.util.ts  # ISO instant → cinema-zone text per locale (reminder / reschedule) + spec
 ├── dto/
 │   └── get-notifications.dto.ts # lang (en|vn) + page (≥1) + limit (1–50)
 └── schemas/
     └── notification.response.schema.ts   # `makeNotificationResponseSchema(lang)` — coded row or stored-text fallback (+ spec)
 ```
 
-All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), user-scoped with owner-or-404 on `:id`. **REST is the source of truth**; the gateway is an additive push layer. Producers live in `payments.service` / `ticket-transfer.service` / `ticket-refund.service`, emit **after** the DB transaction commits (fire-and-forget via `void`), pass **IDs only**, and let the repository resolve display data (name/movie title) into `params` while `utils/templates.util.ts` renders the text. A row stores a stable `code` + `params` and the canonical English render; `GET /notifications?lang=` re-renders the text in the requested locale, and a row with no usable code falls back to its stored text. The socket payload is always canonical English (a socket carries no locale) — the client re-reads the REST inbox after a push. The gateway has no message handlers, so global guards/interceptors/filters never run on the socket context — auth is resolved once in `handleConnection` (`handshake.auth.token` → `JwtService.verify` → room `user:<id>`, else `disconnect`). Cross-instance fan-out uses a Redis pub/sub adapter (`RedisIoAdapter` in `main.ts`).
+All routes are `@Public() + ReadAuthGuard` (Bearer JWT **or** refresh cookie), user-scoped with owner-or-404 on `:id`. **REST is the source of truth**; the gateway is an additive push layer. Producers live in `payments.service` / `payment-ipn.service` / `bookings.service` / `tickets.service` (reminder cron) / `ticket-modify.service` / `ticket-transfer.service` / `ticket-refund.service` / `reviews.service`, emit **after** the DB transaction commits (fire-and-forget via `void`), pass **IDs only**, and let the repository resolve display data (name/movie title) into `params` while `utils/templates.util.ts` renders the text. A row stores a stable `code` + `params` and the canonical English render; `GET /notifications?lang=` re-renders the text in the requested locale, and a row with no usable code falls back to its stored text. The socket payload is always canonical English (a socket carries no locale) — the client re-reads the REST inbox after a push. The gateway has no message handlers, so global guards/interceptors/filters never run on the socket context — auth is resolved once in `handleConnection` (`handshake.auth.token` → `JwtService.verify` → room `user:<id>`, else `disconnect`). Cross-instance fan-out uses a Redis pub/sub adapter (`RedisIoAdapter` in `main.ts`).
+
+**16 notice codes** (full table: `api-contract.md` §10): `payment_success`, `payment_failed`, `transfer_received`, `transfer_awaiting_payment`, `transfer_accepted`, `transfer_payment_success`, `transfer_declined`, `transfer_cancelled`, `transfer_expired`, `transfer_offer_expired`, `ticket_cancelled`, `booking_expired`, `ticket_modified`, `showtime_reminder`, `review_removed`, `review_restored`. A producer is silent whenever the conditional write that decided the state matched 0 rows, so a replayed webhook or a lost sweep race cannot double-notify.
 
 **Endpoints:**
 

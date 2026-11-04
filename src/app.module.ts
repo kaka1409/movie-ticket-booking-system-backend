@@ -12,6 +12,7 @@ import { RedisModule } from './integrations/redis/redis.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { MoviesModule } from './modules/movies/movies.module';
+import { MovieResearchModule } from './modules/movie-research/movie-research.module';
 import { ReviewsModule } from './modules/reviews/reviews.module';
 import { ShowtimesModule } from './modules/showtimes/showtimes.module';
 import { CinemasModule } from './modules/cinemas/cinemas.module';
@@ -41,6 +42,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
     AuthModule,
     UsersModule,
     MoviesModule,
+    MovieResearchModule,
     ReviewsModule,
     ShowtimesModule,
     ScheduleModule.forRoot(),

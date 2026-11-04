@@ -34,6 +34,12 @@ MOMO_PARTNER_NAME="PrimeSeat"
 MOMO_STORE_ID="PrimeSeatStore"
 MOMO_REQUEST_TYPE="captureWallet"
 MOMO_HTTP_TIMEOUT_MS=10000
+
+# AI assisted movie discovery (optional until configured)
+TMDB_API_KEY="your-tmdb-api-key"
+OPENROUTER_API_KEY="your-openrouter-api-key"
+OPENROUTER_MODEL="openai/gpt-4o-mini"
+MOVIE_RESEARCH_ENABLED="true"
 ```
 
 Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values). Postgres container credentials live in `.env.local` (gitignored, filled in by hand — placeholders only in `.env.example`) and must match the user/database in `DATABASE_URL`; compose fails fast when they are missing. Never commit real secrets. Every variable is validated at boot by `env.validation.ts` — a missing/invalid one fails startup instead of surfacing later.

@@ -1,6 +1,6 @@
 # Database
 
-PostgreSQL schema for the PrimeSeat booking backend — 32 tables / 32 Prisma models.
+PostgreSQL schema for the PrimeSeat booking backend - 35 tables / 35 Prisma models.
 
 - **Source of truth**: [`prisma/schema.prisma`](../prisma/schema.prisma) (Prisma 7, `prisma-client` generator → `src/generated/prisma`)
 - **DDL snapshot**: [`prisma/sql/schema.sql`](../prisma/sql/schema.sql) — generated (`prisma migrate diff --from-empty --to-schema prisma/schema.prisma --script`) plus the raw CHECK/EXCLUDE/partial-index block from §6; migrations under `prisma/migrations/` are what actually run
@@ -24,7 +24,9 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 | Table         | Model        | Purpose                                                                                                                                                                                                                                                                    |
 | ------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `movie`       | `Movie`      | Films. `status` (`MovieStatus` enum: `now_showing`/`coming_soon`/`ended`), `slug` unique, `age_rating_id` FK→`age_rating`, featured fields (`is_featured`, `featured_from/to`, `featured_label`, `featured_description`), `rating` `Decimal(3,1)` = effective score (live-review average, else `editorial_rating`), `editorial_rating` `Decimal(3,1)` = admin-curated fallback, `language` plain string |
+| `movie`       | `Movie`      | Films. `status` (`MovieStatus` enum: `now_showing`/`coming_soon`/`ended`), `slug` unique, `age_rating_id` FK→`age_rating`, featured fields (`is_featured`, `featured_from/to`, `featured_label`, `featured_description`), `rating` `Decimal(3,1)` nullable = review average (`NULL` = not rated yet), `language` plain string |
+| `movie_research_candidate` | `MovieResearchCandidate` | TMDB discoveries with AI enrichment, market/source metadata, review status and optional imported movie link |
+| `movie_research_run` | `MovieResearchRun` | Daily or admin-triggered discovery run history and result counts |
 | `genre`       | `Genre`      | Genre lookup (`name` unique, `sort_order`, `is_active`)                                                                                                                                                                                                                    |
 | `movie_genre` | `MovieGenre` | movie ↔ genre (N:1)                                                                                                                                                                                                                                                        |
 | `format`      | `Format`     | Showtime format lookup (`name` unique: `2D`, `IMAX`, `4DX`)                                                                                                                                                                                                                |
@@ -57,7 +59,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | `seat_reservation`     | `SeatReservation`    | **Live availability arbiter** — committed rows only (`booking_id` required); soft holds moved to Redis (§7)                                                                                                                                                                                                                                         |
 | `payment`              | `Payment`            | Row per attempt (`booking_id` **not** unique — retries; `booking_id` stays required even for a transfer charge, because it is the ticket's original order and the sender's refund route), `transfer_id` (set only when `kind='transfer'` — the accepted deal this charge pays for), `amount`, `status`, `kind` (`booking`/`transfer`; the `modification_topup`/`modification_refund` members are reserved and unused — modifications are same-price only), `transaction_ref` unique, `reason`, plus the provider handle (`provider_request_id`, `pay_url`, `qr_payload`, `deeplink`, `expires_at`, `ipn_received_at`, `paid_at`, `raw_ipn`) |
 | `payment_method`       | `PaymentMethodOption` | Display catalog behind `GET /payment-methods`: PK `id` **is** the `PaymentMethod` enum, `name_en`/`name_vi`, `description_en`/`description_vi`, `sort_order`, `is_active`. Label + order + kill switch are data; whether a method is *sellable* stays runtime state (`is_active && registry.isEnabled(id)`), never a column |
-| `ticket`               | `Ticket`             | Entitlement per paid booking (`booking_id` unique): `owner_id`, `qr_token` unique, `status` (`TicketStatus`: `active`/`used`/`expired`/`cancelled`/`refunded`), `used_at` (check-in stamp), `revoked_at` kills transfer QR                                                                                                                          |
+| `ticket`               | `Ticket`             | Entitlement per paid booking (`booking_id` unique): `owner_id`, `qr_token` unique, `status` (`TicketStatus`: `active`/`used`/`expired`/`cancelled`/`refunded`), `used_at` (check-in stamp), `revoked_at` kills transfer QR, `reminder_sent_at` (dedupe stamp for the one `showtime_reminder`; no index — the sweep pre-filters on `showtime.date`, and the table stays small)                                                        |
 | `ticket_transfer`      | `TicketTransfer`     | Whole-ticket transfer (`sender`, `recipient`), `status` (`TransferStatus`), `amount` — the booking total (seats + snacks) frozen when the offer opens and what the recipient must pay, `payment_expires_at` — stamped once at accept, `null` while the decision is open. No seat subset and no snack flag                                                                                                                                  |
 | `ticket_modification`  | `TicketModification` | Audit row per change (`ticket_id` **unique** = one change per ticket, the concurrency arbiter): `actor_id`, `from_/to_showtime_id`, `from_/to_seat_ids` (`TEXT[]`). No money columns — a modification never reprices                                                                                                                                  |
 | `refund`               | `Refund`             | Refund rows — **1:N per payment** (`payment_id` indexed, not unique); carries the provider refund ids, `raw_payload`, `completed_at`, `failure_reason`                                                                                                                                                                                              |
@@ -81,7 +83,8 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 | Table          | Model          | Purpose                                  |
 | -------------- | -------------- | ---------------------------------------- |
-| `review`       | `Review`       | Ratings/comments, one per user per movie; `deleted_at` = moderation soft delete (ADMIN branch of `DELETE /reviews/:id`; owner deletes stay hard; live-only partial index `review_deleted_at_live_idx WHERE deleted_at IS NULL`) |
+| `review`       | `Review`       | Ratings/comments, one per user per movie; `deleted_at` = moderation soft delete (ADMIN branch of `DELETE /reviews/:id`; owner deletes stay hard; live-only partial index `review_deleted_at_live_idx WHERE deleted_at IS NULL`). `upvote_count`/`downvote_count` are denormalized tallies recomputed from `review_vote` inside the vote transaction |
+| `review_vote`  | `ReviewVote`   | one helpfulness vote per user per review (`PK (review_id, user_id)`); the author can never vote on their own review (`403 SELF_VOTE`) |
 | `wishlist`     | `Wishlist`     | user ↔ movie saves                       |
 | `notification` | `Notification` | user (↔ movie) notifications             |
 
@@ -89,7 +92,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 
 ## 2. Foreign keys & restore order
 
-`onDelete` is explicit on every FK. **Cascade** (child dies with its parent): `refresh_token`→`user`; `booking_seat`/`seat_reservation`/`booking_combo`/`booking_food`/`payment`→`booking`; `ticket_transfer`→`ticket`; `refund`→`payment`; `room`/`seat`/`room_seat_config`→`cinema`/`room`; `movie_genre`/`movie_cast`→`movie`; `review`/`wishlist`/`notification`→`user`/`movie`. **Restrict** (lookups and history that must outlive a delete): `movie.age_rating_id`, `showtime.movie/room/format`, `booking.user/showtime`, `ticket.booking/owner`, `ticket_transfer.sender/recipient`, `payment.transfer_id`, `seat_type`/`seat`/`combo`/`food_item` references, `genre` reference.
+`onDelete` is explicit on every FK. **Cascade** (child dies with its parent): `refresh_token`→`user`; `booking_seat`/`seat_reservation`/`booking_combo`/`booking_food`/`payment`→`booking`; `ticket_transfer`→`ticket`; `refund`→`payment`; `room`/`seat`/`room_seat_config`→`cinema`/`room`; `movie_genre`/`movie_cast`→`movie`; `review`/`review_vote`/`wishlist`/`notification`→`user`/`movie`/`review`. **Restrict** (lookups and history that must outlive a delete): `movie.age_rating_id`, `showtime.movie/room/format`, `booking.user/showtime`, `ticket.booking/owner`, `ticket_transfer.sender/recipient`, `payment.transfer_id`, `seat_type`/`seat`/`combo`/`food_item` references, `genre` reference.
 
 **Insert order (parents first)** — relevant for hand-written restore SQL; `pg_dump`/pgAdmin Restore already orders statements correctly:
 
@@ -102,6 +105,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | 5    | `booking`                                                                                                                           | `user`, `showtime`                                             |
 | 6    | `booking_seat`, `seat_reservation`, `booking_combo`, `booking_food`, `payment`, `ticket`, `ticket_transfer`                          | `booking`/`ticket` (+ `seat` / `combo` / `food_item` / `user`) |
 | 7    | `refund`, `review`, `wishlist`, `notification`                                                                                      | `payment` / `movie` / `user`                                   |
+| 8    | `review_vote`                                                                                                                       | `review`, `user`                                               |
 
 Delete order is the reverse (or `TRUNCATE … CASCADE`).
 
@@ -146,6 +150,7 @@ movie ─┬─< movie_genre >─ genre
 | `ticket_modification`             | `ticket_id`                                                                                      | one change per ticket → `409 MODIFICATION_LIMIT_REACHED` (insert-first, so concurrent changes cannot both win)              |
 | `refund`                          | — (`payment_id` indexed)                                                                         | **1:N** — a payment can be refunded more than once                                                                          |
 | `review`                          | `(user_id, movie_id)`                                                                            | one review per user per movie → `409 ALREADY_REVIEWED`                                                                      |
+| `review_vote`                     | `(review_id, user_id)` (PK)                                                                      | one vote per user per review — switching sides overwrites the row                                                           |
 
 ---
 
@@ -167,6 +172,7 @@ Closed vocabularies are native PG `ENUM` types (DB-level validation + generated 
 | `RefundReason`      | `user_cancelled` · `transfer_settlement` · `modification_downgrade`\* · `payment_after_expiry` · `duplicate_payment` | `refund.reason`          |
 | `TicketStatus`      | `active` · `used` · `expired` · `cancelled` · `refunded`                                                          | `ticket.status`          |
 | `TransferStatus`    | `pending` · `awaiting_payment` · `accepted` · `declined` · `cancelled` · `expired`                                | `ticket_transfer.status` |
+| `ReviewVoteValue`   | `up` · `down`                                                                                                     | `review_vote.value`      |
 
 Open catalogs stay plain strings: `notification.type`, `food_item.category`. `refresh_token.revoked` is boolean; showtime availability is _not stored_ — computed as `start datetime > now` in `ShowtimesService`. Import generated enums from `src/generated/prisma/client` (e.g. `import { MovieStatus } from 'src/generated/prisma/client'`). DB-level `CHECK`/`EXCLUDE` constraints (listed only in raw SQL) are in §6.
 
@@ -178,8 +184,7 @@ Open catalogs stay plain strings: `notification.type`, `food_item.category`. `re
 
 - **VND amounts** are `Decimal(12, 2)`: `seat_type.base_price`, `combo.price`, `food_item.price`, `booking.total_price`, `booking_seat.price`, `booking_combo.price`, `booking_food.price`, `payment.amount`, `refund.amount`, `ticket_transfer.amount`. Prices are integers in practice; the booking flow prices **server-side** (contract §4.9). `ticket_transfer.amount` is a snapshot of `booking.total_price` at offer time — the money invariant is recipient pays exactly that, sender is refunded exactly that.
 - **Snapshots**: `booking_seat.price` / `booking_combo.price` / `booking_food.price` freeze the price at purchase time so a later catalog change never rewrites what the buyer paid (sum equals `booking.total_price`).
-- `movie.rating` is `Decimal(3, 1)` (0–10 scale) — the **effective score**: the live-review average while any non-deleted review exists, otherwise the admin-curated `editorial_rating`. All read paths, filters, sorts and rankings use this single field.
-- `movie.editorial_rating` is `Decimal(3, 1)` (0–10) — the curated fallback edited from the admin console (`POST`/`PATCH /movies` → `editorialRating`). It only drives `rating` while the movie has no reviews; once reviews exist the crowd average wins and editing the editorial score does not move `rating`.
+- `movie.rating` is `Decimal(3, 1)` **nullable** (0–10 scale) — the crowd's score only: the average of the non-deleted reviews, `NULL` while the movie has none. There is no editorial fallback and no `0` sentinel, so `NULL` is the single "not rated yet" signal every read path (cards, hero, `ratingMin/Max`, related-movies ranking) must handle. It is recomputed inside each review write's transaction.
 - Seat prices are derived from `seat_type.base_price` per room/row via `room_seat_config` segments; SweetBox pair price = 2 × 280 000 VND.
 
 ### Timezone convention
@@ -196,9 +201,9 @@ Consequence: booking/payment windows are compared **in SQL** (`expires_at > now`
 
 ## 6. Database-level integrity constraints (raw SQL only)
 
-These live **only** in the migration SQL (`prisma/migrations/20261017094938_harden_schema_enums_and_constraints/` + `20261022050304_add_payment_intent/` + `20261024043952_transfer_whole_ticket_payment/`) — Prisma's schema language cannot express them, so `prisma migrate diff` ignores them (no drift). All present in the running DB:
+These live **only** in the migration SQL (`prisma/migrations/20261017094938_harden_schema_enums_and_constraints/` + `20261022050304_add_payment_intent/` + `20261024043952_transfer_whole_ticket_payment/` + `20261102140000_review_votes/`) — Prisma's schema language cannot express them, so `prisma migrate diff` ignores them (no drift). All present in the running DB:
 
-- **`CHECK` — numeric ranges / non-negativity**: `movie_rating_range` (0–10), `movie_editorial_rating_range` (0–10), `review_rating_range` (1–10), `seat_type_base_price_nonneg`, `combo_price_nonneg`, `food_item_price_nonneg`, `booking_total_price_nonneg`, `booking_seat_price_nonneg`, `booking_combo_price_nonneg`, `booking_food_price_nonneg`, `payment_amount_nonneg`, `refund_amount_nonneg`, `booking_combo_quantity_pos` (`> 0`), `booking_food_quantity_pos` (`> 0`).
+- **`CHECK` — numeric ranges / non-negativity**: `movie_rating_range` (0–10, `NULL` passes), `review_rating_range` (1–10), `review_vote_counts_nonneg` (`upvote_count`/`downvote_count` ≥ 0), `seat_type_base_price_nonneg`, `combo_price_nonneg`, `food_item_price_nonneg`, `booking_total_price_nonneg`, `booking_seat_price_nonneg`, `booking_combo_price_nonneg`, `booking_food_price_nonneg`, `payment_amount_nonneg`, `refund_amount_nonneg`, `booking_combo_quantity_pos` (`> 0`), `booking_food_quantity_pos` (`> 0`).
 - **`EXCLUDE` — no double-booked room**: `showtime_room_no_overlap` uses `btree_gist` to forbid two showtimes in the same room whose `[start, end)` ranges overlap.
   ```sql
   EXCLUDE USING gist (
