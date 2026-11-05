@@ -123,6 +123,18 @@ const envSchema = z
       .enum(['true', 'false'])
       .optional()
       .default('true'),
+    /**
+     * Avatar object storage. `disabled` (the default) keeps a fresh clone
+     * booting: the upload route answers 503 MEDIA_NOT_CONFIGURED instead of the
+     * app refusing to start without credentials.
+     */
+    MEDIA_STORAGE: z
+      .enum(['disabled', 'cloudinary'])
+      .optional()
+      .default('disabled'),
+    CLOUDINARY_CLOUD_NAME: z.string().optional(),
+    CLOUDINARY_API_KEY: z.string().optional(),
+    CLOUDINARY_API_SECRET: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     // A "live" deployment pointed at the sandbox host would look healthy while
@@ -139,7 +151,25 @@ const envSchema = z
       });
     }
 
+    // A storage adapter chosen without credentials would otherwise fail on the
+    // first upload instead of at boot.
+    if (env.MEDIA_STORAGE === 'cloudinary') {
+      for (const key of [
+        'CLOUDINARY_CLOUD_NAME',
+        'CLOUDINARY_API_KEY',
+        'CLOUDINARY_API_SECRET',
+      ] as const) {
+        if (env[key]) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} is required when MEDIA_STORAGE is "cloudinary"`,
+        });
+      }
+    }
+
     if (env.PAYMENT_GATEWAY_MODE === 'simulated') return;
+
     for (const key of REAL_GATEWAY_REQUIRED_KEYS) {
       if (env[key]) continue;
       ctx.addIssue({
