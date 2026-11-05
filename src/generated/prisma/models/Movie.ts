@@ -49,6 +49,7 @@ export type MovieMinAggregateOutputType = {
   releaseDate: Date | null
   ageRatingId: string | null
   posterUrl: string | null
+  trailerUrl: string | null
   rating: runtime.Decimal | null
   status: $Enums.MovieStatus | null
   isFeatured: boolean | null
@@ -75,6 +76,7 @@ export type MovieMaxAggregateOutputType = {
   releaseDate: Date | null
   ageRatingId: string | null
   posterUrl: string | null
+  trailerUrl: string | null
   rating: runtime.Decimal | null
   status: $Enums.MovieStatus | null
   isFeatured: boolean | null
@@ -101,6 +103,7 @@ export type MovieCountAggregateOutputType = {
   releaseDate: number
   ageRatingId: number
   posterUrl: number
+  trailerUrl: number
   rating: number
   status: number
   isFeatured: number
@@ -141,6 +144,7 @@ export type MovieMinAggregateInputType = {
   releaseDate?: true
   ageRatingId?: true
   posterUrl?: true
+  trailerUrl?: true
   rating?: true
   status?: true
   isFeatured?: true
@@ -167,6 +171,7 @@ export type MovieMaxAggregateInputType = {
   releaseDate?: true
   ageRatingId?: true
   posterUrl?: true
+  trailerUrl?: true
   rating?: true
   status?: true
   isFeatured?: true
@@ -193,6 +198,7 @@ export type MovieCountAggregateInputType = {
   releaseDate?: true
   ageRatingId?: true
   posterUrl?: true
+  trailerUrl?: true
   rating?: true
   status?: true
   isFeatured?: true
@@ -306,6 +312,7 @@ export type MovieGroupByOutputType = {
   releaseDate: Date | null
   ageRatingId: string | null
   posterUrl: string | null
+  trailerUrl: string | null
   rating: runtime.Decimal | null
   status: $Enums.MovieStatus
   isFeatured: boolean
@@ -355,6 +362,7 @@ export type MovieWhereInput = {
   releaseDate?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   ageRatingId?: Prisma.UuidNullableFilter<"Movie"> | string | null
   posterUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
+  trailerUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
   rating?: Prisma.DecimalNullableFilter<"Movie"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFilter<"Movie"> | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFilter<"Movie"> | boolean
@@ -388,6 +396,7 @@ export type MovieOrderByWithRelationInput = {
   releaseDate?: Prisma.SortOrderInput | Prisma.SortOrder
   ageRatingId?: Prisma.SortOrderInput | Prisma.SortOrder
   posterUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   rating?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -424,6 +433,7 @@ export type MovieWhereUniqueInput = Prisma.AtLeast<{
   releaseDate?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   ageRatingId?: Prisma.UuidNullableFilter<"Movie"> | string | null
   posterUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
+  trailerUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
   rating?: Prisma.DecimalNullableFilter<"Movie"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFilter<"Movie"> | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFilter<"Movie"> | boolean
@@ -457,6 +467,7 @@ export type MovieOrderByWithAggregationInput = {
   releaseDate?: Prisma.SortOrderInput | Prisma.SortOrder
   ageRatingId?: Prisma.SortOrderInput | Prisma.SortOrder
   posterUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   rating?: Prisma.SortOrderInput | Prisma.SortOrder
   status?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -491,6 +502,7 @@ export type MovieScalarWhereWithAggregatesInput = {
   releaseDate?: Prisma.DateTimeNullableWithAggregatesFilter<"Movie"> | Date | string | null
   ageRatingId?: Prisma.UuidNullableWithAggregatesFilter<"Movie"> | string | null
   posterUrl?: Prisma.StringNullableWithAggregatesFilter<"Movie"> | string | null
+  trailerUrl?: Prisma.StringNullableWithAggregatesFilter<"Movie"> | string | null
   rating?: Prisma.DecimalNullableWithAggregatesFilter<"Movie"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusWithAggregatesFilter<"Movie"> | $Enums.MovieStatus
   isFeatured?: Prisma.BoolWithAggregatesFilter<"Movie"> | boolean
@@ -516,6 +528,7 @@ export type MovieCreateInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -549,6 +562,7 @@ export type MovieUncheckedCreateInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -580,6 +594,7 @@ export type MovieUpdateInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -613,6 +628,7 @@ export type MovieUncheckedUpdateInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -645,6 +661,7 @@ export type MovieCreateManyInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -670,6 +687,7 @@ export type MovieUpdateManyMutationInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -696,6 +714,7 @@ export type MovieUncheckedUpdateManyInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -722,6 +741,7 @@ export type MovieCountOrderByAggregateInput = {
   releaseDate?: Prisma.SortOrder
   ageRatingId?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   rating?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -754,6 +774,7 @@ export type MovieMaxOrderByAggregateInput = {
   releaseDate?: Prisma.SortOrder
   ageRatingId?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   rating?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -780,6 +801,7 @@ export type MovieMinOrderByAggregateInput = {
   releaseDate?: Prisma.SortOrder
   ageRatingId?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   rating?: Prisma.SortOrder
   status?: Prisma.SortOrder
   isFeatured?: Prisma.SortOrder
@@ -979,6 +1001,7 @@ export type MovieCreateWithoutResearchCandidateInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1011,6 +1034,7 @@ export type MovieUncheckedCreateWithoutResearchCandidateInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1057,6 +1081,7 @@ export type MovieUpdateWithoutResearchCandidateInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1089,6 +1114,7 @@ export type MovieUncheckedUpdateWithoutResearchCandidateInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1119,6 +1145,7 @@ export type MovieCreateWithoutGenresInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1151,6 +1178,7 @@ export type MovieUncheckedCreateWithoutGenresInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1197,6 +1225,7 @@ export type MovieUpdateWithoutGenresInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1229,6 +1258,7 @@ export type MovieUncheckedUpdateWithoutGenresInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1259,6 +1289,7 @@ export type MovieCreateWithoutAgeRatingInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1290,6 +1321,7 @@ export type MovieUncheckedCreateWithoutAgeRatingInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1351,6 +1383,7 @@ export type MovieScalarWhereInput = {
   releaseDate?: Prisma.DateTimeNullableFilter<"Movie"> | Date | string | null
   ageRatingId?: Prisma.UuidNullableFilter<"Movie"> | string | null
   posterUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
+  trailerUrl?: Prisma.StringNullableFilter<"Movie"> | string | null
   rating?: Prisma.DecimalNullableFilter<"Movie"> | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFilter<"Movie"> | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFilter<"Movie"> | boolean
@@ -1376,6 +1409,7 @@ export type MovieCreateWithoutCastMembersInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1408,6 +1442,7 @@ export type MovieUncheckedCreateWithoutCastMembersInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1454,6 +1489,7 @@ export type MovieUpdateWithoutCastMembersInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1486,6 +1522,7 @@ export type MovieUncheckedUpdateWithoutCastMembersInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1516,6 +1553,7 @@ export type MovieCreateWithoutShowtimesInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1548,6 +1586,7 @@ export type MovieUncheckedCreateWithoutShowtimesInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1594,6 +1633,7 @@ export type MovieUpdateWithoutShowtimesInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1626,6 +1666,7 @@ export type MovieUncheckedUpdateWithoutShowtimesInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1656,6 +1697,7 @@ export type MovieCreateWithoutReviewsInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1688,6 +1730,7 @@ export type MovieUncheckedCreateWithoutReviewsInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1734,6 +1777,7 @@ export type MovieUpdateWithoutReviewsInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1766,6 +1810,7 @@ export type MovieUncheckedUpdateWithoutReviewsInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1796,6 +1841,7 @@ export type MovieCreateWithoutWishlistsInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1828,6 +1874,7 @@ export type MovieUncheckedCreateWithoutWishlistsInput = {
   releaseDate?: Date | string | null
   ageRatingId?: string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1874,6 +1921,7 @@ export type MovieUpdateWithoutWishlistsInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1906,6 +1954,7 @@ export type MovieUncheckedUpdateWithoutWishlistsInput = {
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   ageRatingId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1936,6 +1985,7 @@ export type MovieCreateManyAgeRatingInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   rating?: runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: $Enums.MovieStatus
   isFeatured?: boolean
@@ -1961,6 +2011,7 @@ export type MovieUpdateWithoutAgeRatingInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -1992,6 +2043,7 @@ export type MovieUncheckedUpdateWithoutAgeRatingInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2023,6 +2075,7 @@ export type MovieUncheckedUpdateManyWithoutAgeRatingInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   rating?: Prisma.NullableDecimalFieldUpdateOperationsInput | runtime.Decimal | runtime.DecimalJsLike | number | string | null
   status?: Prisma.EnumMovieStatusFieldUpdateOperationsInput | $Enums.MovieStatus
   isFeatured?: Prisma.BoolFieldUpdateOperationsInput | boolean
@@ -2116,6 +2169,7 @@ export type MovieSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   releaseDate?: boolean
   ageRatingId?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   rating?: boolean
   status?: boolean
   isFeatured?: boolean
@@ -2150,6 +2204,7 @@ export type MovieSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   releaseDate?: boolean
   ageRatingId?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   rating?: boolean
   status?: boolean
   isFeatured?: boolean
@@ -2177,6 +2232,7 @@ export type MovieSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   releaseDate?: boolean
   ageRatingId?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   rating?: boolean
   status?: boolean
   isFeatured?: boolean
@@ -2204,6 +2260,7 @@ export type MovieSelectScalar = {
   releaseDate?: boolean
   ageRatingId?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   rating?: boolean
   status?: boolean
   isFeatured?: boolean
@@ -2219,7 +2276,7 @@ export type MovieSelectScalar = {
   updatedAt?: boolean
 }
 
-export type MovieOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "synopsis" | "director" | "language" | "duration" | "releaseDate" | "ageRatingId" | "posterUrl" | "rating" | "status" | "isFeatured" | "featuredLabel" | "featuredDescription" | "featuredFrom" | "featuredTo" | "featuredOrder" | "synopsisVi" | "featuredLabelVi" | "featuredDescriptionVi" | "createdAt" | "updatedAt", ExtArgs["result"]["movie"]>
+export type MovieOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "title" | "slug" | "synopsis" | "director" | "language" | "duration" | "releaseDate" | "ageRatingId" | "posterUrl" | "trailerUrl" | "rating" | "status" | "isFeatured" | "featuredLabel" | "featuredDescription" | "featuredFrom" | "featuredTo" | "featuredOrder" | "synopsisVi" | "featuredLabelVi" | "featuredDescriptionVi" | "createdAt" | "updatedAt", ExtArgs["result"]["movie"]>
 export type MovieInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   ageRating?: boolean | Prisma.Movie$ageRatingArgs<ExtArgs>
   genres?: boolean | Prisma.Movie$genresArgs<ExtArgs>
@@ -2259,6 +2316,11 @@ export type $MoviePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     releaseDate: Date | null
     ageRatingId: string | null
     posterUrl: string | null
+    /**
+     * Canonical watch page (YouTube/Vimeo) — the frontend derives the embed URL,
+     * so a provider/parameter change never needs a migration.
+     */
+    trailerUrl: string | null
     /**
      * Live-review average (0–10, one decimal) — the only score the app shows.
      * NULL = the movie has no visible review yet; there is deliberately no
@@ -2717,6 +2779,7 @@ export interface MovieFieldRefs {
   readonly releaseDate: Prisma.FieldRef<"Movie", 'DateTime'>
   readonly ageRatingId: Prisma.FieldRef<"Movie", 'String'>
   readonly posterUrl: Prisma.FieldRef<"Movie", 'String'>
+  readonly trailerUrl: Prisma.FieldRef<"Movie", 'String'>
   readonly rating: Prisma.FieldRef<"Movie", 'Decimal'>
   readonly status: Prisma.FieldRef<"Movie", 'MovieStatus'>
   readonly isFeatured: Prisma.FieldRef<"Movie", 'Boolean'>

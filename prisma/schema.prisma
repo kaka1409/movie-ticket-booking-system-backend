@@ -130,6 +130,10 @@ model User {
   phone         String?
   dob           DateTime?      @db.Date
   avatarUrl     String?        @map("avatar_url")
+  /// Storage object id of `avatarUrl` (e.g. the Cloudinary public id). Kept
+  /// explicitly so replacing an avatar can delete the previous object without
+  /// parsing a vendor URL back into a key.
+  avatarPublicId String?       @map("avatar_public_id")
   role          UserRole       @default(USER)
   status        UserStatus     @default(active)
   refreshTokens RefreshToken[]
@@ -178,6 +182,9 @@ model Movie {
   releaseDate DateTime?   @map("release_date") @db.Date
   ageRatingId String?     @map("age_rating_id") @db.Uuid
   posterUrl   String?     @map("poster_url")
+  /// Canonical watch page (YouTube/Vimeo) — the frontend derives the embed URL,
+  /// so a provider/parameter change never needs a migration.
+  trailerUrl  String?     @map("trailer_url")
   /// Live-review average (0–10, one decimal) — the only score the app shows.
   /// NULL = the movie has no visible review yet; there is deliberately no
   /// fallback score. Denormalized because Prisma cannot ORDER BY an aggregate.
@@ -228,6 +235,7 @@ model MovieResearchCandidate {
   duration        Int?
   releaseDate     DateTime? @map("release_date") @db.Date
   posterUrl       String?  @map("poster_url")
+  trailerUrl      String?  @map("trailer_url")
   genres          Json     @default("[]")
   markets         Json     @default("[]")
   sourceUrl       String   @map("source_url")

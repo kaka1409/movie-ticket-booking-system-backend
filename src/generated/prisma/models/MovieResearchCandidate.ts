@@ -50,6 +50,7 @@ export type MovieResearchCandidateMinAggregateOutputType = {
   duration: number | null
   releaseDate: Date | null
   posterUrl: string | null
+  trailerUrl: string | null
   sourceUrl: string | null
   aiReason: string | null
   aiConfidence: number | null
@@ -72,6 +73,7 @@ export type MovieResearchCandidateMaxAggregateOutputType = {
   duration: number | null
   releaseDate: Date | null
   posterUrl: string | null
+  trailerUrl: string | null
   sourceUrl: string | null
   aiReason: string | null
   aiConfidence: number | null
@@ -94,6 +96,7 @@ export type MovieResearchCandidateCountAggregateOutputType = {
   duration: number
   releaseDate: number
   posterUrl: number
+  trailerUrl: number
   genres: number
   markets: number
   sourceUrl: number
@@ -132,6 +135,7 @@ export type MovieResearchCandidateMinAggregateInputType = {
   duration?: true
   releaseDate?: true
   posterUrl?: true
+  trailerUrl?: true
   sourceUrl?: true
   aiReason?: true
   aiConfidence?: true
@@ -154,6 +158,7 @@ export type MovieResearchCandidateMaxAggregateInputType = {
   duration?: true
   releaseDate?: true
   posterUrl?: true
+  trailerUrl?: true
   sourceUrl?: true
   aiReason?: true
   aiConfidence?: true
@@ -176,6 +181,7 @@ export type MovieResearchCandidateCountAggregateInputType = {
   duration?: true
   releaseDate?: true
   posterUrl?: true
+  trailerUrl?: true
   genres?: true
   markets?: true
   sourceUrl?: true
@@ -287,6 +293,7 @@ export type MovieResearchCandidateGroupByOutputType = {
   duration: number | null
   releaseDate: Date | null
   posterUrl: string | null
+  trailerUrl: string | null
   genres: runtime.JsonValue
   markets: runtime.JsonValue
   sourceUrl: string
@@ -334,6 +341,7 @@ export type MovieResearchCandidateWhereInput = {
   duration?: Prisma.IntNullableFilter<"MovieResearchCandidate"> | number | null
   releaseDate?: Prisma.DateTimeNullableFilter<"MovieResearchCandidate"> | Date | string | null
   posterUrl?: Prisma.StringNullableFilter<"MovieResearchCandidate"> | string | null
+  trailerUrl?: Prisma.StringNullableFilter<"MovieResearchCandidate"> | string | null
   genres?: Prisma.JsonFilter<"MovieResearchCandidate">
   markets?: Prisma.JsonFilter<"MovieResearchCandidate">
   sourceUrl?: Prisma.StringFilter<"MovieResearchCandidate"> | string
@@ -359,6 +367,7 @@ export type MovieResearchCandidateOrderByWithRelationInput = {
   duration?: Prisma.SortOrderInput | Prisma.SortOrder
   releaseDate?: Prisma.SortOrderInput | Prisma.SortOrder
   posterUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   genres?: Prisma.SortOrder
   markets?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
@@ -388,6 +397,7 @@ export type MovieResearchCandidateWhereUniqueInput = Prisma.AtLeast<{
   duration?: Prisma.IntNullableFilter<"MovieResearchCandidate"> | number | null
   releaseDate?: Prisma.DateTimeNullableFilter<"MovieResearchCandidate"> | Date | string | null
   posterUrl?: Prisma.StringNullableFilter<"MovieResearchCandidate"> | string | null
+  trailerUrl?: Prisma.StringNullableFilter<"MovieResearchCandidate"> | string | null
   genres?: Prisma.JsonFilter<"MovieResearchCandidate">
   markets?: Prisma.JsonFilter<"MovieResearchCandidate">
   sourceUrl?: Prisma.StringFilter<"MovieResearchCandidate"> | string
@@ -412,6 +422,7 @@ export type MovieResearchCandidateOrderByWithAggregationInput = {
   duration?: Prisma.SortOrderInput | Prisma.SortOrder
   releaseDate?: Prisma.SortOrderInput | Prisma.SortOrder
   posterUrl?: Prisma.SortOrderInput | Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrderInput | Prisma.SortOrder
   genres?: Prisma.SortOrder
   markets?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
@@ -444,6 +455,7 @@ export type MovieResearchCandidateScalarWhereWithAggregatesInput = {
   duration?: Prisma.IntNullableWithAggregatesFilter<"MovieResearchCandidate"> | number | null
   releaseDate?: Prisma.DateTimeNullableWithAggregatesFilter<"MovieResearchCandidate"> | Date | string | null
   posterUrl?: Prisma.StringNullableWithAggregatesFilter<"MovieResearchCandidate"> | string | null
+  trailerUrl?: Prisma.StringNullableWithAggregatesFilter<"MovieResearchCandidate"> | string | null
   genres?: Prisma.JsonWithAggregatesFilter<"MovieResearchCandidate">
   markets?: Prisma.JsonWithAggregatesFilter<"MovieResearchCandidate">
   sourceUrl?: Prisma.StringWithAggregatesFilter<"MovieResearchCandidate"> | string
@@ -468,6 +480,7 @@ export type MovieResearchCandidateCreateInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl: string
@@ -492,6 +505,7 @@ export type MovieResearchCandidateUncheckedCreateInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl: string
@@ -516,6 +530,7 @@ export type MovieResearchCandidateUpdateInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -540,6 +555,7 @@ export type MovieResearchCandidateUncheckedUpdateInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -564,6 +580,7 @@ export type MovieResearchCandidateCreateManyInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl: string
@@ -588,6 +605,7 @@ export type MovieResearchCandidateUpdateManyMutationInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -611,6 +629,7 @@ export type MovieResearchCandidateUncheckedUpdateManyInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -640,6 +659,7 @@ export type MovieResearchCandidateCountOrderByAggregateInput = {
   duration?: Prisma.SortOrder
   releaseDate?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   genres?: Prisma.SortOrder
   markets?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
@@ -670,6 +690,7 @@ export type MovieResearchCandidateMaxOrderByAggregateInput = {
   duration?: Prisma.SortOrder
   releaseDate?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
   aiReason?: Prisma.SortOrder
   aiConfidence?: Prisma.SortOrder
@@ -692,6 +713,7 @@ export type MovieResearchCandidateMinOrderByAggregateInput = {
   duration?: Prisma.SortOrder
   releaseDate?: Prisma.SortOrder
   posterUrl?: Prisma.SortOrder
+  trailerUrl?: Prisma.SortOrder
   sourceUrl?: Prisma.SortOrder
   aiReason?: Prisma.SortOrder
   aiConfidence?: Prisma.SortOrder
@@ -760,6 +782,7 @@ export type MovieResearchCandidateCreateWithoutImportedMovieInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl: string
@@ -783,6 +806,7 @@ export type MovieResearchCandidateUncheckedCreateWithoutImportedMovieInput = {
   duration?: number | null
   releaseDate?: Date | string | null
   posterUrl?: string | null
+  trailerUrl?: string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl: string
@@ -822,6 +846,7 @@ export type MovieResearchCandidateUpdateWithoutImportedMovieInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -845,6 +870,7 @@ export type MovieResearchCandidateUncheckedUpdateWithoutImportedMovieInput = {
   duration?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   releaseDate?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   posterUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  trailerUrl?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   genres?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   markets?: Prisma.JsonNullValueInput | runtime.InputJsonValue
   sourceUrl?: Prisma.StringFieldUpdateOperationsInput | string
@@ -870,6 +896,7 @@ export type MovieResearchCandidateSelect<ExtArgs extends runtime.Types.Extension
   duration?: boolean
   releaseDate?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   genres?: boolean
   markets?: boolean
   sourceUrl?: boolean
@@ -895,6 +922,7 @@ export type MovieResearchCandidateSelectCreateManyAndReturn<ExtArgs extends runt
   duration?: boolean
   releaseDate?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   genres?: boolean
   markets?: boolean
   sourceUrl?: boolean
@@ -920,6 +948,7 @@ export type MovieResearchCandidateSelectUpdateManyAndReturn<ExtArgs extends runt
   duration?: boolean
   releaseDate?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   genres?: boolean
   markets?: boolean
   sourceUrl?: boolean
@@ -945,6 +974,7 @@ export type MovieResearchCandidateSelectScalar = {
   duration?: boolean
   releaseDate?: boolean
   posterUrl?: boolean
+  trailerUrl?: boolean
   genres?: boolean
   markets?: boolean
   sourceUrl?: boolean
@@ -957,7 +987,7 @@ export type MovieResearchCandidateSelectScalar = {
   updatedAt?: boolean
 }
 
-export type MovieResearchCandidateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tmdbId" | "title" | "originalTitle" | "synopsis" | "synopsisVi" | "director" | "language" | "duration" | "releaseDate" | "posterUrl" | "genres" | "markets" | "sourceUrl" | "aiReason" | "aiConfidence" | "aiModel" | "status" | "importedMovieId" | "discoveredAt" | "updatedAt", ExtArgs["result"]["movieResearchCandidate"]>
+export type MovieResearchCandidateOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "tmdbId" | "title" | "originalTitle" | "synopsis" | "synopsisVi" | "director" | "language" | "duration" | "releaseDate" | "posterUrl" | "trailerUrl" | "genres" | "markets" | "sourceUrl" | "aiReason" | "aiConfidence" | "aiModel" | "status" | "importedMovieId" | "discoveredAt" | "updatedAt", ExtArgs["result"]["movieResearchCandidate"]>
 export type MovieResearchCandidateInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   importedMovie?: boolean | Prisma.MovieResearchCandidate$importedMovieArgs<ExtArgs>
 }
@@ -985,6 +1015,7 @@ export type $MovieResearchCandidatePayload<ExtArgs extends runtime.Types.Extensi
     duration: number | null
     releaseDate: Date | null
     posterUrl: string | null
+    trailerUrl: string | null
     genres: runtime.JsonValue
     markets: runtime.JsonValue
     sourceUrl: string
@@ -1430,6 +1461,7 @@ export interface MovieResearchCandidateFieldRefs {
   readonly duration: Prisma.FieldRef<"MovieResearchCandidate", 'Int'>
   readonly releaseDate: Prisma.FieldRef<"MovieResearchCandidate", 'DateTime'>
   readonly posterUrl: Prisma.FieldRef<"MovieResearchCandidate", 'String'>
+  readonly trailerUrl: Prisma.FieldRef<"MovieResearchCandidate", 'String'>
   readonly genres: Prisma.FieldRef<"MovieResearchCandidate", 'Json'>
   readonly markets: Prisma.FieldRef<"MovieResearchCandidate", 'Json'>
   readonly sourceUrl: Prisma.FieldRef<"MovieResearchCandidate", 'String'>
