@@ -17,6 +17,7 @@ import {
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieStatus } from 'src/generated/prisma/client';
+import { IsSupportedTrailerUrl } from 'src/common/decorators/is-supported-trailer-url';
 import { CastMemberInputDto } from './cast-member-input.dto';
 
 export class CreateMovieDto {
@@ -79,6 +80,15 @@ export class CreateMovieDto {
   @IsString()
   @MaxLength(1024)
   posterUrl?: string;
+
+  @ApiPropertyOptional({
+    description: 'YouTube/Vimeo watch link the detail page embeds',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  @IsSupportedTrailerUrl()
+  trailerUrl?: string;
 
   @ApiPropertyOptional({ enum: MovieStatus })
   @IsOptional()

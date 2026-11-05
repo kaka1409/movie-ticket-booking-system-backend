@@ -43,8 +43,15 @@ export class MovieResearchController {
   @Post('runs')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: start movie research now' })
-  async run() {
-    return new SuccessResponse(await this.service.runNow());
+  run() {
+    return new SuccessResponse(this.service.runNow());
+  }
+
+  @Post('backfill-trailers')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: backfill missing trailers from TMDB' })
+  backfillTrailers() {
+    return new SuccessResponse(this.service.backfillTrailers());
   }
 
   @Patch('candidates/:id')

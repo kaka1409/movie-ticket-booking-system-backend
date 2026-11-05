@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { MovieStatus } from 'src/generated/prisma/client';
+import { IsSupportedTrailerUrl } from 'src/common/decorators/is-supported-trailer-url';
 
 /**
  * Partial update for a movie. `status` only moves forward
@@ -80,6 +81,13 @@ export class UpdateMovieDto {
   @IsString()
   @MaxLength(1024)
   posterUrl?: string | null;
+
+  @ApiPropertyOptional({ description: 'Set null to remove the trailer' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2048)
+  @IsSupportedTrailerUrl()
+  trailerUrl?: string | null;
 
   @ApiPropertyOptional({ description: 'Replaces the genre list when sent' })
   @IsOptional()

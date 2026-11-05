@@ -11,6 +11,7 @@ export interface AdminMovieRow {
   slug: string;
   status: MovieStatus;
   posterUrl: string | null;
+  trailerUrl: string | null;
   synopsis: string | null;
   synopsisVi: string | null;
   director: string | null;

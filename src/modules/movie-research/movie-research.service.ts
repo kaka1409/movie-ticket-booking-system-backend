@@ -10,6 +10,7 @@ import { MovieStatus } from 'src/generated/prisma/client';
 import { MoviesService } from '../movies/movies.service';
 import { CreateMovieDto } from '../movies/dto/create-movie.dto';
 import { MovieResearchRepository } from './movie-research.repository';
+import { pickTrailerUrl, type TmdbVideo } from './utils/tmdb-trailer.util';
 
 type TmdbMovie = {
   id: number;
@@ -31,12 +32,14 @@ type TmdbDetails = TmdbMovie & {
       release_dates: { release_date: string }[];
     }[];
   };
+  videos?: { results?: TmdbVideo[] };
 };
 
 @Injectable()
 export class MovieResearchService {
   private readonly logger = new Logger(MovieResearchService.name);
   private running = false;
+  private backfilling = false;
 
   constructor(
     private readonly repo: MovieResearchRepository,
@@ -66,7 +69,7 @@ export class MovieResearchService {
     return this.repo.recentRuns();
   }
 
-  async runNow() {
+  runNow() {
     if (
       !this.config.get('TMDB_API_KEY') ||
       !this.config.get('OPENROUTER_API_KEY')
@@ -83,6 +86,89 @@ export class MovieResearchService {
       this.logger.error(`Manual movie research failed: ${String(error)}`),
     );
     return { status: 'started' };
+  }
+
+  /**
+   * Maintenance verb: fills `movie.trailer_url` from TMDB for movies that never
+   * got one (the seeded catalog). Async like {@link runNow} — two TMDB calls
+   * per movie is far longer than a request should hold — so it answers
+   * `started` and logs the summary.
+   */
+  backfillTrailers() {
+    if (!this.config.get('TMDB_API_KEY')) {
+      throw new BadRequestException(
+        'Configure TMDB_API_KEY before backfilling trailers',
+      );
+    }
+    if (this.backfilling) {
+      throw new BadRequestException(
+        'A trailer backfill is already in progress',
+      );
+    }
+    void this.runTrailerBackfill().catch((error) =>
+      this.logger.error(`Trailer backfill failed: ${String(error)}`),
+    );
+    return { status: 'started' };
+  }
+
+  private async runTrailerBackfill() {
+    this.backfilling = true;
+    let updated = 0;
+    let skipped = 0;
+    let failed = 0;
+    try {
+      const movies = await this.movies.listMoviesMissingTrailer();
+      for (const movie of movies) {
+        try {
+          const trailerUrl = await this.findTrailer(
+            movie.title,
+            movie.releaseDate,
+          );
+          if (!trailerUrl) {
+            skipped++;
+            continue;
+          }
+          if (await this.movies.setMovieTrailer(movie.id, trailerUrl)) {
+            updated++;
+          } else {
+            // Conditional write matched 0 rows: an admin set it meanwhile.
+            skipped++;
+          }
+        } catch (error) {
+          failed++;
+          this.logger.warn(
+            `Trailer backfill failed for "${movie.title}": ${String(error)}`,
+          );
+        }
+      }
+      this.logger.log(
+        `trailer backfill done: scanned=${movies.length} updated=${updated} skipped=${skipped} failed=${failed}`,
+      );
+    } finally {
+      this.backfilling = false;
+    }
+  }
+
+  /** TMDB title search → best match → that movie's trailer URL. */
+  private async findTrailer(title: string, releaseDate: Date | null) {
+    const search = await this.fetchTmdb<{ results?: { id: number }[] }>(
+      '/search/movie',
+      {
+        language: 'en-US',
+        query: title,
+        ...(releaseDate
+          ? { primary_release_year: releaseDate.toISOString().slice(0, 4) }
+          : {}),
+      },
+    );
+    const match = search.results?.[0];
+    if (!match) return null;
+
+    const detail = await this.fetchTmdb<TmdbDetails>(`/movie/${match.id}`, {
+      language: 'en-US',
+      append_to_response: 'videos',
+    });
+    return pickTrailerUrl(detail.videos);
   }
 
   private async runResearch() {
@@ -128,7 +214,7 @@ export class MovieResearchService {
         try {
           const detail = await this.fetchTmdb<TmdbDetails>(`/movie/${tmdbId}`, {
             language: 'en-US',
-            append_to_response: 'credits,release_dates',
+            append_to_response: 'credits,release_dates,videos',
           });
           if (
             seenTitles.has(normalize(detail.title)) ||
@@ -168,6 +254,7 @@ export class MovieResearchService {
             posterUrl: detail.poster_path
               ? `${this.config.get('TMDB_IMAGE_BASE_URL')}${detail.poster_path}`
               : null,
+            trailerUrl: pickTrailerUrl(detail.videos),
             genres,
             markets: [...markets],
             sourceUrl: `https://www.themoviedb.org/movie/${tmdbId}`,
@@ -250,11 +337,12 @@ export class MovieResearchService {
         headers: {
           Authorization: `Bearer ${this.config.get('OPENROUTER_API_KEY')}`,
           'Content-Type': 'application/json',
-        'HTTP-Referer': this.config.get<string>('FE_BASE_URL') ?? 'http://localhost:3000',
+          'HTTP-Referer':
+            this.config.get<string>('FE_BASE_URL') ?? 'http://localhost:3000',
           'X-Title': 'PrimeSeat Movie Research',
         },
         body: JSON.stringify({
-          model: this.config.get('OPENROUTER_MODEL'),
+          model: this.config.get<string>('OPENROUTER_MODEL'),
           temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [
@@ -348,6 +436,7 @@ export class MovieResearchService {
         releaseDate: candidate.releaseDate?.toISOString().slice(0, 10),
         duration: candidate.duration ?? undefined,
         posterUrl: candidate.posterUrl ?? undefined,
+        trailerUrl: candidate.trailerUrl ?? undefined,
         genreIds,
         status:
           candidate.releaseDate && candidate.releaseDate > new Date()

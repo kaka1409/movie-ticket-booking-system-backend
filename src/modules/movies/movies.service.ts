@@ -194,6 +194,7 @@ export class MoviesService {
           ageRating: { connect: { id: dto.ageRatingId } },
         }),
         ...(dto.posterUrl !== undefined && { posterUrl: dto.posterUrl }),
+        ...(dto.trailerUrl !== undefined && { trailerUrl: dto.trailerUrl }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
       castRows: (dto.cast ?? []).map((cast, index) => ({
@@ -255,6 +256,7 @@ export class MoviesService {
             : { connect: { id: dto.ageRatingId } },
       }),
       ...(dto.posterUrl !== undefined && { posterUrl: dto.posterUrl }),
+      ...(dto.trailerUrl !== undefined && { trailerUrl: dto.trailerUrl }),
       ...(dto.isFeatured !== undefined && { isFeatured: dto.isFeatured }),
       ...(dto.featuredLabel !== undefined && {
         featuredLabel: dto.featuredLabel,
@@ -438,6 +440,28 @@ export class MoviesService {
     this.logger.log(`cast removed: movie=${slug} castId=${castId}`);
 
     return { castId, deleted: true };
+  }
+
+  // ─── Trailer backfill (TMDB) ─────────────────────────────────
+
+  /** Work list for the TMDB trailer backfill: movies with no trailer yet. */
+  listMoviesMissingTrailer() {
+    return this.moviesRepository.getMoviesMissingTrailer();
+  }
+
+  /**
+   * Writes a backfilled trailer. Conditional in the repository, so a URL an
+   * admin pasted while the backfill was running wins; `false` = nothing written.
+   */
+  async setMovieTrailer(id: string, trailerUrl: string): Promise<boolean> {
+    const { count } = await this.moviesRepository.setTrailerById(
+      id,
+      trailerUrl,
+    );
+    if (count === 0) return false;
+
+    await this.invalidateMovieNamespace();
+    return true;
   }
 
   // ─── helpers ─────────────────────────────────────────────────

@@ -30,6 +30,7 @@ export class MoviesRepository {
     slug: true,
     title: true,
     posterUrl: true,
+    trailerUrl: true,
     rating: true,
     duration: true,
     featuredLabel: true,
@@ -75,6 +76,7 @@ export class MoviesRepository {
     slug: true,
     status: true,
     posterUrl: true,
+    trailerUrl: true,
     synopsis: true,
     synopsisVi: true,
     director: true,
@@ -488,6 +490,25 @@ export class MoviesRepository {
 
   getAgeRatingById(id: string) {
     return this.prisma.ageRating.findUnique({ where: { id } });
+  }
+
+  // ─── Trailer backfill ────────────────────────────────────────
+
+  /** Movies that never got a trailer — the TMDB backfill's work list. */
+  getMoviesMissingTrailer() {
+    return this.prisma.movie.findMany({
+      where: { trailerUrl: null },
+      select: { id: true, title: true, releaseDate: true },
+      orderBy: { releaseDate: 'desc' },
+    });
+  }
+
+  /** Conditional so an admin who pasted a trailer meanwhile is not overwritten. */
+  setTrailerById(id: string, trailerUrl: string) {
+    return this.prisma.movie.updateMany({
+      where: { id, trailerUrl: null },
+      data: { trailerUrl },
+    });
   }
 }
 

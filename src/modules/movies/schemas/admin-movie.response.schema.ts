@@ -14,6 +14,10 @@ export const AdminMovieResponseSchema = z.object({
     .string()
     .nullable()
     .transform((value) => value ?? undefined),
+  trailerUrl: z
+    .string()
+    .nullable()
+    .transform((value) => value ?? undefined),
   synopsis: z
     .string()
     .nullable()

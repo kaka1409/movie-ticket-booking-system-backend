@@ -10,6 +10,7 @@ export interface MovieViewInput {
   rating?: unknown;
   duration?: number | null;
   posterUrl?: string | null;
+  trailerUrl?: string | null;
   synopsis?: string | null;
   synopsisVi?: string | null;
   director?: string | null;

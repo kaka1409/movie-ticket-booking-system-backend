@@ -73,4 +73,11 @@ describe('movies.mapper', () => {
     expect(result.genres).toEqual([]);
     expect(result.cast).toEqual([]);
   });
+
+  it('passes the trailer link through and hides a missing one', () => {
+    expect(
+      mapMovie({ ...base, trailerUrl: 'https://youtu.be/x' }, 'en').trailerUrl,
+    ).toBe('https://youtu.be/x');
+    expect(mapMovie(base, 'en').trailerUrl).toBeUndefined();
+  });
 });
