@@ -627,3 +627,8 @@ src/modules/users/
 - [x] Unit tests - _50 `*.spec.ts` files / 301 tests, all passing (`pnpm test`)_
 - [ ] E2E tests — _`test/app.e2e-spec.ts` is still the Hello World template_ `[before deploy]`
 - [ ] Tests pass in CI `[before deploy]`
+
+### Trailer + Avatar upload (2026-11-05)
+- [x] BE trailer: Movie.trailer_url, MovieResearchCandidate.trailer_url, parseTrailerUrl allowlist, DTOs, mapper, POST /movie-research/backfill-trailers (TMDB videos).
+- [x] BE avatar: User.avatar_public_id, src/integrations/media/ (port + Cloudinary adapter), POST/DELETE /user/avatar, sharp normalize 512^2 WebP, content-addressed key.
+- [ ] Apply migration 20261105100000_add_trailer_and_avatar_public_id + fill CLOUDINARY_*/MEDIA_STORAGE=cloudinary (user).
