@@ -1,14 +1,26 @@
 import {
   Body,
   Controller,
+  Delete,
+  FileTypeValidator,
   Get,
+  HttpCode,
+  HttpStatus,
+  MaxFileSizeValidator,
   Param,
+  ParseFilePipe,
   ParseUUIDPipe,
   Patch,
+  Post,
   Query,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiTags,
   ApiBearerAuth,
   ApiOperation,
@@ -28,6 +40,7 @@ import { AdminGetUsersDto } from './dto/admin-get-users.dto';
 import { UpdateUserRoleDto } from './dto/update-user-role.dto';
 import { UpdateUserStatusDto } from './dto/update-user-status.dto';
 import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
+import { AVATAR_MAX_UPLOAD_BYTES } from './utils/normalize-avatar.util';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')
@@ -88,6 +101,57 @@ export class UsersController {
     @Body() updateUserDto: UpdateUserDto,
   ) {
     return this.usersService.updateUserById(user.id, updateUserDto);
+  }
+
+  // ─── Avatar (declared before any `:id` route) ───────────────────
+
+  @Post('avatar')
+  @HttpCode(HttpStatus.OK)
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: AVATAR_MAX_UPLOAD_BYTES } }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
+  })
+  @ApiOperation({
+    summary: 'Upload/replace the avatar (server normalizes to 512² WebP)',
+  })
+  @ApiResponse({ status: 200, description: 'Avatar stored, user returned' })
+  @ApiResponse({
+    status: 400,
+    description: 'UNSUPPORTED_IMAGE / file too large',
+  })
+  @ApiResponse({ status: 502, description: 'MEDIA_UPLOAD_FAILED' })
+  @ApiResponse({ status: 503, description: 'MEDIA_NOT_CONFIGURED' })
+  uploadAvatar(
+    @CurrentUser() user: AuthenticatedUser,
+    @UploadedFile(
+      new ParseFilePipe({
+        validators: [
+          new MaxFileSizeValidator({ maxSize: AVATAR_MAX_UPLOAD_BYTES }),
+          new FileTypeValidator({
+            fileType: /^image\/(jpeg|png|webp|avif|gif|tiff)$/,
+          }),
+        ],
+      }),
+    )
+    file: Express.Multer.File,
+  ) {
+    return this.usersService.uploadAvatar(user.id, file);
+  }
+
+  @Delete('avatar')
+  @ApiOperation({
+    summary: 'Remove the avatar (storage object is dropped too)',
+  })
+  @ApiResponse({ status: 200, description: 'Avatar cleared, user returned' })
+  removeAvatar(@CurrentUser() user: AuthenticatedUser) {
+    return this.usersService.removeAvatar(user.id);
   }
 
   @Patch(':id/role')

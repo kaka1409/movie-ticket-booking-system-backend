@@ -1,9 +1,12 @@
 import {
   HttpStatus,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { MEDIA_STORAGE } from 'src/integrations/media/constants';
+import type { MediaStorage } from 'src/integrations/media/interfaces/media-storage.interface';
 import { UsersRepository } from './users.repository';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UserResponseSchema } from './schemas/user.response.schema';
@@ -13,12 +16,17 @@ import { AdminUserResponseSchema } from './schemas/admin-user.response.schema';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import type { UserRole, UserStatus } from 'src/generated/prisma/client';
+import { buildAvatarPublicId } from './utils/avatar-public-id.util';
+import { normalizeAvatar } from './utils/normalize-avatar.util';
 
 @Injectable()
 export class UsersService {
   private readonly logger = new Logger(UsersService.name);
 
-  constructor(private readonly usersRepository: UsersRepository) {}
+  constructor(
+    private readonly usersRepository: UsersRepository,
+    @Inject(MEDIA_STORAGE) private readonly mediaStorage: MediaStorage | null,
+  ) {}
 
   async getUserById(id: string) {
     const user = await this.usersRepository.getById(id);
@@ -61,6 +69,92 @@ export class UsersService {
     });
 
     this.logger.log(`profile updated: user=${id} fields=${changedFields}`);
+    return UserResponseSchema.parse(updatedUser);
+  }
+
+  // ─── Avatar ───────────────────────────────────────────────────
+
+  /**
+   * Upload → normalize → store → persist. The DB write is the commit point:
+   * a failed write deletes the object it just created, while the previous
+   * avatar is only deleted *after* the row points at the new one.
+   */
+  async uploadAvatar(userId: string, file: Express.Multer.File) {
+    const storage = this.requireStorage();
+    const user = await this.requireUser(userId);
+
+    const normalized = await normalizeAvatar(file.buffer);
+    if (!normalized) {
+      throw new AppException({
+        code: ERROR_CODES.UNSUPPORTED_IMAGE,
+        message: 'Upload a JPEG, PNG, WebP, AVIF, GIF or TIFF image',
+        status: HttpStatus.BAD_REQUEST,
+      });
+    }
+
+    const publicId = buildAvatarPublicId(userId, normalized.buffer);
+
+    let url: string;
+    try {
+      ({ url } = await storage.put({
+        publicId,
+        buffer: normalized.buffer,
+        contentType: normalized.contentType,
+      }));
+    } catch (error) {
+      this.logger.error(
+        `avatar upload failed: user=${userId} ${String(error)}`,
+      );
+      throw new AppException({
+        code: ERROR_CODES.MEDIA_UPLOAD_FAILED,
+        message: 'Could not store the image, please try again',
+        status: HttpStatus.BAD_GATEWAY,
+      });
+    }
+
+    let updatedUser;
+    try {
+      updatedUser = await this.usersRepository.update(userId, {
+        avatarUrl: url,
+        avatarPublicId: publicId,
+      });
+    } catch (error) {
+      // The DB rejected the write, so the object we just stored is unreachable
+      // — unless the content is unchanged, in which case `publicId` IS the live
+      // avatar and deleting it would break the current image.
+      if (publicId !== user.avatarPublicId) {
+        await storage.delete(publicId).catch(() => undefined);
+      }
+      throw error;
+    }
+
+    const previousPublicId = user.avatarPublicId;
+    if (previousPublicId && previousPublicId !== publicId) {
+      void storage.delete(previousPublicId).catch(() => undefined);
+    }
+
+    this.logger.log(`avatar updated: user=${userId}`);
+    return UserResponseSchema.parse(updatedUser);
+  }
+
+  /** Clears the row first, then drops the object: an orphan is harmless, a broken URL is not. */
+  async removeAvatar(userId: string) {
+    const user = await this.requireUser(userId);
+    if (!user.avatarUrl && !user.avatarPublicId) {
+      return UserResponseSchema.parse(user);
+    }
+
+    const updatedUser = await this.usersRepository.update(userId, {
+      avatarUrl: null,
+      avatarPublicId: null,
+    });
+
+    const publicId = user.avatarPublicId;
+    if (publicId) {
+      void this.mediaStorage?.delete(publicId).catch(() => undefined);
+    }
+
+    this.logger.log(`avatar removed: user=${userId}`);
     return UserResponseSchema.parse(updatedUser);
   }
 
@@ -175,6 +269,21 @@ export class UsersService {
   }
 
   // ─── helpers ─────────────────────────────────────────────────
+
+  /**
+   * `MEDIA_STORAGE=disabled` keeps a clone bootable, so the refusal belongs at
+   * request time (503), not at boot.
+   */
+  private requireStorage(): MediaStorage {
+    if (!this.mediaStorage) {
+      throw new AppException({
+        code: ERROR_CODES.MEDIA_NOT_CONFIGURED,
+        message: 'Avatar storage is not configured',
+        status: HttpStatus.SERVICE_UNAVAILABLE,
+      });
+    }
+    return this.mediaStorage;
+  }
 
   private async requireUser(id: string) {
     const user = await this.usersRepository.getById(id);
