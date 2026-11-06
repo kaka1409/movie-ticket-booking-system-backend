@@ -6,6 +6,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
+import { AdminGetMoviesDto } from './dto/admin-get-movies.dto';
 import { GetRelatedMoviesDto } from './dto/get-related-movies.dto';
 import { MoviesRepository } from './movies.repository';
 import { AppException } from 'src/common/response/error.response';
@@ -16,11 +17,9 @@ import type { MovieViewInput } from './interfaces/movie-view-input.interface';
 import { mapMovie, mapAdminMovie } from './mappers/movies.mapper';
 import { rankRelatedMovies } from './mappers/related-movies.mapper';
 import { AdminMovieResponseSchema } from './schemas/admin-movie.response.schema';
-import { MovieCastListSchema } from './schemas/movie-cast.response.schema';
 import { CreateMovieDto } from './dto/create-movie.dto';
 import { UpdateMovieDto } from './dto/update-movie.dto';
-import { CreateMovieCastDto } from './dto/create-movie-cast.dto';
-import { UpdateMovieCastDto } from './dto/update-movie-cast.dto';
+import { CastService } from 'src/modules/cast/cast.service';
 import { ensureUniqueSlug, slugifyTitle } from './utils/slug.util';
 import type { AdminMovieRow } from './interfaces/admin-movie-row.interface';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
@@ -43,6 +42,7 @@ export class MoviesService {
 
   constructor(
     private readonly moviesRepository: MoviesRepository,
+    private readonly castService: CastService,
     private readonly cacheInvalidation: CacheInvalidationService,
   ) {}
 
@@ -129,7 +129,7 @@ export class MoviesService {
 
   // ─── Admin: list / create / update / delete ───────────────────
 
-  async getAdminMovies(query: GetMoviesDto) {
+  async getAdminMovies(query: AdminGetMoviesDto) {
     const page = Number(query.page) || 1;
     const limit = Number(query.limit) || 12;
 
@@ -197,12 +197,9 @@ export class MoviesService {
         ...(dto.trailerUrl !== undefined && { trailerUrl: dto.trailerUrl }),
         ...(dto.status !== undefined && { status: dto.status }),
       },
-      castRows: (dto.cast ?? []).map((cast, index) => ({
-        name: cast.name,
-        roleName: cast.roleName ?? null,
-        imageUrl: cast.imageUrl ?? null,
-        sortOrder: index,
-      })),
+      castRows: dto.cast?.length
+        ? await this.castService.resolveCastRows(dto.cast)
+        : [],
       genreIds: dto.genreIds ?? [],
     });
 
@@ -324,124 +321,6 @@ export class MoviesService {
     return { slug, deleted: true };
   }
 
-  // ─── Admin: cast entries ──────────────────────────────────────
-
-  async getMovieCast(slug: string) {
-    const movie = await this.moviesRepository.getMovieCastBySlug(slug);
-    if (!movie) {
-      throw new NotFoundException(`Movie with slug ${slug} not found`);
-    }
-
-    const items = movie.castMembers.map((entry) => ({
-      castId: entry.castId,
-      roleName: entry.roleName,
-      sortOrder: entry.sortOrder,
-      name: entry.castMember.name,
-      imageUrl: entry.castMember.imageUrl,
-    }));
-
-    return MovieCastListSchema.parse({ movieId: movie.id, items });
-  }
-
-  async addMovieCast(slug: string, dto: CreateMovieCastDto) {
-    const movie = await this.moviesRepository.getIdBySlug(slug);
-    if (!movie) {
-      throw new NotFoundException(`Movie with slug ${slug} not found`);
-    }
-
-    let castMember = await this.moviesRepository.getCastMemberByName(dto.name);
-    if (!castMember) {
-      castMember = await this.moviesRepository.createCastMember({
-        name: dto.name,
-        ...(dto.imageUrl !== undefined && { imageUrl: dto.imageUrl }),
-      });
-    } else if (await this.isCastLinked(movie.id, castMember.id)) {
-      throw new AppException({
-        code: ERROR_CODES.CONFLICT,
-        message: `Cast member "${dto.name}" is already in the movie`,
-        status: HttpStatus.CONFLICT,
-      });
-    }
-
-    let entry: Awaited<ReturnType<MoviesRepository['addMovieCastRow']>>;
-    try {
-      entry = await this.moviesRepository.addMovieCastRow(
-        movie.id,
-        castMember.id,
-        dto.roleName ?? null,
-      );
-    } catch (error) {
-      // Lost the race: another request linked the same cast member first.
-      if (this.isUniqueViolation(error)) {
-        throw new AppException({
-          code: ERROR_CODES.CONFLICT,
-          message: `Cast member "${dto.name}" is already in the movie`,
-          status: HttpStatus.CONFLICT,
-        });
-      }
-      throw error;
-    }
-
-    await this.invalidateMovieNamespace();
-    this.logger.log(
-      `cast added: movie=${slug} castId=${castMember.id} name=${dto.name}`,
-    );
-
-    return MovieCastListSchema.pick({ items: true }).parse({ items: [entry] });
-  }
-
-  async updateMovieCast(slug: string, castId: string, dto: UpdateMovieCastDto) {
-    const movie = await this.moviesRepository.getIdBySlug(slug);
-    if (!movie) {
-      throw new NotFoundException(`Movie with slug ${slug} not found`);
-    }
-    if (!(await this.moviesRepository.getMovieCastLink(movie.id, castId))) {
-      throw new NotFoundException('Cast member not found in this movie');
-    }
-
-    const entry = await this.moviesRepository.updateMovieCastRow(
-      movie.id,
-      castId,
-      {
-        ...(dto.roleName !== undefined && { roleName: dto.roleName }),
-        ...(dto.sortOrder !== undefined && { sortOrder: dto.sortOrder }),
-        ...((dto.name !== undefined || dto.imageUrl !== undefined) && {
-          castMember: {
-            update: {
-              ...(dto.name !== undefined && { name: dto.name }),
-              ...(dto.imageUrl !== undefined && { imageUrl: dto.imageUrl }),
-            },
-          },
-        }),
-      },
-    );
-
-    await this.invalidateMovieNamespace();
-    this.logger.log(`cast updated: movie=${slug} castId=${castId}`);
-
-    return MovieCastListSchema.pick({ items: true }).parse({ items: [entry] });
-  }
-
-  async deleteMovieCast(slug: string, castId: string) {
-    const movie = await this.moviesRepository.getIdBySlug(slug);
-    if (!movie) {
-      throw new NotFoundException(`Movie with slug ${slug} not found`);
-    }
-
-    const deleted = await this.moviesRepository.deleteMovieCastRow(
-      movie.id,
-      castId,
-    );
-    if (deleted.count === 0) {
-      throw new NotFoundException('Cast member not found in this movie');
-    }
-
-    await this.invalidateMovieNamespace();
-    this.logger.log(`cast removed: movie=${slug} castId=${castId}`);
-
-    return { castId, deleted: true };
-  }
-
   // ─── Trailer backfill (TMDB) ─────────────────────────────────
 
   /** Work list for the TMDB trailer backfill: movies with no trailer yet. */
@@ -465,21 +344,6 @@ export class MoviesService {
   }
 
   // ─── helpers ─────────────────────────────────────────────────
-
-  private async isCastLinked(movieId: string, castId: string) {
-    return (
-      (await this.moviesRepository.getMovieCastLink(movieId, castId)) !== null
-    );
-  }
-
-  private isUniqueViolation(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'P2002'
-    );
-  }
 
   private async requireAgeRating(id: string) {
     if (!(await this.moviesRepository.getAgeRatingById(id))) {

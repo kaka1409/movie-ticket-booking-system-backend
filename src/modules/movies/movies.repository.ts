@@ -1,6 +1,8 @@
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
+import { AdminGetMoviesDto } from './dto/admin-get-movies.dto';
+import type { FeaturedState } from './types/featured-state.type';
 import { Prisma, MovieStatus } from 'src/generated/prisma/client';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
@@ -286,12 +288,44 @@ export class MoviesRepository {
     });
   }
 
-  async getAdminMovies(params: GetMoviesDto) {
+  /**
+   * Admin list where: the shared public filters minus `featured` (its boolean
+   * means "inside the active window" on the storefront) plus `featuredState`,
+   * which exposes the raw flag lifecycle admins manage.
+   */
+  private buildAdminMovieWhereInput(
+    params: AdminGetMoviesDto,
+  ): Prisma.MovieWhereInput {
+    const where = this.buildMovieWhereInput({
+      ...params,
+      featured: undefined,
+    });
+
+    if (!params.featuredState) return where;
+
+    const now = new Date();
+    const featuredConditions: Record<FeaturedState, Prisma.MovieWhereInput> = {
+      flagged: { isFeatured: true },
+      active: {
+        isFeatured: true,
+        AND: [
+          { OR: [{ featuredFrom: null }, { featuredFrom: { lte: now } }] },
+          { OR: [{ featuredTo: null }, { featuredTo: { gte: now } }] },
+        ],
+      },
+      scheduled: { isFeatured: true, featuredFrom: { gt: now } },
+      expired: { isFeatured: true, featuredTo: { lt: now } },
+    };
+
+    return { AND: [where, featuredConditions[params.featuredState]] };
+  }
+
+  async getAdminMovies(params: AdminGetMoviesDto) {
     const page = Number(params.page) || 1;
     const limit = Number(params.limit) || 12;
 
     return this.prisma.movie.findMany({
-      where: this.buildMovieWhereInput({ ...params, featured: undefined }),
+      where: this.buildAdminMovieWhereInput(params),
       select: this.MOVIE_ADMIN_FIELDS,
       skip: (page - 1) * limit,
       take: limit,
@@ -299,34 +333,15 @@ export class MoviesRepository {
     });
   }
 
-  countAdminMovies(params: GetMoviesDto) {
+  countAdminMovies(params: AdminGetMoviesDto) {
     return this.prisma.movie.count({
-      where: this.buildMovieWhereInput({ ...params, featured: undefined }),
-    });
-  }
-
-  /** Cast list for a movie (independent of the public detail mapper). */
-  getMovieCastBySlug(slug: string) {
-    return this.prisma.movie.findUnique({
-      where: { slug },
-      select: {
-        id: true,
-        castMembers: {
-          orderBy: [{ sortOrder: 'asc' }, { castMember: { name: 'asc' } }],
-          select: {
-            castId: true,
-            roleName: true,
-            sortOrder: true,
-            castMember: { select: { name: true, imageUrl: true } },
-          },
-        },
-      },
+      where: this.buildAdminMovieWhereInput(params),
     });
   }
 
   async createMovie(input: {
     data: Prisma.MovieCreateInput;
-    castRows: CastRowInput[];
+    castRows: CastLinkRow[];
     genreIds: string[];
   }) {
     return this.prisma.movie.create({
@@ -347,15 +362,13 @@ export class MoviesRepository {
                 create: input.castRows.map((row) => ({
                   roleName: row.roleName,
                   sortOrder: row.sortOrder,
-                  castMember: {
-                    create: { name: row.name, imageUrl: row.imageUrl },
-                  },
+                  castMember: { connect: { id: row.castId } },
                 })),
               },
             }
           : {}),
       },
-      include: this.MOVIE_ADMIN_FIELDS,
+      select: this.MOVIE_ADMIN_FIELDS,
     });
   }
 
@@ -367,7 +380,7 @@ export class MoviesRepository {
     return client.movie.update({
       where: { slug },
       data,
-      include: this.MOVIE_ADMIN_FIELDS,
+      select: this.MOVIE_ADMIN_FIELDS,
     });
   }
 
@@ -413,74 +426,6 @@ export class MoviesRepository {
     };
   }
 
-  getCastMemberByName(name: string) {
-    return this.prisma.castMember.findFirst({ where: { name } });
-  }
-
-  createCastMember(data: { name: string; imageUrl?: string }) {
-    return this.prisma.castMember.create({ data });
-  }
-
-  getMovieCastLink(movieId: string, castId: string) {
-    return this.prisma.movieCast.findUnique({
-      where: {
-        movieId_castId: { movieId, castId },
-      },
-      select: {
-        movieId: true,
-        castId: true,
-        roleName: true,
-        sortOrder: true,
-        castMember: { select: { name: true, imageUrl: true } },
-      },
-    });
-  }
-
-  addMovieCastRow(
-    movieId: string,
-    castId: string,
-    roleName: string | null,
-    sortOrder = 0,
-  ) {
-    return this.prisma.movieCast.create({
-      data: {
-        movieId,
-        castId,
-        roleName,
-        sortOrder,
-      },
-      select: {
-        castId: true,
-        roleName: true,
-        sortOrder: true,
-        castMember: { select: { name: true, imageUrl: true } },
-      },
-    });
-  }
-
-  updateMovieCastRow(
-    movieId: string,
-    castId: string,
-    data: Prisma.MovieCastUpdateInput,
-  ) {
-    return this.prisma.movieCast.update({
-      where: { movieId_castId: { movieId, castId } },
-      data,
-      select: {
-        castId: true,
-        roleName: true,
-        sortOrder: true,
-        castMember: { select: { name: true, imageUrl: true } },
-      },
-    });
-  }
-
-  deleteMovieCastRow(movieId: string, castId: string) {
-    return this.prisma.movieCast.deleteMany({
-      where: { movieId, castId },
-    });
-  }
-
   getGenreIdsByIds(ids: string[]) {
     return this.prisma.genre.findMany({
       where: { id: { in: ids } },
@@ -512,9 +457,9 @@ export class MoviesRepository {
   }
 }
 
-interface CastRowInput {
-  name: string;
+/** A MovieCast link whose CastMember id was resolved by CastModule. */
+interface CastLinkRow {
+  castId: string;
   roleName: string | null;
-  imageUrl: string | null;
   sortOrder: number;
 }

@@ -4,9 +4,10 @@ import { MoviesService } from './movies.service';
 import { MoviesRepository } from './movies.repository';
 import { CacheModule } from 'src/common/cache/cache.module';
 import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
+import { CastModule } from 'src/modules/cast/cast.module';
 
 @Module({
-  imports: [CacheModule, AdminReadAuthModule],
+  imports: [CacheModule, AdminReadAuthModule, CastModule],
   controllers: [MoviesController],
   providers: [MoviesService, MoviesRepository],
   exports: [MoviesService, MoviesRepository],

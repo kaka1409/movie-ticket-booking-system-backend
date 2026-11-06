@@ -19,6 +19,7 @@ import { CinemasModule } from './modules/cinemas/cinemas.module';
 import { GenresModule } from './modules/genres/genres.module';
 import { MovieFormatsModule } from './modules/movie-formats/movie-formats.module';
 import { AgeRatingsModule } from './modules/age-ratings/age-ratings.module';
+import { CastModule } from './modules/cast/cast.module';
 import { ComboModule } from './modules/combo/combo.module';
 import { FoodModule } from './modules/food/food.module';
 import { PaymentsModule } from './modules/payments/payments.module';
@@ -50,6 +51,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
     GenresModule,
     MovieFormatsModule,
     AgeRatingsModule,
+    CastModule,
     ComboModule,
     FoodModule,
     PaymentsModule,
