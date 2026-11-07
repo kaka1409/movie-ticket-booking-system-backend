@@ -85,6 +85,8 @@ enum RefundReason {
   /// A transfer settled, so the sender gets back exactly what the recipient
   /// paid — the platform must not hold two payments for one ticket.
   transfer_settlement
+  /// An administrator cancelled the ticket/booking outside the user window.
+  admin_cancelled
 }
 
 enum TicketStatus {

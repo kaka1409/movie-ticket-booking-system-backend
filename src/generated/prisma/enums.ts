@@ -92,7 +92,8 @@ export const RefundReason = {
   modification_downgrade: 'modification_downgrade',
   payment_after_expiry: 'payment_after_expiry',
   duplicate_payment: 'duplicate_payment',
-  transfer_settlement: 'transfer_settlement'
+  transfer_settlement: 'transfer_settlement',
+  admin_cancelled: 'admin_cancelled'
 } as const
 
 export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
