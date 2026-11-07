@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { MoviesController } from './movies.controller';
+import { AdminMoviesController } from './controllers/admin-movies.controller';
+import { MoviesController } from './controllers/movies.controller';
 import { MoviesService } from './movies.service';
 import { MoviesRepository } from './movies.repository';
 import { CacheModule } from 'src/common/cache/cache.module';
@@ -8,7 +9,7 @@ import { CastModule } from 'src/modules/cast/cast.module';
 
 @Module({
   imports: [CacheModule, AdminReadAuthModule, CastModule],
-  controllers: [MoviesController],
+  controllers: [MoviesController, AdminMoviesController],
   providers: [MoviesService, MoviesRepository],
   exports: [MoviesService, MoviesRepository],
 })

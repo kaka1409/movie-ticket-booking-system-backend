@@ -21,11 +21,11 @@ import { CreateCastMemberDto } from '../dto/create-cast-member.dto';
 import { UpdateCastMemberDto } from '../dto/update-cast-member.dto';
 
 @ApiTags('Cast')
-@Controller('cast')
+@Controller('admin/cast')
 export class CastMembersController {
   constructor(private readonly castService: CastService) {}
 
-  @Get('list')
+  @Get()
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')

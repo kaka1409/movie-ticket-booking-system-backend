@@ -25,13 +25,14 @@ import { UpdateRoomDto } from '../dto/update-room.dto';
 import { SetSeatLayoutDto } from '../dto/set-seat-layout.dto';
 
 /**
- * Room management — admin only, so no @Public here at all. Kept in a separate
- * controller from CinemasController because the base path is `/rooms`, not
- * `/cinemas/...` (module has 2 controllers → `controllers/` folder).
+ * Room management — admin only, so no @Public here at all. Lives under the
+ * `/admin` route group; kept in a separate controller from the cinemas admin
+ * surface because rooms are their own aggregate (module has 2 controllers →
+ * `controllers/` folder).
  */
 @ApiTags('Rooms')
 @UseInterceptors(CacheInterceptor)
-@Controller('rooms')
+@Controller('admin/rooms')
 export class RoomsController {
   constructor(private readonly cinemasService: CinemasService) {}
 

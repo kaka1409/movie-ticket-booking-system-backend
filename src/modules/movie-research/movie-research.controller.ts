@@ -18,7 +18,7 @@ import { MovieResearchService } from './movie-research.service';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 
 @ApiTags('Movie Research')
-@Controller('movie-research')
+@Controller('admin/movie-research')
 export class MovieResearchController {
   constructor(private readonly service: MovieResearchService) {}
 

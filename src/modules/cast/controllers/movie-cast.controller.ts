@@ -27,7 +27,7 @@ import { UpdateMovieCastDto } from '../dto/update-movie-cast.dto';
 
 @ApiTags('Cast')
 @UseInterceptors(CacheInterceptor)
-@Controller('movies')
+@Controller('admin/movies')
 export class MovieCastController {
   constructor(private readonly castService: CastService) {}
 

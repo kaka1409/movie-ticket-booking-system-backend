@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ReviewsController } from './reviews.controller';
+import { AdminReviewsController } from './controllers/admin-reviews.controller';
+import { ReviewsController } from './controllers/reviews.controller';
 import { ReviewsRepository } from './reviews.repository';
 import { ReviewsService } from './reviews.service';
 import { CacheModule } from 'src/common/cache/cache.module';
@@ -15,7 +16,7 @@ import { NotificationsModule } from 'src/modules/notifications/notifications.mod
     MoviesModule,
     NotificationsModule,
   ],
-  controllers: [ReviewsController],
+  controllers: [ReviewsController, AdminReviewsController],
   providers: [ReviewsService, ReviewsRepository],
 })
 export class ReviewsModule {}

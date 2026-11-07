@@ -1,0 +1,73 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  UseInterceptors,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOperation, ApiResponse, ApiTags, ApiBody } from '@nestjs/swagger';
+import { Public } from 'src/common/decorators/public';
+import { Roles } from 'src/common/decorators/roles.decorator';
+import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
+import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
+import { SuccessResponse } from 'src/common/response/success.response';
+import { GenresService } from '../genres.service';
+import { CreateGenreDto } from '../dto/create-genre.dto';
+import { UpdateGenreDto } from '../dto/update-genre.dto';
+
+/** Admin genre management — the whole surface lives under `/admin/genres`. */
+@ApiTags('Admin Genres')
+@UseInterceptors(CacheInterceptor)
+@Controller('admin/genres')
+export class AdminGenresController {
+  constructor(private readonly genresService: GenresService) {}
+
+  @Get()
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: all genres incl. inactive + movie usage' })
+  @ApiResponse({ status: 200, description: 'Admin genre table' })
+  async getAdminGenres() {
+    const genres = await this.genresService.getAdminGenres();
+    return new SuccessResponse(genres);
+  }
+
+  @Post()
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: create a genre' })
+  @ApiBody({ type: CreateGenreDto })
+  @ApiResponse({ status: 201, description: 'Genre created' })
+  async createGenre(@Body() dto: CreateGenreDto) {
+    const genre = await this.genresService.createGenre(dto);
+    return new SuccessResponse(genre);
+  }
+
+  @Patch(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: edit a genre / toggle isActive' })
+  @ApiResponse({ status: 200, description: 'Genre updated' })
+  @ApiResponse({ status: 404, description: 'Genre not found' })
+  async updateGenre(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateGenreDto,
+  ) {
+    const genre = await this.genresService.updateGenre(id, dto);
+    return new SuccessResponse(genre);
+  }
+
+  @Delete(':id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: delete an unreferenced genre' })
+  @ApiResponse({ status: 200, description: 'Genre deleted' })
+  @ApiResponse({ status: 409, description: 'IN_USE (movies exist)' })
+  async deleteGenre(@Param('id', ParseUUIDPipe) id: string) {
+    const result = await this.genresService.deleteGenre(id);
+    return new SuccessResponse(result);
+  }
+}

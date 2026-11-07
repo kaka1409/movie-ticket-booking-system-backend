@@ -14,7 +14,7 @@ import { SeatsService } from '../services/seats.service';
  * rename must be visible the next time the editor opens.
  */
 @ApiTags('Seat types')
-@Controller('seat-types')
+@Controller('admin/seat-types')
 export class SeatTypesController {
   constructor(private readonly seatsService: SeatsService) {}
 

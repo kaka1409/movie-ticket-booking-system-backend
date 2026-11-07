@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AdminPaymentMethodsController } from './controllers/admin-payment-methods.controller';
 import { PaymentMethodsController } from './controllers/payment-methods.controller';
 import { PaymentsController } from './controllers/payments.controller';
 import { PaymentsIpnController } from './controllers/payments-ipn.controller';
@@ -24,6 +25,7 @@ import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
   // The IPN controller is registered before PaymentsController so the literal
   // `payments/ipn/:provider` route is matched before `payments/:bookingId/...`.
   controllers: [
+    AdminPaymentMethodsController,
     PaymentMethodsController,
     PaymentsIpnController,
     PaymentsController,
