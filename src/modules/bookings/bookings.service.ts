@@ -10,14 +10,23 @@ import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { BOOKING_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
+import { formatTime } from 'src/common/utils/format-time';
 import { Prisma } from 'src/generated/prisma/client';
 import { CreateBookingDto } from './dto/create-booking.dto';
+import { AdminGetTransactionsDto } from './dto/admin-get-transactions.dto';
 import { SeatHoldsService } from '../seats/services/seat-holds.service';
 import { SeatsService } from '../seats/services/seats.service';
 import { SweetboxPolicy } from '../seats/services/sweetbox-policy';
 import { NotificationsService } from '../notifications/notifications.service';
+import { TicketRefundService } from '../tickets/services/ticket-refund.service';
 import type { BookingDetail } from './interfaces/booking-detail.interface';
+import type { AdminTransactionDetail } from './interfaces/admin-transaction-detail.interface';
+import type { AdminTransactionSummary } from './interfaces/admin-transaction.interface';
 import { toBookingDetail } from './mappers/booking-detail.mapper';
+import {
+  toAdminTransactionDetail,
+  toAdminTransactionSummary,
+} from './mappers/admin-transactions.mapper';
 
 @Injectable()
 export class BookingsService {
@@ -29,6 +38,7 @@ export class BookingsService {
     private readonly seatsService: SeatsService,
     private readonly sweetboxPolicy: SweetboxPolicy,
     private readonly notificationsService: NotificationsService,
+    private readonly ticketRefundService: TicketRefundService,
   ) {}
 
   /**
@@ -318,6 +328,267 @@ export class BookingsService {
     return toBookingDetail(booking, segments);
   }
 
+  // ─── Admin transactions ───────────────────────────────────────
+
+  /** Admin transaction table: bookings newest-first with payment + ticket state. */
+  async getAdminTransactions(query: AdminGetTransactionsDto): Promise<{
+    transactions: AdminTransactionSummary[];
+    pagination: {
+      total: number;
+      totalPages: number;
+      page: number;
+      limit: number;
+      hasNextPage: boolean;
+    };
+  }> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const where = this.adminTransactionWhere(query);
+
+    const [rows, total] = await Promise.all([
+      this.bookingsRepository.getAdminTransactions({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.bookingsRepository.countAdminTransactions(where),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+    return {
+      transactions: rows.map(toAdminTransactionSummary),
+      pagination: {
+        total,
+        totalPages,
+        page,
+        limit,
+        hasNextPage: page < totalPages,
+      },
+    };
+  }
+
+  /** Admin detail — every payment kind + refunds + ticket, no owner scoping. */
+  async getAdminTransactionDetail(
+    bookingId: string,
+  ): Promise<AdminTransactionDetail> {
+    const booking =
+      await this.bookingsRepository.getAdminTransactionDetail(bookingId);
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    const segments = await this.seatsService.loadSweetboxSegments(
+      booking.showtime.roomId,
+      booking.seats.map((row) => row.seat.rowLabel),
+    );
+
+    return toAdminTransactionDetail(booking, segments);
+  }
+
+  /**
+   * CSV export over the same filter as the table, capped so one request can
+   * never stream the whole history. Fields are quoted defensively — contact
+   * names are free text.
+   */
+  async exportAdminTransactionsCsv(
+    query: AdminGetTransactionsDto,
+  ): Promise<string> {
+    const rows = await this.bookingsRepository.getAdminTransactions({
+      where: this.adminTransactionWhere(query),
+      skip: 0,
+      take: 5000,
+    });
+
+    const header = [
+      'id',
+      'created_at',
+      'booking_status',
+      'customer_name',
+      'customer_email',
+      'contact_name',
+      'contact_phone',
+      'contact_email',
+      'movie',
+      'showtime_date',
+      'start_time',
+      'cinema',
+      'room',
+      'seat_count',
+      'total_price',
+      'payment_method',
+      'payment_status',
+      'payment_ref',
+      'ticket_status',
+      'ticket_used_at',
+    ];
+
+    const lines = rows.map((booking) => {
+      const payment = booking.payments[0];
+      const cells = [
+        booking.id,
+        booking.createdAt.toISOString(),
+        booking.status,
+        booking.user.fullname ?? '',
+        booking.user.email,
+        booking.contactName ?? '',
+        booking.contactPhone ?? '',
+        booking.contactEmail ?? '',
+        booking.showtime.movie.title,
+        booking.showtime.date.toISOString().slice(0, 10),
+        formatTime(booking.showtime.startTime),
+        booking.showtime.room.cinema.name,
+        booking.showtime.room.name,
+        String(booking.seats.length),
+        Number(booking.totalPrice).toFixed(2),
+        payment?.method ?? '',
+        payment?.status ?? '',
+        payment?.transactionRef ?? '',
+        booking.ticket?.status ?? '',
+        booking.ticket?.usedAt ? booking.ticket.usedAt.toISOString() : '',
+      ];
+      return cells.map((cell) => csvCell(cell)).join(',');
+    });
+
+    return [header.join(','), ...lines].join('\n');
+  }
+
+  /**
+   * Admin cancel. `pending` orders close like the expiry sweep (conditional
+   * flip inside one tx — a payment landing mid-cancel wins and the request is
+   * re-read into the paid path). `paid` orders delegate to the ticket refund
+   * flow, which already knows how to route the money (original order vs a
+   * settled transfer) — the admin variant skips the owner/window checks.
+   */
+  async adminCancelBooking(
+    bookingId: string,
+    adminId: string,
+    reason?: string,
+  ): Promise<{
+    bookingId: string;
+    status: 'cancelled';
+    refundStatus: 'processing' | 'none';
+    refundAmount: number;
+  }> {
+    let booking =
+      await this.bookingsRepository.getBookingForAdminCancel(bookingId);
+    if (!booking) {
+      throw new NotFoundException('Booking not found');
+    }
+
+    if (booking.status === 'pending') {
+      const closed = await this.bookingsRepository.withTransaction(
+        async (tx) => {
+          const flipped = await this.bookingsRepository.expireBookingIfPending(
+            bookingId,
+            tx,
+          );
+          if (flipped.count === 0) return false;
+          await this.bookingsRepository.expirePendingPaymentsForBooking(
+            bookingId,
+            tx,
+          );
+          await this.bookingsRepository.deleteReservationsForBooking(
+            bookingId,
+            tx,
+          );
+          return true;
+        },
+      );
+      if (closed) {
+        void this.notificationsService.notifyBookingCancelled({
+          userId: booking.userId,
+          movieTitle: booking.showtime.movie.title,
+          movieSlug: booking.showtime.movie.slug,
+        });
+        this.logger.log(
+          `admin cancelled pending booking: booking=${bookingId} admin=${adminId}${reason ? ` reason=${reason}` : ''}`,
+        );
+        return {
+          bookingId,
+          status: 'cancelled',
+          refundStatus: 'none',
+          refundAmount: 0,
+        };
+      }
+      // Lost the race to a payment capture — re-read and take the paid path.
+      booking =
+        await this.bookingsRepository.getBookingForAdminCancel(bookingId);
+      if (!booking) {
+        throw new NotFoundException('Booking not found');
+      }
+    }
+
+    if (booking.status === 'paid') {
+      if (!booking.ticket) {
+        throw new AppException({
+          code: ERROR_CODES.REFUND_NOT_ALLOWED,
+          message: 'Paid booking has no ticket to refund against',
+          status: HttpStatus.CONFLICT,
+        });
+      }
+      const result = await this.ticketRefundService.adminCancelTicket(
+        booking.ticket.id,
+      );
+      this.logger.log(
+        `admin cancelled paid booking: booking=${bookingId} ticket=${booking.ticket.id} admin=${adminId}${reason ? ` reason=${reason}` : ''}`,
+      );
+      return {
+        bookingId,
+        status: 'cancelled',
+        refundStatus: result.refundStatus,
+        refundAmount: result.refundAmount,
+      };
+    }
+
+    throw new AppException({
+      code: ERROR_CODES.INVALID_STATE,
+      message: `Booking is already ${booking.status}`,
+      status: HttpStatus.CONFLICT,
+    });
+  }
+
+  private adminTransactionWhere(
+    query: AdminGetTransactionsDto,
+  ): Prisma.BookingWhereInput {
+    const where: Prisma.BookingWhereInput = {};
+
+    if (query.status) where.status = query.status;
+
+    const paymentFilter: Prisma.PaymentWhereInput = { kind: 'booking' };
+    if (query.paymentStatus) paymentFilter.status = query.paymentStatus;
+    if (query.paymentMethod) paymentFilter.method = query.paymentMethod;
+    if (query.paymentStatus || query.paymentMethod) {
+      where.payments = { some: paymentFilter };
+    }
+
+    if (query.dateFrom || query.dateTo) {
+      where.showtime = {
+        date: {
+          ...(query.dateFrom ? { gte: new Date(query.dateFrom) } : {}),
+          ...(query.dateTo ? { lte: new Date(query.dateTo) } : {}),
+        },
+      };
+    }
+
+    if (query.search) {
+      const term = query.search.trim();
+      where.OR = [
+        { contactName: { contains: term, mode: 'insensitive' } },
+        { contactEmail: { contains: term, mode: 'insensitive' } },
+        { contactPhone: { contains: term, mode: 'insensitive' } },
+        { user: { email: { contains: term, mode: 'insensitive' } } },
+        { user: { fullname: { contains: term, mode: 'insensitive' } } },
+        {
+          showtime: {
+            movie: { title: { contains: term, mode: 'insensitive' } },
+          },
+        },
+      ];
+    }
+
+    return where;
+  }
+
   /**
    * Expiry sweep (§5.3), every minute: pending past window → expired
    * (+payments→expired, seats freed). One transaction per row: only the row
@@ -397,4 +668,9 @@ export class BookingsService {
     }
     return new Map(rows.map((row) => [row.id, Number(row.price)]));
   }
+}
+
+/** RFC-4180-lite: quote cells containing separators/quotes/newlines. */
+function csvCell(value: string): string {
+  return /[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
 }

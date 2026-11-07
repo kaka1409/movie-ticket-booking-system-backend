@@ -2,6 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { Prisma } from 'src/generated/prisma/client';
 import { BOOKING_DETAIL_INCLUDE } from './mappers/booking-detail.mapper';
+import {
+  ADMIN_TRANSACTION_DETAIL_INCLUDE,
+  ADMIN_TRANSACTION_INCLUDE,
+} from './mappers/admin-transactions.mapper';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 @Injectable()
@@ -179,6 +183,53 @@ export class BookingsRepository {
       select: {
         id: true,
         userId: true,
+        showtime: {
+          select: { movie: { select: { title: true, slug: true } } },
+        },
+      },
+    });
+  }
+
+  // ── Admin transactions ────────────────────────────────────────
+
+  getAdminTransactions(params: {
+    where: Prisma.BookingWhereInput;
+    skip: number;
+    take: number;
+  }) {
+    return this.prisma.booking.findMany({
+      where: params.where,
+      include: ADMIN_TRANSACTION_INCLUDE,
+      orderBy: { createdAt: 'desc' },
+      skip: params.skip,
+      take: params.take,
+    });
+  }
+
+  countAdminTransactions(where: Prisma.BookingWhereInput) {
+    return this.prisma.booking.count({ where });
+  }
+
+  /** Admin detail: every payment kind + refunds + ticket, never the QR credential. */
+  getAdminTransactionDetail(id: string) {
+    return this.prisma.booking.findUnique({
+      where: { id },
+      include: ADMIN_TRANSACTION_DETAIL_INCLUDE,
+    });
+  }
+
+  /**
+   * Cancel preamble: status + the movie (for the notice) + the ticket id, so
+   * the service can route a paid order into the ticket refund path.
+   */
+  getBookingForAdminCancel(id: string) {
+    return this.prisma.booking.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        status: true,
+        userId: true,
+        ticket: { select: { id: true } },
         showtime: {
           select: { movie: { select: { title: true, slug: true } } },
         },
