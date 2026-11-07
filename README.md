@@ -154,7 +154,7 @@ src/
 
 > **Structure conventions**: each domain module is `controller → service → repository` and owns a `<feature>.repository.ts` (services never inject `PrismaService`; exceptions: `health`, `database/prisma`, `common/guards`). **One declaration per file**: request DTOs in `dto/` (one class each), zod response schemas in `schemas/` (a schema keeps its `z.infer` alias), aggregate mappers in `mappers/` (always a folder when present; keeps its `*_INCLUDE` const + payload alias), interfaces in `interfaces/` (`*.interface.ts`), type aliases in `types/` (`*.type.ts`, a const-derived union ships with its array), pure functions in `utils/` (`*.util.ts`), error classes in `errors/` (`*.error.ts`). Multiple services go in `services/` (a single service sits at the module root); multiple controllers go in `controllers/` (a single controller sits at the module root). Shared cross-domain aliases live in `src/common/types/`. Specs are co-located and follow the file name; there are no `index.ts` barrels. See [`AGENTS.md`](AGENTS.md#key-conventions) and [`docs/architecture.md`](docs/architecture.md).
 
-> `cast` and `refunds` are empty placeholder directories. Check-in is not a separate module — the gate endpoint (`POST /api/v1/tickets/check-in`, ADMIN-only) lives in `tickets/`. `notifications/` also hosts the push-only Socket.IO gateway (served by a `RedisIoAdapter` in `main.ts`).
+> `cast` and `refunds` are empty placeholder directories. Check-in is not a separate module — the gate endpoint (`POST /api/v1/admin/tickets/check-in`, ADMIN-only) lives in `tickets/`. `notifications/` also hosts the push-only Socket.IO gateway (served by a `RedisIoAdapter` in `main.ts`).
 
 ## Database
 
@@ -228,7 +228,7 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Tickets       | POST               | `/api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie          | Recipient declines (`pending` or `awaiting_payment`) — contract §7.4                                                                                          |
 | Tickets       | PATCH              | `/api/v1/tickets/:id/modify`                    | Bearer/cookie          | Modify showtime/seats                                                                                                                                         |
 | Tickets       | POST               | `/api/v1/tickets/:id/cancel`                    | Bearer/cookie          | Cancel ticket + refund                                                                                                                                        |
-| Tickets       | POST               | `/api/v1/tickets/check-in`                      | Bearer JWT + `ADMIN`   | Gate scan: verify QR payload → `active → used` (contract §7)                                                                                                  |
+| Tickets       | POST               | `/api/v1/admin/tickets/check-in`                      | Bearer JWT + `ADMIN`   | Gate scan: verify QR payload → `active → used` (contract §7)                                                                                                  |
 | Wishlist      | GET                | `/api/v1/wishlist`                              | Bearer/cookie          | User wishlist, newest first (contract §5)                                                                                                                     |
 | Wishlist      | POST               | `/api/v1/wishlist/:movieId`                     | Bearer/cookie          | Add to wishlist (contract §5)                                                                                                                                 |
 | Wishlist      | DELETE             | `/api/v1/wishlist/:movieId`                     | Bearer/cookie          | Remove from wishlist (contract §5)                                                                                                                            |
@@ -242,23 +242,23 @@ All admin rows below require **JWT + `ADMIN` role** (`@Roles('ADMIN')`); every w
 
 | Module                          | Method             | Path                                            | Description                                                                                                   |
 | ------------------------------- | ------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Movies admin                    | GET / POST / PATCH / DELETE | `/api/v1/movies/list`, `/api/v1/movies`, `/api/v1/movies/:slug` | Admin movie table (`/list` declared before public reads), create/update/delete keyed on `:slug` (delete → 409 `MOVIE_IN_USE`) |
-| Movies cast admin               | GET / POST / PATCH / DELETE | `/api/v1/movies/:slug/cast`, `/api/v1/movies/:slug/cast/:castId` | Cast management per movie (post-processing grain)  |
-| Genres / Formats / Age Ratings  | GET admin list + POST / PATCH / DELETE  | `/api/v1/{genres,formats,age-ratings}/…`                   | Catalog CRUD incl. `isActive` toggle + `sortOrder`; delete → 409 `IN_USE` while movies/showtimes reference them |
-| Cinemas admin                   | GET / POST / PATCH / DELETE | `/api/v1/cinemas/admin`, `/api/v1/cinemas`, `/api/v1/cinemas/:id` | Cinemas with room+count detail; delete only when room-free (409 `IN_USE`) |
-| Rooms admin                     | POST / GET / PATCH / DELETE | `/api/v1/rooms(…)`                                          | Room CRUD + `POST /api/v1/rooms/:id/seat-layout` — the ONLY seat write path (swaps `RoomSeatConfig` + re-derives `Seat` in one tx; 409 `ROOM_IN_USE` once the room is scheduled) |
-| Showtimes admin                 | POST / PATCH / DELETE | `/api/v1/showtimes`, `/api/v1/showtimes/:id`    | Create (overlap → 409 `SHOWTIME_CONFLICT`), edit, delete (`SHOWTIME_IN_USE`); `end_time` = start + duration + 15 min buffer |
-| Food admin                      | GET / POST / PATCH / DELETE | `/api/v1/food-items(…)`                                     | Snack-step CRUD incl. `isActive` toggle; delete only when no `_booking_food` history (409 `IN_USE` → deactivate instead) |
-| Combo admin                     | GET / POST / PATCH / DELETE | `/api/v1/combos(…)`                                         | Same semantics as food admin                                           |
-| Users admin                     | GET / PATCH        | `/api/v1/user/list`, `/api/v1/user/:id`, `/api/v1/user/:id/role`, `/api/v1/user/:id/status` | User table (search/role/pagination), role change (403 `SELF_ROLE_CHANGE`, last-admin guard), ban/unban — ban revokes refresh tokens + login/refresh refuse `ACCOUNT_BANNED` |
-| Payments admin                  | GET / PATCH        | `/api/v1/payment-methods/all`, `/api/v1/payment-methods/:id` | Catalog edit: labels/sortOrder/`isActive` toggle (`:id` IS the `PaymentMethod` enum; sellability = `isActive && gateway enabled`) |
-| Reviews admin                   | GET / PATCH        | `/api/v1/reviews/deleted`, `/api/v1/reviews/:reviewId/restore` | Moderation queue of soft-deleted reviews + restore (owner deletes are hard and unrestorable)                        |
+| Movies admin                    | GET / POST / PATCH / DELETE | `/api/v1/admin/movies`, `/api/v1/admin/movies/:slug` | Admin movie table, create/update/delete keyed on `:slug` (delete → 409 `MOVIE_IN_USE`) |
+| Movies cast admin               | GET / POST / PATCH / DELETE | `/api/v1/admin/movies/:slug/cast`, `/api/v1/admin/movies/:slug/cast/:castId` | Cast management per movie (post-processing grain)  |
+| Genres / Formats / Age Ratings  | GET admin list + POST / PATCH / DELETE  | `/api/v1/admin/{genres,formats,age-ratings}(…)`                   | Catalog CRUD incl. `isActive` toggle + `sortOrder`; delete → 409 `IN_USE` while movies/showtimes reference them |
+| Cinemas admin                   | GET / POST / PATCH / DELETE | `/api/v1/admin/cinemas`, `/api/v1/admin/cinemas/:id` | Cinemas with room+count detail; delete only when room-free (409 `IN_USE`) |
+| Rooms admin                     | POST / GET / PATCH / DELETE | `/api/v1/admin/rooms(…)`                                          | Room CRUD + `POST /api/v1/admin/rooms/:id/seat-layout` — the ONLY seat write path (swaps `RoomSeatConfig` + re-derives `Seat` in one tx; 409 `ROOM_IN_USE` once the room is scheduled) |
+| Showtimes admin                 | POST / PATCH / DELETE | `/api/v1/admin/showtimes`, `/api/v1/admin/showtimes/:id`    | Create (overlap → 409 `SHOWTIME_CONFLICT`), edit, delete (`SHOWTIME_IN_USE`); `end_time` = start + duration + 15 min buffer |
+| Food admin                      | GET / POST / PATCH / DELETE | `/api/v1/admin/food-items(…)`                                     | Snack-step CRUD incl. `isActive` toggle; delete only when no `_booking_food` history (409 `IN_USE` → deactivate instead) |
+| Combo admin                     | GET / POST / PATCH / DELETE | `/api/v1/admin/combos(…)`                                         | Same semantics as food admin                                           |
+| Users admin                     | GET / PATCH        | `/api/v1/admin/users`, `/api/v1/admin/users/:id`, `/api/v1/admin/users/:id/role`, `/api/v1/admin/users/:id/status` | User table (search/role/pagination), role change (403 `SELF_ROLE_CHANGE`, last-admin guard), ban/unban — ban revokes refresh tokens + login/refresh refuse `ACCOUNT_BANNED` |
+| Payments admin                  | GET / PATCH        | `/api/v1/admin/payment-methods`, `/api/v1/admin/payment-methods/:id` | Catalog edit: labels/sortOrder/`isActive` toggle (`:id` IS the `PaymentMethod` enum; sellability = `isActive && gateway enabled`) |
+| Reviews admin                   | GET / PATCH        | `/api/v1/admin/reviews/deleted`, `/api/v1/admin/reviews/:reviewId/restore` | Moderation queue of soft-deleted reviews + restore (owner deletes are hard and unrestorable)                        |
 
 ### Planned (not implemented yet)
 
 | Module | Method | Path | Auth | Description                                                              |
 | ------ | ------ | ---- | ---- | ------------------------------------------------------------------------ |
-| _none_ | —      | —    | —    | Check-in is now implemented inside `tickets/` (`POST /tickets/check-in`) |
+| _none_ | —      | —    | —    | Check-in is now implemented inside `tickets/` (`POST /admin/tickets/check-in`) |
 
 > Booking-flow design (schema, concurrency, error codes, FE impact): [`docs/booking-api-contract.md`](docs/booking-api-contract.md).
 >

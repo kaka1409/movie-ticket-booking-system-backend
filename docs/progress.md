@@ -327,7 +327,8 @@ src/modules/tickets/
 ├── tickets.repository.ts          # Prisma queries + withTransaction for transfer/modify/refund writes
 ├── controllers/
 │   ├── tickets.controller.ts      # upcoming/past/detail/transfer/modify/cancel
-│   └── checkin.controller.ts      # gate: POST /tickets/check-in (ADMIN only)
+│   ├── checkin.controller.ts      # gate: POST /admin/tickets/check-in (ADMIN only)
+│   └── admin-tickets.controller.ts # admin ticket table/detail/check-in-by-id/cancel
 ├── interfaces/                    # TicketDetail, TicketSummary, TicketPage<T>, TicketTransferParty,
 │                                  # CheckinResult, ModifyResult, CancelResult, QrPayload
 ├── types/ticket-mutation-action.type.ts
@@ -373,7 +374,7 @@ A transfer trades the **whole ticket** — there is no seat subset and no snack 
 | POST   | `/api/v1/tickets/transfers/:transferId/decline` | Bearer/cookie          | Recipient declines (expires a live attempt)                  |
 | PATCH  | `/api/v1/tickets/:id/modify`                    | Bearer/cookie          | Same-price change: showtime and/or seat swap (delta = 0)     |
 | POST   | `/api/v1/tickets/:id/cancel`                    | Bearer/cookie          | Cancel ticket + initiate refund                              |
-| POST   | `/api/v1/tickets/check-in`                      | Bearer JWT (**ADMIN**) | Gate scan: verify the QR payload, mark the ticket `used`     |
+| POST   | `/api/v1/admin/tickets/check-in`                | Bearer JWT (**ADMIN**) | Gate scan: verify the QR payload, mark the ticket `used`     |
 
 **Status lifecycle:** `active → used` (check-in, only while `start ≤ now ≤ end`), `active → expired` (minute cron sweep after the showtime end), `active → refunded` (cancel/refund). `expired` is **persisted**, never derived by clients. `cancelled` still exists in the enum but no code path writes it (refunds use `refunded`) — do not rely on it.
 
@@ -389,7 +390,7 @@ Check-in lives inside `tickets/` (no separate `checkin/` module dir) because it 
 
 ```
 src/modules/tickets/
-├── controllers/checkin.controller.ts # @Controller('tickets') + @Post('check-in') + @Roles('ADMIN')
+├── controllers/checkin.controller.ts # @Controller('admin/tickets') + @Post('check-in') + @Roles('ADMIN')
 ├── dto/checkin.dto.ts             # { payload: string } — opaque `ticketId.qrToken.signature`
 ├── services/ticket-checkin.service.ts
 ├── mappers/checkin.mapper.ts      # CHECKIN_INCLUDE + toCheckinResult
@@ -417,7 +418,11 @@ src/modules/tickets/
 
 | Method | Path                       | Auth                           | Description                                                                  |
 | ------ | -------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
-| POST   | `/api/v1/tickets/check-in` | Bearer JWT + `@Roles('ADMIN')` | Scanner posts the raw QR payload → verify → `active → used` → staff response |
+| POST   | `/api/v1/admin/tickets/check-in`        | Bearer JWT + `@Roles('ADMIN')` | Scanner posts the raw QR payload → verify → `active → used` → staff response |
+| POST   | `/api/v1/admin/tickets/:id/check-in`    | Bearer JWT + `@Roles('ADMIN')` | Manual check-in by ticket id — same gates, no QR signature    |
+| POST   | `/api/v1/admin/tickets/:id/cancel`      | Bearer JWT + `@Roles('ADMIN')` | Staff cancel → `admin_cancelled` refund (skips owner/window)  |
+| GET    | `/api/v1/admin/tickets`                 | Bearer/cookie (ADMIN)         | Admin ticket table — status/date/ownerSearch, paginated       |
+| GET    | `/api/v1/admin/tickets/:id`             | Bearer/cookie (ADMIN)         | Admin ticket detail — owner + booking + transfers, no QR      |
 
 **Error Cases:**
 
@@ -574,7 +579,7 @@ src/modules/users/
 
 - [x] Authentication — _JWT access + refresh rotation (DB table, revoked flag, daily cleanup cron)_
 - [x] Authorization — _`GlobalAuthGuard` registered as `APP_GUARD`: deny-by-default JWT; `@Public()` opts a route out_
-- [x] RBAC — _`RolesGuard` + `@Roles()` are wired as `APP_GUARD`; the gate endpoint `POST /tickets/check-in` is the first `@Roles('ADMIN')` route_
+- [x] RBAC — _`RolesGuard` + `@Roles()` are wired as `APP_GUARD`; the gate endpoint `POST /admin/tickets/check-in` is an `@Roles('ADMIN')` route_
 - [x] Resource ownership — _reviews enforced via `getOwnedReview()`, users self-only via `@CurrentUser()`, bookings ownership enforced (foreign id → 404); tickets owner-scoped (`getTicketsByOwnerId`) + owner-or-404 on detail paths_
 - [x] Password hashing — _bcrypt, 10 rounds_
 - [x] JWT security — _secret/expiry from env, httpOnly+secure+sameSite cookie, rotation + revoke; refresh token still stored plaintext in DB_
@@ -629,6 +634,6 @@ src/modules/users/
 - [ ] Tests pass in CI `[before deploy]`
 
 ### Trailer + Avatar upload (2026-11-05)
-- [x] BE trailer: Movie.trailer_url, MovieResearchCandidate.trailer_url, parseTrailerUrl allowlist, DTOs, mapper, POST /movie-research/backfill-trailers (TMDB videos).
+- [x] BE trailer: Movie.trailer_url, MovieResearchCandidate.trailer_url, parseTrailerUrl allowlist, DTOs, mapper, POST /admin/movie-research/backfill-trailers (TMDB videos).
 - [x] BE avatar: User.avatar_public_id, src/integrations/media/ (port + Cloudinary adapter), POST/DELETE /user/avatar, sharp normalize 512^2 WebP, content-addressed key.
 - [ ] Apply migration 20261105100000_add_trailer_and_avatar_public_id + fill CLOUDINARY_*/MEDIA_STORAGE=cloudinary (user).

@@ -752,4 +752,4 @@ File layout follows the existing module pattern (`*.module.ts` / `*.controller.t
 
 ## 10. Out of scope (separate contracts)
 
-Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §7; wishlist (§5) and notifications (§10–§11) are live too. Still out of scope: admin CRUD and **VNPay** (no adapter). Check-in is live inside `tickets/` (`POST /tickets/check-in`, ADMIN-only — api-contract §7). The MoMo adapter is implemented (§4.17) but ships with `MOMO_ENABLED=false` until credentials and the provider IP allowlist exist; the legacy random simulation (§4.10) stays only as the pre-intent route.
+Ticket routes are implemented and specified in [`api-contract.md`](api-contract.md) §7; wishlist (§5) and notifications (§10–§11) are live too. Still out of scope: admin CRUD and **VNPay** (no adapter). Check-in is live inside `tickets/` (`POST /admin/tickets/check-in`, ADMIN-only — api-contract §7). The MoMo adapter is implemented (§4.17) but ships with `MOMO_ENABLED=false` until credentials and the provider IP allowlist exist; the legacy random simulation (§4.10) stays only as the pre-intent route.
