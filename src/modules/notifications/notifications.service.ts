@@ -263,6 +263,18 @@ export class NotificationsService {
     }));
   }
 
+  /** Admin cancel of an unpaid order: seats freed, nothing was ever charged. */
+  async notifyBookingCancelled(input: {
+    userId: string;
+    movieTitle?: string;
+    movieSlug?: string;
+  }) {
+    await this.deliver(input.userId, () => ({
+      code: 'booking_cancelled',
+      params: { movieTitle: input.movieTitle, movieSlug: input.movieSlug },
+    }));
+  }
+
   /** Post-purchase change: `showtimeStartAt` is absent for a seat-only swap. */
   async notifyTicketModified(input: {
     userId: string;

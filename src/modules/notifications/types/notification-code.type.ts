@@ -16,6 +16,7 @@ export const NOTIFICATION_CODES = [
   'transfer_offer_expired',
   'ticket_cancelled',
   'booking_expired',
+  'booking_cancelled',
   'ticket_modified',
   'showtime_reminder',
   'review_removed',

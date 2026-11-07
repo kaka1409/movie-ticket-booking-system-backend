@@ -223,6 +223,18 @@ const NOTICE_TEMPLATES: Record<NotificationCode, NoticeTemplate> = {
     }),
   },
 
+  booking_cancelled: {
+    type: 'warning',
+    // The order is gone, so the useful next step is the movie page.
+    href: movieHref,
+    actionLabel: BOOK_AGAIN,
+    title: { en: 'Booking cancelled', vn: 'Đơn đặt vé đã bị hủy' },
+    message: ({ movie }) => ({
+      en: `Your booking for ${movie} was cancelled by the cinema, so the seats were released.`,
+      vn: `Đơn đặt vé phim ${movie} của bạn đã bị rạp hủy, ghế đã được trả lại.`,
+    }),
+  },
+
   ticket_modified: {
     type: 'info',
     href: ticketHref,
