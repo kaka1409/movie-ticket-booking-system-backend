@@ -9,6 +9,7 @@ import {
 import { CreateReviewDto } from './dto/create-review.dto';
 import { GetReviewsDto } from './dto/get-reviews.dto';
 import { GetMyReviewsDto } from './dto/get-my-reviews.dto';
+import { AdminGetReviewsDto } from './dto/admin-get-reviews.dto';
 import { UpdateReviewDto } from './dto/update-review.dto';
 import { ReviewsRepository } from './reviews.repository';
 import { MoviesService } from 'src/modules/movies/movies.service';
@@ -19,8 +20,10 @@ import { NotificationsService } from 'src/modules/notifications/notifications.se
 import { ReviewResponseSchema } from './schemas/review.response.schema';
 import { makeMyReviewSchema } from './schemas/my-review.response.schema';
 import { makeModerationReviewSchema } from './schemas/moderation-review.response.schema';
+import { makeAdminReviewSchema } from './schemas/admin-review.response.schema';
 import { resolveLocale } from 'src/common/utils/locale';
 import type { ReviewVoteValue } from 'src/generated/prisma/client';
+import type { Prisma } from 'src/generated/prisma/client';
 import type { ReviewVoteState } from './interfaces/review-vote-state.interface';
 import type { SupportedLocale } from 'src/common/utils/locale';
 
@@ -226,6 +229,68 @@ export class ReviewsService {
         makeModerationReviewSchema(locale).parse(review),
       ),
       total,
+    };
+  }
+
+  /**
+   * Admin review table: every review (live + soft-deleted) with author and
+   * movie cards. `status` narrows the deletedAt column; `search` fans out over
+   * author name/email, movie title and comment in one OR clause.
+   */
+  async getAdminReviews(query: AdminGetReviewsDto) {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 10;
+    const search = query.search?.trim();
+
+    const where: Prisma.ReviewWhereInput = {
+      ...(query.status === 'live'
+        ? { deletedAt: null }
+        : query.status === 'deleted'
+          ? { deletedAt: { not: null } }
+          : {}),
+      ...(query.rating !== undefined ? { rating: query.rating } : {}),
+      ...(query.userId ? { userId: query.userId } : {}),
+      ...(query.movieSlug ? { movie: { slug: query.movieSlug } } : {}),
+      ...(search
+        ? {
+            OR: [
+              {
+                user: {
+                  fullname: { contains: search, mode: 'insensitive' },
+                },
+              },
+              { user: { email: { contains: search, mode: 'insensitive' } } },
+              { movie: { title: { contains: search, mode: 'insensitive' } } },
+              { comment: { contains: search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+
+    const [reviews, total] = await Promise.all([
+      this.reviewsRepository.getAdminReviews({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+        sort: query.sort ?? 'recent',
+      }),
+      this.reviewsRepository.countAdminReviews(where),
+    ]);
+
+    const locale = resolveLocale(query.lang);
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      reviews: reviews.map((review) =>
+        makeAdminReviewSchema(locale).parse(review),
+      ),
+      pagination: {
+        total,
+        totalPages,
+        page,
+        limit,
+        hasNextPage: page < totalPages,
+      },
     };
   }
 

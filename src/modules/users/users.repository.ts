@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from 'src/generated/prisma/client';
+import type { UserStatus } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
@@ -44,24 +45,34 @@ export class UsersRepository {
 
   // ─── Admin management ─────────────────────────────────────────
 
+  private adminUserWhere(params: {
+    search?: string;
+    role?: 'USER' | 'ADMIN';
+    status?: UserStatus;
+  }): Prisma.UserWhereInput {
+    return {
+      ...(params.role ? { role: params.role } : {}),
+      ...(params.status ? { status: params.status } : {}),
+      ...(params.search
+        ? {
+            OR: [
+              { email: { contains: params.search, mode: 'insensitive' } },
+              { fullname: { contains: params.search, mode: 'insensitive' } },
+            ],
+          }
+        : {}),
+    };
+  }
+
   getAdminUsers(params: {
     search?: string;
     role?: 'USER' | 'ADMIN';
+    status?: UserStatus;
     skip: number;
     take: number;
   }) {
     return this.prisma.user.findMany({
-      where: {
-        ...(params.role ? { role: params.role } : {}),
-        ...(params.search
-          ? {
-              OR: [
-                { email: { contains: params.search, mode: 'insensitive' } },
-                { fullname: { contains: params.search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
+      where: this.adminUserWhere(params),
       select: ADMIN_USER_SELECT,
       skip: params.skip,
       take: params.take,
@@ -69,20 +80,12 @@ export class UsersRepository {
     });
   }
 
-  countAdminUsers(params: { search?: string; role?: 'USER' | 'ADMIN' }) {
-    return this.prisma.user.count({
-      where: {
-        ...(params.role ? { role: params.role } : {}),
-        ...(params.search
-          ? {
-              OR: [
-                { email: { contains: params.search, mode: 'insensitive' } },
-                { fullname: { contains: params.search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
-      },
-    });
+  countAdminUsers(params: {
+    search?: string;
+    role?: 'USER' | 'ADMIN';
+    status?: UserStatus;
+  }) {
+    return this.prisma.user.count({ where: this.adminUserWhere(params) });
   }
 
   getAdminUserById(id: string) {

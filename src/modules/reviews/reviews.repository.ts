@@ -242,6 +242,50 @@ export class ReviewsRepository {
     return this.prisma.review.count({ where: { deletedAt: { not: null } } });
   }
 
+  /**
+   * Admin table (`GET /reviews/admin`): every review — live and soft-deleted —
+   * with the author card moderation needs. `where` is built by the service so
+   * the filter surface stays in one place.
+   */
+  getAdminReviews(params: {
+    where: Prisma.ReviewWhereInput;
+    skip: number;
+    take: number;
+    sort: ReviewSort;
+  }) {
+    return this.prisma.review.findMany({
+      where: params.where,
+      skip: params.skip,
+      take: params.take,
+      orderBy: this.buildReviewOrderBy(params.sort),
+      include: {
+        user: {
+          select: {
+            id: true,
+            fullname: true,
+            email: true,
+            avatarUrl: true,
+          },
+        },
+        movie: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            posterUrl: true,
+            genres: {
+              select: { genre: { select: { name: true, nameVi: true } } },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  countAdminReviews(where: Prisma.ReviewWhereInput) {
+    return this.prisma.review.count({ where });
+  }
+
   /** Every vote the caller cast on a live review of one movie (all list pages). */
   getVotesByUserAndMovie(userId: string, movieId: string) {
     return this.prisma.reviewVote.findMany({

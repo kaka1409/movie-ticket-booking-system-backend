@@ -23,18 +23,8 @@ import { CastService } from 'src/modules/cast/cast.service';
 import { ensureUniqueSlug, slugifyTitle } from './utils/slug.util';
 import type { AdminMovieRow } from './interfaces/admin-movie-row.interface';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
-import type { MovieStatus, Prisma } from 'src/generated/prisma/client';
+import type { Prisma } from 'src/generated/prisma/client';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
-
-/**
- * Forward-only movie lifecycle: `coming_soon` can be announced, `now_showing`
- * can retire, `ended` never rebooks (a rerun re-release is a new entry).
- */
-const MOVIE_STATUS_TRANSITIONS: Record<MovieStatus, MovieStatus[]> = {
-  coming_soon: ['now_showing'],
-  now_showing: ['ended'],
-  ended: [],
-};
 
 @Injectable()
 export class MoviesService {
@@ -213,17 +203,6 @@ export class MoviesService {
     const movie = await this.moviesRepository.getMovieBySlug(slug);
     if (!movie) {
       throw new NotFoundException(`Movie with slug ${slug} not found`);
-    }
-
-    if (
-      dto.status &&
-      !MOVIE_STATUS_TRANSITIONS[movie.status].includes(dto.status)
-    ) {
-      throw new AppException({
-        code: ERROR_CODES.INVALID_STATE,
-        message: `Movie status only moves forward: coming_soon → now_showing → ended (current: ${movie.status})`,
-        status: HttpStatus.CONFLICT,
-      });
     }
 
     if (dto.genreIds) {

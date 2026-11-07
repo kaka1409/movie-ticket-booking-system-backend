@@ -163,7 +163,11 @@ export class UsersService {
   async getAdminUsers(query: AdminGetUsersDto) {
     const page = query.page ?? 1;
     const limit = query.limit ?? 20;
-    const params = { search: query.search, role: query.role };
+    const params = {
+      search: query.search,
+      role: query.role,
+      status: query.status,
+    };
 
     const [users, total] = await Promise.all([
       this.usersRepository.getAdminUsers({
