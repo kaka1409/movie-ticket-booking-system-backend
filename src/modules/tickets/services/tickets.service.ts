@@ -22,7 +22,14 @@ import { NotificationsService } from '../../notifications/notifications.service'
 import type { TicketPage } from '../interfaces/ticket-page.interface';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
+import type { AdminTicketSummary } from '../interfaces/admin-ticket.interface';
+import type { AdminTicketDetail } from '../interfaces/admin-ticket-detail.interface';
+import type { AdminGetTicketsDto } from '../dto/admin-get-tickets.dto';
 import { toTicketDetail, toTicketSummary } from '../mappers/ticket.mapper';
+import {
+  toAdminTicketDetail,
+  toAdminTicketSummary,
+} from '../mappers/admin-tickets.mapper';
 
 /** Reads + issuance. Ticket = entitlement (ownerId, transferable) ≠ payer (booking.userId, refund route) — never merge. */
 @Injectable()
@@ -172,6 +179,95 @@ export class TicketsService {
       );
     }
     return detail;
+  }
+
+  // ─── Admin surface ────────────────────────────────────────────────────
+
+  /** Admin ticket table: DB-paginated, filtered by status/date/owner search. */
+  async getAdminTickets(query: AdminGetTicketsDto): Promise<{
+    tickets: AdminTicketSummary[];
+    pagination: {
+      total: number;
+      totalPages: number;
+      page: number;
+      limit: number;
+      hasNextPage: boolean;
+    };
+  }> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 20;
+    const where = this.adminTicketWhere(query);
+
+    const [rows, total] = await Promise.all([
+      this.repository.getAdminTickets({
+        where,
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.repository.countAdminTickets(where),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+    return {
+      tickets: rows.map(toAdminTicketSummary),
+      pagination: {
+        total,
+        totalPages,
+        page,
+        limit,
+        hasNextPage: page < totalPages,
+      },
+    };
+  }
+
+  /** Admin detail — no viewer scoping, no QR credential. */
+  async getAdminTicketDetail(ticketId: string): Promise<AdminTicketDetail> {
+    const ticket = await this.repository.getAdminTicketDetail(ticketId);
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+
+    const segments = await this.seatsService.loadSweetboxSegments(
+      ticket.booking.showtime.roomId,
+      ticket.booking.seats.map((row) => row.seat.rowLabel),
+    );
+
+    return toAdminTicketDetail(ticket, segments);
+  }
+
+  private adminTicketWhere(query: AdminGetTicketsDto) {
+    const where: Prisma.TicketWhereInput = {};
+
+    if (query.status) where.status = query.status;
+
+    if (query.dateFrom || query.dateTo) {
+      where.booking = {
+        showtime: {
+          date: {
+            ...(query.dateFrom ? { gte: new Date(query.dateFrom) } : {}),
+            ...(query.dateTo ? { lte: new Date(query.dateTo) } : {}),
+          },
+        },
+      };
+    }
+
+    if (query.ownerSearch) {
+      const term = query.ownerSearch.trim();
+      where.OR = [
+        { owner: { email: { contains: term, mode: 'insensitive' } } },
+        { owner: { fullname: { contains: term, mode: 'insensitive' } } },
+        {
+          booking: { user: { email: { contains: term, mode: 'insensitive' } } },
+        },
+        {
+          booking: {
+            user: { fullname: { contains: term, mode: 'insensitive' } },
+          },
+        },
+      ];
+    }
+
+    return where;
   }
 
   /**

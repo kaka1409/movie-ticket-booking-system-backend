@@ -4,6 +4,7 @@ import { SeatsModule } from '../seats/seats.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { TicketsController } from './controllers/tickets.controller';
 import { CheckinController } from './controllers/checkin.controller';
+import { AdminTicketsController } from './controllers/admin-tickets.controller';
 import { TicketsRepository } from './tickets.repository';
 import { TicketsService } from './services/tickets.service';
 import { TicketQrService } from './services/ticket-qr.service';
@@ -15,7 +16,7 @@ import { TicketCheckinService } from './services/ticket-checkin.service';
 /** Tickets = entitlement half of paid bookings. One-way deps: Payments→Tickets only; all transfer/modify/refund writes go through TicketsRepository (no Prisma injection, so no 2-way import cycle). */
 @Module({
   imports: [SeatsModule, NotificationsModule],
-  controllers: [TicketsController, CheckinController],
+  controllers: [TicketsController, CheckinController, AdminTicketsController],
   providers: [
     TicketsRepository,
     TicketsService,
@@ -26,6 +27,6 @@ import { TicketCheckinService } from './services/ticket-checkin.service';
     TicketCheckinService,
     ReadAuthGuard,
   ],
-  exports: [TicketsService],
+  exports: [TicketsService, TicketRefundService, TicketCheckinService],
 })
 export class TicketsModule {}

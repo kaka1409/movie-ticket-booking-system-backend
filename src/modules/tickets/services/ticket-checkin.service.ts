@@ -58,6 +58,29 @@ export class TicketCheckinService {
       throw this.invalidQr();
     }
 
+    return this.performCheckin(ticket, staffId);
+  }
+
+  /**
+   * Manual gate path — same gates as the QR scan, minus signature verification.
+   * Used when a ticket's QR will not read but staff can still identify it.
+   */
+  async checkInById(
+    ticketId: string,
+    staffId: string,
+  ): Promise<CheckinResponse> {
+    const ticket = await this.repository.getTicketForCheckin(ticketId);
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+    return this.performCheckin(ticket, staffId);
+  }
+
+  /** Shared tail: paid gate → status/window gates → conditional flip → result. */
+  private async performCheckin(
+    ticket: TicketWithCheckin,
+    staffId: string,
+  ): Promise<CheckinResponse> {
     if (ticket.booking.status !== 'paid') {
       throw new AppException({
         code: ERROR_CODES.INVALID_STATE,

@@ -14,12 +14,12 @@ import { TicketCheckinService } from '../services/ticket-checkin.service';
 
 /**
  * Gate surface. Staff-only: the global auth guard requires a Bearer token and
- * `RolesGuard` (already an APP_GUARD) rejects anything but ADMIN. The same
- * controller prefix as `TicketsController` keeps the route under `/tickets`.
+ * `RolesGuard` (already an APP_GUARD) rejects anything but ADMIN. Lives under
+ * the `/admin` route group next to the admin tickets surface.
  */
 @ApiTags('Check-in')
 @ApiBearerAuth('JWT-auth')
-@Controller('tickets')
+@Controller('admin/tickets')
 export class CheckinController {
   constructor(private readonly checkinService: TicketCheckinService) {}
 

@@ -5,6 +5,10 @@ import {
   TICKET_DETAIL_INCLUDE,
   TICKET_SUMMARY_INCLUDE,
 } from './mappers/ticket.mapper';
+import {
+  ADMIN_TICKET_DETAIL_INCLUDE,
+  ADMIN_TICKET_LIST_INCLUDE,
+} from './mappers/admin-tickets.mapper';
 import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
 import { OPEN_TRANSFER_STATUSES } from './constants';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
@@ -586,5 +590,48 @@ export class TicketsRepository {
     client: DatabaseClient = this.prisma,
   ) {
     return client.booking.update({ where: { id: bookingId }, data });
+  }
+
+  // ── Admin surface ─────────────────────────────────────────────────────
+
+  getAdminTickets(params: {
+    where: Prisma.TicketWhereInput;
+    skip: number;
+    take: number;
+  }) {
+    return this.prisma.ticket.findMany({
+      where: params.where,
+      include: ADMIN_TICKET_LIST_INCLUDE,
+      orderBy: { issuedAt: 'desc' },
+      skip: params.skip,
+      take: params.take,
+    });
+  }
+
+  countAdminTickets(where: Prisma.TicketWhereInput) {
+    return this.prisma.ticket.count({ where });
+  }
+
+  /** Staff cancel preamble: entitlement state + booking money fields only. */
+  getTicketForAdminCancel(ticketId: string) {
+    return this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      select: {
+        id: true,
+        status: true,
+        revokedAt: true,
+        ownerId: true,
+        bookingId: true,
+        booking: { select: { status: true, totalPrice: true } },
+      },
+    });
+  }
+
+  /** Admin detail — owner + booking core + transfers; `qrToken` is never read. */
+  getAdminTicketDetail(ticketId: string) {
+    return this.prisma.ticket.findUnique({
+      where: { id: ticketId },
+      include: ADMIN_TICKET_DETAIL_INCLUDE,
+    });
   }
 }

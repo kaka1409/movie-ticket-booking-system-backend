@@ -1,4 +1,9 @@
-import { HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { TicketsRepository } from '../tickets.repository';
@@ -42,6 +47,65 @@ export class TicketRefundService {
 
     requireModificationWindow(ticket.booking.showtime, 'cancel');
 
+    return this.refundTicket({
+      ticketId,
+      ownerId,
+      bookingId: ticket.bookingId,
+      bookingTotalPrice: Number(ticket.booking.totalPrice),
+      reason: 'user_cancelled',
+    });
+  }
+
+  /**
+   * Staff cancel: no owner check and no 2-hour window — the showtime gates are
+   * the customer's, not the desk's. The ticket must still be usable (a used or
+   * mid-transfer entitlement has nothing left to revoke cleanly), the booking
+   * paid, and the money path is identical to the customer flow.
+   */
+  async adminCancelTicket(ticketId: string): Promise<CancelResult> {
+    const ticket =
+      await this.ticketsRepository.getTicketForAdminCancel(ticketId);
+    if (!ticket) {
+      throw new NotFoundException('Ticket not found');
+    }
+    if (ticket.status !== 'active' || ticket.revokedAt) {
+      throw new AppException({
+        code: ERROR_CODES.TICKET_NOT_ACTIVE,
+        message: 'Ticket is not active',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+    if (ticket.booking.status !== 'paid') {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_STATE,
+        message: 'Booking is not paid',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    return this.refundTicket({
+      ticketId,
+      ownerId: ticket.ownerId,
+      bookingId: ticket.bookingId,
+      bookingTotalPrice: Number(ticket.booking.totalPrice),
+      reason: 'admin_cancelled',
+    });
+  }
+
+  /**
+   * Shared money path: resolve who paid (buyer vs settled-transfer recipient),
+   * revoke the entitlement, free the seats and queue the refund in one
+   * transaction. `reason` distinguishes customer cancels from staff ones.
+   */
+  private async refundTicket(params: {
+    ticketId: string;
+    ownerId: string;
+    bookingId: string;
+    bookingTotalPrice: number;
+    reason: 'user_cancelled' | 'admin_cancelled';
+  }): Promise<CancelResult> {
+    const { ticketId, ownerId, bookingId, bookingTotalPrice, reason } = params;
+
     const viaTransfer = await this.ticketsRepository.getOwningAcceptedTransfer(
       ticketId,
       ownerId,
@@ -50,7 +114,7 @@ export class TicketRefundService {
       ? await this.ticketsRepository.getLatestSuccessfulTransferPayment(
           viaTransfer.id,
         )
-      : await this.ticketsRepository.getLatestBookingPayment(ticket.bookingId);
+      : await this.ticketsRepository.getLatestBookingPayment(bookingId);
     if (!payment) {
       throw new AppException({
         code: ERROR_CODES.REFUND_NOT_ALLOWED,
@@ -63,7 +127,7 @@ export class TicketRefundService {
     // recipient paid, so it wins over a booking total that may have drifted.
     const refundAmount = viaTransfer
       ? Number(viaTransfer.amount)
-      : Number(ticket.booking.totalPrice);
+      : bookingTotalPrice;
 
     const now = new Date();
     await this.ticketsRepository.withTransaction(async (tx) => {
@@ -76,19 +140,19 @@ export class TicketRefundService {
       // through a transfer settlement it stays as history, not "cancelled".
       if (!viaTransfer) {
         await this.ticketsRepository.updateBooking(
-          ticket.bookingId,
+          bookingId,
           { status: 'cancelled' },
           tx,
         );
       }
-      await this.ticketsRepository.deleteSeatReservations(ticket.bookingId, tx);
+      await this.ticketsRepository.deleteSeatReservations(bookingId, tx);
       if (refundAmount > 0) {
         await this.ticketsRepository.createRefund(
           {
             paymentId: payment.id,
             amount: refundAmount,
             status: 'processing',
-            reason: 'user_cancelled',
+            reason,
           },
           tx,
         );
@@ -101,7 +165,7 @@ export class TicketRefundService {
     });
 
     this.logger.log(
-      `ticket refunded: ticket=${ticketId} user=${ownerId} amount=${refundAmount} status=processing via=${viaTransfer ? 'transfer' : 'booking'}`,
+      `ticket refunded: ticket=${ticketId} user=${ownerId} amount=${refundAmount} status=processing via=${viaTransfer ? 'transfer' : 'booking'} reason=${reason}`,
     );
 
     return {
