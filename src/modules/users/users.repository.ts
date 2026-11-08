@@ -9,6 +9,7 @@ const ADMIN_USER_SELECT = {
   fullname: true,
   email: true,
   phone: true,
+  avatarUrl: true,
   role: true,
   status: true,
   createdAt: true,

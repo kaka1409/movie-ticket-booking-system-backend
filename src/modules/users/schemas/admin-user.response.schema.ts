@@ -9,6 +9,7 @@ export const AdminUserResponseSchema = z.object({
     .string()
     .nullable()
     .transform((value) => value ?? undefined),
+  avatarUrl: z.string().nullable(),
   role: z.string(),
   status: z.string(),
   createdAt: z.date(),

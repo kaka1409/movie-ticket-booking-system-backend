@@ -65,7 +65,9 @@ export class UsersService {
       ...(updateUserDto.phone !== undefined && {
         phone: updateUserDto.phone,
       }),
-      ...(updateUserDto.dob !== undefined && { dob: updateUserDto.dob }),
+      ...(updateUserDto.dob !== undefined && {
+        dob: new Date(updateUserDto.dob),
+      }),
     });
 
     this.logger.log(`profile updated: user=${id} fields=${changedFields}`);
@@ -302,6 +304,7 @@ function toAdminUser(row: {
   fullname: string;
   email: string;
   phone: string | null;
+  avatarUrl: string | null;
   role: string;
   status: string;
   createdAt: Date;
