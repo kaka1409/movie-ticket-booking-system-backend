@@ -29,6 +29,7 @@ import { TicketsModule } from './modules/tickets/tickets.module';
 import { WishlistModule } from './modules/wishlist/wishlist.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { IdempotencyModule } from './common/idempotency/idempotency.module';
+import { DashboardModule } from './modules/dashboard/dashboard.module';
 
 @Module({
   imports: [
@@ -61,6 +62,7 @@ import { IdempotencyModule } from './common/idempotency/idempotency.module';
     WishlistModule,
     NotificationsModule,
     IdempotencyModule,
+    DashboardModule,
     HealthModule,
   ],
   providers: [
