@@ -45,6 +45,23 @@ export class RedisIoAdapter extends IoAdapter {
     this.pubClient = new Redis(base);
     this.subClient = this.pubClient.duplicate();
     this.adapterConstructor = createAdapter(this.pubClient, this.subClient);
+
+    // Error handlers to suppress ioredis warnings (deduplication to avoid spam)
+    let lastPubError: string | null = null;
+    this.pubClient.on('error', (error: Error) => {
+      const message = error?.message ?? 'unknown error';
+      if (message === lastPubError) return;
+      lastPubError = message;
+      console.warn(`RedisIoAdapter pub client error: ${message}`);
+    });
+
+    let lastSubError: string | null = null;
+    this.subClient.on('error', (error: Error) => {
+      const message = error?.message ?? 'unknown error';
+      if (message === lastSubError) return;
+      lastSubError = message;
+      console.warn(`RedisIoAdapter sub client error: ${message}`);
+    });
   }
 
   /**
