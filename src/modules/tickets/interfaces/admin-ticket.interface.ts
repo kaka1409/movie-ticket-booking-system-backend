@@ -9,11 +9,13 @@ export interface AdminTicketSummary {
     id: string;
     fullname: string | null;
     email: string;
+    avatarUrl: string | null;
   };
   buyer: {
     id: string;
     fullname: string | null;
     email: string;
+    avatarUrl: string | null;
   };
   booking: {
     id: string;

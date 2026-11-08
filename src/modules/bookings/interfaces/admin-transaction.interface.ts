@@ -13,6 +13,7 @@ export interface AdminTransactionSummary {
     id: string;
     fullname: string | null;
     email: string;
+    avatarUrl: string | null;
   };
   movie: {
     id: string;

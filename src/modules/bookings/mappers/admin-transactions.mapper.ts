@@ -10,7 +10,7 @@ import type { AdminTransactionDetail } from '../interfaces/admin-transaction-det
  * loaded as ids only — the table shows a count, labels live on the detail.
  */
 export const ADMIN_TRANSACTION_INCLUDE = {
-  user: { select: { id: true, fullname: true, email: true } },
+  user: { select: { id: true, fullname: true, email: true, avatarUrl: true } },
   showtime: {
     select: {
       id: true,
@@ -42,7 +42,7 @@ export type AdminTransactionWithSummary = Prisma.BookingGetPayload<{
  */
 export const ADMIN_TRANSACTION_DETAIL_INCLUDE = {
   ...BOOKING_DETAIL_INCLUDE,
-  user: { select: { id: true, fullname: true, email: true } },
+  user: { select: { id: true, fullname: true, email: true, avatarUrl: true } },
   payments: {
     orderBy: { createdAt: 'desc' },
     include: { refunds: { orderBy: { createdAt: 'desc' } } },
@@ -56,7 +56,9 @@ export const ADMIN_TRANSACTION_DETAIL_INCLUDE = {
       revokedAt: true,
       reminderSentAt: true,
       ownerId: true,
-      owner: { select: { id: true, fullname: true, email: true } },
+      owner: {
+        select: { id: true, fullname: true, email: true, avatarUrl: true },
+      },
       transfers: {
         orderBy: { createdAt: 'desc' },
         select: {
@@ -96,6 +98,7 @@ export function toAdminTransactionSummary(
       id: booking.user.id,
       fullname: booking.user.fullname,
       email: booking.user.email,
+      avatarUrl: booking.user.avatarUrl,
     },
     movie: {
       id: booking.showtime.movie.id,
@@ -154,6 +157,7 @@ export function toAdminTransactionDetail(
       id: booking.user.id,
       fullname: booking.user.fullname,
       email: booking.user.email,
+      avatarUrl: booking.user.avatarUrl,
     },
     showtime: {
       id: showtime.id,
@@ -236,6 +240,7 @@ export function toAdminTransactionDetail(
             id: booking.ticket.owner.id,
             fullname: booking.ticket.owner.fullname,
             email: booking.ticket.owner.email,
+            avatarUrl: booking.ticket.owner.avatarUrl,
           },
           transfers: booking.ticket.transfers.map((transfer) => ({
             id: transfer.id,

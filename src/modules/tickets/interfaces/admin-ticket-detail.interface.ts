@@ -12,6 +12,7 @@ export interface AdminTicketDetail {
     id: string;
     fullname: string | null;
     email: string;
+    avatarUrl: string | null;
   };
   booking: BookingDetail;
   transfers: {
@@ -24,11 +25,13 @@ export interface AdminTicketDetail {
       id: string;
       fullname: string | null;
       email: string;
+      avatarUrl: string | null;
     };
     recipient: {
       id: string;
       fullname: string | null;
       email: string;
+      avatarUrl: string | null;
     };
     payments: {
       id: string;

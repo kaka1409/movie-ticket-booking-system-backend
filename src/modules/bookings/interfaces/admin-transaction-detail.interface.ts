@@ -14,6 +14,7 @@ export interface AdminTransactionDetail {
     id: string;
     fullname: string | null;
     email: string;
+    avatarUrl: string | null;
   };
   showtime: {
     id: string;
@@ -87,6 +88,7 @@ export interface AdminTransactionDetail {
       id: string;
       fullname: string | null;
       email: string;
+      avatarUrl: string | null;
     };
     transfers: {
       id: string;

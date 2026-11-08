@@ -13,10 +13,12 @@ import type { BookingDetail } from '../../bookings/interfaces/booking-detail.int
  * provenance (the viewer here is staff, not a party).
  */
 export const ADMIN_TICKET_LIST_INCLUDE = {
-  owner: { select: { id: true, fullname: true, email: true } },
+  owner: { select: { id: true, fullname: true, email: true, avatarUrl: true } },
   booking: {
     include: {
-      user: { select: { id: true, fullname: true, email: true } },
+      user: {
+        select: { id: true, fullname: true, email: true, avatarUrl: true },
+      },
       ...TICKET_SUMMARY_INCLUDE.booking.include,
     },
   },
@@ -34,13 +36,17 @@ export type AdminTicketWithSummary = Prisma.TicketGetPayload<{
  * staff support reads do not need the scan credential.
  */
 export const ADMIN_TICKET_DETAIL_INCLUDE = {
-  owner: { select: { id: true, fullname: true, email: true } },
+  owner: { select: { id: true, fullname: true, email: true, avatarUrl: true } },
   booking: { include: TICKET_DETAIL_INCLUDE.booking.include },
   transfers: {
     orderBy: { createdAt: 'desc' },
     include: {
-      sender: { select: { id: true, fullname: true, email: true } },
-      recipient: { select: { id: true, fullname: true, email: true } },
+      sender: {
+        select: { id: true, fullname: true, email: true, avatarUrl: true },
+      },
+      recipient: {
+        select: { id: true, fullname: true, email: true, avatarUrl: true },
+      },
       payments: { orderBy: { createdAt: 'desc' } },
     },
   },
@@ -68,11 +74,13 @@ export function toAdminTicketSummary(
       id: ticket.owner.id,
       fullname: ticket.owner.fullname,
       email: ticket.owner.email,
+      avatarUrl: ticket.owner.avatarUrl,
     },
     buyer: {
       id: booking.user.id,
       fullname: booking.user.fullname,
       email: booking.user.email,
+      avatarUrl: booking.user.avatarUrl,
     },
     booking: {
       id: booking.id,
@@ -119,6 +127,7 @@ export function toAdminTicketDetail(
       id: ticket.owner.id,
       fullname: ticket.owner.fullname,
       email: ticket.owner.email,
+      avatarUrl: ticket.owner.avatarUrl,
     },
     booking: bookingDetail,
     transfers: ticket.transfers.map((transfer) => ({
@@ -133,11 +142,13 @@ export function toAdminTicketDetail(
         id: transfer.sender.id,
         fullname: transfer.sender.fullname,
         email: transfer.sender.email,
+        avatarUrl: transfer.sender.avatarUrl,
       },
       recipient: {
         id: transfer.recipient.id,
         fullname: transfer.recipient.fullname,
         email: transfer.recipient.email,
+        avatarUrl: transfer.recipient.avatarUrl,
       },
       payments: transfer.payments.map((payment) => ({
         id: payment.id,
