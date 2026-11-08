@@ -2,12 +2,12 @@
 -- PostgreSQL database dump
 --
 
-\restrict yyXCGpjGgiVqi3wq0CIJrOvR3GhC4A5hvqi9ENO3FVRQqbEPqEwGhS0qqcYIhdh
+\restrict pS4TukitQkJG0PyJyKzAoE0Xp0LSA8nfmEucPXFK9hYXvtogO5uiLlkfaSbrTpd
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
 
--- Started on 2026-10-21 17:04:57
+-- Started on 2026-11-07 15:43:20
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -32,7 +32,7 @@ SET row_security = off;
 ALTER SCHEMA public OWNER TO postgres;
 
 --
--- TOC entry 5711 (class 0 OID 0)
+-- TOC entry 5798 (class 0 OID 0)
 -- Dependencies: 6
 -- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: postgres
 --
@@ -49,7 +49,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist WITH SCHEMA public;
 
 
 --
--- TOC entry 5713 (class 0 OID 0)
+-- TOC entry 5800 (class 0 OID 0)
 -- Dependencies: 2
 -- Name: EXTENSION btree_gist; Type: COMMENT; Schema: -; Owner: 
 --
@@ -58,7 +58,7 @@ COMMENT ON EXTENSION btree_gist IS 'support for indexing common datatypes in GiS
 
 
 --
--- TOC entry 1191 (class 1247 OID 31936)
+-- TOC entry 1196 (class 1247 OID 31936)
 -- Name: BookingStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -73,7 +73,20 @@ CREATE TYPE public."BookingStatus" AS ENUM (
 ALTER TYPE public."BookingStatus" OWNER TO postgres;
 
 --
--- TOC entry 1188 (class 1247 OID 31928)
+-- TOC entry 1235 (class 1247 OID 70581)
+-- Name: IdempotencyStatus; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public."IdempotencyStatus" AS ENUM (
+    'in_progress',
+    'completed'
+);
+
+
+ALTER TYPE public."IdempotencyStatus" OWNER TO postgres;
+
+--
+-- TOC entry 1193 (class 1247 OID 31928)
 -- Name: MovieStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -87,7 +100,7 @@ CREATE TYPE public."MovieStatus" AS ENUM (
 ALTER TYPE public."MovieStatus" OWNER TO postgres;
 
 --
--- TOC entry 1203 (class 1247 OID 31968)
+-- TOC entry 1208 (class 1247 OID 31968)
 -- Name: PaymentFailReason; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -95,68 +108,77 @@ CREATE TYPE public."PaymentFailReason" AS ENUM (
     'payment_declined',
     'insufficient_funds',
     'network_error',
-    'expired_card'
+    'expired_card',
+    'user_cancelled',
+    'gateway_error'
 );
 
 
 ALTER TYPE public."PaymentFailReason" OWNER TO postgres;
 
 --
--- TOC entry 1200 (class 1247 OID 31960)
+-- TOC entry 1205 (class 1247 OID 31960)
 -- Name: PaymentKind; Type: TYPE; Schema: public; Owner: postgres
 --
 
 CREATE TYPE public."PaymentKind" AS ENUM (
     'booking',
     'modification_topup',
-    'modification_refund'
+    'modification_refund',
+    'transfer'
 );
 
 
 ALTER TYPE public."PaymentKind" OWNER TO postgres;
 
 --
--- TOC entry 1194 (class 1247 OID 31946)
+-- TOC entry 1199 (class 1247 OID 31946)
 -- Name: PaymentMethod; Type: TYPE; Schema: public; Owner: postgres
 --
 
 CREATE TYPE public."PaymentMethod" AS ENUM (
     'vnpay',
-    'momo'
+    'momo',
+    'simulated'
 );
 
 
 ALTER TYPE public."PaymentMethod" OWNER TO postgres;
 
 --
--- TOC entry 1197 (class 1247 OID 31952)
+-- TOC entry 1202 (class 1247 OID 31952)
 -- Name: PaymentStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
 CREATE TYPE public."PaymentStatus" AS ENUM (
     'pending',
     'success',
-    'failed'
+    'failed',
+    'expired'
 );
 
 
 ALTER TYPE public."PaymentStatus" OWNER TO postgres;
 
 --
--- TOC entry 1209 (class 1247 OID 31988)
+-- TOC entry 1214 (class 1247 OID 31988)
 -- Name: RefundReason; Type: TYPE; Schema: public; Owner: postgres
 --
 
 CREATE TYPE public."RefundReason" AS ENUM (
     'user_cancelled',
-    'modification_downgrade'
+    'modification_downgrade',
+    'payment_after_expiry',
+    'duplicate_payment',
+    'transfer_settlement',
+    'admin_cancelled'
 );
 
 
 ALTER TYPE public."RefundReason" OWNER TO postgres;
 
 --
--- TOC entry 1206 (class 1247 OID 31978)
+-- TOC entry 1211 (class 1247 OID 31978)
 -- Name: RefundStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -171,7 +193,7 @@ CREATE TYPE public."RefundStatus" AS ENUM (
 ALTER TYPE public."RefundStatus" OWNER TO postgres;
 
 --
--- TOC entry 1212 (class 1247 OID 31994)
+-- TOC entry 1217 (class 1247 OID 31994)
 -- Name: TicketStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -187,7 +209,7 @@ CREATE TYPE public."TicketStatus" AS ENUM (
 ALTER TYPE public."TicketStatus" OWNER TO postgres;
 
 --
--- TOC entry 1215 (class 1247 OID 32004)
+-- TOC entry 1220 (class 1247 OID 32004)
 -- Name: TransferStatus; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -196,14 +218,15 @@ CREATE TYPE public."TransferStatus" AS ENUM (
     'accepted',
     'declined',
     'cancelled',
-    'expired'
+    'expired',
+    'awaiting_payment'
 );
 
 
 ALTER TYPE public."TransferStatus" OWNER TO postgres;
 
 --
--- TOC entry 1185 (class 1247 OID 31922)
+-- TOC entry 1190 (class 1247 OID 31922)
 -- Name: UserRole; Type: TYPE; Schema: public; Owner: postgres
 --
 
@@ -214,6 +237,32 @@ CREATE TYPE public."UserRole" AS ENUM (
 
 
 ALTER TYPE public."UserRole" OWNER TO postgres;
+
+--
+-- TOC entry 1250 (class 1247 OID 136218)
+-- Name: review_vote_value; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.review_vote_value AS ENUM (
+    'up',
+    'down'
+);
+
+
+ALTER TYPE public.review_vote_value OWNER TO postgres;
+
+--
+-- TOC entry 1247 (class 1247 OID 130617)
+-- Name: user_status; Type: TYPE; Schema: public; Owner: postgres
+--
+
+CREATE TYPE public.user_status AS ENUM (
+    'active',
+    'banned'
+);
+
+
+ALTER TYPE public.user_status OWNER TO postgres;
 
 SET default_tablespace = '';
 
@@ -356,7 +405,9 @@ CREATE TABLE public.cinema (
     address text NOT NULL,
     badge text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    latitude double precision,
+    longitude double precision
 );
 
 
@@ -378,6 +429,7 @@ CREATE TABLE public.combo (
     name_vi text,
     description_vi text,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
     CONSTRAINT combo_price_nonneg CHECK ((price >= (0)::numeric))
 );
 
@@ -398,6 +450,7 @@ CREATE TABLE public.food_item (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     name_vi text,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
     CONSTRAINT food_item_price_nonneg CHECK ((price >= (0)::numeric))
 );
 
@@ -441,6 +494,27 @@ CREATE TABLE public.genre (
 ALTER TABLE public.genre OWNER TO postgres;
 
 --
+-- TOC entry 250 (class 1259 OID 70587)
+-- Name: idempotency_key; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.idempotency_key (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    route text NOT NULL,
+    key text NOT NULL,
+    request_hash text NOT NULL,
+    status public."IdempotencyStatus" DEFAULT 'in_progress'::public."IdempotencyStatus" NOT NULL,
+    response_body jsonb,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    expires_at timestamp with time zone NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.idempotency_key OWNER TO postgres;
+
+--
 -- TOC entry 222 (class 1259 OID 24727)
 -- Name: movie; Type: TABLE; Schema: public; Owner: postgres
 --
@@ -455,7 +529,7 @@ CREATE TABLE public.movie (
     duration integer,
     release_date date,
     poster_url text,
-    rating numeric(3,1) DEFAULT 0 NOT NULL,
+    rating numeric(3,1),
     status public."MovieStatus" DEFAULT 'coming_soon'::public."MovieStatus" NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -469,6 +543,7 @@ CREATE TABLE public.movie (
     featured_label_vi text,
     featured_description_vi text,
     age_rating_id uuid,
+    trailer_url text,
     CONSTRAINT movie_rating_range CHECK (((rating >= (0)::numeric) AND (rating <= (10)::numeric)))
 );
 
@@ -483,7 +558,8 @@ ALTER TABLE public.movie OWNER TO postgres;
 CREATE TABLE public.movie_cast (
     movie_id uuid NOT NULL,
     cast_id uuid NOT NULL,
-    role_name text
+    role_name text,
+    sort_order integer DEFAULT 0 NOT NULL
 );
 
 
@@ -501,6 +577,57 @@ CREATE TABLE public.movie_genre (
 
 
 ALTER TABLE public.movie_genre OWNER TO postgres;
+
+--
+-- TOC entry 254 (class 1259 OID 136254)
+-- Name: movie_research_candidate; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.movie_research_candidate (
+    id uuid NOT NULL,
+    tmdb_id integer NOT NULL,
+    title text NOT NULL,
+    original_title text,
+    synopsis text,
+    synopsis_vi text,
+    director text,
+    language text,
+    duration integer,
+    release_date date,
+    poster_url text,
+    genres jsonb DEFAULT '[]'::jsonb NOT NULL,
+    markets jsonb DEFAULT '[]'::jsonb NOT NULL,
+    source_url text NOT NULL,
+    ai_reason text,
+    ai_confidence integer,
+    ai_model text,
+    status text DEFAULT 'pending'::text NOT NULL,
+    imported_movie_id uuid,
+    discovered_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone NOT NULL,
+    trailer_url text
+);
+
+
+ALTER TABLE public.movie_research_candidate OWNER TO postgres;
+
+--
+-- TOC entry 255 (class 1259 OID 136283)
+-- Name: movie_research_run; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.movie_research_run (
+    id uuid NOT NULL,
+    status text DEFAULT 'running'::text NOT NULL,
+    discovered integer DEFAULT 0 NOT NULL,
+    enriched integer DEFAULT 0 NOT NULL,
+    error text,
+    started_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    finished_at timestamp with time zone
+);
+
+
+ALTER TABLE public.movie_research_run OWNER TO postgres;
 
 --
 -- TOC entry 244 (class 1259 OID 24992)
@@ -542,11 +669,41 @@ CREATE TABLE public.payment (
     reason public."PaymentFailReason",
     kind public."PaymentKind" DEFAULT 'booking'::public."PaymentKind" NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    deeplink text,
+    expires_at timestamp with time zone,
+    ipn_received_at timestamp with time zone,
+    paid_at timestamp with time zone,
+    pay_url text,
+    provider_request_id text,
+    provider_transaction_id text,
+    qr_payload text,
+    raw_ipn jsonb,
+    transfer_id uuid,
     CONSTRAINT payment_amount_nonneg CHECK ((amount >= (0)::numeric))
 );
 
 
 ALTER TABLE public.payment OWNER TO postgres;
+
+--
+-- TOC entry 251 (class 1259 OID 88479)
+-- Name: payment_method; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.payment_method (
+    id public."PaymentMethod" NOT NULL,
+    name_en text NOT NULL,
+    name_vi text,
+    description_en text NOT NULL,
+    description_vi text,
+    sort_order integer DEFAULT 0 NOT NULL,
+    is_active boolean DEFAULT true NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.payment_method OWNER TO postgres;
 
 --
 -- TOC entry 245 (class 1259 OID 25166)
@@ -578,6 +735,11 @@ CREATE TABLE public.refund (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     reason public."RefundReason",
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    completed_at timestamp with time zone,
+    failure_reason text,
+    provider_refund_id text,
+    provider_request_id text,
+    raw_payload jsonb,
     CONSTRAINT refund_amount_nonneg CHECK ((amount >= (0)::numeric))
 );
 
@@ -597,11 +759,31 @@ CREATE TABLE public.review (
     comment text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    CONSTRAINT review_rating_range CHECK (((rating >= 1) AND (rating <= 5)))
+    deleted_at timestamp with time zone,
+    upvote_count integer DEFAULT 0 NOT NULL,
+    downvote_count integer DEFAULT 0 NOT NULL,
+    CONSTRAINT review_rating_range CHECK (((rating >= 1) AND (rating <= 10))),
+    CONSTRAINT review_vote_counts_nonneg CHECK (((upvote_count >= 0) AND (downvote_count >= 0)))
 );
 
 
 ALTER TABLE public.review OWNER TO postgres;
+
+--
+-- TOC entry 253 (class 1259 OID 136227)
+-- Name: review_vote; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.review_vote (
+    review_id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    value public.review_vote_value NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.review_vote OWNER TO postgres;
 
 --
 -- TOC entry 228 (class 1259 OID 24791)
@@ -724,11 +906,31 @@ CREATE TABLE public.ticket (
     issued_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     used_at timestamp with time zone,
     revoked_at timestamp with time zone,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    reminder_sent_at timestamp with time zone
 );
 
 
 ALTER TABLE public.ticket OWNER TO postgres;
+
+--
+-- TOC entry 252 (class 1259 OID 97542)
+-- Name: ticket_modification; Type: TABLE; Schema: public; Owner: postgres
+--
+
+CREATE TABLE public.ticket_modification (
+    id uuid NOT NULL,
+    ticket_id uuid NOT NULL,
+    actor_id uuid NOT NULL,
+    from_showtime_id uuid NOT NULL,
+    to_showtime_id uuid NOT NULL,
+    from_seat_ids text[],
+    to_seat_ids text[],
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
+
+ALTER TABLE public.ticket_modification OWNER TO postgres;
 
 --
 -- TOC entry 240 (class 1259 OID 24941)
@@ -739,28 +941,16 @@ CREATE TABLE public.ticket_transfer (
     id uuid NOT NULL,
     sender_id uuid NOT NULL,
     recipient_id uuid NOT NULL,
-    transfer_snacks boolean DEFAULT false NOT NULL,
     status public."TransferStatus" DEFAULT 'pending'::public."TransferStatus" NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
     ticket_id uuid NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    amount numeric(12,2) NOT NULL,
+    payment_expires_at timestamp with time zone
 );
 
 
 ALTER TABLE public.ticket_transfer OWNER TO postgres;
-
---
--- TOC entry 250 (class 1259 OID 32131)
--- Name: ticket_transfer_seat; Type: TABLE; Schema: public; Owner: postgres
---
-
-CREATE TABLE public.ticket_transfer_seat (
-    transfer_id uuid NOT NULL,
-    seat_id uuid NOT NULL
-);
-
-
-ALTER TABLE public.ticket_transfer_seat OWNER TO postgres;
 
 --
 -- TOC entry 221 (class 1259 OID 24710)
@@ -777,7 +967,9 @@ CREATE TABLE public."user" (
     avatar_url text,
     role public."UserRole" DEFAULT 'USER'::public."UserRole" NOT NULL,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
-    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    status public.user_status DEFAULT 'active'::public.user_status NOT NULL,
+    avatar_public_id text
 );
 
 
@@ -798,20 +990,24 @@ CREATE TABLE public.wishlist (
 ALTER TABLE public.wishlist OWNER TO postgres;
 
 --
--- TOC entry 5675 (class 0 OID 24696)
+-- TOC entry 5757 (class 0 OID 24696)
 -- Dependencies: 220
 -- Data for Name: _prisma_migrations; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public._prisma_migrations (id, checksum, finished_at, migration_name, logs, rolled_back_at, started_at, applied_steps_count) FROM stdin;
 895d8ae6-166c-426d-8892-236e5cd2cc40	9a3e8f7ad56b486e561487a88654dea21e13cee364e7f9d79a45063d65366590	2026-10-05 10:28:40.667696+07	20260904122319_init	\N	\N	2026-10-05 10:28:40.528021+07	1
+0179ecc5-fd4b-4607-bc0d-4853dc7f7e82	6b95ef624a5b670238688923222fdcd5bad28a060f5ab10059195aed9bf1587f	2026-11-03 17:05:16.78299+07	20261103090000_movie_research	\N	\N	2026-11-03 17:05:16.645413+07	1
 bc79697c-1241-4a52-b728-4710a22d19ca	7b44c5c1e8f4b7c74d4f1bfab7eb1c53252033c1caaaf4a721e008a54b95c00a	2026-10-05 10:28:40.679788+07	20260912094135_add_refresh_token	\N	\N	2026-10-05 10:28:40.668237+07	1
 0300fa9a-3a85-40e4-8fb2-83486ff01c25	afb708f09cab08ae856f231ecb3423846c960043430c8640a0e90e6a78b36fd6	2026-10-05 10:28:40.682588+07	20260922091647_add_featured_movie_fields	\N	\N	2026-10-05 10:28:40.680381+07	1
+70f628ee-14b8-41fb-9aeb-a5592f568751	a7c8c0a578c94427f32f843563207ee328dc37b5aa13c9b4440fcc2c6870313e	2026-11-05 12:20:58.73651+07	20261104083732_init	\N	\N	2026-11-05 12:20:58.70402+07	1
 d4d9ecd9-164a-4a22-94c1-ef5157c30dea	d6efefdf7c02e593f2f1613111bfbd7f217f8083e966386b98eab5bf56dcf1b1	2026-10-05 10:28:40.694505+07	20261002125521_add_movie_catalog_tables	\N	\N	2026-10-05 10:28:40.68303+07	1
 2b23ddcc-de7d-4a1e-bf5b-17e21d8c5e41	8a6a6ee50e9bc444a8ec393de9538888012237c3c1803885d1d48603d3393983	2026-10-05 10:28:51.682169+07	20261005032851_booking_flow	\N	\N	2026-10-05 10:28:51.610197+07	1
 b3425e04-9f7a-43f2-bc46-e5d11cdf02a6	f1a186eac9483fa82d26d7b0240e340e7670514776376c10dadcf9970a33eb99	2026-10-06 22:30:43.561845+07	20261006153043_add_hot_path_indexes	\N	\N	2026-10-06 22:30:43.499465+07	1
+d5759192-6324-4ab1-9ecb-56b2129dacb0	d78bc2222a6d1e592a5fd976a6ba72ea9ca74d007e7a93910cd782ec2d9e9b2e	2026-11-05 12:20:58.754862+07	20261105100000_add_trailer_and_avatar_public_id	\N	\N	2026-11-05 12:20:58.737054+07	1
 cf61182e-3ac6-4a5a-aa7c-6b53a35f9b3e	985acdcb8457a65f78dbc189ca72329202869e18c3b18f8d3f43439ceee4345f	2026-10-11 22:37:57.600474+07	20261011153757_ticket_module	\N	\N	2026-10-11 22:37:57.440326+07	1
 27ddc2b4-6859-40cc-b526-789defa71d47	7d18d602de2b32c721255d1abb45d191ec30ca5d77284459c55593b67af796a4	2026-10-13 15:20:45.273496+07	20261013125059_add_vi_content_columns	\N	\N	2026-10-13 15:20:45.251631+07	1
+814b0ef8-9daa-4ce0-ab41-e1a8a9c1dda5	d60aefe5b7cef46a87fbf5b13f5d8d146a7d88a8c1213ce9d34c430f127a2749	2026-11-06 22:19:55.015181+07	20261106151954_refund_reason_admin_cancelled	\N	\N	2026-11-06 22:19:54.980109+07	1
 a2e527dc-c535-4501-b528-75823ff88488	4c2d83f768fde0d8f7065fd3e2437a28cfe3b75964707d163e805e14f71d64ef	2026-10-15 15:51:45.513757+07	20261015080754_add_wishlist_created_at	\N	\N	2026-10-15 15:51:45.46282+07	1
 f101ce08-a256-4ee5-a3bb-4df19dbb2a0c	f65d307c33f7554823aa16657084d485b445ce96aadb218f07e111c881aa8fbe	2026-10-16 20:21:11.976276+07	20261016202045_harden_schema_and_fk	\N	\N	2026-10-16 20:21:11.652141+07	1
 0d1e9de0-a775-452e-87ff-3fcba8db6299	6d814eaf12b206cb4757ee680e94534c783d2ffbafa3878388fd02f2a7e56a40	\N	20261017094938_harden_schema_enums_and_constraints	A migration failed to apply. New migrations cannot be applied before the error is recovered from. Read more about how to resolve migration issues in a production database: https://pris.ly/d/migrate-resolve\n\nMigration name: 20261017094938_harden_schema_enums_and_constraints\n\nDatabase error code: 22P02\n\nDatabase error:\nERROR: invalid input value for enum "BookingStatus": "paid"\n\nDbError { severity: "ERROR", parsed_severity: Some(Error), code: SqlState(E22P02), message: "invalid input value for enum \\"BookingStatus\\": \\"paid\\"", detail: None, hint: None, position: None, where_: None, schema: None, table: None, column: None, datatype: None, constraint: None, file: Some("enum.c"), line: Some(133), routine: Some("enum_in") }\n\n   0: sql_schema_connector::apply_migration::apply_script\n           with migration_name="20261017094938_harden_schema_enums_and_constraints"\n             at schema-engine\\connectors\\sql-schema-connector\\src\\apply_migration.rs:113\n   1: schema_commands::commands::apply_migrations::Applying migration\n           with migration_name="20261017094938_harden_schema_enums_and_constraints"\n             at schema-engine\\commands\\src\\commands\\apply_migrations.rs:95\n   2: schema_core::state::ApplyMigrations\n             at schema-engine\\core\\src\\state.rs:255	2026-10-17 09:52:51.051977+07	2026-10-17 09:51:40.128421+07	0
@@ -820,12 +1016,31 @@ f101ce08-a256-4ee5-a3bb-4df19dbb2a0c	f65d307c33f7554823aa16657084d485b445ce96aad
 0c7a08ea-ab20-4308-8168-b71ae342855d	8b9287bce677bb401ecdf2dce067418c2ab0f1f8e384999c8ea7245bbda32e08	2026-10-17 09:53:29.316733+07	20261017094938_harden_schema_enums_and_constraints	\N	\N	2026-10-17 09:53:28.485273+07	1
 88469881-96a2-455e-914e-aee67494772f	a1f8557d04cc72a432d68ca39454c1b19cd4f9513a899b5e1e0e804610cab10d	2026-10-18 15:33:12.688363+07	20261018083312_add_ticket_status_expired	\N	\N	2026-10-18 15:33:12.65458+07	1
 58a02b89-3120-43f3-8bf7-b9371d70c0d4	276f34af9a4e57e3e082e1e7dfd58e4c8024644534f774e10c1a729979672b7f	2026-10-18 15:55:26.391175+07	20261018085452_add_one_pending_transfer_per_ticket	\N	\N	2026-10-18 15:55:26.320224+07	1
+3f6e8b6b-9317-494e-b3a8-1cdd42a85d6a	610a221f0f593ea1c57760a37797f9c8e00ea2517b4d3a3e4c9fd0563d0261de	2026-10-22 11:49:13.258995+07	20261022044913_payment_gateway_enum_values	\N	\N	2026-10-22 11:49:13.233518+07	1
 f1aaea87-384c-4081-a0fc-51a693e8a3ac	eb29000985ec3f4b927c3668160be5c38da874618d79926c46715b1ecf5ba63b	2026-10-19 16:40:15.84657+07	20261019094015_add_notification_code_params	\N	\N	2026-10-19 16:40:15.825182+07	1
+b33124ce-464a-4e54-8217-71a3cfe2a16e	5d7e50524b062bfe9402102865699ca4e2740406afd3b49d4942956603b81006	2026-10-24 11:36:25.211205+07	20261024043559_payment_transfer_kind_and_refund_reason	\N	\N	2026-10-24 11:36:25.2078+07	1
+823c76cb-10c6-420d-9c07-45d2b8825942	3fcb3fd69af24b934cf9b7b7dda46ec4aeb39c1bbe06e35c8d1aadd8a052707e	2026-10-22 12:03:38.935655+07	20261022050304_add_payment_intent	\N	\N	2026-10-22 12:03:38.791205+07	1
+51b6e7c5-b574-4d28-a199-b7a5851f7590	65b47d8aa30b5cb17158493f73c244f6c77806f1a211639d992fb7a397c0812e	2026-10-23 12:42:24.453348+07	20261023054111_add_payment_method_simulated		\N	2026-10-23 12:42:24.453348+07	0
+6ddfe61d-3163-4cf0-98d9-b20c3b6c01d8	880203d65c01cb5c4ba99ba21225baac315792160f0206331cd6d2a9cdef774a	2026-10-22 15:11:03.506299+07	20261022081103_drop_idempotency_response_code	\N	\N	2026-10-22 15:11:03.429301+07	1
+33d1a0fc-952f-46c6-ac1f-becc0f68e591	b6596db2809e75efd24254d5af1e29a901de6f899ffddb6d56623fa504f449d0	2026-10-23 12:42:26.007286+07	20261023090000_create_payment_method_table		\N	2026-10-23 12:42:26.007286+07	0
+1c362815-e46a-4011-a97e-36586ede4625	4595d4a2ffc1715d137234a224e4dd25782c4aba535ff377de944077f6e14097	2026-10-22 15:53:22.116567+07	20261022085322_add_refund_reason_duplicate_payment	\N	\N	2026-10-22 15:53:22.086606+07	1
+4c55d17e-16e1-4cae-9dc7-6adbb45acb2e	dc59174f011ed7c95687da37780f2fc125a0857f4c692486a102775fab1ca2c2	2026-10-26 11:53:36.24717+07	20261026100000_add_user_status	\N	\N	2026-10-26 11:53:36.226115+07	1
+68969f1c-8c6e-4f59-b6b6-0c372a39f5ce	15ba31d75dc4e8740c827c71c4072f989b12aefdaab5b6fb35dfe3315f0a19a3	2026-10-23 17:32:00.420307+07	20261023103139_add_ticket_modification	\N	\N	2026-10-23 17:32:00.319415+07	1
+6a40ac7f-69d5-43f3-a87a-c36e20b8b58c	ff1315d66cac8d899ef6db5b5a56ffed121bf8b6f95a5ce6f71620d94dd6ddef	2026-10-24 11:42:32.48214+07	20261024043952_transfer_whole_ticket_payment	\N	\N	2026-10-24 11:42:32.361213+07	1
+25226f03-8d5b-4c51-a04d-17d06d7ddb91	e45e27b836baebc03d866db306bf0cd6d3094719d49845c008acab47fce9aaec	2026-10-24 11:33:15.084282+07	20261024043304_transfer_status_awaiting_payment	\N	\N	2026-10-24 11:33:15.063593+07	1
+e12db381-a619-46a1-97b7-7f873d15ddcd	829db206621f5d9cd6375c449bf97266d8ad55ea9f3db29c7b1ffb27885b7c4e	2026-10-26 11:53:36.225486+07	20261026094123_add_movie_cast_sort_order	\N	\N	2026-10-26 11:53:36.178873+07	1
+eec6ca4b-5f2a-43ab-9662-2d7e152a038f	f35c33aa14f5ba892a7f59c6ed813bf2805bcbd722b16ef665c97eb02652887e	2026-10-26 11:53:36.272056+07	20261026100020_add_food_combo_is_active	\N	\N	2026-10-26 11:53:36.269169+07	1
+e9c3b26d-5700-4897-9cbe-244785b38290	8adc31955954cbc66253558600ba76ac1e27a0aee174bbbf81ad9dc374e07ceb	2026-10-26 11:53:36.268672+07	20261026100010_add_review_deleted_at	\N	\N	2026-10-26 11:53:36.247661+07	1
+cec5d194-330b-47ad-b360-5555ced21a2f	941709ad8bf229b16ae6e7ee0a08759e275f1e87442fb0b9f644b4378627e5fa	2026-11-01 12:41:24.176646+07	20261101090000_rating_scale_ten	\N	\N	2026-11-01 12:41:24.005668+07	1
+69b9dce4-5224-45b5-8685-de70d8a4c681	55b18c58bb2a67daa76a08588d8db70f442bbba3a3d0a43d2a00e369cfcb65dc	2026-11-02 10:16:15.651324+07	20261102090000_ticket_showtime_reminder	\N	\N	2026-11-02 10:16:15.622136+07	1
+8ec3146e-1296-417f-8399-6801f5696325	6b36ec285eb0742626590151b751c99042ea3401ff9d62a00703e724af8e44e6	2026-11-02 10:42:30.484884+07	20261102100000_movie_rating_from_reviews	\N	\N	2026-11-02 10:42:30.426536+07	1
+5cd955ef-fc48-45bb-9f13-6b2e67146646	cc286faff439f1893f24d50794616d22e0f7abf80c3555dc5e4d5f97cb37af66	2026-11-02 11:17:52.869563+07	20261102140000_review_votes	\N	\N	2026-11-02 11:17:52.714988+07	1
+66534da6-f5d6-4e78-8b93-4d0e42d24b4e	9f78317f1978a8bd9e6e2839b894699f5151d1e40b77cad13546eb061d01c1f8	2026-11-02 20:18:48.764084+07	20261102150000_add_cinema_coordinates	\N	\N	2026-11-02 20:18:48.722434+07	1
 \.
 
 
 --
--- TOC entry 5702 (class 0 OID 25212)
+-- TOC entry 5784 (class 0 OID 25212)
 -- Dependencies: 247
 -- Data for Name: age_rating; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -839,47 +1054,159 @@ ea9604e9-3ef2-4ec1-a5c2-f1cab7332459	NC-17	t	3	2026-10-02 20:13:08.389941+07	202
 
 
 --
--- TOC entry 5688 (class 0 OID 24853)
+-- TOC entry 5770 (class 0 OID 24853)
 -- Dependencies: 233
 -- Data for Name: booking; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.booking (id, user_id, showtime_id, status, total_price, created_at, updated_at, contact_email, contact_name, contact_phone, expires_at) FROM stdin;
+94e206d9-b47d-4cd9-a4c0-3451b8dfc22c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	be2fb016-c798-47ef-8955-a43ed2012c57	expired	80000.00	2026-10-22 15:26:17.606+07	2026-10-22 15:26:18.186+07	user1@example.com	Idem Test	0901234567	2026-10-22 15:36:17.499+07
+e2f2fa79-3b35-47af-b16f-c0fabef60b43	36d4b114-f98b-4d81-b85a-2b12c83763a0	16a0eb66-adaa-46f0-a6e1-09edc360a8a8	expired	80000.00	2026-10-22 12:14:01.778+07	2026-10-22 15:27:00.139+07	p2.verify@example.com	P2 Verify	0901234567	2026-10-22 12:24:01.749+07
+cca27570-2b46-4da8-b8d2-fe7ea9b43118	2b120fc1-b911-4ccb-9c92-489f4085bc3b	3fb748f8-ecc3-4544-af74-2addb61857a9	cancelled	80000.00	2026-10-22 15:28:38.933+07	2026-10-22 15:29:46.75+07	user1@example.com	Idem Test	0901234567	\N
+74e0b432-e04f-4d4a-a1b0-6225a97643e8	2b120fc1-b911-4ccb-9c92-489f4085bc3b	be2fb016-c798-47ef-8955-a43ed2012c57	expired	40000.00	2026-10-22 15:26:18.222+07	2026-10-22 15:37:00.115+07	user1@example.com	Idem Test	0901234567	2026-10-22 15:36:18.177+07
+b7544a96-e5ff-4445-a59a-6453a5a4a900	2b120fc1-b911-4ccb-9c92-489f4085bc3b	3fb748f8-ecc3-4544-af74-2addb61857a9	expired	80000.00	2026-10-22 15:31:47.634+07	2026-10-22 15:42:00.093+07	user1@example.com	Race Test	0901234567	2026-10-22 15:41:47.539+07
+b481f5dc-0e48-4d8d-a458-df872332d72f	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	paid	40000.00	2026-10-22 16:12:23.196+07	2026-10-22 16:12:23.451+07	p3@example.com	P3 Probe	0901234567	\N
+34de80ae-53f5-4e56-8731-b4107af2b9c4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	expired	40000.00	2026-10-22 16:12:23.895+07	2026-10-22 16:12:24.125+07	p3@example.com	P3 Probe	0901234567	2026-10-22 16:22:23.868+07
+1f6ec9fb-9925-46be-82a7-64c1713d44ec	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	paid	40000.00	2026-10-22 16:12:24.156+07	2026-10-22 16:12:24.232+07	p3@example.com	P3 Probe	0901234567	\N
+530d7c09-7c7b-4db2-b74c-9d91d663623c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	expired	40000.00	2026-10-22 16:12:44.701+07	2026-10-22 16:12:45.226+07	p3@example.com	P3 Probe	0901234567	2026-10-22 16:11:44.797985+07
+de753126-aee0-4e2b-9101-62264ea1e9fa	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	paid	40000.00	2026-10-22 16:12:45.243+07	2026-10-22 16:12:45.289+07	p3@example.com	P3 Probe	0901234567	\N
+0b25daa8-2545-4139-9f81-200d5142589a	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	expired	40000.00	2026-10-22 16:12:45.648+07	2026-10-22 16:13:36.072+07	p3@example.com	P3 Probe	0901234567	2026-10-22 16:22:45.632+07
+d08df7bd-eb5c-4196-ab14-b99395b78a4c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	expired	40000.00	2026-10-22 16:13:36.133+07	2026-10-22 16:13:37.28+07	p3@example.com	P3 Probe	0901234567	2026-10-22 16:12:36.521023+07
+c016d55c-5395-41bc-8461-4165bee17b22	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	paid	40000.00	2026-10-22 16:13:37.306+07	2026-10-22 16:13:37.487+07	p3@example.com	P3 Probe	0901234567	\N
+1a48f926-44ee-4b99-a90a-889dad305bf2	2b120fc1-b911-4ccb-9c92-489f4085bc3b	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	expired	40000.00	2026-10-22 16:13:38.097+07	2026-10-22 16:24:00.126+07	p3@example.com	P3 Probe	0901234567	2026-10-22 16:23:38.071+07
+58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	2b120fc1-b911-4ccb-9c92-489f4085bc3b	93bd84d1-c900-46b7-98d2-872ff74962f0	paid	80000.00	2026-10-22 20:04:33.76+07	2026-10-22 20:04:33.981+07	user1@example.com	Demo User	0901234567	\N
+a98831fc-2d03-4112-8296-24fa07a3d6ca	2b120fc1-b911-4ccb-9c92-489f4085bc3b	93bd84d1-c900-46b7-98d2-872ff74962f0	expired	80000.00	2026-10-22 20:04:34.133+07	2026-10-22 20:04:34.273+07	user1@example.com	Demo User	0901234567	2026-10-22 20:14:34.109+07
+7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	2b120fc1-b911-4ccb-9c92-489f4085bc3b	93bd84d1-c900-46b7-98d2-872ff74962f0	paid	80000.00	2026-10-22 20:04:34.297+07	2026-10-22 20:04:34.35+07	user1@example.com	Demo User	0901234567	\N
+ad935220-16f1-413c-a30e-541cc718bb66	2b120fc1-b911-4ccb-9c92-489f4085bc3b	c0cbd55e-1fea-42cf-8d4a-eee96aaf70e6	paid	40000.00	2026-10-23 11:44:23.916+07	2026-10-23 11:44:24.166+07	user1@example.com	Demo User	0901234567	\N
+f508af1f-37b1-443e-8bd5-3b41235cc9c3	2b120fc1-b911-4ccb-9c92-489f4085bc3b	c0cbd55e-1fea-42cf-8d4a-eee96aaf70e6	expired	80000.00	2026-10-23 11:45:28.523+07	2026-10-23 11:56:00.1+07	user1@example.com	Demo User	0901234567	2026-10-23 11:55:28.494+07
+72396386-aece-4a8a-9f0f-e11637e9e8db	0532e415-d82b-4cc9-9575-3164a62b9134	97665c24-d573-4581-94b4-de5ab4f1bb9f	expired	265000.00	2026-10-23 11:50:35.715+07	2026-10-23 12:01:00.113+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	2026-10-23 12:00:35.692+07
+55b9e4d0-c832-4421-93f8-1b2e002b45b1	0532e415-d82b-4cc9-9575-3164a62b9134	d042b37b-517f-4c51-b985-4dac22ec9909	expired	260000.00	2026-10-23 11:52:30.738+07	2026-10-23 12:03:00.13+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	2026-10-23 12:02:30.716+07
+d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	0532e415-d82b-4cc9-9575-3164a62b9134	d042b37b-517f-4c51-b985-4dac22ec9909	paid	195000.00	2026-10-23 12:15:59.194+07	2026-10-23 12:16:28.73+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+9bbd1387-c3c8-47c9-a766-f94314d245d6	36d4b114-f98b-4d81-b85a-2b12c83763a0	0920e305-6b53-4163-b252-81e74152dc84	paid	40000.00	2026-10-23 13:17:42.222+07	2026-10-23 13:17:42.537+07	admin@primseat.com	Demo Tester	0901234567	\N
+4740c60c-c081-432a-a9ed-0949e6eb3fc8	36d4b114-f98b-4d81-b85a-2b12c83763a0	2a2a38fd-eb3e-4759-9fa2-46a778b25d73	paid	40000.00	2026-10-23 13:21:54.905+07	2026-10-23 13:22:10.998+07	admin@primseat.com	Admin	+840901234567	\N
+585407a2-9c66-48e4-9c77-30ea8a251ef8	36d4b114-f98b-4d81-b85a-2b12c83763a0	0d676d27-d6ca-4c70-b9eb-9451f5963ba3	paid	80000.00	2026-10-24 09:48:31.039+07	2026-10-24 09:52:54.933+07	admin@primseat.com	Admin PrimeSeat	0901234567	\N
+938c17a9-b9fb-4963-bf2f-c0e1c3d073f1	0532e415-d82b-4cc9-9575-3164a62b9134	c927f00e-9b8d-465e-81e0-95c7f0de9972	expired	180000.00	2026-10-25 14:45:26.222+07	2026-10-25 14:56:00.082+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	2026-10-25 14:55:26.199+07
+acae404f-e6ca-4506-aa43-9e359142e588	0532e415-d82b-4cc9-9575-3164a62b9134	0d9c837c-f993-402b-9d48-786113cdcad4	cancelled	90000.00	2026-10-25 14:48:53.134+07	2026-10-25 16:31:21.212+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+793975c7-446a-438c-8e01-e344463f4841	0532e415-d82b-4cc9-9575-3164a62b9134	1a7c06ab-ac98-496d-aae6-010024bcc5af	paid	55000.00	2026-10-30 13:13:59.777+07	2026-10-30 13:14:10.687+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+f788fa6f-bb65-4b2d-b2b6-93c373aa2537	0532e415-d82b-4cc9-9575-3164a62b9134	9af829ce-fbc0-4ad0-a223-557e146585f5	paid	145000.00	2026-11-03 11:08:40.544+07	2026-11-03 11:11:42.191+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+09ef12e8-2392-4b32-90f4-ce63822f7db7	0532e415-d82b-4cc9-9575-3164a62b9134	af015c33-5302-4011-91bc-0c9d9ead4b46	expired	180000.00	2026-11-03 11:07:38.628+07	2026-11-03 11:18:00.249+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	2026-11-03 11:17:38.536+07
+060c3fae-1295-41cd-b6af-5b5b450e398a	0532e415-d82b-4cc9-9575-3164a62b9134	eb535d38-6b91-4738-9af6-87b1a1c080ad	paid	45000.00	2026-11-03 12:10:01.023+07	2026-11-03 12:10:04.389+07	asd@gmail.com	phan hoang quoc khanh	+84077714095	\N
+514ec12b-082d-4e71-ba77-e31981c5f5c6	0532e415-d82b-4cc9-9575-3164a62b9134	417a54ad-5f73-436d-9b00-19decaae9d64	cancelled	120000.00	2026-11-02 20:08:16.058+07	2026-11-03 12:12:41.81+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+a2439980-89de-460b-b486-783b8dc24a76	0532e415-d82b-4cc9-9575-3164a62b9134	028012a1-cda1-4023-a027-426f46c4a8bb	paid	85000.00	2026-11-03 16:14:50.432+07	2026-11-03 16:14:55.022+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	0532e415-d82b-4cc9-9575-3164a62b9134	26ef3563-f434-4805-ad03-7fc54c178a1e	paid	60000.00	2026-11-04 11:41:31.659+07	2026-11-04 11:41:42.864+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+df8481a5-6c2b-4f5b-9698-8e7675e78bc0	0532e415-d82b-4cc9-9575-3164a62b9134	b69b8248-0c63-4a39-ab6b-78bc013db11f	paid	145000.00	2026-11-04 15:05:28.047+07	2026-11-04 15:05:30.994+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
+6b865bac-7828-453a-b0cf-b60b9cdf556b	0532e415-d82b-4cc9-9575-3164a62b9134	45231a54-5f26-4f41-885c-a77aac7d932a	paid	65000.00	2026-11-04 17:33:07.557+07	2026-11-04 17:33:24.168+07	asd@gmail.com	phan hoang quoc khanh	+840777140905	\N
 \.
 
 
 --
--- TOC entry 5691 (class 0 OID 24893)
+-- TOC entry 5773 (class 0 OID 24893)
 -- Dependencies: 236
 -- Data for Name: booking_combo; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.booking_combo (id, booking_id, combo_id, quantity, price) FROM stdin;
+63b59444-1e42-4465-a32e-a60cea5da651	55b9e4d0-c832-4421-93f8-1b2e002b45b1	af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	1	100000.00
+01b9b2e8-76a3-4525-866c-f7115e765bf7	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	640b5a96-c825-4c99-ac7f-f7c72fa914b3	1	35000.00
+9825b36e-9a0a-422a-8423-6209016f0b52	938c17a9-b9fb-4963-bf2f-c0e1c3d073f1	af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	1	100000.00
+31960d4f-7f4a-48d0-909c-b4d1593d015f	acae404f-e6ca-4506-aa43-9e359142e588	c1bed4e0-19eb-487b-875d-874d58b2945e	1	25000.00
+ebf53372-f704-43a3-905c-0edf758b5125	793975c7-446a-438c-8e01-e344463f4841	640b5a96-c825-4c99-ac7f-f7c72fa914b3	1	35000.00
+a00ef46b-1e9f-460c-939a-3d68ba3a9782	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	c1bed4e0-19eb-487b-875d-874d58b2945e	1	25000.00
+01e245d5-4f19-49f1-9889-3fdda7668f0b	060c3fae-1295-41cd-b6af-5b5b450e398a	c1bed4e0-19eb-487b-875d-874d58b2945e	1	25000.00
+df3a7277-cb1e-46ba-a581-f55cf3e9048f	a2439980-89de-460b-b486-783b8dc24a76	c1bed4e0-19eb-487b-875d-874d58b2945e	1	25000.00
 \.
 
 
 --
--- TOC entry 5693 (class 0 OID 24916)
+-- TOC entry 5775 (class 0 OID 24916)
 -- Dependencies: 238
 -- Data for Name: booking_food; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.booking_food (id, booking_id, food_item_id, quantity, price) FROM stdin;
+6040c8c6-0753-427a-8dfe-078ef1f59dd1	72396386-aece-4a8a-9f0f-e11637e9e8db	c01e600b-8e9e-444b-9f97-5f98ffa11339	1	25000.00
+2ef19058-7cc6-4b5c-9755-c5170b3d6804	acae404f-e6ca-4506-aa43-9e359142e588	c01e600b-8e9e-444b-9f97-5f98ffa11339	1	25000.00
+67a25e5e-34f9-4440-b429-6d401eb79569	09ef12e8-2392-4b32-90f4-ce63822f7db7	c01e600b-8e9e-444b-9f97-5f98ffa11339	1	25000.00
+887bb1fc-7833-40dd-85ad-bc54112c9c12	09ef12e8-2392-4b32-90f4-ce63822f7db7	cf38c9fd-f177-45ea-b999-dd381df1cb3a	1	35000.00
+4e086d48-6d88-447a-8990-eeb3cdac6e59	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	c01e600b-8e9e-444b-9f97-5f98ffa11339	1	25000.00
+5ed129d5-94a4-4ae6-8e43-ed1c23cf7159	6b865bac-7828-453a-b0cf-b60b9cdf556b	c01e600b-8e9e-444b-9f97-5f98ffa11339	1	25000.00
 \.
 
 
 --
--- TOC entry 5689 (class 0 OID 24870)
+-- TOC entry 5771 (class 0 OID 24870)
 -- Dependencies: 234
 -- Data for Name: booking_seat; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.booking_seat (id, booking_id, seat_id, price) FROM stdin;
+bbc2fc3d-4fe8-431e-a3e9-8d2bfad734b1	e2f2fa79-3b35-47af-b16f-c0fabef60b43	8c78b01c-c5a0-446e-b4f2-862faa7bbb54	40000.00
+1db78b08-f701-4ae7-9001-572d60aa37f9	e2f2fa79-3b35-47af-b16f-c0fabef60b43	4050ccac-b0b5-4780-adbd-bd39ea38be46	40000.00
+e4a14bcf-6a24-4d56-8f19-0923c1e62fd0	94e206d9-b47d-4cd9-a4c0-3451b8dfc22c	8c78b01c-c5a0-446e-b4f2-862faa7bbb54	40000.00
+06697242-9d4a-4958-ac67-506bf0c71753	94e206d9-b47d-4cd9-a4c0-3451b8dfc22c	4050ccac-b0b5-4780-adbd-bd39ea38be46	40000.00
+534bab5a-ec48-44a7-9d0d-c197e4875898	74e0b432-e04f-4d4a-a1b0-6225a97643e8	73c5d5f8-ed4c-42bf-b89d-f0644d17a90b	40000.00
+90897428-6f4e-44d2-9c06-ec59813f13ed	cca27570-2b46-4da8-b8d2-fe7ea9b43118	7fb43b9c-b2a3-4e20-bae2-cdfa994c409d	40000.00
+9ce47d51-4a31-40b8-93a8-3b625931eac7	cca27570-2b46-4da8-b8d2-fe7ea9b43118	3e05882f-b025-4564-a212-a683addd1985	40000.00
+dd0aeff4-05b2-4559-9fef-54ed8dfa0631	b7544a96-e5ff-4445-a59a-6453a5a4a900	7fb43b9c-b2a3-4e20-bae2-cdfa994c409d	40000.00
+b6a29c29-7fda-431b-a97a-d87f4f4b4795	b7544a96-e5ff-4445-a59a-6453a5a4a900	3e05882f-b025-4564-a212-a683addd1985	40000.00
+518e55a5-4b17-445c-a0de-4ee47e2735d9	b481f5dc-0e48-4d8d-a458-df872332d72f	5e72f6ce-6c56-4325-8868-c06babab56a6	40000.00
+6b6df2cd-0889-4253-abd5-413e99f3e3f4	34de80ae-53f5-4e56-8731-b4107af2b9c4	bab0a351-6343-4857-8847-20167bd872ef	40000.00
+7b7f00b0-451e-4186-929e-732f47c3558d	1f6ec9fb-9925-46be-82a7-64c1713d44ec	eec82ea7-7aed-4de9-9922-58f47cec70e5	40000.00
+a906546a-4e2b-4886-aaba-b7696c67e5c5	530d7c09-7c7b-4db2-b74c-9d91d663623c	bab0a351-6343-4857-8847-20167bd872ef	40000.00
+4c18af8f-f462-45d9-ac4e-ca2a837b8a22	de753126-aee0-4e2b-9101-62264ea1e9fa	7775d3db-1121-4fec-8385-88acca01efb5	40000.00
+afa2815c-7f28-4b75-a14c-4bd32017602a	0b25daa8-2545-4139-9f81-200d5142589a	bab0a351-6343-4857-8847-20167bd872ef	40000.00
+68d5c7e7-04a9-423e-a348-c1d765d9a919	d08df7bd-eb5c-4196-ab14-b99395b78a4c	1e93add6-d295-46fe-a8b7-5bdc12d82df2	40000.00
+9a2c8814-9675-4c22-9592-dad07bf61cc2	c016d55c-5395-41bc-8461-4165bee17b22	bab0a351-6343-4857-8847-20167bd872ef	40000.00
+6ca218d4-cd4c-429a-94bc-18874be447de	1a48f926-44ee-4b99-a90a-889dad305bf2	1e93add6-d295-46fe-a8b7-5bdc12d82df2	40000.00
+aea00a38-3268-4f25-826b-d9da009d6ef0	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	253e979e-826b-4adf-be5b-da1e11151d23	40000.00
+6dacd14e-06aa-49bc-bf22-c87d0f8a7f9f	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	7f24c0b5-b616-4202-8e63-16b202b8935b	40000.00
+2cdab58c-150c-4eca-96a9-d05fc82b647b	a98831fc-2d03-4112-8296-24fa07a3d6ca	cc45e7a9-82b8-4218-bc85-51a3b41e853a	40000.00
+8559d1fe-3f65-4559-823f-df346b9a57b1	a98831fc-2d03-4112-8296-24fa07a3d6ca	c542754d-2b97-4f1a-88cf-fe6b6c507ffc	40000.00
+e2a17620-2cec-476e-9893-3b5cd61630f5	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	19d2e24d-c159-48a8-a60f-449ace42d786	40000.00
+9901f4bd-da2d-424d-9f85-cd58e1e62424	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	aa1cf084-3b42-48d5-ba94-b03f0cdf426a	40000.00
+29dd4383-0578-4df1-84ce-f6379bc57932	ad935220-16f1-413c-a30e-541cc718bb66	77c819e2-be2b-4201-95d9-2ec190408835	40000.00
+9098dd74-7356-4851-b4f4-7e9bb3af0e2a	f508af1f-37b1-443e-8bd5-3b41235cc9c3	db62ffc5-d2af-44ec-b202-868ea200f16f	40000.00
+4f3cc49d-ba22-40c4-979c-519d2dd027bd	f508af1f-37b1-443e-8bd5-3b41235cc9c3	983743cf-5e74-4465-a101-950846c46d3d	40000.00
+51ca78f5-6a05-487a-8a8f-91637404ddbf	72396386-aece-4a8a-9f0f-e11637e9e8db	ffaad01a-45f0-4f0f-8f6a-8edc4d58d6d7	60000.00
+55c797ae-8807-4494-bda5-09a83e47716a	72396386-aece-4a8a-9f0f-e11637e9e8db	949104f9-4890-4f89-8e89-d34d5c6e4871	60000.00
+e23c56e8-0b04-406f-9052-f1ec989758db	72396386-aece-4a8a-9f0f-e11637e9e8db	4fefd0d1-9446-4b02-a4b3-8bafc8acc391	60000.00
+d7aba814-43fd-4819-8be0-23ea5b58e796	72396386-aece-4a8a-9f0f-e11637e9e8db	7986b72c-9c19-4385-9093-f02db8565487	60000.00
+e73a1811-fdd7-4f01-ac70-d292402426f1	55b9e4d0-c832-4421-93f8-1b2e002b45b1	7f7017f4-8bed-4f12-9fba-76e8b07dabe9	40000.00
+1a7686f7-79ed-41c5-b739-06c7966a4bc2	55b9e4d0-c832-4421-93f8-1b2e002b45b1	82ef6716-f82c-47d7-86d7-66de6e692767	40000.00
+c30cb665-c228-4675-a1b2-2ea38eb8b5d2	55b9e4d0-c832-4421-93f8-1b2e002b45b1	8289ad52-2b91-4e46-b672-66c5f361586b	40000.00
+99f68622-9b3d-48c3-a2be-f16237adfd90	55b9e4d0-c832-4421-93f8-1b2e002b45b1	d74635ac-077d-4c89-9e2d-cadfa929c326	40000.00
+9de24786-e3a9-4a67-bc62-17f971ff173f	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	7f7017f4-8bed-4f12-9fba-76e8b07dabe9	40000.00
+7ba0d1dd-f8e6-4c92-8430-b60eeb77de28	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	82ef6716-f82c-47d7-86d7-66de6e692767	40000.00
+fcde562d-224c-435e-a43b-bad61a1dd403	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	8289ad52-2b91-4e46-b672-66c5f361586b	40000.00
+65749b3b-aca9-4bdf-bfb9-b1f385e5ad63	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	d74635ac-077d-4c89-9e2d-cadfa929c326	40000.00
+4dbb2e86-8ef2-4d71-b9af-e7612139f0e5	9bbd1387-c3c8-47c9-a766-f94314d245d6	d3e3d753-6c51-4f34-a728-4748c11325d1	40000.00
+eaa4831e-1041-443c-9e46-17e709e1b9a8	4740c60c-c081-432a-a9ed-0949e6eb3fc8	52b3e271-5e46-440e-a920-d134e4169f93	40000.00
+4787c07b-7ffb-4e6d-993d-86d8d8edbd56	585407a2-9c66-48e4-9c77-30ea8a251ef8	d11e5121-1782-4931-87ae-7231839265f4	40000.00
+9f636b3e-eba3-4688-84fa-21c070b41b9b	585407a2-9c66-48e4-9c77-30ea8a251ef8	926e06e7-f0ee-4da7-8b1c-6bdf98a582ec	40000.00
+5ff1c671-8328-4883-a246-3c0443d2118f	938c17a9-b9fb-4963-bf2f-c0e1c3d073f1	804401eb-a226-47a0-bb95-b4b946adfc41	40000.00
+11b3e782-e096-4817-90ed-68f3df3df4eb	938c17a9-b9fb-4963-bf2f-c0e1c3d073f1	f9dfbb82-0550-43c5-a5db-e26f1c3a0fdb	40000.00
+418b8b93-1013-4e99-8ab8-aa1e146a699f	acae404f-e6ca-4506-aa43-9e359142e588	5e690837-37c6-459c-9924-b03ff9810ad7	40000.00
+08123084-7ac3-4983-8d62-37a54a7728cf	793975c7-446a-438c-8e01-e344463f4841	44008570-b0fa-4eb7-817b-79cdfb150681	10000.00
+e88f6d46-f53b-402d-a4d3-bb1e8885bf87	793975c7-446a-438c-8e01-e344463f4841	855fea11-26ee-482b-991b-49e89b26e2b4	10000.00
+c0149618-ea21-44fb-a7cc-c6923983d83b	09ef12e8-2392-4b32-90f4-ce63822f7db7	d316a6f4-78ae-4702-aa7e-f501ab268fe2	60000.00
+9bbaacc4-c764-4367-b357-26cf2f607dee	09ef12e8-2392-4b32-90f4-ce63822f7db7	2dc7166b-5c37-4431-b94a-6677a77b5900	60000.00
+a2c915a1-c508-4e7c-9647-2568d85e7f80	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	d7b87cea-d157-450a-9eed-97b830d32e5a	60000.00
+a5205d40-0936-4162-865b-d7c84e3690e5	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	c43fe4e6-2f8b-4574-a996-f0fa3f84279c	60000.00
+8cee4558-1e49-4920-a9a0-cedcccbdf3cf	060c3fae-1295-41cd-b6af-5b5b450e398a	df4ce5dc-143a-456d-bbdf-70581edb7269	10000.00
+793c1a20-cf67-4927-ba7b-60b60b4011b7	060c3fae-1295-41cd-b6af-5b5b450e398a	081a43a4-0e61-4b68-afca-07b2ad93c6d6	10000.00
+f3b36939-1615-4d3f-afbb-e05f43fb586a	514ec12b-082d-4e71-ba77-e31981c5f5c6	0c30824e-cfbe-4f09-bed6-4d7f4479d78e	40000.00
+7c3f2efe-5e11-4800-bb5b-9f9a096da659	514ec12b-082d-4e71-ba77-e31981c5f5c6	40b9511b-0195-461a-9d27-808f57141242	40000.00
+87739b11-aec0-4e23-ac8c-c27086ff436f	514ec12b-082d-4e71-ba77-e31981c5f5c6	de0b47be-8225-4786-b558-5b47c580a91f	40000.00
+8be8d325-55c6-42cf-b8f1-58930297e1b0	a2439980-89de-460b-b486-783b8dc24a76	3e7d7727-1c2e-4d07-bbb2-0d542bc38943	60000.00
+88e4a8d9-771d-41f4-8110-c99041899b32	e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	c543127b-a293-4766-bacb-a897ed4aef4b	60000.00
+9261599a-22dc-4f81-b2f5-db6191166ef0	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	33a78ccc-c5cc-4600-9718-f3968100a0cd	60000.00
+173edad4-1792-4f25-8cca-3cd821a549bd	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	885b6f2a-63f0-48f2-9751-99675c83dca3	60000.00
+abaddf23-b31a-4066-9dc5-a39dd6ba48e6	6b865bac-7828-453a-b0cf-b60b9cdf556b	12bb8f8d-e7d0-466b-b51c-4257c20b7bb2	40000.00
 \.
 
 
 --
--- TOC entry 5680 (class 0 OID 24761)
+-- TOC entry 5762 (class 0 OID 24761)
 -- Dependencies: 225
 -- Data for Name: cast_member; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -963,55 +1290,55 @@ f1f41ea7-3e7e-46db-b5da-2f2536fc9026	Ryan Gosling	https://i.pravatar.cc/150?u=go
 
 
 --
--- TOC entry 5682 (class 0 OID 24779)
+-- TOC entry 5764 (class 0 OID 24779)
 -- Dependencies: 227
 -- Data for Name: cinema; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.cinema (id, name, address, badge, created_at, updated_at) FROM stdin;
-f6fa371f-ea95-4457-afd8-3a8ca67a10d8	PrimeSeat Cinema Thu Duc	216 Vo Van Ngan, TP. Thu Duc, TP.HCM	IMAX	2026-09-04 13:19:23.669+07	2026-10-17 09:53:28.489628+07
-d5385e1f-7e27-41b7-a630-ba7645d34f48	PrimeSeat Cinema Go Vap	19 Quang Trung, Q. Go Vap, TP.HCM	STANDARD	2026-09-04 13:19:23.692+07	2026-10-17 09:53:28.489628+07
-7e7a77f0-93b0-4fcf-96e2-287f9d400e2d	PrimeSeat Cinema Quan 1	135 Nguyen Hue, Q.1, TP.HCM	IMAX	2026-09-04 13:19:23.703+07	2026-10-17 09:53:28.489628+07
-d665c337-3b42-40dc-b18c-5cfdcfcb0421	PrimeSeat Cinema Tan Binh	11 Cuu Long, Q. Tan Binh, TP.HCM	DOLBY ATMOS	2026-09-04 13:19:23.719+07	2026-10-17 09:53:28.489628+07
-f94f6016-f9f0-45d2-b50d-d33b8be0d068	PrimeSeat Cinema Binh Tan	158 Bui Tu Toan, Q. Binh Tan, TP.HCM	STANDARD	2026-09-04 13:19:23.737+07	2026-10-17 09:53:28.489628+07
-b87c2c53-1843-43c8-bbab-99b9a60eff4a	PrimeSeat Cinema Ha Noi	282 Dao Tan, Q. Ba Dinh, Ha Noi	STANDARD	2026-09-04 13:19:23.755+07	2026-10-17 09:53:28.489628+07
+COPY public.cinema (id, name, address, badge, created_at, updated_at, latitude, longitude) FROM stdin;
+f6fa371f-ea95-4457-afd8-3a8ca67a10d8	PrimeSeat Cinema Thu Duc	216 Vo Van Ngan, TP. Thu Duc, TP.HCM	IMAX	2026-09-04 13:19:23.669+07	2026-10-17 09:53:28.489628+07	10.8507	106.7718
+d5385e1f-7e27-41b7-a630-ba7645d34f48	PrimeSeat Cinema Go Vap	19 Quang Trung, Q. Go Vap, TP.HCM	STANDARD	2026-09-04 13:19:23.692+07	2026-10-17 09:53:28.489628+07	10.8314	106.669
+7e7a77f0-93b0-4fcf-96e2-287f9d400e2d	PrimeSeat Cinema Quan 1	135 Nguyen Hue, Q.1, TP.HCM	IMAX	2026-09-04 13:19:23.703+07	2026-10-17 09:53:28.489628+07	10.7741	106.7036
+d665c337-3b42-40dc-b18c-5cfdcfcb0421	PrimeSeat Cinema Tan Binh	11 Cuu Long, Q. Tan Binh, TP.HCM	DOLBY ATMOS	2026-09-04 13:19:23.719+07	2026-10-17 09:53:28.489628+07	10.8109	106.6675
+f94f6016-f9f0-45d2-b50d-d33b8be0d068	PrimeSeat Cinema Binh Tan	158 Bui Tu Toan, Q. Binh Tan, TP.HCM	STANDARD	2026-09-04 13:19:23.737+07	2026-10-17 09:53:28.489628+07	10.751	106.61
+b87c2c53-1843-43c8-bbab-99b9a60eff4a	PrimeSeat Cinema Ha Noi	282 Dao Tan, Q. Ba Dinh, Ha Noi	STANDARD	2026-09-04 13:19:23.755+07	2026-10-17 09:53:28.489628+07	21.035	105.812
 \.
 
 
 --
--- TOC entry 5690 (class 0 OID 24881)
+-- TOC entry 5772 (class 0 OID 24881)
 -- Dependencies: 235
 -- Data for Name: combo; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.combo (id, name, description, price, image, tag, created_at, name_vi, description_vi, updated_at) FROM stdin;
-640b5a96-c825-4c99-ac7f-f7c72fa914b3	Solo Snack	1 Regular Popcorn, 1 Regular Soda	35000.00	/images/snack/solo.png	Solo	2026-09-04 13:19:32.604+07	Combo Solo	1 Bắp Rang Thường, 1 Nước Ngọt Thường	2026-10-17 09:53:28.489628+07
-c1bed4e0-19eb-487b-875d-874d58b2945e	Kid's Box	1 Small Popcorn	25000.00	/images/snack/kids.png	Kids	2026-09-04 13:19:32.609+07	Combo Trẻ Em	1 Bắp Rang Nhỏ	2026-10-17 09:53:28.489628+07
-dbd5af08-23be-49bc-afcf-ade076a88008	Couple's Combo	1 Large Popcorn, 2 Regular Sodas	65000.00	/images/snack/couples.png	Couple	2026-09-04 13:19:32.594+07	Combo Đôi	1 Bắp Rang Lớn, 2 Nước Ngọt Thường	2026-10-17 09:53:28.489628+07
-af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	Family Pack	2 Large Popcorns, 4 Regular Sodas, 2 Candy items	100000.00	/images/snack/family.png	Family	2026-09-04 13:19:32.599+07	Combo Gia Đình	2 Bắp Rang Lớn, 4 Nước Ngọt Thường, 2 Kẹo	2026-10-17 09:53:28.489628+07
+COPY public.combo (id, name, description, price, image, tag, created_at, name_vi, description_vi, updated_at, is_active) FROM stdin;
+640b5a96-c825-4c99-ac7f-f7c72fa914b3	Solo Snack	1 Regular Popcorn, 1 Regular Soda	35000.00	/images/snack/solo.png	Solo	2026-09-04 13:19:32.604+07	Combo Solo	1 Bắp Rang Thường, 1 Nước Ngọt Thường	2026-10-17 09:53:28.489628+07	t
+c1bed4e0-19eb-487b-875d-874d58b2945e	Kid's Box	1 Small Popcorn	25000.00	/images/snack/kids.png	Kids	2026-09-04 13:19:32.609+07	Combo Trẻ Em	1 Bắp Rang Nhỏ	2026-10-17 09:53:28.489628+07	t
+dbd5af08-23be-49bc-afcf-ade076a88008	Couple's Combo	1 Large Popcorn, 2 Regular Sodas	65000.00	/images/snack/couples.png	Couple	2026-09-04 13:19:32.594+07	Combo Đôi	1 Bắp Rang Lớn, 2 Nước Ngọt Thường	2026-10-17 09:53:28.489628+07	t
+af4e2c9a-0dec-4093-b8b8-2bd4b9acd470	Family Pack	2 Large Popcorns, 4 Regular Sodas, 2 Candy items	100000.00	/images/snack/family.png	Family	2026-09-04 13:19:32.599+07	Combo Gia Đình	2 Bắp Rang Lớn, 4 Nước Ngọt Thường, 2 Kẹo	2026-10-17 09:53:28.489628+07	t
 \.
 
 
 --
--- TOC entry 5692 (class 0 OID 24903)
+-- TOC entry 5774 (class 0 OID 24903)
 -- Dependencies: 237
 -- Data for Name: food_item; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.food_item (id, name, category, price, image, created_at, name_vi, updated_at) FROM stdin;
-260b764f-3cae-4d16-9fbf-0ef390322b54	Cola	drinks	15000.00	/images/snack/drink-cola.jpeg	2026-09-04 13:19:32.633+07	Nước Cola	2026-10-17 09:53:28.489628+07
-53d75ae2-b45a-4ad0-bed2-f3cf455f5d8f	Gummy Bears	candy	10000.00	/images/snack/candy-gummy.jpg	2026-09-04 13:19:32.642+07	Kẹo Dẻo Gấu	2026-10-17 09:53:28.489628+07
-999f7d3a-a951-4b2b-85e7-c760f93fecd9	Chocolate	candy	15000.00	/images/snack/candy-choco.jpg	2026-09-04 13:19:32.646+07	Sô-cô-la	2026-10-17 09:53:28.489628+07
-c01e600b-8e9e-444b-9f97-5f98ffa11339	Caramel Popcorn	popcorn	25000.00	/images/snack/pop-caramel.jpg	2026-09-04 13:19:32.629+07	Bắp Rang Caramel	2026-10-17 09:53:28.489628+07
-c2eff642-9ec6-4e76-9eab-6ce156251cdb	Orange Juice	drinks	15000.00	/images/snack/drink-juice.jpg	2026-09-04 13:19:32.639+07	Nước Cam	2026-10-17 09:53:28.489628+07
-cf38c9fd-f177-45ea-b999-dd381df1cb3a	Large Popcorn	popcorn	35000.00	/images/snack/pop-large.jpg	2026-09-04 13:19:32.625+07	Bắp Rang Lớn	2026-10-17 09:53:28.489628+07
-e36738e3-39b5-4002-81e9-e18d21c19a03	Mineral Water	drinks	10000.00	/images/snack/drink-water.png	2026-09-04 13:19:32.636+07	Nước Suối	2026-10-17 09:53:28.489628+07
-fb5357a1-2a24-4670-8676-a4fcdda6ffb1	Regular Popcorn	popcorn	20000.00	/images/snack/pop-regular.jpg	2026-09-04 13:19:32.619+07	Bắp Rang Thường	2026-10-17 09:53:28.489628+07
+COPY public.food_item (id, name, category, price, image, created_at, name_vi, updated_at, is_active) FROM stdin;
+260b764f-3cae-4d16-9fbf-0ef390322b54	Cola	drinks	15000.00	/images/snack/drink-cola.jpeg	2026-09-04 13:19:32.633+07	Nước Cola	2026-10-17 09:53:28.489628+07	t
+53d75ae2-b45a-4ad0-bed2-f3cf455f5d8f	Gummy Bears	candy	10000.00	/images/snack/candy-gummy.jpg	2026-09-04 13:19:32.642+07	Kẹo Dẻo Gấu	2026-10-17 09:53:28.489628+07	t
+999f7d3a-a951-4b2b-85e7-c760f93fecd9	Chocolate	candy	15000.00	/images/snack/candy-choco.jpg	2026-09-04 13:19:32.646+07	Sô-cô-la	2026-10-17 09:53:28.489628+07	t
+c01e600b-8e9e-444b-9f97-5f98ffa11339	Caramel Popcorn	popcorn	25000.00	/images/snack/pop-caramel.jpg	2026-09-04 13:19:32.629+07	Bắp Rang Caramel	2026-10-17 09:53:28.489628+07	t
+c2eff642-9ec6-4e76-9eab-6ce156251cdb	Orange Juice	drinks	15000.00	/images/snack/drink-juice.jpg	2026-09-04 13:19:32.639+07	Nước Cam	2026-10-17 09:53:28.489628+07	t
+cf38c9fd-f177-45ea-b999-dd381df1cb3a	Large Popcorn	popcorn	35000.00	/images/snack/pop-large.jpg	2026-09-04 13:19:32.625+07	Bắp Rang Lớn	2026-10-17 09:53:28.489628+07	t
+e36738e3-39b5-4002-81e9-e18d21c19a03	Mineral Water	drinks	10000.00	/images/snack/drink-water.png	2026-09-04 13:19:32.636+07	Nước Suối	2026-10-17 09:53:28.489628+07	t
+fb5357a1-2a24-4670-8676-a4fcdda6ffb1	Regular Popcorn	popcorn	20000.00	/images/snack/pop-regular.jpg	2026-09-04 13:19:32.619+07	Bắp Rang Thường	2026-10-17 09:53:28.489628+07	t
 \.
 
 
 --
--- TOC entry 5701 (class 0 OID 25195)
+-- TOC entry 5783 (class 0 OID 25195)
 -- Dependencies: 246
 -- Data for Name: format; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -1024,7 +1351,7 @@ d27e580f-92dd-45ee-af0e-44a9200bc976	4DX	t	2	2026-10-02 20:13:08.387876+07	2026-
 
 
 --
--- TOC entry 5678 (class 0 OID 24745)
+-- TOC entry 5760 (class 0 OID 24745)
 -- Dependencies: 223
 -- Data for Name: genre; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -1042,145 +1369,155 @@ c39844ec-485c-41fe-a985-4491f04a0b6f	Sci-Fi	t	0	Khoa Học Viễn Tưởng	2026-
 
 
 --
--- TOC entry 5677 (class 0 OID 24727)
+-- TOC entry 5787 (class 0 OID 70587)
+-- Dependencies: 250
+-- Data for Name: idempotency_key; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.idempotency_key (id, user_id, route, key, request_hash, status, response_body, created_at, expires_at, updated_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 5759 (class 0 OID 24727)
 -- Dependencies: 222
 -- Data for Name: movie; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.movie (id, title, slug, synopsis, director, language, duration, release_date, poster_url, rating, status, created_at, updated_at, featured_description, featured_from, featured_label, featured_order, featured_to, is_featured, synopsis_vi, featured_label_vi, featured_description_vi, age_rating_id) FROM stdin;
-5b4927d9-c68b-4df4-9c83-500379d4a0d8	Spider-Man: Beyond the Spider-Verse	beyond-the-spider-verse	Miles Morales is launched across the multiverse into a final battle for every world.	Joaquim Dos Santos	English	140	2027-03-31	https://m.media-amazon.com/images/M/MV5BYjkwOWViYzYtMDQzNi00N2U0LWIxYTktNWE2ZDYyM2FhN2M5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Miles Morales bị ném xuyên đa vũ trụ vào trận chiến cuối cùng vì mọi thế giới.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-32cecd54-f6ce-4281-b441-0a2a1e1ad697	F1	f1	A former driver comes out of retirement to mentor a rookie and lead an underdog racing team.	Joseph Kosinski	English	155	2025-06-27	https://m.media-amazon.com/images/M/MV5BNGI0MDI4NjEtOWU3ZS00ODQyLWFhYTgtNGYxM2ZkM2Q2YjE3XkEyXkFqcGc@._V1_.jpg	8.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cựu tay đua giã từ đường đua trở lại để dìu dắt một tân binh và dẫn dắt một đội đua yếu thế.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-ac224dfe-548f-4915-8d91-1daa4d9b8aed	Star Wars: Starfighter	star-wars-starfighter	A lone pilot and his nephew are drawn into a conflict at the edge of the galaxy.	Shawn Levy	English	140	2027-05-28	https://m.media-amazon.com/images/M/MV5BZWFkM2JmMDktNWEyNS00NGRkLTk3NDMtMzA5YjQyMTM0NWI5XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phi công đơn độc cùng cháu trai của mình bị cuốn vào một cuộc xung đột ở rìa thiên hà.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	The Deep	the-deep	A deep-sea expedition uncovers terrifying secrets lurking in the ocean's depths.	James Cameron	English	0	2025-12-20	https://m.media-amazon.com/images/I/51zbb0xr4GL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.595+07	2026-09-04 13:19:23.595+07	\N	\N	\N	\N	\N	f	Một chuyến thám hiểm biển sâu phát hiện những bí mật kinh hoàng đang ẩn náu dưới đáy đại dương.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	Wicked	wicked	The unlikely friendship of Elphaba and Glinda before they become the witches of Oz.	Jon M. Chu	English	160	2024-11-22	https://m.media-amazon.com/images/M/MV5BOWMwYjYzYmMtMWQ2Ni00NWUwLTg2MzAtYzkzMDBiZDIwOTMwXkEyXkFqcGc@._V1_.jpg	8.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Tình bạn khó tin giữa Elphaba và Glinda trước khi họ trở thành những phù thủy xứ Oz.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	Inside Out 2	inside-out-2	Riley enters her teenage years as Headquarters undergoes a sudden demolition to make room for new emotions.	Kelsey Mann	English	96	2024-06-14	https://m.media-amazon.com/images/M/MV5BYWY3MDE2Y2UtOTE3Zi00MGUzLTg2MTItZjE1ZWVkMGVlODRmXkEyXkFqcGc@._V1_.jpg	7.8	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Riley bước vào tuổi teen khi Tổng Hành Dinh cảm xúc bất ngờ bị phá dỡ để nhường chỗ cho những cảm xúc mới.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-f49538c2-57c9-4c70-91ba-922a9b2a7cdc	Moana 2	moana-2	Moana voyages across the seas with a new crew of unlikely wayfarers.	David G. Derrick III	English	100	2024-11-27	https://m.media-amazon.com/images/M/MV5BZDUxNThhYTUtYjgxNy00MGQ4LTgzOTEtZjg1YTU5NTcwNThlXkEyXkFqcGc@._V1_.jpg	7.4	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Moana dong buồm vượt đại dương cùng một thủy thủ đoàn mới toàn những kẻ lữ hành bất đắc dĩ.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-cda34e19-d0de-4996-9c7a-8e9aacc4753d	A Minecraft Movie	a-minecraft-movie	Four misfits are pulled through a portal into the blocky Overworld where imagination is the only rule.	Jared Hess	English	101	2025-04-04	https://m.media-amazon.com/images/M/MV5BYzFjMzNjOTktNDBlNy00YWZhLWExYTctZDcxNDA4OWVhOTJjXkEyXkFqcGc@._V1_.jpg	7.1	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Bốn kẻ lạc loài bị hút qua cánh cổng vào thế giới Overworld vuông vức, nơi trí tưởng tượng là luật lệ duy nhất.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-2b78b473-e498-4100-b278-4c3abcf75200	Lilo & Stitch	lilo-and-stitch	A lonely Hawaiian girl adopts a strange blue creature who may not be a dog after all.	Dean Fleischer Camp	English	108	2025-05-23	https://m.media-amazon.com/images/M/MV5BYmFmZjM1ZTEtYzQ5ZS00MTRmLTkzMDktYWMxNTg2NGE3YjY4XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cô bé Hawaii cô đơn nhận nuôi một sinh vật xanh kỳ lạ mà có lẽ chẳng phải chó.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-e470de61-1c17-4195-88ee-a708a1b53bcf	Zootopia 2	zootopia-2	Judy and Nick take on a case that leads them deep into the city underbelly.	Jared Bush	English	108	2025-11-26	https://m.media-amazon.com/images/M/MV5BYjg1Mjc3MjQtMTZjNy00YWVlLWFhMWEtMWI3ZTgxYjJmNmRlXkEyXkFqcGc@._V1_.jpg	7.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Judy và Nick nhận một vụ án dẫn họ vào sâu trong thế giới ngầm của thành phố.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	Dune: Part Two	dune-part-two	Paul Atreides unites with Chani and the Fremen while seeking revenge against those who destroyed his family.	Denis Villeneuve	English	166	2024-03-01	https://m.media-amazon.com/images/M/MV5BNTc0YmQxMjEtODI5MC00NjFiLTlkMWUtOGQ5NjFmYWUyZGJhXkEyXkFqcGc@._V1_.jpg	8.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	Paul Atreides unites with the Fremen on a path of revenge.	2026-09-01	Epic Sci-Fi Event	2	2026-10-31	t	Paul Atreides hợp lực cùng Chani và người Fremen, đồng thời tìm cách trả thù những kẻ đã hủy diệt gia đình mình.	Sự Kiện Khoa Học Viễn Tưởng	Paul Atreides hợp lực cùng người Fremen trên con đường trả thù.	f8793254-e63d-4729-87fc-d312fcdd26f1
-2868e707-bd8e-46d0-82b1-5e6c76974350	Avatar: Fire and Ash	avatar-fire-and-ash	The Sully family meets a new volcanic tribe on Pandora as the Ash People rise.	James Cameron	English	195	2025-12-19	https://m.media-amazon.com/images/M/MV5BZDYxY2I1OGMtN2Y4MS00ZmU1LTgyNDAtODA0MzAyYjI0N2Y2XkEyXkFqcGc@._V1_.jpg	8.2	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	James Cameron returns to Pandora with the Sully family.	2026-09-01	Now Playing	1	2026-10-31	t	Gia đình Sully gặp gỡ một bộ tộc núi lửa mới trên Pandora khi Tộc Tro trỗi dậy.	Đang Chiếu	James Cameron trở lại Pandora cùng gia đình Sully.	f8793254-e63d-4729-87fc-d312fcdd26f1
-816462de-aa8e-41ad-b09f-9f40e5447c45	The Dark Knight	the-dark-knight	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological tests of his ability to fight injustice.	Christopher Nolan	English	152	2008-07-18	https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_.jpg	9.0	now_showing	2026-09-04 13:19:23.524+07	2026-09-04 13:19:23.524+07	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.	2026-01-01	Popular Pick	4	\N	t	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý lớn nhất trong khả năng chống lại bất công của mình.	Được Yêu Thích	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp người dân Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý và thể chất lớn nhất trong khả năng chống lại bất công của mình.	f8793254-e63d-4729-87fc-d312fcdd26f1
-33413b36-db50-439e-ba5e-712f2cdcff2c	Inception	inception	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	Christopher Nolan	English	148	2010-07-16	https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg	8.8	now_showing	2026-09-04 13:19:23.5+07	2026-09-04 13:19:23.5+07	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	2026-01-01	Critic's Choice	3	\N	t	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.	Lựa Chọn Của Giới Phê Bình	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.	f8793254-e63d-4729-87fc-d312fcdd26f1
-eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	Avengers	avengers	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	Joss Whedon	English	143	2012-05-04	https://i.ebayimg.com/images/g/wy8AAOSwGMFcv5s2/s-l1200.jpg	8.5	now_showing	2026-09-04 13:19:23.433+07	2026-09-04 13:19:23.433+07	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	2026-01-01	Now Playing	2	\N	t	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.	Đang Chiếu	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.	f8793254-e63d-4729-87fc-d312fcdd26f1
-fb6daf10-29ff-421f-a7e9-6170757f0298	Interstellar	interstellar	When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot is tasked with piloting a spacecraft along with a team of researchers to find a new planet for humanity.	Christopher Nolan	English	169	2014-11-07	/images/hero-interstellar.jpg	8.7	now_showing	2026-09-04 13:19:23.398+07	2026-09-04 13:19:23.398+07	Journey through the unknown reaches of the galaxy in this award-winning cinematic masterpiece that redefines the science fiction genre.	2026-01-01	Featured Today	1	\N	t	Khi Trái Đất dần trở nên không thể sinh sống trong tương lai, một nông dân đồng thời là cựu phi công NASA được giao nhiệm vụ lái tàu vũ trụ cùng một nhóm nhà nghiên cứu để tìm kiếm hành tinh mới cho nhân loại.	Nổi Bật Hôm Nay	Hành trình xuyên qua những vùng xa xôi chưa biết của thiên hà trong kiệt tác điện ảnh đoạt giải thưởng, tác phẩm đã tái định nghĩa thể loại khoa học viễn tưởng.	f8793254-e63d-4729-87fc-d312fcdd26f1
-c28ed76f-6286-4744-a0c5-237a427f1c8d	Godzilla x Kong: The New Empire	godzilla-x-kong	Godzilla and Kong face a colossal hidden threat that challenges their existence and our own.	Adam Wingard	English	115	2024-03-29	https://m.media-amazon.com/images/M/MV5BMTY0N2MzODctY2ExYy00OWYxLTkyNDItMTVhZGIxZjliZjU5XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Godzilla và Kong đối mặt với một mối đe dọa khổng lồ ẩn giấu, thách thức sự tồn tại của chúng và của cả nhân loại.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-37e32304-ecb9-40a6-9483-086757e98f82	The Batman Part II	the-batman-part-ii	Batman faces a new wave of terror as a mysterious killer targets the elite of Gotham.	Matt Reeves	English	180	2026-10-02	https://m.media-amazon.com/images/M/MV5BMDlkYmJlNmEtMjg5NC00MTk2LThiOGYtYTAyZGI5ZGRjMDA2XkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Batman đối mặt với làn sóng khủng bố mới khi một kẻ giết người bí ẩn nhắm vào giới thượng lưu Gotham.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-43c04808-8973-4ffe-8ed3-24835d6c7248	The Hunger Games: Sunrise on the Reaping	sunrise-on-the-reaping	A young Haymitch Abernathy is selected for the 50th Hunger Games.	Francis Lawrence	English	145	2026-11-20	https://m.media-amazon.com/images/M/MV5BNjEzYTE2ODEtNzY5Zi00ZmVmLWEyYzEtYjdlZWU2NjcyYzMzXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Haymitch Abernathy thời trẻ bị chọn tham gia Đấu Trường Sinh Tử lần thứ 50.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-5a4b9bd2-191f-4e23-bd2e-044aab22c28d	Five Nights at Freddy's 2	five-nights-at-freddys-2	A new security guard faces the haunted legacy of Freddy Fazbears over five nights.	Emma Tammi	English	100	2026-12-05	https://m.media-amazon.com/images/M/MV5BZmQ3NmIxNTgtYjFiNS00NzliLWI0YzAtZDkxY2E0YWIxZDEwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một bảo vệ mới đối mặt với di sản bị ám của Freddy Fazbear trong suốt năm đêm.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	Avengers: Doomsday	avengers-doomsday	The Avengers unite against a catastrophe that threatens every world in the multiverse.	Anthony & Joe Russo	English	190	2026-12-18	https://m.media-amazon.com/images/M/MV5BNGEwYWZkN2UtOTQ5Mi00MGQzLWEzNjYtMWMyNDBkMTkzMWNkXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các Avengers hợp lực chống lại một thảm họa đe dọa mọi thế giới trong đa vũ trụ.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	Dune: Messiah	dune-messiah	Paul Atreides must reckon with the political and personal consequences of his reign.	Denis Villeneuve	English	165	2026-12-18	https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Paul Atreides phải đối mặt với những hệ quả chính trị và cá nhân từ triều đại của chính mình.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-fa1072d9-659c-4d98-b570-298723fce909	The Legend of Zelda	the-legend-of-zelda	A young hero and the princess of Hyrule fight to stop a rising darkness.	Wes Ball	English	130	2027-03-26	https://m.media-amazon.com/images/M/MV5BMmZkMjMwYWYtYWU0YS00MjEyLWJhZGMtNDgzZThkN2M1NDdiXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một chàng anh hùng trẻ tuổi cùng công chúa xứ Hyrule chiến đấu để ngăn chặn bóng tối đang trỗi dậy.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-a3a98f0d-362c-46ae-a190-e6e105d18bc0	Jurassic World Rebirth	jurassic-world-rebirth	A team races to extract genetic material from the most dangerous dinosaurs on the island.	Gareth Edwards	English	133	2025-07-02	https://m.media-amazon.com/images/M/MV5BNjg2NTcwYWQtYzk4NS00MTJhLWEzZjItMzIxNjk3YzlkYzU0XkEyXkFqcGc@._V1_.jpg	7.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một đội đặc nhiệm chạy đua để trích xuất vật liệu di truyền từ những con khủng long nguy hiểm nhất trên đảo.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-3bd56754-102a-400e-a452-0b67c34f747c	Hercules	hercules	The son of Zeus must fight to live up to his divine heritage and become the hero he was destined to be.	Brett Ratner	English	0	2025-07-25	https://upload.wikimedia.org/wikipedia/en/6/65/Hercules_%281997_film%29_poster.jpg	0.0	coming_soon	2026-09-04 13:19:23.61+07	2026-09-04 13:19:23.61+07	\N	\N	\N	\N	\N	f	Con trai của thần Zeus phải chiến đấu để xứng đáng với dòng máu thần thánh và trở thành người anh hùng như định mệnh đã an bài.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	Shang-Chi and the Legend of the Ten Rings	shang-chi-and-the-legend-of-the-ten-rings	Shang-Chi must confront the past he thought he left behind when he is drawn into the web of the mysterious Ten Rings organization.	Destin Daniel Cretton	English	0	2025-11-05	https://m.media-amazon.com/images/I/71M9kkXbmSL._AC_SY679_.jpg	0.0	coming_soon	2026-09-04 13:19:23.647+07	2026-09-04 13:19:23.647+07	\N	\N	\N	\N	\N	f	Shang-Chi buộc phải đối mặt với quá khứ mà anh tưởng đã bỏ lại phía sau khi bị cuốn vào mạng lưới của tổ chức Thập Luân bí ẩn.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-183bb1cb-3d11-455d-87c6-133bfceba823	Wonder Woman 1984	wonder-woman-1984	Wonder Woman squares off against the Cheetah, a villainess who possesses superhuman strength and agility.	Patty Jenkins	English	0	2025-12-25	https://m.media-amazon.com/images/I/51D-7LjfJiL._AC_.jpg	0.0	coming_soon	2026-09-04 13:19:23.627+07	2026-09-04 13:19:23.627+07	\N	\N	\N	\N	\N	f	Wonder Woman đối đầu với Cheetah, một nữ ác nhân sở hữu sức mạnh và sự nhanh nhẹn siêu phàm.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1
-b686decb-715b-4aec-9752-9f0ea7be1ed1	Deadpool & Wolverine	deadpool-and-wolverine	Wade Wilson is pulled into a new universe and teams up with a reluctant Wolverine to save their worlds.	Shawn Levy	English	128	2024-07-26	https://m.media-amazon.com/images/M/MV5BZTk5ODY0MmQtMzA3Ni00NGY1LThiYzItZThiNjFiNDM4MTM3XkEyXkFqcGc@._V1_.jpg	7.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Wade Wilson bị kéo vào một vũ trụ mới và bắt tay với một Wolverine miễn cưỡng để cứu lấy thế giới của họ.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-306a0398-0ba0-4665-93f4-2f72348bc52f	Nosferatu	nosferatu	A young woman is haunted by an ancient vampire in 1830s Germany.	Robert Eggers	English	132	2024-12-25	https://m.media-amazon.com/images/M/MV5BY2FhZGE3NmEtNWJjOC00NDI1LWFhMTQtMjcxNmQzZmEwNGIzXkEyXkFqcGc@._V1_.jpg	7.9	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phụ nữ trẻ bị một ma cà rồng cổ đại ám ảnh ở nước Đức những năm 1830.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-083b7f00-28df-45bb-acfa-b51f806d6d71	Sinners	sinners	Twin brothers return to their hometown only to encounter an even greater evil.	Ryan Coogler	English	137	2025-04-18	https://m.media-amazon.com/images/M/MV5BNjIwZWY4ZDEtMmIxZS00NDA4LTg4ZGMtMzUwZTYyNzgxMzk5XkEyXkFqcGc@._V1_.jpg	8.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Hai anh em sinh đôi trở về quê nhà chỉ để chạm trán một thế lực tà ác còn lớn hơn.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-349868fa-641c-4fc1-874a-37f9b0186b07	Mortal Kombat 2	mortal-kombat-2	Earthrealm champions return to the tournament to face Shang Tsung deadliest warriors.	Simon McQuoid	English	110	2026-10-24	https://m.media-amazon.com/images/M/MV5BNTg2YWNkN2EtMzc1Ny00ZTBhLWFmYTItMmMyNzhjNjhhNmVhXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các chiến binh của Earthrealm trở lại giải đấu để đối đầu với những chiến binh nguy hiểm nhất của Shang Tsung.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-6baa3d88-00d7-4723-9291-c7b8b4c17f58	Predator: Badlands	predator-badlands	A young Predator outcast forms an unlikely bond with a human on a colonized planet.	Dan Trachtenberg	English	105	2026-11-13	https://m.media-amazon.com/images/M/MV5BNTdjZGUxMTItNjRkNS00N2VhLWE4MjMtMjVhODMwMGIxNjUwXkEyXkFqcGc@._V1_.jpg	0.0	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một Predator trẻ tuổi bị ruồng bỏ tạo nên mối gắn kết bất ngờ với một con người trên hành tinh thuộc địa.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	Final Destination	final-destination	A young man has a premonition of a deadly accident and saves several of his classmates, only for Death to come for them one by one.	Zack Lipovsky	English	0	2025-05-16	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYW-jtF1yrYxp4mqeCvrMGNYwIvEIDCAPUCYQWJ1WyKvbCKBvyMkbJX69I&s=10	0.0	coming_soon	2026-09-04 13:19:23.579+07	2026-09-04 13:19:23.579+07	\N	\N	\N	\N	\N	f	Một chàng trai trẻ linh cảm thấy một tai nạn chết người và cứu được một số bạn học, để rồi Tử Thần lần lượt tìm đến từng người.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-92fdc560-a622-4815-b002-49b3edfb445e	Joker	joker	A mentally troubled stand-up comedian embarks on a downward spiral that leads to the creation of an iconic villain.	Todd Phillips	English	122	2019-10-04	https://cdn11.bigcommerce.com/s-ydriczk/images/stencil/1280w/products/89058/93685/Joker-2019-Final-Style-steps-Poster-buy-original-movie-posters-at-starstills__62518.1669120603.jpg?c=2	8.2	now_showing	2026-09-04 13:19:23.463+07	2026-09-04 13:19:23.463+07	\N	\N	\N	\N	\N	f	Một diễn viên hài độc thoại gặp vấn đề tâm lý dấn thân vào vòng xoáy sa ngã, dẫn đến sự ra đời của một tên ác nhân khét tiếng.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	Oppenheimer	oppenheimer	The story of American physicist J. Robert Oppenheimer and his role in the development of the atomic bomb.	Christopher Nolan	English	180	2023-07-21	https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg	8.4	now_showing	2026-09-04 13:19:23.557+07	2026-09-04 13:19:23.557+07	\N	\N	\N	\N	\N	f	Câu chuyện về nhà vật lý người Mỹ J. Robert Oppenheimer và vai trò của ông trong việc phát triển bom nguyên tử.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
-d48306ec-ab59-468e-8ac2-014a7bdba0a3	Divided	divided	In the near future, a group of strangers find themselves trapped in a mysterious and deadly building.	James DeMonaco	English	108	2024-03-15	https://cdn.dribbble.com/userupload/35223132/file/original-ef853765fc767c6f1d0648662220c2a3.jpg?resize=752x&vertical=center	7.8	now_showing	2026-09-04 13:19:23.487+07	2026-09-04 13:19:23.487+07	\N	\N	\N	\N	\N	f	Trong tương lai gần, một nhóm người xa lạ bỗng thấy mình bị mắc kẹt trong một tòa nhà bí ẩn đầy chết chóc.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3
+COPY public.movie (id, title, slug, synopsis, director, language, duration, release_date, poster_url, rating, status, created_at, updated_at, featured_description, featured_from, featured_label, featured_order, featured_to, is_featured, synopsis_vi, featured_label_vi, featured_description_vi, age_rating_id, trailer_url) FROM stdin;
+5b4927d9-c68b-4df4-9c83-500379d4a0d8	Spider-Man: Beyond the Spider-Verse	beyond-the-spider-verse	Miles Morales is launched across the multiverse into a final battle for every world.	Joaquim Dos Santos	English	140	2027-03-31	https://m.media-amazon.com/images/M/MV5BYjkwOWViYzYtMDQzNi00N2U0LWIxYTktNWE2ZDYyM2FhN2M5XkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Miles Morales bị ném xuyên đa vũ trụ vào trận chiến cuối cùng vì mọi thế giới.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+f49538c2-57c9-4c70-91ba-922a9b2a7cdc	Moana 2	moana-2	Moana voyages across the seas with a new crew of unlikely wayfarers.	David G. Derrick III	English	100	2024-11-27	https://m.media-amazon.com/images/M/MV5BZDUxNThhYTUtYjgxNy00MGQ4LTgzOTEtZjg1YTU5NTcwNThlXkEyXkFqcGc@._V1_.jpg	8.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Moana dong buồm vượt đại dương cùng một thủy thủ đoàn mới toàn những kẻ lữ hành bất đắc dĩ.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+cda34e19-d0de-4996-9c7a-8e9aacc4753d	A Minecraft Movie	a-minecraft-movie	Four misfits are pulled through a portal into the blocky Overworld where imagination is the only rule.	Jared Hess	English	101	2025-04-04	https://m.media-amazon.com/images/M/MV5BYzFjMzNjOTktNDBlNy00YWZhLWExYTctZDcxNDA4OWVhOTJjXkEyXkFqcGc@._V1_.jpg	6.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Bốn kẻ lạc loài bị hút qua cánh cổng vào thế giới Overworld vuông vức, nơi trí tưởng tượng là luật lệ duy nhất.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+2b78b473-e498-4100-b278-4c3abcf75200	Lilo & Stitch	lilo-and-stitch	A lonely Hawaiian girl adopts a strange blue creature who may not be a dog after all.	Dean Fleischer Camp	English	108	2025-05-23	https://m.media-amazon.com/images/M/MV5BYmFmZjM1ZTEtYzQ5ZS00MTRmLTkzMDktYWMxNTg2NGE3YjY4XkEyXkFqcGc@._V1_.jpg	7.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cô bé Hawaii cô đơn nhận nuôi một sinh vật xanh kỳ lạ mà có lẽ chẳng phải chó.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+e470de61-1c17-4195-88ee-a708a1b53bcf	Zootopia 2	zootopia-2	Judy and Nick take on a case that leads them deep into the city underbelly.	Jared Bush	English	108	2025-11-26	https://m.media-amazon.com/images/M/MV5BYjg1Mjc3MjQtMTZjNy00YWVlLWFhMWEtMWI3ZTgxYjJmNmRlXkEyXkFqcGc@._V1_.jpg	8.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Judy và Nick nhận một vụ án dẫn họ vào sâu trong thế giới ngầm của thành phố.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	Dune: Part Two	dune-part-two	Paul Atreides unites with Chani and the Fremen while seeking revenge against those who destroyed his family.	Denis Villeneuve	English	166	2024-03-01	https://m.media-amazon.com/images/M/MV5BNTc0YmQxMjEtODI5MC00NjFiLTlkMWUtOGQ5NjFmYWUyZGJhXkEyXkFqcGc@._V1_.jpg	8.6	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	Paul Atreides unites with the Fremen on a path of revenge.	2026-09-01	Epic Sci-Fi Event	2	2026-10-31	t	Paul Atreides hợp lực cùng Chani và người Fremen, đồng thời tìm cách trả thù những kẻ đã hủy diệt gia đình mình.	Sự Kiện Khoa Học Viễn Tưởng	Paul Atreides hợp lực cùng người Fremen trên con đường trả thù.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+2868e707-bd8e-46d0-82b1-5e6c76974350	Avatar: Fire and Ash	avatar-fire-and-ash	The Sully family meets a new volcanic tribe on Pandora as the Ash People rise.	James Cameron	English	195	2025-12-19	https://m.media-amazon.com/images/M/MV5BZDYxY2I1OGMtN2Y4MS00ZmU1LTgyNDAtODA0MzAyYjI0N2Y2XkEyXkFqcGc@._V1_.jpg	9.0	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	James Cameron returns to Pandora with the Sully family.	2026-09-01	Now Playing	1	2026-10-31	t	Gia đình Sully gặp gỡ một bộ tộc núi lửa mới trên Pandora khi Tộc Tro trỗi dậy.	Đang Chiếu	James Cameron trở lại Pandora cùng gia đình Sully.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+816462de-aa8e-41ad-b09f-9f40e5447c45	The Dark Knight	the-dark-knight	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological tests of his ability to fight injustice.	Christopher Nolan	English	152	2008-07-18	https://m.media-amazon.com/images/M/MV5BMTMxNTMwODM0NF5BMl5BanBnXkFtZTcwODAyMTk2Mw@@._V1_.jpg	9.3	now_showing	2026-09-04 13:19:23.524+07	2026-09-04 13:19:23.524+07	When the menace known as the Joker wreaks havoc and chaos on the people of Gotham, Batman must accept one of the greatest psychological and physical tests of his ability to fight injustice.	2026-01-01	Popular Pick	4	\N	t	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý lớn nhất trong khả năng chống lại bất công của mình.	Được Yêu Thích	Khi kẻ ác mang tên Joker gieo rắc hỗn loạn và tàn phá khắp người dân Gotham, Batman buộc phải chấp nhận một trong những thử thách tâm lý và thể chất lớn nhất trong khả năng chống lại bất công của mình.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+33413b36-db50-439e-ba5e-712f2cdcff2c	Inception	inception	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	Christopher Nolan	English	148	2010-07-16	https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg	9.3	now_showing	2026-09-04 13:19:23.5+07	2026-09-04 13:19:23.5+07	A thief who steals corporate secrets through the use of dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.	2026-01-01	Critic's Choice	3	\N	t	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.	Lựa Chọn Của Giới Phê Bình	Một tên trộm đánh cắp bí mật doanh nghiệp bằng công nghệ xâm nhập giấc mơ được giao nhiệm vụ ngược lại: gieo một ý tưởng vào tâm trí của một vị giám đốc.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	Avengers	avengers	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	Joss Whedon	English	143	2012-05-04	https://i.ebayimg.com/images/g/wy8AAOSwGMFcv5s2/s-l1200.jpg	7.0	now_showing	2026-09-04 13:19:23.433+07	2026-09-04 13:19:23.433+07	Earth's mightiest heroes must come together and learn to fight as a team if they are going to stop the mischievous Loki and his alien army from enslaving humanity.	2026-01-01	Now Playing	2	\N	t	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.	Đang Chiếu	Những anh hùng mạnh nhất của Trái Đất phải đoàn kết và học cách chiến đấu như một đội nếu muốn ngăn chặn Loki xảo quyệt cùng đội quân ngoài hành tinh của hắn đang âm mưu nô dịch nhân loại.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	Dune: Messiah	dune-messiah	Paul Atreides must reckon with the political and personal consequences of his reign.	Denis Villeneuve	English	165	2026-12-18	https://upload.wikimedia.org/wikipedia/en/7/7b/Dune_Part_Three_poster.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Paul Atreides phải đối mặt với những hệ quả chính trị và cá nhân từ triều đại của chính mình.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+fb6daf10-29ff-421f-a7e9-6170757f0298	Interstellar	interstellar	When Earth becomes uninhabitable in the future, a farmer and ex-NASA pilot is tasked with piloting a spacecraft along with a team of researchers to find a new planet for humanity.	Christopher Nolan	English	169	2014-11-07	/images/hero-interstellar.jpg	9.3	now_showing	2026-09-04 13:19:23.398+07	2026-09-04 13:19:23.398+07	Journey through the unknown reaches of the galaxy in this award-winning cinematic masterpiece that redefines the science fiction genre.	2026-01-01	Featured Today	1	\N	t	Khi Trái Đất dần trở nên không thể sinh sống trong tương lai, một nông dân đồng thời là cựu phi công NASA được giao nhiệm vụ lái tàu vũ trụ cùng một nhóm nhà nghiên cứu để tìm kiếm hành tinh mới cho nhân loại.	Nổi Bật Hôm Nay	Hành trình xuyên qua những vùng xa xôi chưa biết của thiên hà trong kiệt tác điện ảnh đoạt giải thưởng, tác phẩm đã tái định nghĩa thể loại khoa học viễn tưởng.	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+c28ed76f-6286-4744-a0c5-237a427f1c8d	Godzilla x Kong: The New Empire	godzilla-x-kong	Godzilla and Kong face a colossal hidden threat that challenges their existence and our own.	Adam Wingard	English	115	2024-03-29	https://m.media-amazon.com/images/M/MV5BMTY0N2MzODctY2ExYy00OWYxLTkyNDItMTVhZGIxZjliZjU5XkEyXkFqcGc@._V1_.jpg	6.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Godzilla và Kong đối mặt với một mối đe dọa khổng lồ ẩn giấu, thách thức sự tồn tại của chúng và của cả nhân loại.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+37e32304-ecb9-40a6-9483-086757e98f82	The Batman Part II	the-batman-part-ii	Batman faces a new wave of terror as a mysterious killer targets the elite of Gotham.	Matt Reeves	English	180	2026-10-02	https://m.media-amazon.com/images/M/MV5BMDlkYmJlNmEtMjg5NC00MTk2LThiOGYtYTAyZGI5ZGRjMDA2XkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Batman đối mặt với làn sóng khủng bố mới khi một kẻ giết người bí ẩn nhắm vào giới thượng lưu Gotham.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+5a4b9bd2-191f-4e23-bd2e-044aab22c28d	Five Nights at Freddy's 2	five-nights-at-freddys-2	A new security guard faces the haunted legacy of Freddy Fazbears over five nights.	Emma Tammi	English	100	2026-12-05	https://m.media-amazon.com/images/M/MV5BZmQ3NmIxNTgtYjFiNS00NzliLWI0YzAtZDkxY2E0YWIxZDEwXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một bảo vệ mới đối mặt với di sản bị ám của Freddy Fazbear trong suốt năm đêm.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	Avengers: Doomsday	avengers-doomsday	The Avengers unite against a catastrophe that threatens every world in the multiverse.	Anthony & Joe Russo	English	190	2026-12-18	https://m.media-amazon.com/images/M/MV5BNGEwYWZkN2UtOTQ5Mi00MGQzLWEzNjYtMWMyNDBkMTkzMWNkXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các Avengers hợp lực chống lại một thảm họa đe dọa mọi thế giới trong đa vũ trụ.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+fa1072d9-659c-4d98-b570-298723fce909	The Legend of Zelda	the-legend-of-zelda	A young hero and the princess of Hyrule fight to stop a rising darkness.	Wes Ball	English	130	2027-03-26	https://m.media-amazon.com/images/M/MV5BMmZkMjMwYWYtYWU0YS00MjEyLWJhZGMtNDgzZThkN2M1NDdiXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một chàng anh hùng trẻ tuổi cùng công chúa xứ Hyrule chiến đấu để ngăn chặn bóng tối đang trỗi dậy.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+a3a98f0d-362c-46ae-a190-e6e105d18bc0	Jurassic World Rebirth	jurassic-world-rebirth	A team races to extract genetic material from the most dangerous dinosaurs on the island.	Gareth Edwards	English	133	2025-07-02	https://m.media-amazon.com/images/M/MV5BNjg2NTcwYWQtYzk4NS00MTJhLWEzZjItMzIxNjk3YzlkYzU0XkEyXkFqcGc@._V1_.jpg	6.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một đội đặc nhiệm chạy đua để trích xuất vật liệu di truyền từ những con khủng long nguy hiểm nhất trên đảo.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+43c04808-8973-4ffe-8ed3-24835d6c7248	The Hunger Games: Sunrise on the Reaping	sunrise-on-the-reaping	A young Haymitch Abernathy is selected for the 50th Hunger Games.	Francis Lawrence	English	145	2026-11-20	https://m.media-amazon.com/images/M/MV5BNjEzYTE2ODEtNzY5Zi00ZmVmLWEyYzEtYjdlZWU2NjcyYzMzXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-11-06 16:21:59.623+07	\N	\N	\N	\N	\N	t	Haymitch Abernathy thời trẻ bị chọn tham gia Đấu Trường Sinh Tử lần thứ 50.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	Shang-Chi and the Legend of the Ten Rings	shang-chi-and-the-legend-of-the-ten-rings	Shang-Chi must confront the past he thought he left behind when he is drawn into the web of the mysterious Ten Rings organization.	Destin Daniel Cretton	English	0	2025-11-05	https://m.media-amazon.com/images/I/71M9kkXbmSL._AC_SY679_.jpg	\N	coming_soon	2026-09-04 13:19:23.647+07	2026-09-04 13:19:23.647+07	\N	\N	\N	\N	\N	f	Shang-Chi buộc phải đối mặt với quá khứ mà anh tưởng đã bỏ lại phía sau khi bị cuốn vào mạng lưới của tổ chức Thập Luân bí ẩn.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+183bb1cb-3d11-455d-87c6-133bfceba823	Wonder Woman 1984	wonder-woman-1984	Wonder Woman squares off against the Cheetah, a villainess who possesses superhuman strength and agility.	Patty Jenkins	English	0	2025-12-25	https://m.media-amazon.com/images/I/51D-7LjfJiL._AC_.jpg	\N	coming_soon	2026-09-04 13:19:23.627+07	2026-09-04 13:19:23.627+07	\N	\N	\N	\N	\N	f	Wonder Woman đối đầu với Cheetah, một nữ ác nhân sở hữu sức mạnh và sự nhanh nhẹn siêu phàm.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+b686decb-715b-4aec-9752-9f0ea7be1ed1	Deadpool & Wolverine	deadpool-and-wolverine	Wade Wilson is pulled into a new universe and teams up with a reluctant Wolverine to save their worlds.	Shawn Levy	English	128	2024-07-26	https://m.media-amazon.com/images/M/MV5BZTk5ODY0MmQtMzA3Ni00NGY1LThiYzItZThiNjFiNDM4MTM3XkEyXkFqcGc@._V1_.jpg	8.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Wade Wilson bị kéo vào một vũ trụ mới và bắt tay với một Wolverine miễn cưỡng để cứu lấy thế giới của họ.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+306a0398-0ba0-4665-93f4-2f72348bc52f	Nosferatu	nosferatu	A young woman is haunted by an ancient vampire in 1830s Germany.	Robert Eggers	English	132	2024-12-25	https://m.media-amazon.com/images/M/MV5BY2FhZGE3NmEtNWJjOC00NDI1LWFhMTQtMjcxNmQzZmEwNGIzXkEyXkFqcGc@._V1_.jpg	8.5	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phụ nữ trẻ bị một ma cà rồng cổ đại ám ảnh ở nước Đức những năm 1830.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+083b7f00-28df-45bb-acfa-b51f806d6d71	Sinners	sinners	Twin brothers return to their hometown only to encounter an even greater evil.	Ryan Coogler	English	137	2025-04-18	https://m.media-amazon.com/images/M/MV5BNjIwZWY4ZDEtMmIxZS00NDA4LTg4ZGMtMzUwZTYyNzgxMzk5XkEyXkFqcGc@._V1_.jpg	9.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Hai anh em sinh đôi trở về quê nhà chỉ để chạm trán một thế lực tà ác còn lớn hơn.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+32cecd54-f6ce-4281-b441-0a2a1e1ad697	F1	f1	A former driver comes out of retirement to mentor a rookie and lead an underdog racing team.	Joseph Kosinski	English	155	2025-06-27	https://m.media-amazon.com/images/M/MV5BNGI0MDI4NjEtOWU3ZS00ODQyLWFhYTgtNGYxM2ZkM2Q2YjE3XkEyXkFqcGc@._V1_.jpg	9.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một cựu tay đua giã từ đường đua trở lại để dìu dắt một tân binh và dẫn dắt một đội đua yếu thế.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+ac224dfe-548f-4915-8d91-1daa4d9b8aed	Star Wars: Starfighter	star-wars-starfighter	A lone pilot and his nephew are drawn into a conflict at the edge of the galaxy.	Shawn Levy	English	140	2027-05-28	https://m.media-amazon.com/images/M/MV5BZWFkM2JmMDktNWEyNS00NGRkLTk3NDMtMzA5YjQyMTM0NWI5XkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một phi công đơn độc cùng cháu trai của mình bị cuốn vào một cuộc xung đột ở rìa thiên hà.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	The Deep	the-deep	A deep-sea expedition uncovers terrifying secrets lurking in the ocean's depths.	James Cameron	English	0	2025-12-20	https://m.media-amazon.com/images/I/51zbb0xr4GL._AC_.jpg	\N	coming_soon	2026-09-04 13:19:23.595+07	2026-09-04 13:19:23.595+07	\N	\N	\N	\N	\N	f	Một chuyến thám hiểm biển sâu phát hiện những bí mật kinh hoàng đang ẩn náu dưới đáy đại dương.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	Wicked	wicked	The unlikely friendship of Elphaba and Glinda before they become the witches of Oz.	Jon M. Chu	English	160	2024-11-22	https://m.media-amazon.com/images/M/MV5BOWMwYjYzYmMtMWQ2Ni00NWUwLTg2MzAtYzkzMDBiZDIwOTMwXkEyXkFqcGc@._V1_.jpg	9.3	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Tình bạn khó tin giữa Elphaba và Glinda trước khi họ trở thành những phù thủy xứ Oz.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	Inside Out 2	inside-out-2	Riley enters her teenage years as Headquarters undergoes a sudden demolition to make room for new emotions.	Kelsey Mann	English	96	2024-06-14	https://m.media-amazon.com/images/M/MV5BYWY3MDE2Y2UtOTE3Zi00MGUzLTg2MTItZjE1ZWVkMGVlODRmXkEyXkFqcGc@._V1_.jpg	8.7	now_showing	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Riley bước vào tuổi teen khi Tổng Hành Dinh cảm xúc bất ngờ bị phá dỡ để nhường chỗ cho những cảm xúc mới.	\N	\N	56a2aad6-2439-4877-9b84-a0d49ef04a05	\N
+3bd56754-102a-400e-a452-0b67c34f747c	Hercules	hercules	The son of Zeus must fight to live up to his divine heritage and become the hero he was destined to be.	Brett Ratner	English	0	2025-07-25	https://upload.wikimedia.org/wikipedia/en/6/65/Hercules_%281997_film%29_poster.jpg	8.0	coming_soon	2026-09-04 13:19:23.61+07	2026-09-04 13:19:23.61+07	\N	\N	\N	\N	\N	f	Con trai của thần Zeus phải chiến đấu để xứng đáng với dòng máu thần thánh và trở thành người anh hùng như định mệnh đã an bài.	\N	\N	f8793254-e63d-4729-87fc-d312fcdd26f1	\N
+349868fa-641c-4fc1-874a-37f9b0186b07	Mortal Kombat 2	mortal-kombat-2	Earthrealm champions return to the tournament to face Shang Tsung deadliest warriors.	Simon McQuoid	English	110	2026-10-24	https://m.media-amazon.com/images/M/MV5BNTg2YWNkN2EtMzc1Ny00ZTBhLWFmYTItMmMyNzhjNjhhNmVhXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Các chiến binh của Earthrealm trở lại giải đấu để đối đầu với những chiến binh nguy hiểm nhất của Shang Tsung.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+6baa3d88-00d7-4723-9291-c7b8b4c17f58	Predator: Badlands	predator-badlands	A young Predator outcast forms an unlikely bond with a human on a colonized planet.	Dan Trachtenberg	English	105	2026-11-13	https://m.media-amazon.com/images/M/MV5BNTdjZGUxMTItNjRkNS00N2VhLWE4MjMtMjVhODMwMGIxNjUwXkEyXkFqcGc@._V1_.jpg	\N	coming_soon	2026-09-27 11:32:31.470002+07	2026-09-27 11:32:31.470002+07	\N	\N	\N	\N	\N	f	Một Predator trẻ tuổi bị ruồng bỏ tạo nên mối gắn kết bất ngờ với một con người trên hành tinh thuộc địa.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	Final Destination	final-destination	A young man has a premonition of a deadly accident and saves several of his classmates, only for Death to come for them one by one.	Zack Lipovsky	English	0	2025-05-16	https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRYW-jtF1yrYxp4mqeCvrMGNYwIvEIDCAPUCYQWJ1WyKvbCKBvyMkbJX69I&s=10	\N	coming_soon	2026-09-04 13:19:23.579+07	2026-09-04 13:19:23.579+07	\N	\N	\N	\N	\N	f	Một chàng trai trẻ linh cảm thấy một tai nạn chết người và cứu được một số bạn học, để rồi Tử Thần lần lượt tìm đến từng người.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+92fdc560-a622-4815-b002-49b3edfb445e	Joker	joker	A mentally troubled stand-up comedian embarks on a downward spiral that leads to the creation of an iconic villain.	Todd Phillips	English	122	2019-10-04	https://cdn11.bigcommerce.com/s-ydriczk/images/stencil/1280w/products/89058/93685/Joker-2019-Final-Style-steps-Poster-buy-original-movie-posters-at-starstills__62518.1669120603.jpg?c=2	5.0	now_showing	2026-09-04 13:19:23.463+07	2026-09-04 13:19:23.463+07	\N	\N	\N	\N	\N	f	Một diễn viên hài độc thoại gặp vấn đề tâm lý dấn thân vào vòng xoáy sa ngã, dẫn đến sự ra đời của một tên ác nhân khét tiếng.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	Oppenheimer	oppenheimer	The story of American physicist J. Robert Oppenheimer and his role in the development of the atomic bomb.	Christopher Nolan	English	180	2023-07-21	https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg	7.0	now_showing	2026-09-04 13:19:23.557+07	2026-09-04 13:19:23.557+07	\N	\N	\N	\N	\N	f	Câu chuyện về nhà vật lý người Mỹ J. Robert Oppenheimer và vai trò của ông trong việc phát triển bom nguyên tử.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
+d48306ec-ab59-468e-8ac2-014a7bdba0a3	Divided	divided	In the near future, a group of strangers find themselves trapped in a mysterious and deadly building.	James DeMonaco	English	108	2024-03-15	https://cdn.dribbble.com/userupload/35223132/file/original-ef853765fc767c6f1d0648662220c2a3.jpg?resize=752x&vertical=center	\N	now_showing	2026-09-04 13:19:23.487+07	2026-09-04 13:19:23.487+07	\N	\N	\N	\N	\N	f	Trong tương lai gần, một nhóm người xa lạ bỗng thấy mình bị mắc kẹt trong một tòa nhà bí ẩn đầy chết chóc.	\N	\N	5d8baacf-aa68-4db3-9bcd-ae733d2088d3	\N
 \.
 
 
 --
--- TOC entry 5681 (class 0 OID 24770)
+-- TOC entry 5763 (class 0 OID 24770)
 -- Dependencies: 226
 -- Data for Name: movie_cast; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.movie_cast (movie_id, cast_id, role_name) FROM stdin;
-fb6daf10-29ff-421f-a7e9-6170757f0298	1be24194-1836-4dd5-a246-a2fe4325d11b	Cooper
-fb6daf10-29ff-421f-a7e9-6170757f0298	90e3b069-ec76-4886-b933-d66df445ec7f	Brand
-eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	63d12550-562d-4ede-92a7-e6f572096227	Iron Man
-eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	bc82c622-e9e1-4345-aa82-465f5c98c244	Captain America
-eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d9a23db2-6bf1-42ea-baef-6100340690c0	Black Widow
-92fdc560-a622-4815-b002-49b3edfb445e	32cc6925-eaef-4fa6-b0bb-c1917b85e8f9	Arthur Fleck
-33413b36-db50-439e-ba5e-712f2cdcff2c	085b09d9-1dd7-48d5-b311-3fd8972d27c7	Cobb
-816462de-aa8e-41ad-b09f-9f40e5447c45	26b43961-cd94-41ac-a338-43a8034a0639	Batman
-816462de-aa8e-41ad-b09f-9f40e5447c45	f4f377a8-7bdc-4780-a03e-d8e1c9ed49a0	Joker
-3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	0bb7b79b-9c65-4d2b-a20e-91059490e7d2	Oppenheimer
-3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b41da9d1-defa-4cf5-a91a-57dcfb872842	Kitty Oppenheimer
-183bb1cb-3d11-455d-87c6-133bfceba823	616a228b-52e8-488d-9722-f7685e8a1e7d	Barbara Minerva
-3bd56754-102a-400e-a452-0b67c34f747c	b925c839-c7bd-454a-ab21-441488229660	Autolycus
-183bb1cb-3d11-455d-87c6-133bfceba823	80b80c53-4846-4ef1-86df-8d9768a1220e	Steve Trevor
-79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	a4fd42c2-5dbd-4802-a29f-48a0bb123ffe	Lead Role
-183bb1cb-3d11-455d-87c6-133bfceba823	b8e6d203-29ab-4d9f-91ab-f0adeea6d735	Maxwell Lord
-f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	ecff1387-f212-44de-8c7a-0ca2f2003f48	Captain Marcus Cole
-79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	bf1751c1-b189-420f-bf6a-89b95302c34c	William Bludworth
-f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	c89b7166-c533-4574-998a-b85612d66de9	Dr. Elara Vance
-3bd56754-102a-400e-a452-0b67c34f747c	b6471867-a2d7-476f-8644-ca65c128b0d2	Hercules
-d48306ec-ab59-468e-8ac2-014a7bdba0a3	7a863b3f-a6d8-42ae-81a8-5a6414e8b913	Leo Barnes
-d48306ec-ab59-468e-8ac2-014a7bdba0a3	e7f89561-8b6f-4184-aa73-19991b20a9df	Caleb Tucker
-3bd56754-102a-400e-a452-0b67c34f747c	1c264994-9a55-45a5-9311-e9ab7fd99981	Amphitryon
-fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	8d8bc59a-bf4d-4f59-9f1b-ff28a0e4009f	Katy
-d48306ec-ab59-468e-8ac2-014a7bdba0a3	3663e354-aa7a-4317-8609-2cc01512a70a	Elena
-fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	e8a1d5cd-d1cf-4ae1-9563-c3622b880ea3	Shang-Chi
-183bb1cb-3d11-455d-87c6-133bfceba823	e652ebc6-c2d4-416c-a040-741210dc8c44	Diana Prince
-fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	5f016959-03be-4241-87e8-359610c414a3	Xu Wenwu
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	63d12550-562d-4ede-92a7-e6f572096227	Doctor Doom
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	bc82c622-e9e1-4345-aa82-465f5c98c244	Captain America
-a3a98f0d-362c-46ae-a190-e6e105d18bc0	d9a23db2-6bf1-42ea-baef-6100340690c0	Zora Bennett
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	b8e6d203-29ab-4d9f-91ab-f0adeea6d735	Reed Richards
-2868e707-bd8e-46d0-82b1-5e6c76974350	ecff1387-f212-44de-8c7a-0ca2f2003f48	Jake Sully
-f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b6471867-a2d7-476f-8644-ca65c128b0d2	Maui
-b99c47ef-8435-4032-b15d-e55c2d07c7c3	fd2a2f41-4a5b-40eb-89ab-34ee726d7916	Sue Storm
-2868e707-bd8e-46d0-82b1-5e6c76974350	b87b6443-7de0-4a6d-a12d-1b35bff81239	Neytiri
-4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	266ff85f-757c-45fb-b226-3da03e12d64f	Princess Irulan
-4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	a8fe797a-980b-4478-a91a-bd9fcb83af5b	Chani
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	a8fe797a-980b-4478-a91a-bd9fcb83af5b	Chani
-f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7e38c532-e830-4c02-a9d7-0529f8a8218e	Moana
-fa1072d9-659c-4d98-b570-298723fce909	a1c8fe08-d4a2-459d-8d9d-4161808d5660	Princess Zelda
-1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	48e9b907-ab13-4b4c-852c-b2e42f77b118	Glinda
-1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	0c844c1c-ccd8-48af-95dc-fb86592e9e40	Elphaba
-c28ed76f-6286-4744-a0c5-237a427f1c8d	f2eac47f-08cb-4a2a-a514-9c74082ceb12	Ilene Andrews
-37e32304-ecb9-40a6-9483-086757e98f82	031da53e-b683-4c0e-bd34-f63f5065bbd3	Selina Kyle
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	17c688da-bd1f-45ed-96b3-f8cbacfa8930	Feyd-Rautha Harkonnen
-ac224dfe-548f-4915-8d91-1daa4d9b8aed	e1f4b3a9-332d-4cba-b7e1-3c602b8a3b20	Navigator
-b686decb-715b-4aec-9752-9f0ea7be1ed1	6bfe47fe-845d-48c3-87c4-516176f89ebe	Wade Wilson
-a3a98f0d-362c-46ae-a190-e6e105d18bc0	d45e02bf-cc5d-4323-a8da-f2f7a4c9e199	Dr. Henry Loomis
-306a0398-0ba0-4665-93f4-2f72348bc52f	5cfef9a5-eee4-4a37-9931-dfa9c85ed415	Ellen Hutter
-306a0398-0ba0-4665-93f4-2f72348bc52f	9d366c23-38a9-49d8-a6f0-b489cbe428f6	Thomas Hutter
-e470de61-1c17-4195-88ee-a708a1b53bcf	a0c85ad7-4bf8-4352-8d83-66cc37f692e9	Nick Wilde
-083b7f00-28df-45bb-acfa-b51f806d6d71	ef560620-2af0-4371-b337-9ca49cb45c0a	Stack
-5a4b9bd2-191f-4e23-bd2e-044aab22c28d	1681cb29-1cef-4bee-94b0-8c64c1158363	Steve Raglan
-32cecd54-f6ce-4281-b441-0a2a1e1ad697	cda651d0-7f01-40fb-a456-3d43f0562bbb	Joshua Pearce
-4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	f8deffc2-9270-4b9f-ad30-759dc4bc72d0	Paul Atreides
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	f8deffc2-9270-4b9f-ad30-759dc4bc72d0	Paul Atreides
-5b4927d9-c68b-4df4-9c83-500379d4a0d8	87d0d45b-65f7-4ff1-a278-6715d6a5ffba	Miles Morales
-6baa3d88-00d7-4723-9291-c7b8b4c17f58	2fb19cb2-2cf6-483a-9998-704bc3439480	The Being
-0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a3457a8-e9bf-441f-8647-30a4f0f870c9	Joy
-cda34e19-d0de-4996-9c7a-8e9aacc4753d	62257225-7ae0-4c63-a564-565ebe156d45	Steve
-32cecd54-f6ce-4281-b441-0a2a1e1ad697	bab35b6c-6dfb-419c-a8a9-46d3076d7f1b	Sonny Hayes
-e470de61-1c17-4195-88ee-a708a1b53bcf	fe3ab3aa-c515-4590-bec3-252e83b825e0	Judy Hopps
-43c04808-8973-4ffe-8ed3-24835d6c7248	b5098025-67ed-4695-841d-90a309acf5e3	Maysilee Donner
-2868e707-bd8e-46d0-82b1-5e6c76974350	be929ac2-5e57-4c89-acae-8fd4bb9f33d0	Miles Quaritch
-349868fa-641c-4fc1-874a-37f9b0186b07	7790a29c-a22d-4958-9020-73e0ae4c1567	Cole Young
-cda34e19-d0de-4996-9c7a-8e9aacc4753d	7b696002-43f5-4ddb-834d-27f8593059f5	Garrett
-cf4c4a2d-c533-401b-9ed0-da113b0f0afd	9b6576af-0d6d-4546-bc84-b2233b3a3113	Lady Jessica
-c28ed76f-6286-4744-a0c5-237a427f1c8d	85747292-9e82-435c-980c-f71e2cc2967a	Bernie Hayes
-43c04808-8973-4ffe-8ed3-24835d6c7248	510ec20d-7bd2-4cac-a50a-47e667dbbcc5	Haymitch Abernathy
-349868fa-641c-4fc1-874a-37f9b0186b07	b072c11e-2aef-4784-9c8f-07d52107b3df	Johnny Cage
-b686decb-715b-4aec-9752-9f0ea7be1ed1	eec25310-6ac4-45bb-ac3b-50dede41d8c2	Logan
-0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	e76e7205-64a8-4026-89c6-9d19f6b1db2a	Anxiety
-fa1072d9-659c-4d98-b570-298723fce909	44988cd2-02dc-4b1e-b8e0-543ab4514a2a	Link
-5b4927d9-c68b-4df4-9c83-500379d4a0d8	23070977-651e-460a-b1b5-29d3516f0ddf	Gwen Stacy
-083b7f00-28df-45bb-acfa-b51f806d6d71	23070977-651e-460a-b1b5-29d3516f0ddf	Mary
-306a0398-0ba0-4665-93f4-2f72348bc52f	3c2d80c4-441a-4ea5-84c1-fa11ab13d818	Count Orlok
-2b78b473-e498-4100-b278-4c3abcf75200	fbe47b31-4894-47cc-94b9-2f2245a6435d	Lilo
-2b78b473-e498-4100-b278-4c3abcf75200	73781f24-7ab1-4974-8675-3fa8e9af571e	Jumba Jookiba
-ac224dfe-548f-4915-8d91-1daa4d9b8aed	f1f41ea7-3e7e-46db-b5da-2f2536fc9026	Starfighter Pilot
-37e32304-ecb9-40a6-9483-086757e98f82	944e37ec-2883-477a-8665-07a1c4a9548b	Bruce Wayne
-a3a98f0d-362c-46ae-a190-e6e105d18bc0	11e4e2cc-4d82-4713-a0cf-c0e102917d98	Duncan
+COPY public.movie_cast (movie_id, cast_id, role_name, sort_order) FROM stdin;
+fb6daf10-29ff-421f-a7e9-6170757f0298	1be24194-1836-4dd5-a246-a2fe4325d11b	Cooper	0
+fb6daf10-29ff-421f-a7e9-6170757f0298	90e3b069-ec76-4886-b933-d66df445ec7f	Brand	0
+eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	63d12550-562d-4ede-92a7-e6f572096227	Iron Man	0
+eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	bc82c622-e9e1-4345-aa82-465f5c98c244	Captain America	0
+eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d9a23db2-6bf1-42ea-baef-6100340690c0	Black Widow	0
+92fdc560-a622-4815-b002-49b3edfb445e	32cc6925-eaef-4fa6-b0bb-c1917b85e8f9	Arthur Fleck	0
+33413b36-db50-439e-ba5e-712f2cdcff2c	085b09d9-1dd7-48d5-b311-3fd8972d27c7	Cobb	0
+816462de-aa8e-41ad-b09f-9f40e5447c45	26b43961-cd94-41ac-a338-43a8034a0639	Batman	0
+816462de-aa8e-41ad-b09f-9f40e5447c45	f4f377a8-7bdc-4780-a03e-d8e1c9ed49a0	Joker	0
+3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	0bb7b79b-9c65-4d2b-a20e-91059490e7d2	Oppenheimer	0
+3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b41da9d1-defa-4cf5-a91a-57dcfb872842	Kitty Oppenheimer	0
+183bb1cb-3d11-455d-87c6-133bfceba823	616a228b-52e8-488d-9722-f7685e8a1e7d	Barbara Minerva	0
+3bd56754-102a-400e-a452-0b67c34f747c	b925c839-c7bd-454a-ab21-441488229660	Autolycus	0
+183bb1cb-3d11-455d-87c6-133bfceba823	80b80c53-4846-4ef1-86df-8d9768a1220e	Steve Trevor	0
+79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	a4fd42c2-5dbd-4802-a29f-48a0bb123ffe	Lead Role	0
+183bb1cb-3d11-455d-87c6-133bfceba823	b8e6d203-29ab-4d9f-91ab-f0adeea6d735	Maxwell Lord	0
+f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	ecff1387-f212-44de-8c7a-0ca2f2003f48	Captain Marcus Cole	0
+79b332cd-e1b9-4fbc-bf30-20ef8e3b8f4c	bf1751c1-b189-420f-bf6a-89b95302c34c	William Bludworth	0
+f60b329d-bd11-49f6-99dc-c7dc5a46f0c9	c89b7166-c533-4574-998a-b85612d66de9	Dr. Elara Vance	0
+3bd56754-102a-400e-a452-0b67c34f747c	b6471867-a2d7-476f-8644-ca65c128b0d2	Hercules	0
+d48306ec-ab59-468e-8ac2-014a7bdba0a3	7a863b3f-a6d8-42ae-81a8-5a6414e8b913	Leo Barnes	0
+d48306ec-ab59-468e-8ac2-014a7bdba0a3	e7f89561-8b6f-4184-aa73-19991b20a9df	Caleb Tucker	0
+3bd56754-102a-400e-a452-0b67c34f747c	1c264994-9a55-45a5-9311-e9ab7fd99981	Amphitryon	0
+fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	8d8bc59a-bf4d-4f59-9f1b-ff28a0e4009f	Katy	0
+d48306ec-ab59-468e-8ac2-014a7bdba0a3	3663e354-aa7a-4317-8609-2cc01512a70a	Elena	0
+fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	e8a1d5cd-d1cf-4ae1-9563-c3622b880ea3	Shang-Chi	0
+183bb1cb-3d11-455d-87c6-133bfceba823	e652ebc6-c2d4-416c-a040-741210dc8c44	Diana Prince	0
+fd6ccccf-dc67-4bd4-956b-3b314c7bc22a	5f016959-03be-4241-87e8-359610c414a3	Xu Wenwu	0
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	63d12550-562d-4ede-92a7-e6f572096227	Doctor Doom	0
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	bc82c622-e9e1-4345-aa82-465f5c98c244	Captain America	0
+a3a98f0d-362c-46ae-a190-e6e105d18bc0	d9a23db2-6bf1-42ea-baef-6100340690c0	Zora Bennett	0
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	b8e6d203-29ab-4d9f-91ab-f0adeea6d735	Reed Richards	0
+2868e707-bd8e-46d0-82b1-5e6c76974350	ecff1387-f212-44de-8c7a-0ca2f2003f48	Jake Sully	0
+f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b6471867-a2d7-476f-8644-ca65c128b0d2	Maui	0
+b99c47ef-8435-4032-b15d-e55c2d07c7c3	fd2a2f41-4a5b-40eb-89ab-34ee726d7916	Sue Storm	0
+2868e707-bd8e-46d0-82b1-5e6c76974350	b87b6443-7de0-4a6d-a12d-1b35bff81239	Neytiri	0
+4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	266ff85f-757c-45fb-b226-3da03e12d64f	Princess Irulan	0
+4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	a8fe797a-980b-4478-a91a-bd9fcb83af5b	Chani	0
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	a8fe797a-980b-4478-a91a-bd9fcb83af5b	Chani	0
+f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7e38c532-e830-4c02-a9d7-0529f8a8218e	Moana	0
+fa1072d9-659c-4d98-b570-298723fce909	a1c8fe08-d4a2-459d-8d9d-4161808d5660	Princess Zelda	0
+1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	48e9b907-ab13-4b4c-852c-b2e42f77b118	Glinda	0
+1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	0c844c1c-ccd8-48af-95dc-fb86592e9e40	Elphaba	0
+c28ed76f-6286-4744-a0c5-237a427f1c8d	f2eac47f-08cb-4a2a-a514-9c74082ceb12	Ilene Andrews	0
+37e32304-ecb9-40a6-9483-086757e98f82	031da53e-b683-4c0e-bd34-f63f5065bbd3	Selina Kyle	0
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	17c688da-bd1f-45ed-96b3-f8cbacfa8930	Feyd-Rautha Harkonnen	0
+ac224dfe-548f-4915-8d91-1daa4d9b8aed	e1f4b3a9-332d-4cba-b7e1-3c602b8a3b20	Navigator	0
+b686decb-715b-4aec-9752-9f0ea7be1ed1	6bfe47fe-845d-48c3-87c4-516176f89ebe	Wade Wilson	0
+a3a98f0d-362c-46ae-a190-e6e105d18bc0	d45e02bf-cc5d-4323-a8da-f2f7a4c9e199	Dr. Henry Loomis	0
+306a0398-0ba0-4665-93f4-2f72348bc52f	5cfef9a5-eee4-4a37-9931-dfa9c85ed415	Ellen Hutter	0
+306a0398-0ba0-4665-93f4-2f72348bc52f	9d366c23-38a9-49d8-a6f0-b489cbe428f6	Thomas Hutter	0
+e470de61-1c17-4195-88ee-a708a1b53bcf	a0c85ad7-4bf8-4352-8d83-66cc37f692e9	Nick Wilde	0
+083b7f00-28df-45bb-acfa-b51f806d6d71	ef560620-2af0-4371-b337-9ca49cb45c0a	Stack	0
+5a4b9bd2-191f-4e23-bd2e-044aab22c28d	1681cb29-1cef-4bee-94b0-8c64c1158363	Steve Raglan	0
+32cecd54-f6ce-4281-b441-0a2a1e1ad697	cda651d0-7f01-40fb-a456-3d43f0562bbb	Joshua Pearce	0
+4c0e86ef-bda0-48f5-98f8-f54e8b740e7e	f8deffc2-9270-4b9f-ad30-759dc4bc72d0	Paul Atreides	0
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	f8deffc2-9270-4b9f-ad30-759dc4bc72d0	Paul Atreides	0
+5b4927d9-c68b-4df4-9c83-500379d4a0d8	87d0d45b-65f7-4ff1-a278-6715d6a5ffba	Miles Morales	0
+6baa3d88-00d7-4723-9291-c7b8b4c17f58	2fb19cb2-2cf6-483a-9998-704bc3439480	The Being	0
+0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a3457a8-e9bf-441f-8647-30a4f0f870c9	Joy	0
+cda34e19-d0de-4996-9c7a-8e9aacc4753d	62257225-7ae0-4c63-a564-565ebe156d45	Steve	0
+32cecd54-f6ce-4281-b441-0a2a1e1ad697	bab35b6c-6dfb-419c-a8a9-46d3076d7f1b	Sonny Hayes	0
+e470de61-1c17-4195-88ee-a708a1b53bcf	fe3ab3aa-c515-4590-bec3-252e83b825e0	Judy Hopps	0
+43c04808-8973-4ffe-8ed3-24835d6c7248	b5098025-67ed-4695-841d-90a309acf5e3	Maysilee Donner	0
+2868e707-bd8e-46d0-82b1-5e6c76974350	be929ac2-5e57-4c89-acae-8fd4bb9f33d0	Miles Quaritch	0
+349868fa-641c-4fc1-874a-37f9b0186b07	7790a29c-a22d-4958-9020-73e0ae4c1567	Cole Young	0
+cda34e19-d0de-4996-9c7a-8e9aacc4753d	7b696002-43f5-4ddb-834d-27f8593059f5	Garrett	0
+cf4c4a2d-c533-401b-9ed0-da113b0f0afd	9b6576af-0d6d-4546-bc84-b2233b3a3113	Lady Jessica	0
+c28ed76f-6286-4744-a0c5-237a427f1c8d	85747292-9e82-435c-980c-f71e2cc2967a	Bernie Hayes	0
+43c04808-8973-4ffe-8ed3-24835d6c7248	510ec20d-7bd2-4cac-a50a-47e667dbbcc5	Haymitch Abernathy	0
+349868fa-641c-4fc1-874a-37f9b0186b07	b072c11e-2aef-4784-9c8f-07d52107b3df	Johnny Cage	0
+b686decb-715b-4aec-9752-9f0ea7be1ed1	eec25310-6ac4-45bb-ac3b-50dede41d8c2	Logan	0
+0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	e76e7205-64a8-4026-89c6-9d19f6b1db2a	Anxiety	0
+fa1072d9-659c-4d98-b570-298723fce909	44988cd2-02dc-4b1e-b8e0-543ab4514a2a	Link	0
+5b4927d9-c68b-4df4-9c83-500379d4a0d8	23070977-651e-460a-b1b5-29d3516f0ddf	Gwen Stacy	0
+083b7f00-28df-45bb-acfa-b51f806d6d71	23070977-651e-460a-b1b5-29d3516f0ddf	Mary	0
+306a0398-0ba0-4665-93f4-2f72348bc52f	3c2d80c4-441a-4ea5-84c1-fa11ab13d818	Count Orlok	0
+2b78b473-e498-4100-b278-4c3abcf75200	fbe47b31-4894-47cc-94b9-2f2245a6435d	Lilo	0
+2b78b473-e498-4100-b278-4c3abcf75200	73781f24-7ab1-4974-8675-3fa8e9af571e	Jumba Jookiba	0
+ac224dfe-548f-4915-8d91-1daa4d9b8aed	f1f41ea7-3e7e-46db-b5da-2f2536fc9026	Starfighter Pilot	0
+37e32304-ecb9-40a6-9483-086757e98f82	944e37ec-2883-477a-8665-07a1c4a9548b	Bruce Wayne	0
+a3a98f0d-362c-46ae-a190-e6e105d18bc0	11e4e2cc-4d82-4713-a0cf-c0e102917d98	Duncan	0
 \.
 
 
 --
--- TOC entry 5679 (class 0 OID 24754)
+-- TOC entry 5761 (class 0 OID 24754)
 -- Dependencies: 224
 -- Data for Name: movie_genre; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -1277,27 +1614,159 @@ fa1072d9-659c-4d98-b570-298723fce909	d9d44126-3811-4166-9343-796056374966
 
 
 --
--- TOC entry 5699 (class 0 OID 24992)
+-- TOC entry 5791 (class 0 OID 136254)
+-- Dependencies: 254
+-- Data for Name: movie_research_candidate; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.movie_research_candidate (id, tmdb_id, title, original_title, synopsis, synopsis_vi, director, language, duration, release_date, poster_url, genres, markets, source_url, ai_reason, ai_confidence, ai_model, status, imported_movie_id, discovered_at, updated_at, trailer_url) FROM stdin;
+\.
+
+
+--
+-- TOC entry 5792 (class 0 OID 136283)
+-- Dependencies: 255
+-- Data for Name: movie_research_run; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.movie_research_run (id, status, discovered, enriched, error, started_at, finished_at) FROM stdin;
+\.
+
+
+--
+-- TOC entry 5781 (class 0 OID 24992)
 -- Dependencies: 244
 -- Data for Name: notification; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.notification (id, user_id, meta, type, title, message, href, action_label, is_read, updated_at, created_at, code, params) FROM stdin;
+0605c05b-5cb6-4e31-97e2-df8edd9c7a75	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936"}	success	Payment successful	Your booking for Zootopia 2 is confirmed. Your tickets are ready.	/tickets/12da6ff7-5faa-4f9b-a465-86b33e159936	View ticket	t	2026-10-23 12:21:02.932+07	2026-10-23 12:16:28.737+07	payment_success	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936", "movieTitle": "Zootopia 2"}
+30d2ad3a-388a-4e31-9ea9-090c3d79d011	36d4b114-f98b-4d81-b85a-2b12c83763a0	{"ticketId": "a6cb6d75-f7ee-4c04-90c4-0f7c89aa6c2b"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/a6cb6d75-f7ee-4c04-90c4-0f7c89aa6c2b	View ticket	f	2026-10-23 13:17:42.574+07	2026-10-23 13:17:42.574+07	payment_success	{"ticketId": "a6cb6d75-f7ee-4c04-90c4-0f7c89aa6c2b", "movieTitle": "Avatar: Fire and Ash"}
+9989d924-3d0a-46ee-9de5-e8ced8ab3b0f	36d4b114-f98b-4d81-b85a-2b12c83763a0	{"ticketId": "d618f8ce-6ab1-433f-a917-e450034b108b"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/d618f8ce-6ab1-433f-a917-e450034b108b	View ticket	f	2026-10-23 13:22:11.017+07	2026-10-23 13:22:11.017+07	payment_success	{"ticketId": "d618f8ce-6ab1-433f-a917-e450034b108b", "movieTitle": "Avatar: Fire and Ash"}
+f85b1c70-e6a8-4de2-919f-b77b1590b5a0	92874248-d2e4-4503-87ff-359211c92c19	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936"}	info	Ticket transfer received	phan hoang quoc khanh sent you tickets for Zootopia 2.	/tickets/12da6ff7-5faa-4f9b-a465-86b33e159936	View ticket	t	2026-10-24 20:15:31.903+07	2026-10-24 20:15:06.036+07	transfer_received	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936", "movieTitle": "Zootopia 2", "personName": "phan hoang quoc khanh"}
+f238fd66-65cc-40c4-a42f-475f2c4c1ebf	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936"}	info	Transfer accepted — awaiting payment	khanh 2 accepted your transfer of Zootopia 2 tickets. The ticket moves to them as soon as they pay (15 minutes).	/tickets/12da6ff7-5faa-4f9b-a465-86b33e159936	View ticket	t	2026-10-24 20:17:32.117+07	2026-10-24 20:15:50.977+07	transfer_awaiting_payment	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936", "movieTitle": "Zootopia 2", "personName": "khanh 2"}
+cfb0d009-e73a-4657-b5fb-8fd1c5d98959	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936"}	success	Transfer completed	khanh 2 paid for and received your Zootopia 2 tickets. Your refund is being processed.	/tickets	View my tickets	t	2026-10-24 20:17:32.978+07	2026-10-24 20:16:26.959+07	transfer_accepted	{"ticketId": "12da6ff7-5faa-4f9b-a465-86b33e159936", "movieTitle": "Zootopia 2", "personName": "khanh 2"}
+70850d62-c5b8-4603-8261-3258dbe8def1	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "a8e5d365-64ae-4903-b8b3-4b2b8342d380"}	success	Payment successful	Your booking for Lilo & Stitch is confirmed. Your tickets are ready.	/tickets/a8e5d365-64ae-4903-b8b3-4b2b8342d380	View ticket	f	2026-10-22 15:29:00.8+07	2026-10-22 15:29:00.8+07	payment_success	{"ticketId": "a8e5d365-64ae-4903-b8b3-4b2b8342d380", "movieTitle": "Lilo & Stitch"}
+53da6e1d-f647-413c-a8b6-baf514a18992	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "a8e5d365-64ae-4903-b8b3-4b2b8342d380"}	warning	Ticket cancelled	Your ticket for Lilo & Stitch was cancelled. Your refund is being processed.	/tickets/a8e5d365-64ae-4903-b8b3-4b2b8342d380	View ticket	f	2026-10-22 15:29:46.812+07	2026-10-22 15:29:46.812+07	ticket_cancelled	{"ticketId": "a8e5d365-64ae-4903-b8b3-4b2b8342d380", "movieTitle": "Lilo & Stitch"}
+03030870-2bc6-4b2c-9ad6-4d54960c2b79	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "88a3411e-a45c-424d-8af6-0e7bfca17b03"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/88a3411e-a45c-424d-8af6-0e7bfca17b03	View ticket	f	2026-10-22 16:12:23.477+07	2026-10-22 16:12:23.477+07	payment_success	{"ticketId": "88a3411e-a45c-424d-8af6-0e7bfca17b03", "movieTitle": "Avatar: Fire and Ash"}
+18e3bf6a-3289-4f69-be31-b28d251a1df8	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "56a6bd06-7833-472f-80c5-3d588b18a521"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/56a6bd06-7833-472f-80c5-3d588b18a521	View ticket	f	2026-10-22 16:12:24.255+07	2026-10-22 16:12:24.255+07	payment_success	{"ticketId": "56a6bd06-7833-472f-80c5-3d588b18a521", "movieTitle": "Avatar: Fire and Ash"}
+89bd6a73-491d-4efe-ba6e-a32eed461fa0	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "8f5b54ad-8f23-440c-ac4d-ef5eb47facce"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/8f5b54ad-8f23-440c-ac4d-ef5eb47facce	View ticket	f	2026-10-22 16:12:45.298+07	2026-10-22 16:12:45.298+07	payment_success	{"ticketId": "8f5b54ad-8f23-440c-ac4d-ef5eb47facce", "movieTitle": "Avatar: Fire and Ash"}
+4c0e6692-6cc4-48fb-bd6f-3c1605383290	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "37948fca-a5e2-4f9c-afe2-5266f0aa59f0"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/37948fca-a5e2-4f9c-afe2-5266f0aa59f0	View ticket	f	2026-10-22 16:13:37.513+07	2026-10-22 16:13:37.513+07	payment_success	{"ticketId": "37948fca-a5e2-4f9c-afe2-5266f0aa59f0", "movieTitle": "Avatar: Fire and Ash"}
+d4001db9-e0c9-4ed6-874e-9a7e39aa587e	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "99336902-7b9f-4e99-be16-3deb9971dfbc"}	success	Payment successful	Your booking for Sinners is confirmed. Your tickets are ready.	/tickets/99336902-7b9f-4e99-be16-3deb9971dfbc	View ticket	f	2026-10-22 20:04:33.995+07	2026-10-22 20:04:33.995+07	payment_success	{"ticketId": "99336902-7b9f-4e99-be16-3deb9971dfbc", "movieTitle": "Sinners"}
+2d85a836-094c-49cb-affb-c2d6de180f07	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "961722be-756e-44db-bde0-40377ae0c491"}	success	Payment successful	Your booking for Sinners is confirmed. Your tickets are ready.	/tickets/961722be-756e-44db-bde0-40377ae0c491	View ticket	f	2026-10-22 20:04:34.359+07	2026-10-22 20:04:34.359+07	payment_success	{"ticketId": "961722be-756e-44db-bde0-40377ae0c491", "movieTitle": "Sinners"}
+9f94a7a2-8592-459d-93db-e2915918d514	2b120fc1-b911-4ccb-9c92-489f4085bc3b	{"ticketId": "c9f105a5-606b-46fc-9182-17fb70e3456f"}	success	Payment successful	Your booking for Moana 2 is confirmed. Your tickets are ready.	/tickets/c9f105a5-606b-46fc-9182-17fb70e3456f	View ticket	f	2026-10-23 11:44:24.187+07	2026-10-23 11:44:24.187+07	payment_success	{"ticketId": "c9f105a5-606b-46fc-9182-17fb70e3456f", "movieTitle": "Moana 2"}
+9697f795-f47f-47f9-b7a9-a0b73bc1464d	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "0d81a530-ff64-49ac-bda7-2eb94cda1cb2"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/0d81a530-ff64-49ac-bda7-2eb94cda1cb2	View ticket	t	2026-10-25 14:49:34.088+07	2026-10-25 14:49:01.814+07	payment_success	{"ticketId": "0d81a530-ff64-49ac-bda7-2eb94cda1cb2", "movieTitle": "Avatar: Fire and Ash"}
+8e5c5e90-dd49-4695-85e9-75e604b369d0	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "0d81a530-ff64-49ac-bda7-2eb94cda1cb2"}	warning	Ticket cancelled	Your ticket for Avatar: Fire and Ash was cancelled. Your refund is being processed.	/tickets/0d81a530-ff64-49ac-bda7-2eb94cda1cb2	View ticket	t	2026-10-25 16:31:32.259+07	2026-10-25 16:31:21.244+07	ticket_cancelled	{"ticketId": "0d81a530-ff64-49ac-bda7-2eb94cda1cb2", "movieTitle": "Avatar: Fire and Ash"}
+b1fac5ed-805f-4aba-964b-f6f75dbeeda6	36d4b114-f98b-4d81-b85a-2b12c83763a0	{"ticketId": "9715f361-e96f-450a-8b43-210619d9f349"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/9715f361-e96f-450a-8b43-210619d9f349	View ticket	t	2026-10-27 10:52:10.827+07	2026-10-24 09:48:46.19+07	payment_success	{"ticketId": "9715f361-e96f-450a-8b43-210619d9f349", "movieTitle": "Avatar: Fire and Ash"}
+a857a7a0-8172-4ad7-beb6-ad9c691b319f	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "28eea0ff-a88c-4dbf-af4f-6944bf9bcc77"}	success	Payment successful	Your booking for Jurassic World Rebirth is confirmed. Your tickets are ready.	/tickets/28eea0ff-a88c-4dbf-af4f-6944bf9bcc77	View ticket	t	2026-10-30 13:14:27.686+07	2026-10-30 13:14:10.715+07	payment_success	{"ticketId": "28eea0ff-a88c-4dbf-af4f-6944bf9bcc77", "movieTitle": "Jurassic World Rebirth"}
+c4c8266a-a96a-4fa0-ac41-912dc028d6e5	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae"}	success	Payment successful	Your booking for Inception is confirmed. Your tickets are ready.	/tickets/cf76ca76-b096-44e5-b968-1560ee38a2ae	View ticket	t	2026-11-02 20:08:44.001+07	2026-11-02 20:08:30.835+07	payment_success	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae", "movieTitle": "Inception"}
+10d11c00-b375-420b-8a50-8d752288c0ae	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "d7f77ba2-0bad-44ba-94bb-80879af40b9b"}	success	Payment successful	Your booking for Zootopia 2 is confirmed. Your tickets are ready.	/tickets/d7f77ba2-0bad-44ba-94bb-80879af40b9b	View ticket	t	2026-11-03 11:11:51.548+07	2026-11-03 11:11:42.224+07	payment_success	{"ticketId": "d7f77ba2-0bad-44ba-94bb-80879af40b9b", "movieTitle": "Zootopia 2"}
+b8240dad-667f-4da7-94eb-a569808396ad	0532e415-d82b-4cc9-9575-3164a62b9134	\N	warning	Booking expired	Your booking for Avatar: Fire and Ash expired before payment, so the seats were released.	/movies/avatar-fire-and-ash	Book again	t	2026-11-03 11:20:12.505+07	2026-11-03 11:18:00.267+07	booking_expired	{"movieSlug": "avatar-fire-and-ash", "movieTitle": "Avatar: Fire and Ash"}
+10827bf3-89f7-4f2f-bed3-465b4322e0de	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "6b2e9fae-20d7-449c-a418-9138872e905e"}	success	Payment successful	Your booking for Lilo & Stitch is confirmed. Your tickets are ready.	/tickets/6b2e9fae-20d7-449c-a418-9138872e905e	View ticket	t	2026-11-03 12:10:15.926+07	2026-11-03 12:10:04.413+07	payment_success	{"ticketId": "6b2e9fae-20d7-449c-a418-9138872e905e", "movieTitle": "Lilo & Stitch"}
+a80caaae-3885-48fa-83b4-9ea857762944	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae"}	warning	Ticket cancelled	Your ticket for Inception was cancelled. Your refund is being processed.	/tickets/cf76ca76-b096-44e5-b968-1560ee38a2ae	View ticket	t	2026-11-03 12:12:55.598+07	2026-11-03 12:12:41.839+07	ticket_cancelled	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae", "movieTitle": "Inception"}
+87b00f23-fc71-4d79-bdba-2b0f35235f22	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae"}	info	Ticket updated	Your seats for Inception were changed.	/tickets/cf76ca76-b096-44e5-b968-1560ee38a2ae	View ticket	t	2026-11-03 12:12:56.261+07	2026-11-03 12:11:20.985+07	ticket_modified	{"ticketId": "cf76ca76-b096-44e5-b968-1560ee38a2ae", "movieTitle": "Inception"}
+1525280c-83dc-449e-9b6f-81f946d5af9f	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "a53436c1-bba2-4b6c-85df-ecd52d14f3f0"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/a53436c1-bba2-4b6c-85df-ecd52d14f3f0	View ticket	t	2026-11-04 11:07:31.254+07	2026-11-03 16:14:55.06+07	payment_success	{"ticketId": "a53436c1-bba2-4b6c-85df-ecd52d14f3f0", "movieTitle": "Avatar: Fire and Ash"}
+12b6f782-b910-4e65-b92e-4ba74e4d869e	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "6b2e9fae-20d7-449c-a418-9138872e905e"}	info	Showtime reminder	Your ticket for Lilo & Stitch starts at 04 Nov, 12:30. Arrive a little early.	/tickets/6b2e9fae-20d7-449c-a418-9138872e905e	View ticket	t	2026-11-04 11:07:31.254+07	2026-11-04 11:07:00.379+07	showtime_reminder	{"ticketId": "6b2e9fae-20d7-449c-a418-9138872e905e", "movieTitle": "Lilo & Stitch", "showtimeStartAt": "2026-11-04T05:30:00.000Z"}
+67226187-55e3-44f4-99f3-cc867bfd6ee1	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "d7f77ba2-0bad-44ba-94bb-80879af40b9b"}	info	Showtime reminder	Your ticket for Zootopia 2 starts at 04 Nov, 12:30. Arrive a little early.	/tickets/d7f77ba2-0bad-44ba-94bb-80879af40b9b	View ticket	t	2026-11-04 11:07:31.254+07	2026-11-04 11:07:00.376+07	showtime_reminder	{"ticketId": "d7f77ba2-0bad-44ba-94bb-80879af40b9b", "movieTitle": "Zootopia 2", "showtimeStartAt": "2026-11-04T05:30:00.000Z"}
+7548047d-46d7-433f-9da7-e0e54895feb2	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "4f699504-0ea2-4738-b297-75194bdebb6d"}	success	Payment successful	Your booking for Nosferatu is confirmed. Your tickets are ready.	/tickets/4f699504-0ea2-4738-b297-75194bdebb6d	View ticket	t	2026-11-04 14:56:00.502+07	2026-11-04 11:41:42.893+07	payment_success	{"ticketId": "4f699504-0ea2-4738-b297-75194bdebb6d", "movieTitle": "Nosferatu"}
+b8ca8449-dc6a-4afc-9d05-056bcfb7b4fd	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "16243a24-737c-4129-8a42-5b9739a3a3d8"}	success	Payment successful	Your booking for Nosferatu is confirmed. Your tickets are ready.	/tickets/16243a24-737c-4129-8a42-5b9739a3a3d8	View ticket	t	2026-11-04 16:16:55.565+07	2026-11-04 15:05:31.026+07	payment_success	{"ticketId": "16243a24-737c-4129-8a42-5b9739a3a3d8", "movieTitle": "Nosferatu"}
+eee0098e-f581-47be-af67-18449af8cec8	0532e415-d82b-4cc9-9575-3164a62b9134	{"ticketId": "6b4403de-34c4-42c0-ac01-f76e8f88d8b9"}	success	Payment successful	Your booking for Avatar: Fire and Ash is confirmed. Your tickets are ready.	/tickets/6b4403de-34c4-42c0-ac01-f76e8f88d8b9	View ticket	t	2026-11-05 14:31:54.736+07	2026-11-04 17:33:24.19+07	payment_success	{"ticketId": "6b4403de-34c4-42c0-ac01-f76e8f88d8b9", "movieTitle": "Avatar: Fire and Ash"}
 \.
 
 
 --
--- TOC entry 5694 (class 0 OID 24926)
+-- TOC entry 5776 (class 0 OID 24926)
 -- Dependencies: 239
 -- Data for Name: payment; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.payment (id, booking_id, method, amount, status, transaction_ref, created_at, reason, kind, updated_at) FROM stdin;
+COPY public.payment (id, booking_id, method, amount, status, transaction_ref, created_at, reason, kind, updated_at, deeplink, expires_at, ipn_received_at, paid_at, pay_url, provider_request_id, provider_transaction_id, qr_payload, raw_ipn, transfer_id) FROM stdin;
+c0fe1ea1-3b04-49b8-9bfd-7c31c5d519ff	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	momo	80000.00	expired	\N	2026-10-22 20:04:33.792+07	\N	booking	2026-10-22 20:04:33.928+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+a05c7ab2-5f4b-4c73-b0d6-b2c362cca6a8	a98831fc-2d03-4112-8296-24fa07a3d6ca	momo	80000.00	expired	\N	2026-10-22 20:04:34.139+07	\N	booking	2026-10-22 20:04:34.231+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+c6e5ae96-0870-49e1-8433-d93246c58427	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	momo	80000.00	expired	\N	2026-10-22 20:04:34.302+07	\N	booking	2026-10-22 20:04:34.325+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+5ef368a4-6ce4-4125-b676-1f0db0eca114	ad935220-16f1-413c-a30e-541cc718bb66	momo	40000.00	expired	\N	2026-10-23 11:44:23.96+07	\N	booking	2026-10-23 11:44:24.118+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+c2b834aa-9353-4561-a32d-c8f516439f7f	f508af1f-37b1-443e-8bd5-3b41235cc9c3	momo	80000.00	expired	\N	2026-10-23 11:45:28.529+07	\N	booking	2026-10-23 11:56:00.102+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+69040b8c-3af8-4bfa-9a46-0297556917de	55b9e4d0-c832-4421-93f8-1b2e002b45b1	momo	260000.00	expired	\N	2026-10-23 11:52:30.75+07	\N	booking	2026-10-23 12:03:00.135+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+4abce16e-adab-48ba-a604-4265f17496d6	9bbd1387-c3c8-47c9-a766-f94314d245d6	simulated	40000.00	expired	\N	2026-10-23 13:17:42.267+07	\N	booking	2026-10-23 13:17:42.466+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+ef3026d2-81ce-4069-957d-501250c7ed38	4740c60c-c081-432a-a9ed-0949e6eb3fc8	simulated	40000.00	expired	\N	2026-10-23 13:21:54.915+07	\N	booking	2026-10-23 13:21:56.678+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+83f751ba-bd7f-4f9b-9b6f-e8c08305659b	e2f2fa79-3b35-47af-b16f-c0fabef60b43	momo	80000.00	expired	\N	2026-10-22 12:14:01.821+07	\N	booking	2026-10-22 12:14:08.925+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+949ab92e-d9aa-45f9-8b44-ea496f7613fd	b481f5dc-0e48-4d8d-a458-df872332d72f	momo	40000.00	success	PS-KNHMQLZN	2026-10-22 16:12:23.403+07	\N	booking	2026-10-22 16:12:23.448+07	\N	2026-10-22 16:22:23.144+07	2026-10-22 16:12:23.445+07	2026-10-22 16:12:23.436+07	http://localhost:3000/booking/payment/949ab92e-d9aa-45f9-8b44-ea496f7613fd	4389cf29-0a71-41a8-bfaf-a209050f5f3b	SIM-PS-KNHMQLZN	SIMULATED|PS-KNHMQLZN|40000|Zbe2Uk-9gsbvTUM6	{"amount": 40000, "message": "Success", "orderId": "PS-KNHMQLZN", "payType": "qr", "transId": "SIM-PS-KNHMQLZN", "extraData": "", "orderInfo": "PrimeSeat booking PS-KNHMQLZN", "orderType": "wallet", "requestId": "4389cf29-0a71-41a8-bfaf-a209050f5f3b", "signature": "98130ab31c085f00791d6ddf51085aa3081052a529135b22601423b37a465721", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660343436}	\N
+869ec4ca-89c3-4cd4-8bb9-e3a8554b527a	e2f2fa79-3b35-47af-b16f-c0fabef60b43	momo	80000.00	expired	PS-NUZBOF5I	2026-10-22 12:14:08.935+07	\N	booking	2026-10-22 12:14:09.024+07	\N	2026-10-22 12:24:01.749+07	\N	\N	http://localhost:3000/booking/payment/869ec4ca-89c3-4cd4-8bb9-e3a8554b527a	b0122aa1-d289-4732-b510-b3ae72e7d92b	\N	SIMULATED|PS-NUZBOF5I|80000|C1Qs6qu96BC2vkGu	\N	\N
+5e7d3ee8-5837-4b3c-8c6e-7ec418160191	94e206d9-b47d-4cd9-a4c0-3451b8dfc22c	momo	80000.00	expired	\N	2026-10-22 15:26:17.65+07	\N	booking	2026-10-22 15:26:18.189+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+2c8aa1df-7202-4e95-8e04-3490217c8649	e2f2fa79-3b35-47af-b16f-c0fabef60b43	vnpay	80000.00	expired	PS-D0ZDIQB5	2026-10-22 12:14:09.031+07	\N	booking	2026-10-22 15:27:00.14+07	\N	2026-10-22 12:24:01.749+07	\N	\N	http://localhost:3000/booking/payment/2c8aa1df-7202-4e95-8e04-3490217c8649	a69a0819-7447-44d1-8c7b-9aa78421bad2	\N	SIMULATED|PS-D0ZDIQB5|80000|AE46_iMP8T5vhgu8	\N	\N
+443f75f5-3be7-4f47-9fa5-00167ac868f6	74e0b432-e04f-4d4a-a1b0-6225a97643e8	momo	40000.00	expired	\N	2026-10-22 15:26:18.226+07	\N	booking	2026-10-22 15:28:38.54+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+3d50b113-9fcd-4c63-ad03-bd7c31878e79	34de80ae-53f5-4e56-8731-b4107af2b9c4	momo	40000.00	expired	\N	2026-10-22 16:12:23.902+07	\N	booking	2026-10-22 16:12:23.943+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+25830ed5-f662-46cf-ac86-e5231e48faae	cca27570-2b46-4da8-b8d2-fe7ea9b43118	momo	80000.00	success	PS-4-6JDK7-	2026-10-22 15:28:38.941+07	\N	booking	2026-10-22 15:29:00.775+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+2f726ad9-f8af-411b-aa6e-19e55e760823	74e0b432-e04f-4d4a-a1b0-6225a97643e8	momo	40000.00	expired	PS-T3B6-KZ7	2026-10-22 15:28:38.543+07	\N	booking	2026-10-22 15:37:00.119+07	\N	2026-10-22 15:36:18.177+07	\N	\N	http://localhost:3000/booking/payment/2f726ad9-f8af-411b-aa6e-19e55e760823	95d45775-3534-4877-b47d-91c8fadc9e83	\N	SIMULATED|PS-T3B6-KZ7|40000|XXtnUEKBrFP4gYjW	\N	\N
+30dcbbf6-43a8-4cfe-9a43-bc97610edf82	b7544a96-e5ff-4445-a59a-6453a5a4a900	momo	80000.00	expired	\N	2026-10-22 15:31:47.641+07	\N	booking	2026-10-22 15:42:00.094+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+b57a0341-41e1-492e-9eb0-fbf2f033f416	b481f5dc-0e48-4d8d-a458-df872332d72f	momo	40000.00	expired	\N	2026-10-22 16:12:23.218+07	\N	booking	2026-10-22 16:12:23.395+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+a266f8d4-da35-417a-9ada-28ee82651947	de753126-aee0-4e2b-9101-62264ea1e9fa	momo	40000.00	expired	\N	2026-10-22 16:12:45.246+07	\N	booking	2026-10-22 16:12:45.27+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+b59f8546-ff8d-49be-9c82-941cb503de9f	34de80ae-53f5-4e56-8731-b4107af2b9c4	momo	40000.00	failed	PS-ZI3JLNTB	2026-10-22 16:12:23.945+07	payment_declined	booking	2026-10-22 16:12:23.966+07	\N	2026-10-22 16:22:23.868+07	2026-10-22 16:12:23.964+07	\N	http://localhost:3000/booking/payment/b59f8546-ff8d-49be-9c82-941cb503de9f	47346422-fdca-4874-a01a-a85c1faa0095	SIM-PS-ZI3JLNTB	SIMULATED|PS-ZI3JLNTB|40000|jNdFS2lGOxHXAYTQ	{"amount": 40000, "message": "Payment declined", "orderId": "PS-ZI3JLNTB", "payType": "qr", "transId": "SIM-PS-ZI3JLNTB", "extraData": "", "orderInfo": "PrimeSeat booking PS-ZI3JLNTB", "orderType": "wallet", "requestId": "47346422-fdca-4874-a01a-a85c1faa0095", "signature": "7f36b33731bc6a3e6b1b4f5435525d4d79f9e61b5b5c5978166bde6d12c92714", "resultCode": 1002, "partnerCode": "SIMULATED", "responseTime": 1792660343960}	\N
+2148749b-df67-4bf0-ad3a-90afc146e806	1f6ec9fb-9925-46be-82a7-64c1713d44ec	momo	40000.00	expired	\N	2026-10-22 16:12:24.163+07	\N	booking	2026-10-22 16:12:24.212+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+a8a0b829-0e94-4e3a-8f33-3d60c43d28ca	1f6ec9fb-9925-46be-82a7-64c1713d44ec	momo	40000.00	success	PS-4AZCFCPY	2026-10-22 16:12:24.214+07	\N	booking	2026-10-22 16:12:24.23+07	\N	2026-10-22 16:22:24.123+07	2026-10-22 16:12:24.228+07	2026-10-22 16:12:24.221+07	http://localhost:3000/booking/payment/a8a0b829-0e94-4e3a-8f33-3d60c43d28ca	59e00888-0f8a-49ef-890f-ea6beea0772a	SIM-PS-4AZCFCPY	SIMULATED|PS-4AZCFCPY|40000|yg59-Pcw4o-BBGea	{"amount": 40000, "message": "Success", "orderId": "PS-4AZCFCPY", "payType": "qr", "transId": "SIM-PS-4AZCFCPY", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "live-req-1", "signature": "76d90ddc9103515437a505055000a9fa848a9b8fa6029d8a8e088c82e1945da9", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660344221}	\N
+c22dfd55-23e5-42cc-86fc-1e921056ec92	530d7c09-7c7b-4db2-b74c-9d91d663623c	momo	40000.00	expired	\N	2026-10-22 16:12:44.704+07	\N	booking	2026-10-22 16:12:44.728+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+9b24a5db-5796-4a5f-8354-55a7d123e431	de753126-aee0-4e2b-9101-62264ea1e9fa	vnpay	40000.00	success	PS-QEW0RM9U	2026-10-22 16:12:45.282+07	\N	booking	2026-10-22 16:12:45.297+07	\N	2026-10-22 16:22:45.225+07	2026-10-22 16:12:45.297+07	2026-10-22 16:12:45.294+07	http://localhost:3000/booking/payment/9b24a5db-5796-4a5f-8354-55a7d123e431	9a36f5ef-156a-421e-9153-62f8f4c6739d	SIM-PS-QEW0RM9U	SIMULATED|PS-QEW0RM9U|40000|6eutG8vesHupQf-I	{"amount": 40000, "message": "Success", "orderId": "PS-QEW0RM9U", "payType": "qr", "transId": "SIM-PS-QEW0RM9U", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "9b24a5db-5796-4a5f-8354-55a7d123e431", "signature": "84dbceedc8c668f99bcaa9dc24fd13bab6fb115b7b576f2d6e48aba0491b1140", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660365294}	\N
+5d00797e-a062-429f-b46b-ab7d856ce86a	530d7c09-7c7b-4db2-b74c-9d91d663623c	momo	40000.00	success	PS-XVZNKAY_	2026-10-22 16:12:44.729+07	\N	booking	2026-10-22 16:12:44.818+07	\N	2026-10-22 16:22:44.687+07	2026-10-22 16:12:44.817+07	2026-10-22 16:12:44.81+07	http://localhost:3000/booking/payment/5d00797e-a062-429f-b46b-ab7d856ce86a	b6a4501d-dcda-4a91-a2e9-003b596aaa3a	SIM-PS-XVZNKAY_	SIMULATED|PS-XVZNKAY_|40000|748mUxJknxncEgG6	{"amount": 40000, "message": "Success", "orderId": "PS-XVZNKAY_", "payType": "qr", "transId": "SIM-PS-XVZNKAY_", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "5d00797e-a062-429f-b46b-ab7d856ce86a", "signature": "71cd4c51fbe6765456d937519960fa0d47552771bed2142d6b46cc77b3abd261", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660364810}	\N
+aaa2ce15-6ac3-4088-bbc9-976c6918bccd	d08df7bd-eb5c-4196-ab14-b99395b78a4c	momo	40000.00	expired	\N	2026-10-22 16:13:36.144+07	\N	booking	2026-10-22 16:13:36.287+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+79ce95c0-1588-43a3-9c1e-9932ad1dfd63	de753126-aee0-4e2b-9101-62264ea1e9fa	momo	40000.00	success	PS-NFM0V25T	2026-10-22 16:12:45.27+07	\N	booking	2026-10-22 16:12:45.288+07	\N	2026-10-22 16:22:45.225+07	2026-10-22 16:12:45.288+07	2026-10-22 16:12:45.286+07	http://localhost:3000/booking/payment/79ce95c0-1588-43a3-9c1e-9932ad1dfd63	7896d8b3-eea1-4bd2-8fce-84fc4f4b9cf9	SIM-PS-NFM0V25T	SIMULATED|PS-NFM0V25T|40000|khokWoUCQLCVsX9S	{"amount": 40000, "message": "Success", "orderId": "PS-NFM0V25T", "payType": "qr", "transId": "SIM-PS-NFM0V25T", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "79ce95c0-1588-43a3-9c1e-9932ad1dfd63", "signature": "be600912eacc558af1a4f5d32ebc61fb249c1f71bee36c3c3f933101c3691d97", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660365286}	\N
+5d8d8bd4-387f-4675-a47f-fee1f46462fd	0b25daa8-2545-4139-9f81-200d5142589a	momo	40000.00	expired	\N	2026-10-22 16:12:45.656+07	\N	booking	2026-10-22 16:12:45.68+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+8bd950d2-5c69-4b5c-8ea9-8af87aa3f7b4	0b25daa8-2545-4139-9f81-200d5142589a	momo	40000.00	expired	PS-HMUWFNGX	2026-10-22 16:12:45.682+07	\N	booking	2026-10-22 16:13:36.074+07	\N	2026-10-22 16:22:45.632+07	\N	\N	http://localhost:3000/booking/payment/8bd950d2-5c69-4b5c-8ea9-8af87aa3f7b4	9ebe0e5b-8e9d-4d75-88a9-00fe07891d34	\N	SIMULATED|PS-HMUWFNGX|40000|-csWiWiWJ3nC3f9r	\N	\N
+916dd21b-4668-4231-ad5b-73409cfbaaf4	d08df7bd-eb5c-4196-ab14-b99395b78a4c	momo	40000.00	success	PS-9BQZDDKP	2026-10-22 16:13:36.289+07	\N	booking	2026-10-22 16:13:36.561+07	\N	2026-10-22 16:23:36.065+07	2026-10-22 16:13:36.559+07	2026-10-22 16:13:36.549+07	http://localhost:3000/booking/payment/916dd21b-4668-4231-ad5b-73409cfbaaf4	125fafc5-bf1a-4893-9fb4-d89c1bd33052	SIM-PS-9BQZDDKP	SIMULATED|PS-9BQZDDKP|40000|pllphGV2wT31ArRV	{"amount": 40000, "message": "Success", "orderId": "PS-9BQZDDKP", "payType": "qr", "transId": "SIM-PS-9BQZDDKP", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "916dd21b-4668-4231-ad5b-73409cfbaaf4", "signature": "86670c54f26a03e249e7455676863080326a58e78ff404216458fc21c1c05b47", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660416549}	\N
+ee0b1a75-0f73-43a0-acdd-b299e71c5a83	1a48f926-44ee-4b99-a90a-889dad305bf2	momo	40000.00	expired	PS-GBPVSQSA	2026-10-22 16:13:38.163+07	\N	booking	2026-10-22 16:24:00.127+07	\N	2026-10-22 16:23:38.071+07	\N	\N	http://localhost:3000/booking/payment/ee0b1a75-0f73-43a0-acdd-b299e71c5a83	e27ed4cc-2a82-4979-bebb-f96312443f9f	\N	SIMULATED|PS-GBPVSQSA|40000|UFcdbTVn-qNYV612	\N	\N
+88bf6c61-a432-4b7a-9441-0bd875b0aa4c	c016d55c-5395-41bc-8461-4165bee17b22	momo	40000.00	expired	\N	2026-10-22 16:13:37.313+07	\N	booking	2026-10-22 16:13:37.443+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+19274675-5931-4972-a195-c24f8a3748d6	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	momo	80000.00	success	PS-W-JWNUIF	2026-10-22 20:04:33.93+07	\N	booking	2026-10-22 20:04:33.979+07	momo://?action=payWithAppToken&orderId=PS-W-JWNUIF	2026-10-22 20:14:33.64+07	2026-10-22 20:04:33.978+07	2026-10-22 20:04:33.972+07	https://test-payment.momo.vn/v2/gateway/pay?t=PS-W-JWNUIF	12829856-6d5b-4a39-994a-da1763b08ddb	2400000123	https://test-payment.momo.vn/v2/gateway/qr/PS-W-JWNUIF	{"amount": 80000, "message": "Success", "orderId": "PS-W-JWNUIF", "payType": "qr", "transId": "2400000123", "extraData": "", "orderInfo": "PrimeSeat booking PS-W-JWNUIF", "orderType": "wallet", "requestId": "PS-W-JWNUIF", "signature": "3fa86ad9df6c1ae4f0064c7af2267990e7eae15874c35ec4a0f56acb23fff2f9", "resultCode": 0, "partnerCode": "MOMO-DEMO", "responseTime": 1792674273972}	\N
+87909082-ba2e-4c94-ae17-c73b69aadaa4	72396386-aece-4a8a-9f0f-e11637e9e8db	momo	265000.00	expired	\N	2026-10-23 11:50:35.734+07	\N	booking	2026-10-23 12:01:00.117+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+0a7d2002-7580-493c-ac72-cdccc9ca4a07	c016d55c-5395-41bc-8461-4165bee17b22	momo	40000.00	success	PS-O8-QXGMT	2026-10-22 16:13:37.445+07	\N	booking	2026-10-22 16:13:37.485+07	\N	2026-10-22 16:23:37.274+07	2026-10-22 16:13:37.483+07	2026-10-22 16:13:37.477+07	http://localhost:3000/booking/payment/0a7d2002-7580-493c-ac72-cdccc9ca4a07	50cc74c6-7998-4c05-b229-d4e8a26c28a2	SIM-PS-O8-QXGMT	SIMULATED|PS-O8-QXGMT|40000|c_XKRRNwjlKFbo0a	{"amount": 40000, "message": "Success", "orderId": "PS-O8-QXGMT", "payType": "qr", "transId": "SIM-PS-O8-QXGMT", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "0a7d2002-7580-493c-ac72-cdccc9ca4a07", "signature": "410352ff3fd2d5d4b5312f5f06b5c4422beeee5fffb627c069510cac7204f932", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660417477}	\N
+c113a436-3570-47e2-a428-403341aceb92	c016d55c-5395-41bc-8461-4165bee17b22	vnpay	40000.00	success	PS-RZMJYWW7	2026-10-22 16:13:37.47+07	\N	booking	2026-10-22 16:13:37.506+07	\N	2026-10-22 16:23:37.274+07	2026-10-22 16:13:37.504+07	2026-10-22 16:13:37.497+07	http://localhost:3000/booking/payment/c113a436-3570-47e2-a428-403341aceb92	ccc6975c-4614-4a06-a18b-d700284580be	SIM-PS-RZMJYWW7	SIMULATED|PS-RZMJYWW7|40000|48B-RUvohBqQNUUj	{"amount": 40000, "message": "Success", "orderId": "PS-RZMJYWW7", "payType": "qr", "transId": "SIM-PS-RZMJYWW7", "extraData": "", "orderInfo": "PrimeSeat demo payment", "orderType": "wallet", "requestId": "c113a436-3570-47e2-a428-403341aceb92", "signature": "deb621213075596fa52184860c64b4db7b1c08e9e97674d33e0844bc925d5fb2", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792660417497}	\N
+bfcc62c3-55e8-4219-bfb2-4a7c51f25289	a98831fc-2d03-4112-8296-24fa07a3d6ca	momo	80000.00	expired	PS-BUQHSYG7	2026-10-22 20:04:34.233+07	\N	booking	2026-10-22 20:04:34.275+07	momo://?action=payWithAppToken&orderId=PS-BUQHSYG7	2026-10-22 20:14:34.109+07	\N	\N	https://test-payment.momo.vn/v2/gateway/pay?t=PS-BUQHSYG7	3fd23788-5e66-47f4-a1f8-6bc0877ebba8	\N	https://test-payment.momo.vn/v2/gateway/qr/PS-BUQHSYG7	\N	\N
+cf48ac95-f77e-48b2-9ebf-fe450275d70b	1a48f926-44ee-4b99-a90a-889dad305bf2	momo	40000.00	expired	\N	2026-10-22 16:13:38.105+07	\N	booking	2026-10-22 16:13:38.162+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+6022b4aa-919e-45dc-a704-49ab9b1315e3	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	momo	195000.00	expired	\N	2026-10-23 12:15:59.207+07	\N	booking	2026-10-23 12:16:00.828+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+0f0e33bd-0d43-4390-9445-fd6892149f6b	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	momo	80000.00	success	PS-1BNQQP0O	2026-10-22 20:04:34.326+07	\N	booking	2026-10-22 20:04:34.349+07	momo://?action=payWithAppToken&orderId=PS-1BNQQP0O	2026-10-22 20:14:34.272+07	2026-10-22 20:04:34.347+07	2026-10-22 20:04:34.347+07	https://test-payment.momo.vn/v2/gateway/pay?t=PS-1BNQQP0O	012a76f8-36a7-455e-86c2-924a992c95a5	2400000004	https://test-payment.momo.vn/v2/gateway/qr/PS-1BNQQP0O	{"amount": 80000, "source": "queryStatus", "orderId": "PS-1BNQQP0O", "succeeded": true, "failReason": null, "providerTransactionId": "2400000004"}	\N
+b4f95f7f-ef59-4180-bf45-1f0d0d7f4e30	ad935220-16f1-413c-a30e-541cc718bb66	momo	40000.00	success	PS-LBUXIEKV	2026-10-23 11:44:24.122+07	\N	booking	2026-10-23 11:44:24.164+07	\N	2026-10-23 11:54:23.895+07	2026-10-23 11:44:24.162+07	2026-10-23 11:44:24.16+07	http://localhost:3000/booking/payment/b4f95f7f-ef59-4180-bf45-1f0d0d7f4e30	a7f2be7d-635a-4b5f-a09d-2fb09db7bee1	SIM-PS-LBUXIEKV	SIMULATED|PS-LBUXIEKV|40000|vEkUEDr98C6gBQmM	{"amount": 40000, "message": "Success", "orderId": "PS-LBUXIEKV", "payType": "qr", "transId": "SIM-PS-LBUXIEKV", "extraData": "", "orderInfo": "PrimeSeat booking PS-LBUXIEKV", "orderType": "wallet", "requestId": "a7f2be7d-635a-4b5f-a09d-2fb09db7bee1", "signature": "95b550fa2dbb0e22c79b4ee3bf934652f239d5ed75b2a6a42c404e934a8d1def", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792730664160}	\N
+66c6f405-5ec2-440d-9d69-71f24ce35ed9	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	momo	195000.00	success	PS-MS-0P9R5	2026-10-23 12:16:00.83+07	\N	booking	2026-10-23 12:16:28.728+07	\N	2026-10-23 12:25:59.163+07	2026-10-23 12:16:28.727+07	2026-10-23 12:16:28.726+07	http://localhost:3000/booking/payment/66c6f405-5ec2-440d-9d69-71f24ce35ed9	75768c8e-cf58-4344-a79d-de56a0b0f2f9	SIM-PS-MS-0P9R5	SIMULATED|PS-MS-0P9R5|195000|zXgCCU4CNHS3xGnU	{"amount": 195000, "message": "Success", "orderId": "PS-MS-0P9R5", "payType": "qr", "transId": "SIM-PS-MS-0P9R5", "extraData": "", "orderInfo": "PrimeSeat booking PS-MS-0P9R5", "orderType": "wallet", "requestId": "75768c8e-cf58-4344-a79d-de56a0b0f2f9", "signature": "262624c8321f1bc59c566b704daebb34461b7c808da55578208367c7817a205c", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792732588726}	\N
+63a51b2e-c371-4afd-ac99-bd192139d8af	9bbd1387-c3c8-47c9-a766-f94314d245d6	simulated	40000.00	success	PS-SMGBOR4K	2026-10-23 13:17:42.473+07	\N	booking	2026-10-23 13:17:42.532+07	\N	2026-10-23 13:27:42.188+07	2026-10-23 13:17:42.526+07	2026-10-23 13:17:42.518+07	http://localhost:3000/booking/payment/63a51b2e-c371-4afd-ac99-bd192139d8af	27eeb8a7-4359-4dcb-994d-8352b44c71f8	SIM-PS-SMGBOR4K	SIMULATED|PS-SMGBOR4K|40000|6HZ35cvvmvY0Rvbs	{"amount": 40000, "message": "Success", "orderId": "PS-SMGBOR4K", "payType": "qr", "transId": "SIM-PS-SMGBOR4K", "extraData": "", "orderInfo": "PrimeSeat booking PS-SMGBOR4K", "orderType": "wallet", "requestId": "27eeb8a7-4359-4dcb-994d-8352b44c71f8", "signature": "d49b3567aa4fb86cadcc2f4f0995c3e5247510e778765bac86d6bda99f0cd655", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792736262518}	\N
+d6ceb1a3-9591-49b6-98a3-38a12bb72680	585407a2-9c66-48e4-9c77-30ea8a251ef8	simulated	80000.00	expired	\N	2026-10-24 09:48:31.079+07	\N	booking	2026-10-24 09:48:39.793+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+beab02cf-bd8a-4e80-8b61-a4e263ae7fc3	4740c60c-c081-432a-a9ed-0949e6eb3fc8	simulated	40000.00	success	PS-X5ZBO8QJ	2026-10-23 13:21:56.68+07	\N	booking	2026-10-23 13:22:10.993+07	\N	2026-10-23 13:31:54.86+07	2026-10-23 13:22:10.991+07	2026-10-23 13:22:10.987+07	http://localhost:3000/booking/payment/beab02cf-bd8a-4e80-8b61-a4e263ae7fc3	2f3bc8c4-bafa-4470-9704-28eca0ed34ca	SIM-PS-X5ZBO8QJ	SIMULATED|PS-X5ZBO8QJ|40000|Daq1Hxi4P1RMkRPV	{"amount": 40000, "message": "Success", "orderId": "PS-X5ZBO8QJ", "payType": "qr", "transId": "SIM-PS-X5ZBO8QJ", "extraData": "", "orderInfo": "PrimeSeat booking PS-X5ZBO8QJ", "orderType": "wallet", "requestId": "2f3bc8c4-bafa-4470-9704-28eca0ed34ca", "signature": "eeed8e0911fd836af7fdf9d47184562163d511287bdc0b8f9d5a5c610fb791eb", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792736530987}	\N
+f766a88b-3049-4ded-b3ee-8926cbb49592	acae404f-e6ca-4506-aa43-9e359142e588	simulated	90000.00	expired	\N	2026-10-25 14:48:53.165+07	\N	booking	2026-10-25 14:48:55.286+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+0662ae4c-3402-4e77-8271-ff66b23f3f84	938c17a9-b9fb-4963-bf2f-c0e1c3d073f1	simulated	180000.00	expired	\N	2026-10-25 14:45:26.272+07	\N	booking	2026-10-25 14:56:00.085+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+346a9586-7b0c-417a-9d03-667f61b72e73	585407a2-9c66-48e4-9c77-30ea8a251ef8	simulated	80000.00	success	PS-RCFAGWO1	2026-10-24 09:48:39.795+07	\N	booking	2026-10-24 09:48:46.17+07	\N	2026-10-24 09:58:31.018+07	2026-10-24 09:48:46.169+07	2026-10-24 09:48:46.166+07	http://localhost:3000/booking/payment/346a9586-7b0c-417a-9d03-667f61b72e73	71ec1da7-fba0-48a5-be83-423e8c02428b	SIM-PS-RCFAGWO1	SIMULATED|PS-RCFAGWO1|80000|BCC9n2tJX0OJhM6W	{"amount": 80000, "message": "Success", "orderId": "PS-RCFAGWO1", "payType": "qr", "transId": "SIM-PS-RCFAGWO1", "extraData": "", "orderInfo": "PrimeSeat booking PS-RCFAGWO1", "orderType": "wallet", "requestId": "71ec1da7-fba0-48a5-be83-423e8c02428b", "signature": "45154700b1abdddfc1dfce2522ba20bef15ef441c502c1b7949c6b31cc112e2a", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792810126166}	\N
+737ee57f-9ce6-4597-bd53-ced9069102af	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	simulated	195000.00	success	PS-FR6M9UMC	2026-10-24 20:16:15.42+07	\N	transfer	2026-10-24 20:16:26.919+07	\N	2026-10-24 20:30:50.956+07	2026-10-24 20:16:26.914+07	2026-10-24 20:16:26.906+07	http://localhost:3000/tickets/12da6ff7-5faa-4f9b-a465-86b33e159936/transfer/payment	51ca20ce-b4d6-4971-944a-878b1650754b	SIM-PS-FR6M9UMC	SIMULATED|PS-FR6M9UMC|195000|bHv740y3F-kTnE2l	{"amount": 195000, "message": "Success", "orderId": "PS-FR6M9UMC", "payType": "qr", "transId": "SIM-PS-FR6M9UMC", "extraData": "", "orderInfo": "PrimeSeat transfer PS-FR6M9UMC", "orderType": "wallet", "requestId": "51ca20ce-b4d6-4971-944a-878b1650754b", "signature": "72a3169fc416a36d5ab9ca887be41a682ddb531ed5df99a4849d339895bd765e", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792847786906}	55c1e962-a7aa-4c4d-b074-f50eda31eb5f
+88983b37-7c5f-460d-8d62-b6afadb4ff98	acae404f-e6ca-4506-aa43-9e359142e588	simulated	90000.00	success	PS-QXYPRGFS	2026-10-25 14:48:55.289+07	\N	booking	2026-10-25 14:49:01.784+07	\N	2026-10-25 14:58:53.102+07	2026-10-25 14:49:01.779+07	2026-10-25 14:49:01.767+07	http://localhost:3000/booking/payment/88983b37-7c5f-460d-8d62-b6afadb4ff98	fb304ef5-c10c-416e-9204-022e9a8e4264	SIM-PS-QXYPRGFS	SIMULATED|PS-QXYPRGFS|90000|MGC60ubfgTiJyhDg	{"amount": 90000, "message": "Success", "orderId": "PS-QXYPRGFS", "payType": "qr", "transId": "SIM-PS-QXYPRGFS", "extraData": "", "orderInfo": "PrimeSeat booking PS-QXYPRGFS", "orderType": "wallet", "requestId": "fb304ef5-c10c-416e-9204-022e9a8e4264", "signature": "fe6999fb1240afdc1e1e6d7cc89f832c8bd5d9ec80b632e8c6e4de99d32b3784", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1792914541767}	\N
+c5dc5661-fa54-425c-b677-39ec7cc5ff36	793975c7-446a-438c-8e01-e344463f4841	simulated	55000.00	expired	\N	2026-10-30 13:13:59.832+07	\N	booking	2026-10-30 13:14:02.963+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+f2583e1e-7d90-4437-ab1c-99b25a930fe7	e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	simulated	60000.00	expired	\N	2026-11-04 11:41:31.701+07	\N	booking	2026-11-04 11:41:33.552+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+bb5b9702-d92a-4e26-b2dd-78da26675527	793975c7-446a-438c-8e01-e344463f4841	simulated	55000.00	success	PS-D6C3E0FH	2026-10-30 13:14:02.969+07	\N	booking	2026-10-30 13:14:10.684+07	\N	2026-10-30 13:23:59.712+07	2026-10-30 13:14:10.677+07	2026-10-30 13:14:10.661+07	http://localhost:3000/booking/payment/bb5b9702-d92a-4e26-b2dd-78da26675527	d3c72520-9670-4976-b830-e5ad2b92388a	SIM-PS-D6C3E0FH	SIMULATED|PS-D6C3E0FH|55000|VFkz-75qLquV8Jr8	{"amount": 55000, "message": "Success", "orderId": "PS-D6C3E0FH", "payType": "qr", "transId": "SIM-PS-D6C3E0FH", "extraData": "", "orderInfo": "PrimeSeat booking PS-D6C3E0FH", "orderType": "wallet", "requestId": "d3c72520-9670-4976-b830-e5ad2b92388a", "signature": "9d85838f1ad7af2374f739e71aa749b1bc221727ba27e702bd7b657db9702014", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793340850661}	\N
+b8008a9a-2bca-4c61-8ac0-14469e7dd6ce	514ec12b-082d-4e71-ba77-e31981c5f5c6	simulated	120000.00	expired	\N	2026-11-02 20:08:16.107+07	\N	booking	2026-11-02 20:08:18.779+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+7a79347b-e330-412e-887f-6e12b2c2c3d5	514ec12b-082d-4e71-ba77-e31981c5f5c6	simulated	120000.00	success	PS-MT5DGLEE	2026-11-02 20:08:18.783+07	\N	booking	2026-11-02 20:08:30.807+07	\N	2026-11-02 20:18:15.992+07	2026-11-02 20:08:30.804+07	2026-11-02 20:08:30.789+07	http://localhost:3000/booking/payment/7a79347b-e330-412e-887f-6e12b2c2c3d5	ef258bf8-a9f5-4ad6-ba05-a50ea1a09d15	SIM-PS-MT5DGLEE	SIMULATED|PS-MT5DGLEE|120000|T0mp2_z8sdcqjxj9	{"amount": 120000, "message": "Success", "orderId": "PS-MT5DGLEE", "payType": "qr", "transId": "SIM-PS-MT5DGLEE", "extraData": "", "orderInfo": "PrimeSeat booking PS-MT5DGLEE", "orderType": "wallet", "requestId": "ef258bf8-a9f5-4ad6-ba05-a50ea1a09d15", "signature": "bad0496b34c59ffb9841c2cd29cd92e6592c12a915f868dc02e2830a8dfd5338", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793624910789}	\N
+3c1e0d54-003a-4bb3-bf28-7e4066b0a91a	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	simulated	145000.00	expired	\N	2026-11-03 11:08:40.559+07	\N	booking	2026-11-03 11:11:09.487+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+0eca4785-b47d-4372-a05e-8b3c347c2626	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	simulated	145000.00	success	PS-GVUSDUXI	2026-11-03 11:11:09.49+07	\N	booking	2026-11-03 11:11:42.183+07	\N	2026-11-03 11:18:40.52+07	2026-11-03 11:11:42.18+07	2026-11-03 11:11:42.106+07	http://localhost:3000/booking/payment/0eca4785-b47d-4372-a05e-8b3c347c2626	c043c177-0229-41ec-8b8e-8f226de57787	SIM-PS-GVUSDUXI	SIMULATED|PS-GVUSDUXI|145000|weO4mESmgKfHgPrg	{"amount": 145000, "message": "Success", "orderId": "PS-GVUSDUXI", "payType": "qr", "transId": "SIM-PS-GVUSDUXI", "extraData": "", "orderInfo": "PrimeSeat booking PS-GVUSDUXI", "orderType": "wallet", "requestId": "c043c177-0229-41ec-8b8e-8f226de57787", "signature": "318a68770c79683e4d740f453f87cb213efa247247381b83e9c28967e7317734", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793679102106}	\N
+504c7eb1-63e6-4db0-a90a-83ebea6616b4	09ef12e8-2392-4b32-90f4-ce63822f7db7	simulated	180000.00	expired	\N	2026-11-03 11:07:38.679+07	\N	booking	2026-11-03 11:18:00.251+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+226a6bd1-92c7-4057-b9a6-7d3dfbb4997a	060c3fae-1295-41cd-b6af-5b5b450e398a	simulated	45000.00	expired	\N	2026-11-03 12:10:01.054+07	\N	booking	2026-11-03 12:10:02.488+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+657afdf2-5e8a-41d6-a1eb-b6d2e8728718	e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	simulated	60000.00	success	PS-Y6NPK9JZ	2026-11-04 11:41:33.556+07	\N	booking	2026-11-04 11:41:42.856+07	\N	2026-11-04 11:51:31.585+07	2026-11-04 11:41:42.853+07	2026-11-04 11:41:42.841+07	http://localhost:3000/booking/payment/657afdf2-5e8a-41d6-a1eb-b6d2e8728718	529e3abf-69a9-4541-a79c-cc64f49e6def	SIM-PS-Y6NPK9JZ	SIMULATED|PS-Y6NPK9JZ|60000|I2rS1Oz4hDiFFtPM	{"amount": 60000, "message": "Success", "orderId": "PS-Y6NPK9JZ", "payType": "qr", "transId": "SIM-PS-Y6NPK9JZ", "extraData": "", "orderInfo": "PrimeSeat booking PS-Y6NPK9JZ", "orderType": "wallet", "requestId": "529e3abf-69a9-4541-a79c-cc64f49e6def", "signature": "9155f325fc8d7cdd4794f8d967ebfe9042b958e6d376f0cecf179f8fd2bd854a", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793767302841}	\N
+0bc558d6-df88-48b1-b154-c10f130b49ab	060c3fae-1295-41cd-b6af-5b5b450e398a	simulated	45000.00	success	PS-LVGK1UPX	2026-11-03 12:10:02.491+07	\N	booking	2026-11-03 12:10:04.381+07	\N	2026-11-03 12:20:01.003+07	2026-11-03 12:10:04.38+07	2026-11-03 12:10:04.373+07	http://localhost:3000/booking/payment/0bc558d6-df88-48b1-b154-c10f130b49ab	0db7a442-2c9d-4183-8264-a0c31bc857bd	SIM-PS-LVGK1UPX	SIMULATED|PS-LVGK1UPX|45000|sfgsy0MrwlLIH4Fk	{"amount": 45000, "message": "Success", "orderId": "PS-LVGK1UPX", "payType": "qr", "transId": "SIM-PS-LVGK1UPX", "extraData": "", "orderInfo": "PrimeSeat booking PS-LVGK1UPX", "orderType": "wallet", "requestId": "0db7a442-2c9d-4183-8264-a0c31bc857bd", "signature": "be024955b32d76abf7c91ac54451dacd101767d44586e5f2e8752bf520ec5a7d", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793682604373}	\N
+87b12043-adf8-4ca1-9b8e-661e7d502ceb	a2439980-89de-460b-b486-783b8dc24a76	simulated	85000.00	expired	\N	2026-11-03 16:14:50.483+07	\N	booking	2026-11-03 16:14:52.829+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+6892a766-4182-44d5-a170-73f6ac6da4b2	a2439980-89de-460b-b486-783b8dc24a76	simulated	85000.00	success	PS-XS8VAWGM	2026-11-03 16:14:52.833+07	\N	booking	2026-11-03 16:14:55.012+07	\N	2026-11-03 16:24:50.393+07	2026-11-03 16:14:55.01+07	2026-11-03 16:14:55+07	http://localhost:3000/booking/payment/6892a766-4182-44d5-a170-73f6ac6da4b2	e06e2df5-9b4b-43de-b8dd-b6dd48505fd8	SIM-PS-XS8VAWGM	SIMULATED|PS-XS8VAWGM|85000|RlZ58ajuMwcA04wp	{"amount": 85000, "message": "Success", "orderId": "PS-XS8VAWGM", "payType": "qr", "transId": "SIM-PS-XS8VAWGM", "extraData": "", "orderInfo": "PrimeSeat booking PS-XS8VAWGM", "orderType": "wallet", "requestId": "e06e2df5-9b4b-43de-b8dd-b6dd48505fd8", "signature": "fdb02ca652995dbadcf32e82a9bbf87ce0d66eecc6c61c91327d3bfa2bb97b05", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793697295000}	\N
+53456d6e-83d9-4e95-bb05-c41f5d429f42	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	simulated	145000.00	expired	\N	2026-11-04 15:05:28.102+07	\N	booking	2026-11-04 15:05:29.283+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+8a6f1f40-2967-43c5-90c9-d1454bca745f	6b865bac-7828-453a-b0cf-b60b9cdf556b	simulated	65000.00	expired	\N	2026-11-04 17:33:07.603+07	\N	booking	2026-11-04 17:33:10.072+07	\N	\N	\N	\N	\N	\N	\N	\N	\N	\N
+56a6b54a-c481-44f5-8c53-ac9de88ac790	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	simulated	145000.00	success	PS-LU73FRDJ	2026-11-04 15:05:29.286+07	\N	booking	2026-11-04 15:05:30.99+07	\N	2026-11-04 15:15:27.998+07	2026-11-04 15:05:30.988+07	2026-11-04 15:05:30.964+07	http://localhost:3000/booking/payment/56a6b54a-c481-44f5-8c53-ac9de88ac790	fc8f9251-61d0-48e9-94f8-709367a63dfa	SIM-PS-LU73FRDJ	SIMULATED|PS-LU73FRDJ|145000|lAPEcljRRxkOsr6u	{"amount": 145000, "message": "Success", "orderId": "PS-LU73FRDJ", "payType": "qr", "transId": "SIM-PS-LU73FRDJ", "extraData": "", "orderInfo": "PrimeSeat booking PS-LU73FRDJ", "orderType": "wallet", "requestId": "fc8f9251-61d0-48e9-94f8-709367a63dfa", "signature": "691d8b1c356e96c2238b8f8b2b1b2d7f34cc42f0def8331461e1aac93569186b", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793779530964}	\N
+e834d743-bde1-45b1-b8af-387112b3ccd9	6b865bac-7828-453a-b0cf-b60b9cdf556b	simulated	65000.00	success	PS-0JV4CPZ0	2026-11-04 17:33:10.077+07	\N	booking	2026-11-04 17:33:24.164+07	\N	2026-11-04 17:43:07.501+07	2026-11-04 17:33:24.162+07	2026-11-04 17:33:24.153+07	http://localhost:3000/booking/payment/e834d743-bde1-45b1-b8af-387112b3ccd9	71d886f4-c29e-49ca-a5d9-248e30fc9105	SIM-PS-0JV4CPZ0	SIMULATED|PS-0JV4CPZ0|65000|HCDpixrPwdPIrbUK	{"amount": 65000, "message": "Success", "orderId": "PS-0JV4CPZ0", "payType": "qr", "transId": "SIM-PS-0JV4CPZ0", "extraData": "", "orderInfo": "PrimeSeat booking PS-0JV4CPZ0", "orderType": "wallet", "requestId": "71d886f4-c29e-49ca-a5d9-248e30fc9105", "signature": "35a61a7fd0213d66a69b9353f57636b053c8d21577f912da2495b535ed2386f9", "resultCode": 0, "partnerCode": "SIMULATED", "responseTime": 1793788404153}	\N
 \.
 
 
 --
--- TOC entry 5700 (class 0 OID 25166)
+-- TOC entry 5788 (class 0 OID 88479)
+-- Dependencies: 251
+-- Data for Name: payment_method; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.payment_method (id, name_en, name_vi, description_en, description_vi, sort_order, is_active, created_at, updated_at) FROM stdin;
+simulated	Simulated Payment	Thanh toán mô phỏng	Demo flow — no real money moves	Luồng demo — không phát sinh giao dịch thật	0	t	2026-10-23 12:42:37.015972+07	2026-10-23 12:42:37.015972+07
+momo	MoMo E-Wallet	Ví MoMo	Fast & Secure	Nhanh & an toàn	1	t	2026-10-23 12:42:37.015972+07	2026-10-23 12:42:37.015972+07
+vnpay	VNPAY	VNPAY	Bank Transfer	Chuyển khoản ngân hàng	2	t	2026-10-23 12:42:37.015972+07	2026-10-23 12:42:37.015972+07
+\.
+
+
+--
+-- TOC entry 5782 (class 0 OID 25166)
 -- Dependencies: 245
 -- Data for Name: refresh_token; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -1721,7 +2190,6 @@ aff70ecf-29c7-421f-a971-70d70a56f4ab	0d8a8d8dca27895e2174befb09afd14de18d00a24f6
 08b477d8-f479-45f5-b9f3-3728c07a6c1d	d1aa159aeb2ad583dc12c31ed1b3af72e6575ce5c0577a7b56c71bd9acf66ef3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:14:17.912+07	t	2026-10-19 08:14:17.916+07
 9135ce26-bfd9-41be-8dcc-f795db0b21a6	e264a0764b318644855b3b11ad035bda1b2d5da530d5fb83812916254333f33d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:14:50.649+07	t	2026-10-19 08:14:50.65+07
 33fe74e9-e3b3-48ed-b813-b5fb6d4cf42a	1492198f6eb28f849f9e35937cec5fd7f6d47088f55b289c98d634c60f2ff340	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:15:00.541+07	t	2026-10-19 08:15:00.541+07
-6b2a8970-ed78-4072-a7fc-97f92699eb58	688875b494e5033e2eeff2dd0be79ad89b4baaf429b2d593f40de7e38d6ad304	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:15:18.737+07	f	2026-10-19 08:15:18.738+07
 98885a19-2fa7-47b1-90ed-8a4779c23a1f	8c9cdde574ae02551022aad401bfe8262a513de4144f7eac9fa34152af0623a5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:23:50.793+07	t	2026-10-19 08:23:50.794+07
 011d946c-f431-4b4a-ab3b-338f5692d935	028a3d0fba578c019e2ace0bf15c92c2f6fdc1901d383c3fa67bf748ccfc86d4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:41:45.413+07	t	2026-10-19 08:41:45.414+07
 587da632-d0cd-4e0a-8f48-49b0f4683fdd	afe2a4fdedf40da7f2b1fc63f8d97a46f5306351c7372d25d7708bfc623fc34a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:43:44.728+07	t	2026-10-19 08:43:44.728+07
@@ -1733,16 +2201,13 @@ f9fa00a2-34d7-4a12-82f4-d877f6863c69	faef62b4d235151db93a95be280ba60dfe54ad2c9be
 17da3215-2a9f-4295-b9ef-71ddccdd5d86	594e7ec0cff023c2ea34f7c341f54ff5a15bec68d3f1dff5169ef55385efb8eb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:46:39.504+07	t	2026-10-19 08:46:39.505+07
 d252dcd2-fdad-4edf-8739-ff5a60a9000a	0b1b9c8b9ec8a899d3f39461a9e3ebd579c5c4aca550075adbe34bc39a2e9cf5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:46:47.458+07	t	2026-10-19 08:46:47.458+07
 e499535f-6836-4fdc-b0f0-d916efd07944	20a0e6be31f2c92e24b558538b5c3c64431f81bfb06d7e9ce55796bf280f8396	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:40:51.467+07	t	2026-10-19 09:40:51.468+07
-0d92f848-fe20-45c3-8de3-bf291b196243	1d25032d2606816379e66a9299e3bc9841dbfd5fb7c8d5f89906627734ff98c5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:08:41.767+07	f	2026-10-19 09:08:41.771+07
 5b75455a-315e-4e61-acb9-2d3325343c19	2ab26ea0f1510869d39b34ee29c2c02b8703972de109f3be101e030a8bd980d1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:47:52.767+07	t	2026-10-19 08:47:52.768+07
 eed6e38a-2d3b-4ee7-8bc7-526bf76a4ead	fa7afa94511f831dcbe6030519a6d4c86e724f9bb5658a16ab93f0f6ded51df6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:53:58.003+07	t	2026-10-19 08:53:58.003+07
-1ea1d7c0-616e-43ca-806f-c80f7505ab90	c6c642ca401fdb78ee964ca6c4caf3cb29507bdd8a14e6e672ac483e11abc585	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:12:06.832+07	f	2026-10-19 09:12:06.832+07
 ee3d30bf-b6c8-4fc3-a558-b981faeac405	9d12cf275acc0ae4f1d7250e7653e774295f76cc9a186d54664a25e21ff42b22	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:08:41.778+07	t	2026-10-19 09:08:41.779+07
 fc91fa99-ebd4-4576-92c4-e7efe3367174	ab67519b2cfa2e968e1effba331e59fed61ad7e0249640bc3f1cfed2b332ad96	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:24:17.845+07	t	2026-10-19 09:24:17.845+07
 a6db5f9c-5dc4-4329-8f11-05794741d0cb	af1e2eafb3066fdd655d3e688dfebdcbfa1b785765bcb866ae8de5b86bbaa793	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:33:37.77+07	t	2026-10-19 09:33:37.771+07
 ef8f2cb9-8142-43ee-b624-080caa8c2a2c	7325fd9d2447b1b6fdb1847eef268f1f98bd56ee76d20dd03f3e74bc92a8a78c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:33:38.559+07	t	2026-10-19 09:33:38.56+07
 bba0c4cc-405d-4676-8214-b0da1dfa0bc7	6579de717932f1558861d3b78b7869ea9eeb73d8fe05949d520591121150fb46	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:34:15.062+07	t	2026-10-19 09:34:15.062+07
-18744599-a836-4eee-a476-e3df91d6d11c	6e2f0a5bb917a31ea54021ad922285f82d935c0022b916fc0233f47b38f614ac	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:40:51.451+07	f	2026-10-19 09:40:51.458+07
 e8e660e5-0f1e-4090-827b-43fbe31449e5	8b833a718f3b5fb4ab62df940eaea31fa95ed5e33359b13f3096cf69b850d943	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:34:15.307+07	t	2026-10-19 09:34:15.308+07
 9b871fcc-0951-494c-9998-5f4f50a5938e	dc903312d5b17afcc24fbabc2f8ac6570e407b39a69f381ec038d4ab7757f724	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:41:17.188+07	t	2026-10-19 09:41:17.188+07
 8ba8eb52-883b-4479-9174-8bf2f693436b	ddcb699bf797825f6ad3ec0931f70d953e45a326d375f1cc6de6e79d8ccd511c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:41:17.428+07	t	2026-10-19 09:41:17.428+07
@@ -1752,11 +2217,11 @@ cda9e203-4a60-4bf9-b0f4-f24a07c49c26	13054e0d4e03c84a1c3803459483753dce9b7a3d083
 c127e3d9-da1a-4881-9760-80934be118f7	496b5020f4b28af8e0a6060912b495ab24bbe7d99b3c29721b226870a3259ffb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:45:41.558+07	t	2026-10-19 09:45:41.558+07
 063ee658-1b2d-4ab2-b72c-815d14401bb4	7fabc46d0aa2fe99e25305030f80292ceb529492e3cc24bf5aa27f8af07eb522	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:48:32.312+07	t	2026-10-19 09:48:32.317+07
 fe40202a-7223-4d10-b6d7-646d873f6afc	2fc002028ed72a007bbf14f3d0fbbf2ce8462f54b439a9dbea009246ff1eeac2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:48:34.606+07	t	2026-10-19 09:48:34.606+07
-53b4fcf5-2b24-48c3-9605-d9494dcbd518	ba69167ad7276ac01bf8bc1a03d5e11f6714115a4735d46c04d7b70fc793448c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:53:39.899+07	f	2026-10-19 09:53:39.899+07
 cffa4ec0-6c54-460e-a469-27a857f7ab02	93c7ebbe21a6dd3f65e996fbfaff0a3cb9c4172a9dd05b6fb94926a5697ed163	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-18 09:55:19.396+07	f	2026-10-19 09:55:19.396+07
 ca30c011-a104-4d71-a4d8-25958a706037	d51788ab4163ef0b1caec3d9ccb60d2e08b4722a8d62a225476689a00e9a0561	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:48:38.585+07	t	2026-10-19 09:48:38.585+07
 d3909db2-4c61-4db3-acfa-3e5e37e8e29e	565bc8681686a7d409db56d40d690cbf8c2dad6a484583ddd4ed3977f5c5538f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:57:19.565+07	t	2026-10-19 09:57:19.565+07
 b258abe4-8aec-48b1-90f3-6355c5ae9470	f88296f7d7de8f8b487ff7ad30c914bacd587fe6e5b4fc60048ea79664548e82	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:57:44.213+07	t	2026-10-19 09:57:44.213+07
+6b2a8970-ed78-4072-a7fc-97f92699eb58	688875b494e5033e2eeff2dd0be79ad89b4baaf429b2d593f40de7e38d6ad304	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 08:15:18.737+07	t	2026-10-19 08:15:18.738+07
 31c3f16c-87b5-4201-999f-2f3c850b359f	8283ca501af6d5fd61a422f20415469fd45aaf3e16c00b8cec00fc0cb35ffe53	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:57:59.662+07	t	2026-10-19 09:57:59.662+07
 ef16a90c-49cb-400e-b843-3f71117853fc	4eede035ffa305e369fa0aac6a7318ca2592d46913e42ea58dcc7c846b071d1d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:07:49.041+07	t	2026-10-20 05:07:49.045+07
 d95cac47-5b90-45bf-9094-73c2ade3531f	61e8ba8bbffead1006ba8fabd15a9b93501c38cec961e7f7b0194028aa9f060e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:09:15.331+07	t	2026-10-20 05:09:15.332+07
@@ -1764,7 +2229,6 @@ efabeb29-96c8-45e8-bb3e-7ef823f6e47f	a6c70a6cb6ec81974efc46f5d43f0359a9bb8c08eea
 5f0ebe6f-7b12-4271-88c8-cefc255f5da4	66dd031a8afa11fd2a835ef1091bc9d1a92aef149ee8d24c9862d895259c9ba2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:38:41.595+07	t	2026-10-20 05:38:41.596+07
 31b668c1-21a4-49b5-ba35-3ec1ddaa6ffd	7810dcaa162317da74b64f7f70c3b20db8cac8115dc3d22279a09e3b55354b47	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:39:14.213+07	t	2026-10-20 05:39:14.214+07
 6eeb8622-5e7e-4397-a58f-0920df2971e3	ee3b7ec1a6ded659011f2809c183bab5aa27a2fc91190f5ae4bf8753b33f5627	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:45:44.32+07	t	2026-10-20 05:45:44.321+07
-c9ef2dcc-cc1a-4b2b-b418-ec19bb6cac45	a91795c6691ca2fbb8bf2153564b2777fc680f1bead90cc46f6ca4edee060ee4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:46:17.26+07	f	2026-10-20 05:46:17.26+07
 71d95137-2f8e-4f50-bd76-897229d902ea	3e8d3ec93394c9238696d7e877bdcf6e5dbfdf0517f47e5004fcaa9920235a76	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:46:17.038+07	t	2026-10-20 05:46:17.038+07
 08b2f0c0-1b1e-4f56-be25-60b17a07d067	e1eb9e88a98e0187d6d6d6561948cfab873ef57c568c4813c545286a0f214edb	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-20 15:51:28.48+07	f	2026-10-21 15:51:28.486+07
 c5611423-feb0-47d2-861d-a2a4465fd0cf	e3b11473af1fbb7ace5a570b4acc9421da1d0c6b0d4a7727d9e820c93e692b94	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 08:01:49.13+07	t	2026-10-21 08:01:49.134+07
@@ -1790,7 +2254,6 @@ e167125c-62fd-44cb-9799-611986d34f57	a030aeeb1312aaa7458d1b014c0d95b7571794622c6
 61876d42-3642-4196-9727-6fde34ab6eb4	7b104a5df999577c51b45ff2cd8bb7c5c0866b6b3ef85e3e8ef5416c23f8ee9b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:23:31.051+07	t	2026-10-21 16:23:31.052+07
 ba5cf1e1-df09-4246-b7c3-f87ec738ca19	7350b5fcfec4c792c363eebaca28c6e9d6fc13d59b10067a7a0c83ce89f5d8dc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:25:10.297+07	t	2026-10-21 16:25:10.298+07
 0cdc5e30-4799-4f71-be4c-dd6f752e21fc	63e6612eefcbe5ba65c86cf0728818b398331d31400113b6f350ddc7b35e4b14	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:25:10.71+07	t	2026-10-21 16:25:10.71+07
-ccd3c3c2-543b-4bb1-928d-77c0ebe8f941	1a434465707cf2bb78620fd6742e9ffb57f817e8494acef087848ca0361d6f0d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:27:32.122+07	f	2026-10-21 16:27:32.123+07
 204d1137-b58b-461e-a54c-6a21c43eeb08	19632a1a2c2f12f61ac5f22f8694941b72ed8694767b9c5e74786a1af5359b08	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:27:32.066+07	t	2026-10-21 16:27:32.076+07
 7cc71277-d148-49ae-a50d-07534e9bbb6c	54f0cd135189f9cb090986f4a63bc8769e29aa9a991dddf74ace9cb6bbdff719	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:27:44.553+07	t	2026-10-21 16:27:44.553+07
 240fc2c2-dda9-45cb-b787-6cf104357db9	3abad9d1fe0fd40f5e4660be9d767237808228ee21e3de93890a746c933a295d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:34:26.849+07	t	2026-10-21 16:34:26.855+07
@@ -1803,100 +2266,702 @@ bf5cc02f-8e4f-4216-846e-2ccd708652f6	7c279b98a172867079f3d908eb35da7fdd3f55a1b14
 7a3b6643-68b5-48fb-a0ec-596116db84e3	a994b0a2df1ff71b0d30db4c1dc916b6a88a2bbc9d9b71c9ccf1974cbdd4ab8f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:50:42.316+07	t	2026-10-21 16:50:42.317+07
 ca120a17-05f9-4abf-9f22-fbbfea8a4ea2	3fce7a85782cefc990f729478a321ae5e3d66e477405c3e65bfae6c37eed4e0e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:52:35.519+07	t	2026-10-21 16:52:35.519+07
 54b13891-4d3d-4c1a-86f5-2f6025b263f6	aae3c11098fca181ccca8e7841485b145507ac1af801636a362b2a1b54e2507e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:53:02.354+07	t	2026-10-21 16:53:02.354+07
-ff72b248-ca77-447c-87a9-35db327fe574	365a593135b60bd6ed2ee3303276539ffb1c3982b372943eaac4479f4c57a75e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:53:06.783+07	f	2026-10-21 16:53:06.784+07
+3117bf3c-139b-4844-ba0f-ce207dc20d20	b13608b5534f2b7947d20cbd34964ffb7ecbcae1e1a831f2c50b88b43e60403e	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:13:15.004+07	f	2026-10-22 12:13:15.019+07
+39e3fcf4-ff15-4cf2-ae83-0d86f937cd54	f212b05e56123fb006cdcae962bb05bb7440890dc3741940b93392129d1653d1	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:13:20.284+07	f	2026-10-22 12:13:20.285+07
+979189b7-c232-44e3-9dda-1d52ff0df3d9	1c05365385142d76f18bfa47b30256231b49b6884319063fe770292d0fd6dcfc	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:13:25.911+07	f	2026-10-22 12:13:25.911+07
+ca3b342d-262f-4b32-84a7-dfd5c5fd2b14	b954144b052f069d6c9742912c6a408a0f8048690424d277f147cca40a5f61d5	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:13:32.389+07	f	2026-10-22 12:13:32.389+07
+c9ef2dcc-cc1a-4b2b-b418-ec19bb6cac45	a91795c6691ca2fbb8bf2153564b2777fc680f1bead90cc46f6ca4edee060ee4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-19 05:46:17.26+07	t	2026-10-20 05:46:17.26+07
+7bae7d69-3c43-4e2b-b1a2-a7b19764cf3e	f0226b95e19d0980d68f86f50af0f56f670632126b384438c9a66f108be89e7c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:13:53.428+07	f	2026-10-22 12:13:53.428+07
+33c3fd12-e3d5-48ca-9e9f-a7104d1d4f07	051549dff327af1b169506d17285cf1a89607ba9222a2f1dc5d6448a9c866702	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-21 12:14:01.656+07	f	2026-10-22 12:14:01.656+07
+04108c0c-45c0-4c88-a1a0-fd7a24609e3d	deb4d385771a9a93e70d5ce716ab6bb9ea7c2e1804d479f5d09408074f429af8	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:26:17.287+07	f	2026-10-22 15:26:17.295+07
+2fc75152-8162-455f-9071-286960b777d2	d3ac79eed0e63573e33ccd7efba24d27c52b7fac2bd9f3fc8ab75b7ae4eab415	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:28:38.376+07	f	2026-10-22 15:28:38.377+07
+4f3c0513-94bd-477d-8562-419fdc944ecc	e241a8f617caa0f04c1c7d915bf680f586ee42e6a816eaea07612e97b007a4ec	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:29:00.657+07	f	2026-10-22 15:29:00.657+07
+5be5ffa3-f220-43ba-9249-c305319fc05b	a1e17575ae8ffc7d8e3e188b058eb236fdb3e73553ac845d5cad8a8b5beaeaf1	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:29:10.148+07	f	2026-10-22 15:29:10.148+07
+a6530ee6-326a-4b93-b9bd-d42868546fe5	3ddd7e9826fc009e1f30b7174026e7ba3fa78ba626a0eb7397d701c9e8897197	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:29:46.11+07	f	2026-10-22 15:29:46.11+07
+fc16fc70-11bf-4210-a469-3ca6097fde86	a7cab789cf8a0f35cfba5a7f5068b46786152204360346ca419db77842a09ab4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:30:22.6+07	f	2026-10-22 15:30:22.6+07
+f3627b37-4aab-4a9d-9574-7d0e487c123f	772a0725fdd053036d870c48219549b367a5607fc3c540a07b751d6f6d3485b4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 15:31:47.401+07	f	2026-10-22 15:31:47.401+07
+e57fffd6-88f0-41ad-882a-cbf743655652	05c757b26436f6f9423a73c0e00dbe7dcc1a2395eaa7c11a1365391421312586	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 16:07:22.254+07	f	2026-10-22 16:07:22.271+07
+49f38328-5324-4999-bd7c-d8f15627b5cd	3514fb3ec20d39fa4bd3ac172a7cfc024bf283f7bd6c3e7ddc6fdb86814d6cd2	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 16:10:51.78+07	f	2026-10-22 16:10:51.78+07
+8612ce18-0ad6-40c0-bf6e-48eaf522b68a	248675b2b57af56a98433173e4e10c5a7dcddb2f024764e47f5dc5e11885dd39	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 16:12:22.906+07	f	2026-10-22 16:12:22.906+07
+b07cbd56-a02e-477f-b77d-a24d1387f093	95247ed92cc99e6ef41b48a02dba63d9339054829e7ae98f6038a2f3f234c9fa	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 16:12:44.603+07	f	2026-10-22 16:12:44.603+07
+9497c414-12a0-47b9-843c-f309f6b5cf86	78260b3a8012dc3bae3b8eb25d4f9f25d7e14d49843b1554447fd534fbff0926	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 16:13:35.892+07	f	2026-10-22 16:13:35.892+07
+ff72b248-ca77-447c-87a9-35db327fe574	365a593135b60bd6ed2ee3303276539ffb1c3982b372943eaac4479f4c57a75e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:53:06.783+07	t	2026-10-21 16:53:06.784+07
+a4007227-24ca-41fd-8ccc-43c186b07855	a69373a931136326029d1c0de6099ec2bd82098c2f5993c6d3e6700f144cace8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-21 19:45:40.713+07	t	2026-10-22 19:45:40.716+07
+6351614b-4241-4bf6-b94b-e27698904961	303e624c31cde5dd845b0299d371de8afc88ec84dca2771fbaa2e6c4adbf99db	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-21 19:51:18.016+07	t	2026-10-22 19:51:18.02+07
+d8de1f05-b163-4db6-855d-a025e3887abe	28ee149e89057a34d32d2a2029cb0bdff0c505114282def451bd71af2484e79c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-21 20:04:33.605+07	f	2026-10-22 20:04:33.612+07
+8da56eca-06a0-4960-98fc-fdf883b228df	d811f121fa82005e730df224d080ea4bd8a9b0a7fc37cef4489156cc52659a5a	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 11:43:24.628+07	f	2026-10-23 11:43:24.638+07
+7a07e488-526a-4a17-b351-3a6cdc4acca3	c05c7d3f616c44dbfd605c66b3f0aa2fc3e00234e6267108494818f7448c1e86	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 11:44:05.633+07	f	2026-10-23 11:44:05.633+07
+1e3791bd-7ff7-41e4-b759-87efa6c99b59	4b51f15150ea1b8c3f1fefd8d5c0c0c7aa198cf8f3dc4a5311a6c97d55f1852c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 11:44:23.833+07	f	2026-10-23 11:44:23.834+07
+b6a545ec-38ad-4b30-ac81-23deab81d186	fce534f2669caad1a5c813f9d98fdba9095a234820e8be80c918bfcde3cac8e3	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 11:45:00.205+07	f	2026-10-23 11:45:00.205+07
+feb2e772-190e-446b-a3f1-799a5bcc4f91	855cfd49ecc614f963b741a78d7048c7cf6df5af4332e2cc883c2b777dbb94f8	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 11:45:28.352+07	f	2026-10-23 11:45:28.352+07
+9d0013cb-02e1-45ad-80fd-eb5f77962605	d14dc6928e62a544d504b7b66660ab3c810f195bf56c1d7763df85093ee3fce0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-21 20:02:54.556+07	t	2026-10-22 20:02:54.562+07
+2096e254-7402-4e96-94ef-c61cda29bcd4	ee184b49aba7d68ffdd485086865bb51ff13729971eabe0d1df939d2fbf2f437	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 11:47:59.502+07	t	2026-10-23 11:47:59.502+07
+033f65d2-4a32-4b52-adfc-63c607238672	d10db0311dd705c11e41a5f1bff409d9ce6b8e60e364d7fb66c4d41911ecbedf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 11:49:22.758+07	t	2026-10-23 11:49:22.758+07
+4af1cfa0-1f9a-4d75-b5cc-d826acdc3ee1	50dc67343fe70620efad2c81a8554cf2813966a42851df9f81fb6fde8d46ba24	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 11:49:00.076+07	t	2026-10-23 11:49:00.076+07
+37a94d1d-8b28-4553-a989-41e5aa2ff764	9946da65e723ef1cccc88ed4b00752227897dc4f0aaf55ffd90f1632276bbbef	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 12:06:35.384+07	f	2026-10-23 12:06:35.385+07
+81942eea-54c9-4a04-a77f-3c18f6b35ceb	46a4ce7458186fc882982a2484869ab3dcbabfc6028d2e4d2a4721cf32e77b11	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2026-11-22 12:06:42.8+07	f	2026-10-23 12:06:42.801+07
+2615bb3e-f0b2-4398-b3eb-d1d430d1dd1c	10b2213676bcb7ceddcb742ae4d1067e997dc31d4cd6582292e21798f01a946d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 11:52:31.079+07	t	2026-10-23 11:52:31.079+07
+367becd4-4225-4adc-8a5d-fc2d4fc884b4	c28d4c37d675e03c8bf348e6dd4feb0205501cf4dd95377609d7e3435d3ff4ce	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:14:42.759+07	t	2026-10-23 12:14:42.759+07
+40b7b398-73ca-4682-a071-c4d2ef1d2cf0	156500d1ce1aa1d71a3ba677eaf80ca03872401fcb1cc0c5e30a7437493c58cd	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 11:50:36.268+07	t	2026-10-23 11:50:36.269+07
+f75d1959-ea19-4878-8865-64a8fd2bb5fd	2423a1d2447f86357ce558ef1f52d20f60a1be6333cc043f5094333ad0b490c9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:19:34.836+07	t	2026-10-23 12:19:34.837+07
+fe4d5ee2-2456-4180-894d-50506f4d4dc5	43e3800d45f919edbc7f64a3a96c67c943d3ef0d24ed473b6052fab46abb9d6a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:21:49.978+07	t	2026-10-23 12:21:49.978+07
+a82700e8-3ef9-4ac7-bd98-d2cc8693106d	d4429f27e9e1fc308a866fdab59ccea9db1113d4f975345562ab571b75d7e7cf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:15:09.123+07	t	2026-10-23 12:15:09.124+07
+80ad363d-eb9c-450d-9bc5-7203337b046d	c6c2f7bbfd088044acbf5dbe837c2c920227c539d4c718fe7c5ad3427891c3dd	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:55:57.546+07	t	2026-10-23 12:55:57.547+07
+206562f2-68c5-4b9e-88cd-e055660124ae	c500af6349fe931bdb62e9fdf24f7150ccb5142e53bfdff9129ca5e48fbb3e28	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:55:57.491+07	t	2026-10-23 12:55:57.492+07
+dae2652f-15a8-4a0b-90f0-b9cc6cd87fe6	d0b38b2c8567cb661b7f638e7c76e23ab18ffa29ea1a1fedacc3d91e7ada421b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:00.314+07	t	2026-10-23 12:59:00.314+07
+dec1467d-eee1-45f4-a814-7e1db85c0b1c	4078921a7f49b61e42e00b0a1172e807abbd7f11d67d1143de78643c4076ff5f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:00.487+07	t	2026-10-23 12:59:00.488+07
+ee8b6848-2182-42d0-bea3-8854ef86952e	ba579c913735e5b56270446c66ffbff8bc077cb02479d47e224983184dc71640	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:09.656+07	t	2026-10-23 12:59:09.657+07
+673c9196-11c5-4679-ae38-9f1e43275a08	bdad6151d5b2fde5b731499bcdc318a4b8b74887b0af079a8ef5ee907079713b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:09.75+07	t	2026-10-23 12:59:09.751+07
+dca12860-6027-4a09-a7d3-836287cd54e3	4cb6f6adaa08b521a87672ac51d27655d547157d6bd2f0cef8192ae35440f0f0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:18.193+07	t	2026-10-23 12:59:18.194+07
+ee06a776-f414-4599-a306-fab0ff03fb10	505c5b4538c6b5917e4f64b0c407f6f66b928929768cf6a0bbff3cae225939a0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:18.506+07	t	2026-10-23 12:59:18.506+07
+4c61d8ea-69a6-41ae-8fb8-83fb0ea91e7b	31e9e80dc0ef937084c254e66edb04e954930ef92707494725e02c0e18b62ca6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:24.095+07	t	2026-10-23 12:59:24.096+07
+9e5a8d72-8037-4e7c-b76c-4b4a53dca830	c425e3ec72700a82a57631ce81cd1c0f4c237bff415a4fe32d54b42db0e0bbf8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 13:06:56.449+07	t	2026-10-23 13:06:56.45+07
+27d89d97-8fa2-42ba-bdd4-68ee47f5e477	c59a85a791ef89820a057b78a7862b79cdde1529ffca36b4a433793b21124b1a	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:17:20.339+07	f	2026-10-23 13:17:20.339+07
+5f2ae1f7-e838-4876-b479-8ff0e182a9e6	40aeef0ed9bafef111e3c40411273628b9d3601bd2cb78fa6ec2870f9040b776	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:17:26.131+07	f	2026-10-23 13:17:26.131+07
+3b4cfdb5-11be-474a-afda-ba21a1c9647b	db4d819f73ff200eb4fd64b7614f321b9b84014e35a93c0211b95cbb0d9e8213	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:17:32.923+07	f	2026-10-23 13:17:32.924+07
+7a549d99-d59a-4dfe-9690-a0888da448b4	1d8e4a8ddfadfc9e624ead4dddaea483d0e247edcdea8c0443d80aae9258c366	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:17:42.088+07	f	2026-10-23 13:17:42.089+07
+b933eb4e-b427-4633-8d81-b68f7d7d2877	2f37925db67ad259be5838a569f871464c01bd887f203bb3ae7498fb7a5f1fe3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 12:59:24.447+07	t	2026-10-23 12:59:24.447+07
+8cb4908d-a377-41c2-b7fc-9dd4698a13db	76434936a49773f53f2bb8501a7fc1f05496bf7b2f1b0c1d878016cefbaaf7be	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:18:16.542+07	f	2026-10-23 13:18:16.543+07
+ce66582c-fe0f-4e8d-a3ed-ed676b1c990d	214aeab2cd163b18f61367daef13960f65aa937fc10ee610126057f9327da538	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:18:23.072+07	f	2026-10-23 13:18:23.072+07
+020baf69-6347-4bd2-941c-368a5e9c17e5	04eb417a1acb7cf1b7502d762c4e6bd3132a4d0b2b06e38cdf0b1402900a5528	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:19:24.508+07	t	2026-10-23 13:19:24.508+07
+43b353d8-e182-4d2d-8e47-98c0aae30407	5ce878aaf7f708fca0d6a84770e77de6aade29f8cc660a7ffdcd71a5da314344	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:19:37.888+07	t	2026-10-23 13:19:37.889+07
+678892b4-3c65-4c66-a8ad-62c0fe27613d	60ec2cf892394bdbc549221fa09538bc73167b9f2c149354de929209d1392b7f	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:22:37.938+07	t	2026-10-23 13:22:37.939+07
+2efce39f-b078-4d58-a419-6073c4536317	632578dbe8e7c1a556f64230c248fd39214ac066cfff7a08e26bd79a4b242481	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-22 13:16:07.318+07	t	2026-10-23 13:16:07.322+07
+209de045-6d5d-47bc-97c8-15defa772c06	a7335fa2a67d653203cfb7a0f5779dc456210f5bbb34d5a988e778e1f3e9cef6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:11:53.16+07	t	2026-10-24 09:11:53.168+07
+8f1300ca-ee21-4fc2-9cb8-9a242e6ce099	ba8692035d0dec0d4fe93141147442b99bfc77860aa4f054e3b8e75c5e5a1fd7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:14:46.592+07	t	2026-10-24 09:14:46.593+07
+05308a51-e65e-431f-b107-4d0c1a164d64	4a3374a2411051ab4e8f7271497ff1b4719ca5398e11ac4ca4f587aa463afd4a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:15:00.471+07	t	2026-10-24 09:15:00.471+07
+014e3b56-7afd-4d60-a75d-f54914dd7048	f73fa661a5ec1f2e77c3058c8283a679953f1845ac5d4ed1c583a3d4138c60fc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:15:02.385+07	t	2026-10-24 09:15:02.385+07
+833f46c2-f482-4e0c-bd53-19c7647965c9	6bdeb121a0fa8eeb907619090121ecf4405d61c6dbefdc8d8c54942c604d127f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:26:05.524+07	t	2026-10-24 09:26:05.524+07
+a271a3a1-d99c-4bfd-9bd8-5c9a418d4777	04a4fd24611eec59c71bf3a77fa16ef7665b310f6b9327a0bca5f82e16b8a400	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:26:20.562+07	t	2026-10-24 09:26:20.562+07
+73238c87-92e8-4026-bef4-a62e3280c6f4	f9fb14bd8c5004ef3f84e4f9c06418a9654013cf2a004b568f77f5dbf7ce45eb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:32:27.597+07	t	2026-10-24 09:32:27.605+07
+b2a196f9-fad7-41ed-b770-23805980343f	f68a29fde9705cb747dbc1758ac0fbc19328d77171fcd28ad99a94e46dc122e7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:44:08.634+07	t	2026-10-24 09:44:08.644+07
+a28fb6d7-2976-4091-bbac-1a401bf1cc8c	b5a223e2b82a4964629eb398452b7d3b0d359b1fe027435434a43e4d80ce9ddb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:44:11.183+07	t	2026-10-24 09:44:11.183+07
+acba0880-a77a-4fd9-8901-8c9a023a0b50	deb702e06cc10069b36c173f319cf133e7dbf9ccf7a6eb51da375fb6eb38dc95	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:47:21.672+07	f	2026-10-24 09:47:21.678+07
+cdba8f99-b7d5-4585-b160-85cc18a087c4	9466f1a1402505700dc93d4c69f731acfdc730731b3e304ac8c1a6d31ae5d3e8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:46:17.905+07	t	2026-10-24 09:46:17.906+07
+d6794c71-ef7b-4962-9372-bb1d3ad166ba	91f8accf6d1e9b3c53ba28c5ee4a380d53a73f8770fa4b74965d02d0c9f805b9	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:48:30.936+07	f	2026-10-24 09:48:30.937+07
+c961e7ed-f1dd-442d-a976-3063354b5dfe	a7966def8c6d31e913139d3fca04b9fd945416fc93b8586bf4fb67dc4f71b9f2	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:48:39.713+07	f	2026-10-24 09:48:39.714+07
+0c7c4714-e98f-45cc-bef8-82c5ee3d224f	ffa386e6b65ee82742462eb733517e0f47d17a5f8c7d87949c86072d4647f89c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:48:46.11+07	f	2026-10-24 09:48:46.11+07
+7fff5fc3-bdd8-4729-9cce-faeaa8fd4836	56d5c7716a2452638cb9e95b27b835d97b757e2c53641f2034d5e583f96c1855	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-22 13:22:51.258+07	t	2026-10-23 13:22:51.258+07
+18777bb3-9dad-4b5a-b5a5-4de1913c6f04	35e0b78f4863b4b9ee5f133b3f76d80d800b9b2a58ea72162f3731b00f33ccd9	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:49:02.77+07	t	2026-10-24 09:49:02.771+07
+9f10191d-182b-44f0-b9b1-a29560022a1e	eea57b52edd91d212d974f3f29a3c22ef79c35fc022d6da75164d2bfc1439720	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:49:03.495+07	f	2026-10-24 09:49:03.496+07
+147eecf2-1cc6-4047-91c3-c87794096574	acc4c4499174318c77228db4eab5eeb8499c4257cb1f84a0f2be53a2fcf0c85c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:49:13.887+07	t	2026-10-24 09:49:13.887+07
+e40682fb-ce63-4545-9409-417d754e034c	f09c4b353fc088c79f96a6dee0fdebcb7362d44da79f97c13053b4da4cd660b6	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:49:24.405+07	t	2026-10-24 09:49:24.405+07
+8c5b855e-4819-432d-ba3a-7abbbf9b557f	474b41b55b2ae71bcc3d814c95e953fc1743ef30f5f597f3e5e82274cbd19b39	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:49:49.415+07	t	2026-10-24 09:49:49.416+07
+1fe53a41-8242-4b17-a294-ab7baadf8f6e	25ebd50dbab723f7494719879e8c56594066ac531f76f34e7336512ed9e51be2	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:51:22.264+07	t	2026-10-24 09:51:22.264+07
+4e3435f1-b3eb-48e2-a434-13aba3f7f608	af6dc4eaef55080145ffb26850c41f3a5be7e6a329e938840963ff5e0df59459	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:51:46.2+07	t	2026-10-24 09:51:46.201+07
+eaacdd6c-ee1c-417d-a8b0-d55d7b1ebf5b	c1b6cb57a034e102a4d079164a5801e19ae6e92a94f9acb9282ee8da48158815	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:51:57.701+07	t	2026-10-24 09:51:57.702+07
+f3083134-e6d3-4f5d-9a7c-589dde4e1e2e	c60374357236c521b6a4b05bf563478f50ba1389d4c4cd562d898ec810b949b5	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:52:06.343+07	t	2026-10-24 09:52:06.343+07
+7cb2c3a3-e3bb-4d8d-b3f1-c4c55b517348	1a38d33f4c0bd170f4a3639cf6b4497a9d65a169f995edb7a1f54f6ecbd1a435	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:53:42.288+07	t	2026-10-24 09:53:42.288+07
+e04d2e44-cc7e-406b-bef1-3a3ff638e38f	469d0382c1101ad081b70b313a5c2b6f460226d916643e892b595ac5af441558	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:47:29.676+07	t	2026-10-24 09:47:29.677+07
+40b7d73c-1ee4-45b3-bfea-e295a9c82933	f5a26cc3c14543a5d8ab21653bfd7c14bdd50861732b8918883c3dc41134b263	92874248-d2e4-4503-87ff-359211c92c19	2026-11-23 20:14:40.995+07	f	2026-10-24 20:14:40.996+07
+088f61d1-eebe-4b0c-b609-219119685b84	bf3b8f8d70bfdd118676c1fd5369f4ada0facf20527f38e98d0d09c31f30ab3e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 20:14:33.395+07	t	2026-10-24 20:14:33.4+07
+12bcce89-18b5-4814-bed6-23cabbcb071a	e4abb1bfd91752b7233a94e707b72d53870ac40f2bcad3642c173df33b7e78e1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 14:44:38.045+07	t	2026-10-25 14:44:38.055+07
+32c9741d-d24e-4614-bcdd-0da194c8b230	5495c796ccc9702d1c9728bd32b3a523b802f3fddfc45836f3ea548314e7eb7d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 14:45:27.113+07	t	2026-10-25 14:45:27.114+07
+dc193af2-dd3d-4ec7-898c-a6a6db20eb05	e2f5b477c44ff75f250abee2b2d2e4ba2eb5cbd1683a775e8a69fa8d4a6826ee	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 14:45:30.892+07	t	2026-10-25 14:45:30.893+07
+9c66bfa5-911c-4bd0-a574-810f1be13b98	72238a609a973fc54536f4382e705c006d9b2cf6ce2ace028b4fc4b710b0ead9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 14:47:56.055+07	t	2026-10-25 14:47:56.056+07
+58145d02-552e-47a0-8b4e-8a6f4dcffb34	0b9d077804508013be68c452a6c2b80bad74132564b190102ba1ba3cf70419ef	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 15:20:47.101+07	t	2026-10-25 15:20:47.101+07
+a678a846-e6a9-409d-b1ab-705ae4e89223	e578d76a0a987b9d536dbb590ae59c54fbb728cca28e1692f566b3d33170ca64	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 15:20:52.842+07	t	2026-10-25 15:20:52.842+07
+cf9cfe56-5067-441f-b474-8bb3b6a5f967	133e8993744171acf1d64897851b4c970186e14e56a863343d0f1e0f6c19faba	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 15:54:58.538+07	t	2026-10-25 15:54:58.539+07
+3409181c-7f06-42a9-821d-e37ab9321d07	78e3484bce12887aeec7d44ff96e2fe537d6150a188ece1299a401764a3946d6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 15:55:07.743+07	t	2026-10-25 15:55:07.743+07
+369aee0c-d9be-40e0-b20d-b06274f780d0	403628b38e5b0c0658cd362a894ea11faa4546500f22d7fb370559fb8b7d3604	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:01:08.416+07	t	2026-10-25 16:01:08.417+07
+855db33d-e90d-468a-b048-a7a17e84bc27	f8a46161580c13d9c15e5ee0f04352ec27d90c19f12e55f4ed6a298437bab0c2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:45:54.546+07	t	2026-10-25 16:45:54.547+07
+d4d105b1-10c8-47a1-ae06-377ff8f2450e	0ad45a2a6469b914e2a96b805c761b12378b1161ab8d3a495676463bf2ca350e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:46:05.886+07	t	2026-10-25 16:46:05.887+07
+74d5affc-e480-4759-9373-1a40f3b07346	8ba8988e5221f750a54443908bdcd372527782750dd4dfcfaca81ce344580de1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:46:18.142+07	t	2026-10-25 16:46:18.142+07
+573dfcae-e8a9-4756-b47f-be5d0fe95ac4	caca7ab4c3654c118df5e8320736c2c6d163e569c4d413190794ac109c3e2541	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:46:27.482+07	t	2026-10-25 16:46:27.483+07
+22293eac-2505-443e-a8a3-6a7ac80fbc4e	6c3347b1673e33a8a9137dd0acabd8d45acbbd48b6573c3bdfbc88120de8c00d	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-23 09:56:25.925+07	t	2026-10-24 09:56:25.926+07
+00c6bdd8-72d0-470e-b22a-032aca5ffc77	f39f878b59c3447e1d1782b9277b9600495180f16631ee538b15c3749c861384	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 09:26:40.294+07	t	2026-10-24 09:26:40.295+07
+ff2648cc-f754-4d5f-8c9d-a6aa68810aa9	c3dd27b46cc2b256d412d780a4e9b691416377e4d3d831ed7a9a3c35e49cab1a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:53:22.643+07	t	2026-10-25 16:53:22.643+07
+cd4db5d8-1881-4d26-a747-579e96ffa966	55f3bcc51daccadec3a1b6d9c1569a5f1ca31a607a4e96d1ccc7af25eaa3715b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:58:32.353+07	t	2026-10-25 16:58:32.353+07
+cb0dbadc-0929-4c60-b34d-87ef57ccfe2d	47e5e640d7a2f0bb4b43b637f4e8509d169559ed0c6f439719d835da88c04f35	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 16:59:18.72+07	t	2026-10-25 16:59:18.721+07
+f83e3cc5-c675-4015-9720-5523ddcc7e83	02d2bdb411b68890e0254db9aa72f20a24f63c7dbbf7a2ad8af3a858e4a4d4d7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 17:02:01.849+07	t	2026-10-25 17:02:01.85+07
+634eaaf4-a849-4ac3-a3a6-499add4be53e	9a1380df3ac70e16a0c0d77f2254d9de296b7d1652f2f2fdf82d03852b1b08e1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:43:57.239+07	t	2026-10-27 10:43:57.245+07
+1a0b3a79-81a7-452d-92c7-74889e43b6e0	7f3e233b737e1398676c6308541296c0523ebf42f59671e8cee02df4104ded75	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:44:12.519+07	t	2026-10-27 10:44:12.52+07
+63dce976-663f-42f9-8d55-d709968408fd	dfd52abf4ad75ab1b1aba113706fc8607351985dc7fd104f2f274b291f683e75	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:44:20.745+07	t	2026-10-27 10:44:20.746+07
+c124498f-0069-4d7a-a6c7-2a33790b1325	bb9c8e7c4c50f3abe7be6f404a220339202f43347da5acafb6f60f4fdf39bc74	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:45:59.258+07	t	2026-10-27 10:45:59.259+07
+4e2281c5-3e4e-4ada-a970-810c2394fc0f	21395aec90c447953aa67e48430c83d03df6c973d5c2c511281022d19bbb5bc4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:46:51.515+07	t	2026-10-27 10:46:51.515+07
+a1e155fc-9acc-436d-8474-6a0094dcd01f	6dbad4c6a9cc68cf0e59797817cc62c5a3e20dd14c05693be4a9cb497b0218bd	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:47:13.254+07	t	2026-10-27 10:47:13.255+07
+a0f78031-ca40-4a6b-9f63-f9687cc2808c	6bb050b80c239a6abd5065c79077d50e06d0587b0c4cf9f4ea7cda9a65b314d7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:51:06.482+07	t	2026-10-27 10:51:06.483+07
+0e3b6aa9-551b-4a9c-978c-edc8f65bc6ba	e52332621e735684972831f8d605fe31905e26c463c7efddaef59d0b9d246f2d	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:52:02.114+07	t	2026-10-27 10:52:02.115+07
+01bcc7e6-515f-44c8-b0de-80a4780e0431	558b0317041184df24961114d77883d12091ee5c1b8cd912908c734f39e70069	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:52:24.876+07	t	2026-10-27 10:52:24.877+07
+5c93a84d-d1eb-4925-b89e-0c24560bf45b	fa538c753ac0c6be5348690e1f771d3b1bb391ea49d028bc4c7d87cf67a8efed	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:52:28.66+07	t	2026-10-27 10:52:28.661+07
+78836aaa-4456-43fb-965a-837df2142dfc	cb669bbf16a7a4d6eb1aae51e09a728b710bec4f4114cc3d36d2d3305ac00257	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:52:47.891+07	t	2026-10-27 10:52:47.891+07
+1b8655d5-6d4c-4414-94fa-ac62c33818ee	e592794aea3c037959161b9b52b23b97789f3a0ea6283104f1a8f73162965810	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:52:50.17+07	t	2026-10-27 10:52:50.171+07
+9c67b9b7-3c2b-44ae-ba5a-fc3ee4cbf438	1038d0640593ea65a2075eb3e2dddadc5c3d56d0e579cff58b691224d6370bd0	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:53:11.354+07	t	2026-10-27 10:53:11.354+07
+59f0c428-156d-4ee6-a6a9-b2ca233b24aa	fa940570d7454a242ad7ef2a321c9d6bec6ca94d5845b4a01ce5621f83e0ea68	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:55:02.974+07	t	2026-10-27 10:55:02.974+07
+9b3ea21a-ec1a-4d50-99c1-5786a81f7a3a	270b8962723c058c3cf5f1162891f0e4644ad5b927dfb4fe0fe86fd84da9a008	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:55:23.928+07	t	2026-10-27 10:55:23.928+07
+194baa0c-ae7a-4e87-81ae-96294bfdd2e8	8580dd6dfb7a40c17192a8a2cb3e1731994b9d208565f8de3bf4a76372993224	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:55:28.13+07	t	2026-10-27 10:55:28.131+07
+a8b7d82e-8b80-47ab-aeb6-66852d7fa6a8	13c35e03ebcd30b0d716b6be0a09fc9169ed0d7d1837a641d15071be7d452e68	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 10:56:17.954+07	f	2026-10-27 10:56:17.955+07
+0f246410-feca-4ddf-918b-54fba2c97e84	6f897fb8e6af4724ae4617b9ed191f7b4fd2d6df129702496a626b1b94bd5ad5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:57:29.901+07	t	2026-10-27 10:57:29.902+07
+7b6dd18a-7a70-466d-b027-670d4f4ebd4c	3f57e20c233d420dfe3175021a44038001a57a75f681103e4c3173665223dad6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 10:57:51.973+07	t	2026-10-27 10:57:51.973+07
+cb96146a-5026-4499-9820-26013dd380e0	6409b3c2f9379f9461c10e4bd8903776f465521750f8b2a9c8bac11f496dee3d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:00:08.767+07	t	2026-10-27 11:00:08.768+07
+f70b0184-fefd-4086-b2ba-16f1ba121f99	4b60edf7f9a3d977dd179042ab88933140fd80f9f39e8610c56b078501cc91a7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:05:47.597+07	t	2026-10-27 11:05:47.598+07
+5a4f76e2-90a2-46c9-af38-2804b2bcdb27	7ca856ea27a6d534d8bd2a233670be14ab85bde655fce657a60b4fd6dbd23984	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:19:31.67+07	t	2026-10-27 11:19:31.68+07
+1b2e96e4-236f-45c1-bff1-44d52c2e0bb7	71c9457af9336498163137429fbb562bb7835cf0929d4df7c8aca35a317ec0b6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:19:35.119+07	t	2026-10-27 11:19:35.119+07
+2a3f4521-1755-4fb9-a631-b3272e4ce975	5c9aa1290787197d9b3ef62b9d302174a8a25926ade8e55ba5edba65d8ebd267	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:19:58.074+07	t	2026-10-27 11:19:58.074+07
+9461e9e8-e572-46e6-84ed-6d186f534cbc	e21040e2c876abfa7c463dd777fc92f66758f8c2afa53d5fb50e12c1dd8fa02a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:21:30.37+07	t	2026-10-27 11:21:30.371+07
+0d275806-fbea-41b0-9c5e-cda5f87897aa	704cfd74ca6422d9838be13ff66ff5080aa29edf6366be6b15f19fda51715525	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:33:03.915+07	t	2026-10-27 11:33:03.922+07
+3109c37a-4948-4273-8373-1668fe969e4c	353d2911fb873ae3c7c8ca4f1903c4dc518febea3ee23291e334f5326260082d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:33:18.677+07	t	2026-10-27 11:33:18.677+07
+de45a969-814a-496f-af5f-534e0f8d9141	4cb3de34c0042973b1e912466f0b8972c4554ec3c9b204db8511f19bb97bcfc8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 19:34:12.188+07	t	2026-10-27 19:34:12.193+07
+328e3b13-c302-4cdc-b65b-d78b0942ec04	56304439d2de6b39d3f5af83f06c6cd3384d7f7dde009c5ef4c9ed691b870505	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 19:37:56.158+07	t	2026-10-27 19:37:56.158+07
+77e3117a-9fa3-4dc8-a1a3-38ea166e7717	0e1aef11073b89b82f90b7b6ff19549d61e67a537bedd97f3f53e56701d1c9c2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:12:23.384+07	t	2026-10-27 20:12:23.384+07
+904c42e0-501b-4c6f-bf01-998625d9fe99	1ed5735464bdea7865d7194a0515ec6c8d3d64ce90a7ddcdc7e9132a90ba983d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:14:17.218+07	t	2026-10-27 20:14:17.219+07
+4f31d8c2-017c-477d-a80f-f941074872a8	bfcc71bddb58bf766ee6eeac6b7ec2579d9791884db9dc30e480d0ab745bfb61	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:18:10.007+07	t	2026-10-27 20:18:10.008+07
+beddd676-1a52-49d2-8b72-3c5134ecc282	886fc673e556b2dd7bd044a27454fc3808ceb020e984f3291afc2641e3ef69e1	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:18:12.96+07	t	2026-10-27 20:18:12.96+07
+7c112f8f-7a39-4be8-9df4-90678cd72461	9969e4dc6594e462ac7ad66ef4165bd8b337a17d95fff755dadf462e4a2dbcc8	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:18:40.118+07	t	2026-10-27 20:18:40.118+07
+7ca44a13-673e-4b38-93fa-4d0ae913115e	08c0d5b5dc2aaaef4140d13c2b819ea3b3e97edf0a48ec9ce9b6a579fc69b789	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:18:49.327+07	t	2026-10-27 20:18:49.327+07
+b7925908-e1cb-4a75-b78d-e7b2dda5adf9	5e064047bbdcbf3ed59f6818c9f403e8b28881526b5badb6400ec451a050848c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:18:56.619+07	t	2026-10-27 20:18:56.62+07
+f99c3f5f-c125-42f3-bcc2-54963c4a5073	ce08f35a8cee28d816bd6f2b052bb5d1143ece8bfc28b7915f012719d1c6890e	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:19:04.505+07	t	2026-10-27 20:19:04.506+07
+d69c3190-ea09-4198-989b-a40813e70a90	2fc41e94e68aac9a6ce02710355612514ef08d6ccba1fa3526d6e97529253261	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:14:19.792+07	t	2026-10-27 20:14:19.793+07
+c1daeb1d-826d-465b-9ae7-39514ea2b24c	003e93468c5b65eeabb44c7380f116c7d0d6e3354cb30e54dea4a32024e728b0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:19:23.914+07	t	2026-10-27 20:19:23.915+07
+3019c577-1e28-40c7-8a04-5b344aa6f1d0	2828326b1c2b312eab41b7a58568471a6517c41e7a0c6ef36c98e134ecb14c9d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:19:26.478+07	t	2026-10-27 20:19:26.479+07
+4e51e96f-e591-4027-a7e7-71b1ed74bfec	c2e60ebed1bf918909a8c3db72db06e0d5c0663422663a3266098bfbdd70b814	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:19:30.752+07	t	2026-10-27 20:19:30.752+07
+aba68fec-a96c-4fe5-a4fa-984ef5d3d0ac	c69c4da20ca4b0ad53418c4636af35d5dc82e232c30c77e990a9f3ca7f542e5d	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:19:12.833+07	t	2026-10-27 20:19:12.833+07
+332cca5e-9c77-4369-9af6-35e59cbbb8d0	4eac60e1df4158b4536641564c5930bad5b9f05055385259a2a5b3b456f6e135	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:19:45.697+07	t	2026-10-27 20:19:45.697+07
+2eee26de-df29-43e3-b72a-d846b305eb36	ae614e067b6d04058057fc189de82881edff2c06be4dc18a6200c686ded75d19	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-24 17:34:43.251+07	t	2026-10-25 17:34:43.26+07
+dcb33e76-a883-48bb-ae91-0b5f39cb68f4	545ca11c2643ae8ea684758c14c9f4d4694ef4f53f07ad66f94d83067572439b	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:20:02.541+07	t	2026-10-27 20:20:02.542+07
+6ec7141a-f7ff-4a92-a1cb-88e6a98f58d4	4f9d2aa446299bdb7f8835fb295f904ffde50ed8e169d3b2f601001705bd6567	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-26 20:20:42.972+07	t	2026-10-27 20:20:42.973+07
+03c033b7-ecd1-4d34-be73-607a1fe1c331	65c779dac795f56afeb22fa4ce57531cbb0fc6539f4f84de70e4b39ecd6ce128	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-27 12:25:18.376+07	t	2026-10-28 12:25:18.383+07
+407cdadd-2f84-4bbc-b01a-540068e83db1	b931419e630c658841f21d00e27f5466d25e192a099420e3f8d35699b3d7408c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-27 12:25:23.303+07	t	2026-10-28 12:25:23.303+07
+6f678bab-1b3a-4b1c-85eb-4d1312ffccd5	ccd1f603d70dcda2a7cb9b806d9e50b948d629e5b1bdf00fa5907d796e623ae9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 12:50:27.773+07	t	2026-10-28 12:50:27.786+07
+69f2e901-306a-4efa-b5a9-aca220fc9595	ece70cd33ae87c02ce4f3caf59371fef0f622780fe0b593f5caca6e1b48e267f	92874248-d2e4-4503-87ff-359211c92c19	2026-11-27 13:00:15.872+07	f	2026-10-28 13:00:15.872+07
+3efc6f2c-b3b6-482c-b398-67aa6cb940a0	046eb7e7f2832222c9abce56d449dff19be903464d0df6ec0ef7776a19d292cc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 12:53:06.649+07	t	2026-10-28 12:53:06.65+07
+d64689de-6f10-4207-922e-6923758ac33a	d5e1996af9bc38f217dbecadababa553527bc657cce364789c460e9447d30b8b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:01:01.863+07	t	2026-10-28 13:01:01.863+07
+813fee5d-e4da-4a29-94e2-62dd797bf7c1	b8b15df307978b23f9495cd68ecfcee7a57ba8650b58f893ee2ee6419817294d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:16:03.135+07	t	2026-10-28 13:16:03.135+07
+6dd834fd-8865-49af-a023-28b6bcb61c6f	6c7eef89de4630c2238b1c0b735e54833625b5cf7f694359c8be7976e2421758	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:23:02.222+07	t	2026-10-28 13:23:02.223+07
+c1e04610-2e63-4b9a-8eba-84cea15235c7	f2383bdce454a6cc2d22cc723e0308130ecb5d63d4123efe184547caac7ae846	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:23:16.154+07	t	2026-10-28 13:23:16.154+07
+10128d7d-1975-4ead-aa57-375494e3d0c6	0b7a9f7af61808668236c7eac2721dd52f0de7ab2e2d17b5264e6813a940ff77	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:23:32.511+07	t	2026-10-28 13:23:32.511+07
+f6a00757-ecc2-4fee-ad8c-5b4fe9df79bc	85be886634bbb925e2594e3f5d1ab1f29d8678fc0b5929299aaae39c352649ab	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:24:10.015+07	t	2026-10-28 13:24:10.016+07
+a7ded4a8-7161-4c85-89bc-26ec3867aa2b	0be7139be561daee1f316dba75be9273bf27de19525f4029174df26c9bcb3dff	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:24:32.723+07	t	2026-10-28 13:24:32.723+07
+ca004735-21e6-4fba-b58a-d4d7ba6317e5	000d1be69e1e7a355f6a2e42932f66e2035e4ade2d5420ebe59e16969ef4b927	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:24:54.663+07	t	2026-10-28 13:24:54.663+07
+4961d21f-afd3-4b95-8479-a56ae397e937	e50fa0b40938eab6feac269c0f7fb8e816db2ee3f02a00d7b998ab4f2b1b2bd6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:25:08.959+07	t	2026-10-28 13:25:08.96+07
+04805347-4df6-46a3-bcfb-ec6579618efa	472c227826b01ef747533ab2357d5e82137c379a52e7b5b340a8f3f4ce043b54	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:25:22.145+07	t	2026-10-28 13:25:22.146+07
+7d811737-9f4d-4fd4-9c2d-19ec26ed4d4f	174c160440e5db4deb57a69903df2feba65e26c0b3f9940a9e07eae655d764a6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:28:06.371+07	t	2026-10-28 13:28:06.372+07
+2dba5a8e-8368-49b1-aef9-f94df2247b71	d64fcf9f245b6731f6a090838da8b18e3f4b08fcf68ebe47a2a05da2cbbb03d9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:09:46.53+07	t	2026-10-28 16:09:46.544+07
+6b542ede-824e-4483-a12e-0252b96934cd	24a0b8d5b55b15328a4f3013946c0f8a5f787c0342f457f9698d2eaf9a875045	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:17:02.096+07	t	2026-10-28 16:17:02.097+07
+4ee6ae58-0aee-40e7-a135-93a09c99f730	301dd6ef5e3f56573526cf6822600c2a4780bc74cfda4d001351ae6a71e9af7a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:17:17.59+07	t	2026-10-28 16:17:17.591+07
+07deddf3-3295-4c06-82c8-7bc2a5660852	7a0c3591cc2b2bda82800d7c60815f6eb26e510820e7db3c3ae4e9bdcfbca09c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:21:10.112+07	t	2026-10-28 16:21:10.113+07
+b6810e07-10a1-4cc2-9bdb-0b0d4efaf018	334bff8812d9a724cb92cd85793f84e79a8b5d08121415f683a3104efbb7a875	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:37:25.021+07	t	2026-10-28 16:37:25.031+07
+d6b23435-75b5-4219-87d7-973ff6efd4ef	2b1e4aed389ca680804bc75630178482f52861a0611d98830b7e45a1f6bf4b01	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:37:30.496+07	t	2026-10-28 16:37:30.497+07
+6bc10d44-0993-43e9-8cac-1de16a526e54	11d02d4aaee180c552d910881de9a3d8987dec9e0d91a2972d74abad4894a2cb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:39:57.248+07	t	2026-10-28 16:39:57.248+07
+5caffeee-c5bd-40c6-b46b-d7115112cd45	48b6c8b93efa90cc76fe484acf2fed96d2d0ae43667831f672b97b8499cf4968	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:39:59.951+07	t	2026-10-28 16:39:59.952+07
+d38e1ed2-d6f1-47be-a6c9-b148446357be	b99d0c3cd1127e059e587717972841b3a99ae96503268a9f64c96c8ae59717e2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:40:50.441+07	t	2026-10-28 16:40:50.442+07
+c2864e37-d98f-4ce5-ae32-edc685c99211	4dd45494eb0bfaaec74d3a433088e6aad788874d888bb0544a1e6edda60b173d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:52:16.326+07	t	2026-10-28 16:52:16.326+07
+97fc2f0d-5340-4c0c-a32a-2f72d1201b33	50840a4f7ca9cee23bdeb6b23a3141f299f5093c017f6443fd4e568ba5abd02e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 16:52:24.768+07	t	2026-10-28 16:52:24.768+07
+85244e64-eab9-47aa-a9c6-448ca391fece	cee2640464cd8930f91828d73d892078175f9a39dc7c6097f26d719626e3be40	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 17:21:38.967+07	t	2026-10-28 17:21:38.968+07
+44726147-2950-4897-8793-2cc1e57e826a	ba52917adbc4217285dd127d7e68bdf64bc2dbf9c0457e43e8f6faeeb520720c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 17:24:02.276+07	t	2026-10-28 17:24:02.276+07
+2a558cde-9a49-4004-9f9a-b6441c836e4a	28365e956dd35c662614d9e43b1fa1ad27e1b0f13d59e7a6bdbf7de82e76d0e6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:21:48.784+07	t	2026-10-29 11:21:48.793+07
+85ee7486-d980-4c0b-af26-5221f1fa2975	57566cbf6d168c3590fd71e170d7a08ba7ad07171ce0a24ad0ec235c82efd1d3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:28:22.396+07	t	2026-10-29 11:28:22.396+07
+7deb8a4e-57d2-434a-9337-d173aed097f4	25f8ce597c2a0f2b4f20d047671156374887f6cd5f86493b0663fde94b1fc172	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:29:43.264+07	t	2026-10-29 11:29:43.265+07
+cd863092-3a03-4009-86a2-4f19cc4727a3	c01b7b66a3bb1106e8d72ad1a4ab77499d62784c661bf85677709408049004d8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:33:21.989+07	t	2026-10-29 11:33:21.99+07
+85892780-a2ff-4f94-b56e-4abdd4c5bba7	6ea9ff1136d5b3dea48f88962a5b6bfd8b60cdea33b7e886a7ad9538ad835156	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:34:50.435+07	t	2026-10-29 11:34:50.436+07
+ea2233c0-10fd-45ea-b497-ff401845cf3a	914c2f9fdd764d67e7941c56f316218332176f327916d0c6bf67b14920373d8c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:35:03.832+07	t	2026-10-29 11:35:03.832+07
+b5b948f6-f324-40cc-a04f-86dcca3f458a	1cc86abb263d3b6fbe92895f4392067674697a93c0f8cb915d24927bf2928bc9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:35:20.029+07	t	2026-10-29 11:35:20.03+07
+b2396c17-9f0f-4dc4-b96d-da2f956a4348	f93bc8016db0d7957013fae3897f0d7e3a8a86e8cfe5d78ee422538d966886ff	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:52:11.068+07	t	2026-10-29 11:52:11.068+07
+bda51ce5-a4d8-4287-b7c0-f91c200a79ad	523e403640f5b07d083c7cc9b550e4215c0af95848f08f8cdf411958ca398ac4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 11:52:27.954+07	t	2026-10-29 11:52:27.955+07
+686431cb-76b9-4911-a5c8-f2d93bf682e8	dc855226a5e3dfef302acb1b570ef8138a47bb55be556865a2529a45135a09bf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:16:07.615+07	t	2026-10-29 12:16:07.616+07
+6be6b25c-cda1-455d-b3ea-ca4d8b86d82f	732d13a47659acc8646339b47825fb04c2080b2d61b9d78e018adeab10d8a019	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:16:15.305+07	t	2026-10-29 12:16:15.305+07
+6cb9527f-e23a-4710-b9fc-ecaf1d330869	49785acf9381e0032d954c5a015d8115acea2869e9db531f2c3553812e8b0487	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:16:44.344+07	t	2026-10-29 12:16:44.344+07
+232f9d4c-8034-4177-8e29-b9149fd572df	3d2eac0dab28006c384c0497bf03305dd6c13a9d106307951984605979d655a6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:21:52.419+07	t	2026-10-29 12:21:52.419+07
+1368ab84-0d98-4b4f-9f65-3bccac3b6981	dcac1d76e1c44ce666b7c50ab9ea777e20e173cfdfb026ced3917c6274da0875	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:23:06.899+07	t	2026-10-29 12:23:06.9+07
+f8447b00-3ab4-4a0e-ba63-a83b267b8050	7d1819766efba62be23cdb5f5860b56e756b73deeb193611b713e1d701a04518	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:24:23.554+07	t	2026-10-29 12:24:23.554+07
+a1f8aace-d3ee-48ed-a8a1-45b5b8eab838	1b3d5eaa75bf01b8d4cb08fafa144df4b3166cd74896ac8e1904ff684cde847f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:25:15.413+07	t	2026-10-29 12:25:15.413+07
+bc7c7108-f266-4b1c-a2d0-403bfd39957f	8429f9620b763fe8a209be344e8d1a0c12904a309b3ee0faa8451514eb66aee6	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-27 12:25:29.423+07	t	2026-10-28 12:25:29.424+07
+ee6d9760-5144-4547-abb7-0d0fa1b3576c	3fa75556220671ce9d17ef5f66d8c74d04b55ab759b19d92a5b6b0ffebc42370	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 13:30:23.492+07	t	2026-10-28 13:30:23.493+07
+62ceac88-23fc-4618-bfcd-db5075360029	01f1b210ea1ba0de62b5c603be4a205d69df9a44c77752eaa2583af808016aeb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:27:33.918+07	t	2026-10-29 12:27:33.919+07
+98f6824c-419e-46e9-b7a2-a4b1c9758101	13bb5b2b5ffe3917a7710dd491ecd53c93c5521b864dc63aeb001656fa63e79a	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-28 15:03:21.597+07	f	2026-10-29 15:03:21.607+07
+4b5f5bdf-56e0-409c-8a70-246b232d4649	f601f6ccd164943efab705274220933a628c47c1acabbb568671584c01227400	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-28 15:03:26.569+07	f	2026-10-29 15:03:26.569+07
+60b1285a-55a5-4e7b-9b3c-708b74cdf9c8	afb684412af83d9717d16420f703a77380c546239bd68bc48f244610a5dabbca	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-28 15:14:58.956+07	f	2026-10-29 15:14:58.963+07
+7e78c6ed-692e-428b-8742-002c7aa77457	8119e911d37771479f614efbe534ec4368ed3fb3299435f07418ba66a6d46f0e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 12:36:29.829+07	t	2026-10-30 12:36:29.84+07
+cffcbc1c-98d1-4187-bd77-75399237de61	b26ba7745c0de1ccd028083ed69f629e8a4c27cd1641cf3de5caa38d966df0ce	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 12:51:08.424+07	t	2026-10-30 12:51:08.425+07
+105ba998-1f36-4947-8f44-3e8e4611f3bd	c56ab17f734eb201a55831fc16e354df1102f8e19cbaa2236128af0979f54d25	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 12:52:18.524+07	t	2026-10-30 12:52:18.524+07
+c439f434-e9c9-486f-80b6-7442ee2ead95	a69c9576e27c966ba497750977411ceb6ba4bbbb0e783bfbfc2d8ad3599da059	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 12:55:14.07+07	t	2026-10-30 12:55:14.071+07
+076449bb-b321-4c1a-b556-d671ed377955	d89f955b22afa71d9529d040297e421cbe822e244d8254f9807274b6e127c397	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 12:57:36.705+07	t	2026-10-30 12:57:36.706+07
+371d8154-77a3-44fd-95ec-ad32fdb2fb65	370ebca25d65c46bc88fc47a24680dada08aee5e45f7d524b62a1e806bf87c05	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:00:08.017+07	t	2026-10-30 13:00:08.017+07
+cbcf3e0d-8996-42dc-a804-de9fec416c68	5c473601edfdd0003823238c23f7407bd8922ed8ecbf9fad5a54ef3055eea501	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:11:15.369+07	t	2026-10-30 13:11:15.369+07
+06ce0f7e-0736-4553-b237-31e6fddc642c	04d12591f3c0d3a02ec24b2abd9fdc80d289155582a6b293aaa6b696e9f7fda8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:13:52.114+07	t	2026-10-30 13:13:52.114+07
+7dd2f729-0da0-4b23-a3a6-33693c679806	4e1bba4c82dcd6b155093db9d3f19391c48d165ab6494a0e813504b3415eb3aa	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:21:44.094+07	t	2026-10-30 13:21:44.094+07
+6f5a6d68-b0a2-4ebb-9235-761065777f9e	eca04e50c0fb0e218ebf816af5c843c2e44b04a29143e62daede71dd730ebace	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:24:16.397+07	t	2026-10-30 13:24:16.398+07
+d928587e-f2e3-4209-8cde-6745543db630	5949043499d2d4f9561bcb32ffe6fec1b11f43239331508aed04a6768e384bff	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:26:07.134+07	t	2026-10-30 13:26:07.135+07
+2e134e4c-b15e-44ac-8220-22ee53af68a8	8b7060897467a28b652d338cd6688e0fcf62b8d5f66baa2a85ff674252e42336	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:28:27.684+07	t	2026-10-30 13:28:27.684+07
+a4141665-0ea8-45d3-9c83-7e2ca14beb89	643c7947664d9199e8c759576fd6f844cfe51e251173559007c03b6ec381bd0a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 17:16:53.769+07	t	2026-10-30 17:16:53.776+07
+3a7a8358-a898-4668-bfc1-e402f05c56c1	90a946aa6668b53d87456f63a90231d01c1840de54f0c2116f4817ef0ebbb4b3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 17:22:36.966+07	t	2026-10-30 17:22:36.967+07
+ab4c222e-3538-436a-b421-4c94a4da0ab6	e40fdcd629035f21eee951dfd5f57828b85f3356027200cabdb8a42c8cf51922	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:21:15.551+07	t	2026-10-31 12:21:15.575+07
+1e3c3c95-c694-4b3e-8baf-cae043cd33b3	e2e85592cdaece3757864ce125c85826bfa65b215a678322e8a6608134baf447	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-30 12:31:33.056+07	t	2026-10-31 12:31:33.056+07
+75139a9b-a547-4df7-9f0f-2fbf923a79cb	3ed0e2d350fd0b2288a175a8941d15d15853a6d2971f4d49cd09884422a353f3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:32:59.81+07	t	2026-10-31 12:32:59.81+07
+a6d43157-9898-4450-a9c1-a5c07dd73886	a179c2e62f8dbbaee4f9aacaec2794e893a823cfb88717f38a12203ba7a3be6e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:48:08.842+07	t	2026-10-31 12:48:08.85+07
+b4572f80-7ae8-4a4f-a6c1-bd46a28dc46e	0ea31c525e7f96c276b3234bff02098fe79f3650bc5c241d12bd9e19399b9249	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:48:20.395+07	t	2026-10-31 12:48:20.395+07
+37b5fe14-a8d7-430a-8a07-1ecf423569c6	c9a4daade40b66fa7b3062bc98073ba90be02b1ceb34bfc33f8b42f161cf9a57	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:53:16.442+07	t	2026-10-31 12:53:16.443+07
+35b72600-0f27-43f3-a1de-9f362334216d	6bc17693e05bdeeb976bdeda6191d9c5daedda554313567f02ea1f02446cd3ce	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:00:17.115+07	t	2026-10-31 13:00:17.115+07
+44794a85-a0ff-4940-bd8e-278e421fd477	1ad459887f5146c38abc09b3c0d8a933b66fd75d549af7fe16e7baf5c39a42bc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:23:11.847+07	t	2026-10-31 13:23:11.847+07
+43eedf4a-42e3-4a38-8258-1c2eebe8e0d1	5fc1e9f030b37e89e203390d59edb0c50e6e6c9e27eae68a7a2a17c598faeb13	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:23:16.117+07	t	2026-10-31 13:23:16.118+07
+00737b5a-8da3-4800-9d9b-bfb137661255	99ac899a2bdad7d215b8c4f1760385d1453cc3fcf63e2c5777089e52bb347dc7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:23:55.997+07	t	2026-10-31 13:23:55.997+07
+ee30c059-325f-44c9-96d6-9ba8c35c2d5d	6c4d4efe2388dedfe4c6006a0bb10cd20a144c783d53125a8d94371c77a2bcfa	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:24:18.197+07	t	2026-10-31 13:24:18.197+07
+36468ef6-03fe-442b-8bc8-a9314b1836a4	ef5cf949edf3ff3eac268c310368e96af74d6dc9b02b2c73543f1228a5e648b5	92874248-d2e4-4503-87ff-359211c92c19	2026-11-30 15:59:54.12+07	f	2026-10-31 15:59:54.121+07
+992e1197-c384-4a16-997e-304fd79d2142	1ed4a9acedd52ec6e7c551b3d64d73e79e93609ed401dee43c6f405033354f89	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 12:29:28.672+07	t	2026-10-29 12:29:28.673+07
+fd9462f0-405f-4fb0-9a18-3c108b87cff3	7df573450f8c4b3f13c7ef36df95fa09ac4036459ac765baa47fd3d91075c492	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-28 15:42:39.253+07	t	2026-10-29 15:42:39.264+07
+4a712f46-b355-4e64-985a-d45900b3a350	1272d06fee3ad81027530d0ad9b54e7aba04a975e8039260755d269d8c5866e5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 13:33:26.783+07	t	2026-10-30 13:33:26.783+07
+91d91e75-278d-4a17-af58-51e57f14054a	76f41327fffeaf2c8d77b30facca02cbf0af97617c7d71481d7c8785c0b93828	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-29 17:23:08.897+07	t	2026-10-30 17:23:08.898+07
+f8c155bb-8c9c-4a8c-889e-c73dd7099ad6	42930dc8ea29ad4e4119417978b564b742859be6a028268bf25a7c43b9296c33	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 12:49:28.58+07	t	2026-10-31 12:49:28.58+07
+6a77f8f5-0543-4dbb-9153-84584e944bdb	3364ab40b9f36a3704bdc055f5341cdcc76d1aeed03012e8dbded02f94e8191f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 13:27:58.932+07	t	2026-10-31 13:27:58.933+07
+3dd450f2-9d15-4d25-b4ee-f50ca0b70a94	847130a41bb6ae22462266dcd18195befc04e224a7a62d507074d7ee2c991d09	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 15:50:40.549+07	t	2026-10-31 15:50:40.557+07
+6c256cd0-6cc9-479a-b498-ceae831fc801	4f2ea27345b22b7142df267bf8e899d379f97a8ca0cfcc32960a23a34a453408	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-11-30 12:31:33.968+07	t	2026-10-31 12:31:33.968+07
+563e3051-7be4-43a3-bb41-dc72e6eacb83	c0834cbe0c541fc88a2c16c681f0bf9021cbee4a0142218307c5558cde69c20e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 19:30:50.536+07	t	2026-10-31 19:30:50.562+07
+a69a77ed-5cd0-4eb9-9a90-0e36653d0e22	2a1cbbce09d321c85ca3663098d4e97bbf09271f555bd04f9ff94751d721879d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 19:33:01.142+07	t	2026-10-31 19:33:01.142+07
+b59d5a50-9d88-49dd-8409-0cff9180e653	6818a490adfc205b6c7f3986888117aba41cc06e1761c522f599bdd6a50cec5e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 20:31:22.358+07	t	2026-10-31 20:31:22.379+07
+bc9d79a8-96c5-4a33-a0e3-06b836a5098b	5d0fe32496cfefe93c1271002046464b91fa9c2b43342c80975de4ecd88792c0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-01 16:27:49.309+07	t	2026-11-01 16:27:49.322+07
+77a8ae69-40a9-4eae-a837-ef2fb94d4809	bd16dadca4dfa13d510fb2cd032a6a292cf60869939860e64b77eadf36ecf1ba	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 09:42:07.549+07	t	2026-11-02 09:42:07.561+07
+c5afacc6-5dbf-46d2-a2ac-c811f95ad879	2e0b413fc0f098935b5a6416b8ec0f9eba56ce94541c1273ff291d7c281a84cc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 11:02:10.042+07	t	2026-11-02 11:02:10.045+07
+ec5d7c73-37cd-4d81-9db4-179f23049665	ef1d6fc4deee454ccdb36e7fd25a49f17793360a3ea6764ba1908177aa6f7dd5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 15:31:59.764+07	t	2026-11-02 15:31:59.776+07
+3ae0cf74-9c7d-4f68-a7bc-5be62a68e48f	d7a9650bbde1ecacee9c4a5093a9e4c3dc33694041ba2352819c7a8d5eef5fe4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 15:32:10.591+07	t	2026-11-02 15:32:10.592+07
+03953563-80d6-4b59-bac1-72d0296ead5e	9e8dde0fdb485630fff8f8d9cddd544b941aa0532b14979e94f9392b5f1b176d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 15:53:18.499+07	t	2026-11-02 15:53:18.499+07
+795e5652-ecf1-4445-a6ac-77ca265fa26d	e0144130b0058cf526eb237b965cff22b5358cf579e9abcc1d025dbb1b9c681f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 16:03:29.632+07	t	2026-11-02 16:03:29.633+07
+ac3d78c6-7323-48e1-b9ce-5a1078bddee6	91bff15ca03f00ce6ea15753c25088a0cf6ed6c60282bb5295b3fedc3ff84b1b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 16:04:46.323+07	t	2026-11-02 16:04:46.323+07
+4da64d17-6b8f-4fb8-bc12-29926848c6cc	a345a96e8b0e17ad752565802f4bf5958729be86b060a1fc5eec1eb7f9684b6d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 16:07:26.875+07	t	2026-11-02 16:07:26.875+07
+17510473-6ad9-4592-b1be-2e12004f27af	da8466b8cfae9c6c90077836c6eb9daf521991fc0f97765281f4ed54b6530bfc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 18:47:57.226+07	t	2026-11-02 18:47:57.242+07
+d0a0c643-727b-4332-9c45-5485aebba6f3	ee450ece77913c39db8e1ea2bca0f249beea2a7a9309077c920ee1ba989c79b2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 18:55:45.877+07	t	2026-11-02 18:55:45.878+07
+974d8807-534f-4710-9d4d-b406630d115d	250c206874d136cd364dc0f6241429f3be0fadd3421724fc09494d400e5db4ec	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 18:56:08.573+07	t	2026-11-02 18:56:08.574+07
+8315e2f4-0f6c-4c4b-9e94-c26bc20dc46d	9c7f91151803d486d150774b6af98ff824d688dc49dc3cfe60ded3895e58c1f9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:24:16.24+07	t	2026-11-02 19:24:16.241+07
+0d92f848-fe20-45c3-8de3-bf291b196243	1d25032d2606816379e66a9299e3bc9841dbfd5fb7c8d5f89906627734ff98c5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:08:41.767+07	t	2026-10-19 09:08:41.771+07
+1ea1d7c0-616e-43ca-806f-c80f7505ab90	c6c642ca401fdb78ee964ca6c4caf3cb29507bdd8a14e6e672ac483e11abc585	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:12:06.832+07	t	2026-10-19 09:12:06.832+07
+18744599-a836-4eee-a476-e3df91d6d11c	6e2f0a5bb917a31ea54021ad922285f82d935c0022b916fc0233f47b38f614ac	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:40:51.451+07	t	2026-10-19 09:40:51.458+07
+53b4fcf5-2b24-48c3-9605-d9494dcbd518	ba69167ad7276ac01bf8bc1a03d5e11f6714115a4735d46c04d7b70fc793448c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-18 09:53:39.899+07	t	2026-10-19 09:53:39.899+07
+ccd3c3c2-543b-4bb1-928d-77c0ebe8f941	1a434465707cf2bb78620fd6742e9ffb57f817e8494acef087848ca0361d6f0d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-20 16:27:32.122+07	t	2026-10-21 16:27:32.123+07
+cbba7242-cec1-4f85-a9e2-dc6241233901	2c96aaab9fbea2ea6a284813a330f1c1d61b4d654f60f7e9297dbb878d73e5a2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-23 20:15:15.009+07	t	2026-10-24 20:15:15.01+07
+b7c3fdd1-dde4-40d5-959a-ecdc84c95a71	1437bca59633b0a968d013109ee07c7f8004c8b7043bb3e982614be9b38c8a1a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 11:33:20.416+07	t	2026-10-27 11:33:20.417+07
+d32cc9d2-c73a-4b8e-82f2-5c2f6420ef55	0ae6d77fd4a9a9781f68665ccbce6701a0b73edd36023660aa2293cd5757c4ea	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-26 20:19:33.629+07	t	2026-10-27 20:19:33.63+07
+1380af91-883f-48b2-a26d-c2bdad426852	ed3853787a9cda9dec20cb504e963ad3839d87a090115d99d48c64687b5411eb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-27 17:24:19.583+07	t	2026-10-28 17:24:19.584+07
+b3955c57-cda3-4313-b2b6-8775315858fe	319d9c98a1210428890e7c3d0251c7e6b8a9e9019f3b8e6a310bac8efaafc816	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 15:59:02.76+07	t	2026-10-31 15:59:02.775+07
+e2096824-c941-46b4-b99b-a2224af36e78	c6ce0d98ff508182be2f87cc1b8e4285174d1f8e29bf01060c2881b965e2f523	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:00:28.154+07	t	2026-10-31 16:00:28.154+07
+47239ad2-3c45-4f2d-899f-193f0277cc28	295128b30205f2b0e004707d5d11b89e2797e6da51e0f4975bd0a221945f414f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:02:46.074+07	t	2026-10-31 16:02:46.074+07
+1e417d83-f8be-480a-93da-adcbaf143343	000ed15b448305e2b6f1f0ec6f345fc712261999456c37a0b6be215e60e66a90	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:04:59.637+07	t	2026-10-31 16:04:59.638+07
+13679579-207f-4afe-9bd6-890017e0d21f	2772827db222cd49275b3b865ee23bad22029cd6332c332f9bac4345da58583c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:05:22.895+07	t	2026-10-31 16:05:22.895+07
+11276b0f-63cc-4134-af1e-bbdb1c239309	2b838f684637c398668bba5891f206a493f0996772f09ce307b7398211f52230	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:08:05.95+07	t	2026-10-31 16:08:05.951+07
+7abc7938-9a74-45ba-87ee-31913ad5f1fe	3f6ea6729cc351e310365451f0bb258dac2e655174e4ed0386ca729d22cca9ab	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:09:51.885+07	t	2026-10-31 16:09:51.916+07
+16473751-a29f-4506-8728-1af6b4b2923c	4dd8789251cdd99395de13bd18ab55d6fe1dc7fdfda2e4383f78374553333314	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:10:58.811+07	t	2026-10-31 16:10:58.812+07
+3f757bf7-0678-4a6b-9b17-5f373fe461f5	1b5c2621c25c5815729f7a29c256acb98b3088218745ed85a3fa25b96bada252	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:15:20.549+07	t	2026-10-31 16:15:20.572+07
+2cd709cd-78db-4f5e-846f-beb45ee6dfe3	cf6bc19b49e2f519081b03de1fa88d9dd89bae257bc5c156688735576c23e42b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:58:43.323+07	t	2026-10-31 16:58:43.323+07
+87527a15-23ff-4a29-a00b-3b7e8c3baf3c	972447a8b644abe9b5cdff29db82b035dcd7b55419f25cdc0989c1da9fc19ff4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:59:00.901+07	t	2026-10-31 16:59:00.901+07
+9f32d057-9341-4355-a23e-f0fcab436b04	c5b156433fff70dda40fab4c68e9362c972aac510621fb396864ea91f1a0fe76	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 16:59:26.487+07	t	2026-10-31 16:59:26.487+07
+535a0d08-9ff8-43cc-ba7d-19d3782e3a5d	cacfcd6ddaca3f4f441144d674cc2dddf9503d932af49313d44c7f099843a0dc	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 17:01:53.854+07	t	2026-10-31 17:01:53.867+07
+beefca1f-8bdf-408b-83cf-ab1f7871fff6	06f866bbf485d7d12a9dd15adcf540fcfc9f0e1a46fbf8066629520e9863a5d8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 17:02:17.099+07	t	2026-10-31 17:02:17.1+07
+3be6d2c4-a5f0-46a4-8bf2-469dedafaeaf	25cd63bef111a36d8cea2d828a84debea86f1df3a3eb79849e3c61eb270f24cf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 17:02:42.722+07	t	2026-10-31 17:02:42.723+07
+8470bc5f-b3d9-41fa-a0fa-1110a6484647	cf18a3c14c197cd3de91605a292343a391a083747fb8063509d82bda2217f891	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 17:04:41.936+07	t	2026-10-31 17:04:41.937+07
+14209585-495c-4135-a658-bf88fc26b641	8e369afba19fd3ac7e166b844e663bd349168bccab9d07907e6af146ecc74b84	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 19:33:06.901+07	t	2026-10-31 19:33:06.902+07
+44f2fe62-ae70-427d-a88b-28aafb1b10bc	1872b5d0eddd26fac8d6d7c446aa39d01f8aa91f7e85c66da09ef9a4c276634a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-11-30 20:33:22.823+07	t	2026-10-31 20:33:22.823+07
+6bb14f79-4834-4bca-93f1-cb79b1881aa0	457f7c554642f3f1852c0f64f65637c984824b656d44c63779b274adbc5c2c69	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 11:04:25.166+07	t	2026-11-02 11:04:25.167+07
+cb18bcd6-8329-4361-a61f-3b23b5232d9a	2599000caa6389b99bcece374882ddea83476b624ceeec15c28111e815c0530e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 11:39:47.563+07	t	2026-11-02 11:39:47.573+07
+babcf9b6-b822-4a76-959c-f45ace50c7c9	ab50b02fcfb04e2f0dcaa941635ba714d7e90f11bca26df9a7cc2e4524b0f8fa	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 16:07:28.975+07	t	2026-11-02 16:07:28.976+07
+570a7b6e-f02d-41bc-a319-29c60c496d5d	db6c97d13b0ae67e167c5c180dc58178aa032a7180848c69473b08e3e5465700	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:36:24.308+07	t	2026-11-02 19:36:24.309+07
+2c82d500-9628-4274-a7b2-bd52defe0de7	881a10ea5994efb1c4c20a73ee18cb533eec577fd7bb493ea01d7315b5053138	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:38:36.7+07	t	2026-11-02 19:38:36.701+07
+4db5e26d-2661-4d22-9496-518310cafffa	462c009c19059cf970bbc25cd8419aa9165aa1cd5b7c54ddd1c55448387ba420	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:41:47.027+07	t	2026-11-02 19:41:47.028+07
+56800999-a40b-4a82-807c-5e5a0b6a2f94	b9088a8f6dd6eccf4d930058d6f40a2664a4294c08cbae94467f0e12c995c73d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:43:12.422+07	t	2026-11-02 19:43:12.422+07
+9cb7295f-7f88-4536-a281-ec88a8f4904b	3dc89c4431bdc2ef40251d82ecb46740508162ff8717c852d1adacce3b727b93	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:44:25.981+07	t	2026-11-02 19:44:25.982+07
+270e0e89-3eb7-4932-9649-04d8a2b4dc21	3ecad3345841a2a31628c6c6f6c010ee1515dc3ab51e5c32ea8f8fc2f308b110	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:45:34.95+07	t	2026-11-02 19:45:34.95+07
+b7eeca74-c718-425b-9d75-497699e454e8	15a85ae27a923387d457cf1c7fb0222e7676c00130b1e3110ea953b7ec19a96a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:48:17.607+07	t	2026-11-02 19:48:17.608+07
+e6672cd1-03db-4bf9-a665-7c98148e050e	34a10cda9abefba97eef18160d47253e07de04b5316ba65f1e131f3e9b3fd537	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:48:20.135+07	t	2026-11-02 19:48:20.135+07
+72bba95e-98db-4c49-b2a4-7ce366b83ec0	69620b7560491bcb5fca3e419520dff8024e49e615128fa9daebe55c96e1a697	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:48:34.623+07	t	2026-11-02 19:48:34.623+07
+56deacf3-0b4e-437d-810d-32e2901197ee	5d49d33ebf351ab6fb84867deab21801aaa6ed9aaa29d04a4815150841e83826	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:52:31.009+07	t	2026-11-02 19:52:31.01+07
+3e05d3e8-30fa-4369-a961-e228c871a094	2920025fd5f6020d7f0165e02973029cc4bf9033a81c1bf0f6306728f8ddadc8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:01:44.15+07	t	2026-11-02 20:01:44.15+07
+c3851db3-091a-4f65-adb3-8f1367c1d385	d2270369b098d554c07591b6704e3c97a069a13c434cb1ee3c99d177b2247dd1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:01:44.87+07	t	2026-11-02 20:01:44.871+07
+58ad1029-681d-48ee-88cf-e573b389f29b	f52623719d1f0cd9d107a922ff7d078f6c1181ae2ca22a463a915abd2d1ac354	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:02:15.648+07	t	2026-11-02 20:02:15.649+07
+5010f96c-89cd-4867-a458-91d31e16cc77	b9f1814c1e0bb4d59a7434e2c888188f9e6961ead1992cd2d716a727bade9564	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:02:27.53+07	t	2026-11-02 20:02:27.531+07
+930a30f1-1d4a-454e-8dd1-fb1cea606d12	693f99aea849338cd5e32d0c26433dd3991195986f7cc1beec0bba2424d92f67	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:02:30.035+07	t	2026-11-02 20:02:30.035+07
+080155c8-df17-42aa-8089-ab13ea035562	88c4a9f38533d6eac0fb093bf05829cf56d235ebd3bf2416c2d2f974f0ba8c19	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:10:30.828+07	t	2026-11-02 20:10:30.829+07
+e151607a-cc38-40c3-8d76-7af70c142ba9	fe7993381bf5eaf23f91f1a9ae16e215dc4184da3aa45a5d4386e9ee58423e44	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:13:58.204+07	t	2026-11-02 20:13:58.205+07
+43aa889c-0ced-425e-8a63-2ba7a5a2103c	f4ac016dc0aa372feebba25d6ba37220acd8f72a28566386cabd78c4ebb6b9f7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:10:31.313+07	t	2026-11-02 20:10:31.313+07
+e4981199-4ae8-415e-b55d-c168f346c383	1468539c3adf91f20bd1c9b1becd6de93758c1a122c391e71ddcc3949e53ed5d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:15:34.663+07	t	2026-11-02 20:15:34.664+07
+85007fb2-c73b-4ad9-b700-0bc3e8fd8fa9	f2402376969aebd7e4fed55ec15f75db08eea06f9da7f28b34fb77361eda996a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:15:36.984+07	t	2026-11-02 20:15:36.985+07
+06477e86-a6f2-4fec-88ef-65549108f231	766a3d7a8258839940fa75896ca674201182a43cdd8bbb6fe7b1ec5f8e278c7f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:15:39.886+07	t	2026-11-02 20:15:39.887+07
+caa92f9d-cb6b-4190-932f-3dbeb0d37fdb	ffb87c208374bbf93643db73716c118918c7467f7722091f504e70e3db4c8e6a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:17:13.416+07	t	2026-11-02 20:17:13.426+07
+44ca4156-929d-4497-99ca-19a4bbb546bf	0134dfdf0eff9b4d2f223b9053a6fcfcd30ae2c807a38a8dabd79b4c817ccfe0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:18:24.092+07	t	2026-11-02 20:18:24.104+07
+714daf25-1070-4e4c-bf9d-0ef02102b254	5d6ab10bb4075c0844dfc86652d7dbde803095445d94199283288d390e04400b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:19:31.42+07	t	2026-11-02 20:19:31.428+07
+d9f36501-8c28-4278-8278-13c878cee4de	dbf2a09228fe33704e5d72e4e225b596bf72c6a2120c14cec7b1ff0a8d9abf09	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:21:37.673+07	t	2026-11-02 20:21:37.674+07
+c486d770-8b3b-45fb-b797-676bc78a548a	d7efc41c16c67ec20befb845665ac3abd9e283724d5fe30303a319c221c70cc9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:01:33.645+07	t	2026-11-03 11:01:33.652+07
+a3118ce2-cba3-4e05-a9b2-7539b9147fd5	418a029ea64112a6dc8577fc4c13f3deaab73aecd5b206e0eb14d13dfc6fcb8e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:07:41.535+07	t	2026-11-03 11:07:41.536+07
+f5247050-7841-476c-96fb-430a997177cc	3007074a670ba33564dc4ca4bae3f3c9a20a01abe77fd1494ec2263dfbd7b2b7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:08:03.229+07	t	2026-11-03 11:08:03.23+07
+8b4701a0-962d-4b09-88e0-66044f2cde61	c9164e6029c97c88cc74dbf9312f6bc3ddaac51d2dd7022e2cf56979713aefec	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:08:40.977+07	t	2026-11-03 11:08:40.978+07
+a33c8297-5d70-441b-9ae3-3b34daf2fadd	f596f541e008199d1915d327b8296169a06b57202257bea37b0602b0b423c729	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:11:09.031+07	t	2026-11-03 11:11:09.031+07
+dc3bf1d6-e76f-4c05-8203-f360f0c5ab14	c1fbade6ccffc58f5806d034b9d5599e383c83cfdff68849bf217219c01f6aff	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-12-03 11:14:14.861+07	t	2026-11-03 11:14:14.861+07
+279bbb83-8fb6-4418-b0d2-9e522a06bdec	3b29d17dcfff70b370548bb382b6ac0eaceabdfd51f308d290747620ae49555c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-12-03 11:14:16.414+07	t	2026-11-03 11:14:16.414+07
+125017da-b5dd-4833-82b6-7231a66b88cb	4b904a1511aa3b8a02b69dfb15a1f94a70c5e7a75de3db1c3de6eddacceded7c	36d4b114-f98b-4d81-b85a-2b12c83763a0	2026-12-03 11:14:17.201+07	f	2026-11-03 11:14:17.202+07
+611ab2c6-ed67-4345-bbb4-1eb89a1379ed	8b39f2ee13c5d1471069033d2bbdae30045d00627d8ba64f26861d3fed8aa0f1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:13:54.891+07	t	2026-11-03 11:13:54.891+07
+b60abfe8-81eb-42ba-8027-79befb94e3f5	318a83d5137e1460c622b213c95fbdbd89318ff1ed1ed695648d8475e6918589	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 11:58:14.824+07	t	2026-11-03 11:58:14.825+07
+b2ac9468-9793-409a-a033-f81561b4b4b5	0c303af06b922b4cc26cd6706f974f2fa0dc37d15ecefc1a95722f42284addba	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 12:15:57.204+07	t	2026-11-03 12:15:57.204+07
+be8cc7ea-3111-4f5b-b5ac-bff3afd73051	c20735955481bba81039d702d40d3e6d31f6717ca1ba418dd0c0d8d480004f1d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 19:43:54.155+07	t	2026-11-02 19:43:54.155+07
+6816e511-dac6-44a2-a5b0-14dea93d16ab	a7c4983da29f1167f92dcb76028ad268a091c213854fd7ef3cbe910e8931b293	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 12:32:20.576+07	t	2026-11-03 12:32:20.577+07
+57be8377-fbe4-4f01-9ea2-1f168fee1df9	bc635fcda2c04966e8f636445d20ded997559b8f369b2f893ca20da104bbcbda	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:23:26.342+07	t	2026-11-03 15:23:26.356+07
+53ce9ebb-7d63-48a4-a307-62f708a6c087	aa8e3fc1c3f3d178352326f875e891689c0396ce808fb403fd5dec062fef8d87	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:31:50.375+07	t	2026-11-03 15:31:50.376+07
+9f22f354-6b2f-4343-8ae9-6fd13b5dc7cc	d4e03d85b0bd6c85bda8aec01f63523efac274497f86dfad1a62867babac95e8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:35:06.891+07	t	2026-11-03 15:35:06.891+07
+67f7c111-6fb5-4366-a4df-b775450c246d	edcd8f353902119269e69d8a1cd30cf9bc2640d91fcf2786f3e9ec4d717be874	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:37:10.28+07	t	2026-11-03 15:37:10.281+07
+76bebc62-3380-4053-8484-b746fc9d40d1	c91ab4f4b7bdbc9f1b85f0fff1809db814b28554394063f7e2cb00261f628be3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:37:24.158+07	t	2026-11-03 15:37:24.159+07
+d2c14c1f-9d97-4a3a-a11f-23fa26645688	ae64ace93174e2f2b268670bc00a9d44d3cd234b5f4489d1bf2aadeb2305cecb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:38:07.585+07	t	2026-11-03 15:38:07.585+07
+936aef10-afe8-43da-9361-a0fff8b6d7ad	45f2d5d6a04d8f997ead2ba79c5ba409647b0dc238d182dd1e35e050450217ff	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:42:29.792+07	t	2026-11-03 15:42:29.793+07
+99da4fd8-df01-49e0-9aa5-478317f56265	ad1f59957843b460c1fd32557d0fc76b7fd4fb114722dab47dd5267ad31d7cf5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:42:34.502+07	t	2026-11-03 15:42:34.503+07
+b617b302-3d90-4e91-8b2c-55001d34fe6b	38460d97e84f7bf6d7568281cb573879bdb00b5d0412ca16945bc7615b539a48	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:42:40.39+07	t	2026-11-03 15:42:40.391+07
+22af4f19-f3d0-48d8-b408-c1ccfd0155c4	e66bffe26b84894ccc48daaff468a701a3c7c431fe2cb064ab20074fcd1485eb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:45:23.795+07	t	2026-11-03 15:45:23.795+07
+b4d70f48-55b7-4230-a529-faca673dbfc2	12dfe13b6e1817ff162e067714c46f61a0a486916c4c50900d2f4e886c21fe4e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:45:34.547+07	t	2026-11-03 15:45:34.547+07
+de7c8241-fca2-4f01-86ac-8366d3582407	a774902bb5d60b79c1c02b8989405142d38cd6df32858a97cb3561d2415a6965	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:45:40.329+07	t	2026-11-03 15:45:40.329+07
+620ef9eb-5a21-4a06-bb34-2919267b2db9	eec629b614b73b45b65414204584552a76416ca38b4336047da5dac279bbd7de	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:46:15.155+07	t	2026-11-03 15:46:15.156+07
+7509e5a6-8c1d-4c9e-b00f-c25dfa2b8ac4	f0426be7d4d24036c32aed18fef20345470a9da141b45a6619a7455f80ad799b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:46:22.8+07	t	2026-11-03 15:46:22.8+07
+ed0fc446-04b3-47bb-8fac-9d4baacb105f	eaff82f4238cf441b904608a24d93686e1d833fc4d05a084147649d106d8dedb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:46:25.366+07	t	2026-11-03 15:46:25.366+07
+1f6792a9-be43-48a9-bd96-713080235a43	3cb480b5b688529bbae6192ef800be6866ac65ec3c14bd4f786eb2d0089bb910	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:07.012+07	t	2026-11-03 15:52:07.012+07
+f0617c0b-a4d9-454d-ba3f-fc61d23553dd	ec2bb04a6658a2c8bb66d7f9a71a0a78468a024f8fb9945f3fed70335ee15772	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:10.065+07	t	2026-11-03 15:52:10.066+07
+89e7a9b5-42c2-44e9-af17-34c316f13883	0d519c9b20ee25eaaa6efab309b705a40d5a2490f08291eb25e8e5478c402d71	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:13.025+07	t	2026-11-03 15:52:13.026+07
+6e4e282c-2af9-406e-b822-31723ff998f0	1519a8061059b29e630f9b216091d09a88786bc4d21a9b782d2de0db88bd59fb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:15.476+07	t	2026-11-03 15:52:15.476+07
+cd57aec4-d69c-4562-a578-b9180d1f4bcd	b1d0243f5a134e16525cfe5ef23da47d939b3cb0d59a11fc33ed2e434ee29be1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:17.35+07	t	2026-11-03 15:52:17.351+07
+b13961f6-f8f7-4913-88bf-9e9edf6bb4cd	add3e5642262f1b37cbf2f63e3bd824948556acc7b565f7217f74de0171ba8f0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:18.208+07	t	2026-11-03 15:52:18.208+07
+009ef894-8bbc-4dcb-bc0e-1435fe6e67f9	ee6db9747469d91aecb35dabed1650c302a4bae1b00de287692e6e5ffa383877	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:19.058+07	t	2026-11-03 15:52:19.058+07
+b175e13a-3333-45d9-aea5-3f62c6b090c5	5454edb35548b43cec3b705e4e15fa7c242ef037da9ec2c0fc9148c8c493c4b2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:20.051+07	t	2026-11-03 15:52:20.052+07
+ee747488-1ee0-4908-9bc5-02d07aabd8ea	0a868798ccca56eb44028886beda7f59b0bb392bea7c34139f45509de815606c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:20.916+07	t	2026-11-03 15:52:20.916+07
+112a64fd-68c6-4ae9-8ac4-bb4c17032322	fdf6775205c448a0ca2ebd39be8bca1fe5730e6dbf6aecb5a99801db106fb1ce	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:21.779+07	t	2026-11-03 15:52:21.779+07
+8a8736a6-72b7-484b-a46a-fa8d3bbd247f	a94e90b2548722e432e2f6e173b0552234b9e92e8ddf43775045c69e4f4cd3c9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:22.604+07	t	2026-11-03 15:52:22.605+07
+371797c8-5c32-4439-82bc-1bea5dd2d17b	14914cad8e9b49c3dc31555a283b6ea2a4906792b95ae156f6a77ff0091d5e85	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:52:58.219+07	t	2026-11-03 15:52:58.219+07
+cffbb276-e170-45a0-b888-b1886842f39b	b36c8ccea34dd41506e1d64a6703e7f5af267761e7ed3b37884094113f0951ad	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:53:00.116+07	t	2026-11-03 15:53:00.116+07
+7f5e21f7-d8e7-483b-b148-7b20b44a4192	d8504a274ba66382a878e7c05aea11cdfd69e484fe214b47c35574a3b9fb3b1a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:53:02.487+07	t	2026-11-03 15:53:02.487+07
+4f247259-e2ce-402c-8f86-ae6c70a45267	436f629996650845f709894cd5683e10e86b3076f121a02747dbb45e320867cb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:53:05.203+07	t	2026-11-03 15:53:05.203+07
+a458527e-ee94-415c-8d05-b8f2de99ad0e	8cebc17ae1713fda3f3d769c88d34cf76d7afeddb8087117fc3d5dcf1d8ed50a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:54:21.45+07	t	2026-11-03 15:54:21.45+07
+1d3a75a9-49f9-4e02-90d6-61fdce8ea17b	b25c7cf5aace132fd55d8a84db4a567f8913b420280046c3158918dc7e493f75	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:54:24.62+07	t	2026-11-03 15:54:24.62+07
+bcf033f1-096b-4168-b844-9c49c3321eb9	5cc447bfac596c0fe973a27c4647757537ac0c26cd0f38ce584de1bc6dcdc34f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:54:45.688+07	t	2026-11-03 15:54:45.689+07
+7554c6a2-4676-4dda-a4df-5d1a0b11131a	4f021c506c8142d45e980520bf3af05a5fea90740b555693c170410985420480	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:54:54.479+07	t	2026-11-03 15:54:54.479+07
+d74f68f3-f89f-4755-a47a-ee4f4a496792	725b71b41e564302e0fa13095ef78ae156df93c866b2a4b41a8cef2d4481a140	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:18.142+07	t	2026-11-03 15:59:18.143+07
+da10d5d8-2652-4c86-8ad5-6f299d58a9ad	91f3390a96f8f484ffeb50d672139842ae9e4ebe86270328206490c320f705a5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:20.619+07	t	2026-11-03 15:59:20.62+07
+26e5eda0-238f-45fd-a812-7259a5dfa711	f71fb0416acfc600977f9d7ef3adc07bb89943e76849469a0908ddb432629d30	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:35.102+07	t	2026-11-03 15:59:35.103+07
+a405d022-8f55-4484-bb3f-f317edc747ed	49deb3ca8530d43da652aa1f38b9e650219785e3a5b96746334c10ae69e97322	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:37.418+07	t	2026-11-03 15:59:37.419+07
+c3f22541-1957-48c2-a144-f20b39062a27	66755a1d086c255d97eba5eb906ed93937799114561c19dc809c4d87e8e4d2e2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:39.633+07	t	2026-11-03 15:59:39.633+07
+b5abed5c-c6b6-4163-8df1-f70117a56406	356c27ea6fe2a76840f0bd2660af83170b7a4edce99ce16ca2f4977e85cef368	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 15:59:41.83+07	t	2026-11-03 15:59:41.83+07
+9a7a8d22-1f22-4671-aea0-1eb5b21ab320	596575aa2b623b04e39b1de625fb56e5db670ecc53eb168a8a18816986b5b103	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:02:57.893+07	t	2026-11-03 16:02:57.894+07
+0e369d80-a57d-4d37-b8a5-f2dd49fb0686	4f28b39642561eec8b35b504a8425e8b50dbe0f5613b8ceb1280afc3e38651e1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:02:59.961+07	t	2026-11-03 16:02:59.962+07
+bc587705-410e-45e6-82fb-1355fd948660	8aa12f47118115b436fef5c513958389fbaa89da38b6eeb4528b98f7469d866c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:04:54.408+07	t	2026-11-03 16:04:54.409+07
+4281a40a-e126-4951-a34b-c9779003d0e1	ed518537403f097993ce8b9ae5fe0e4cb5d2f53185de674aef95b93feca0fb1e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:04:57.784+07	t	2026-11-03 16:04:57.784+07
+8d4a4a89-4512-495b-a803-fceffc017d3e	c43c7171490d2e39c1f3e0df2cbf69fc2379d50e4e55e3acaceeed5af1dc8962	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:05:49.382+07	t	2026-11-03 16:05:49.382+07
+a03073fa-ecd7-4940-82c3-18e34ae8f87f	b675fae44b6eff29d0dd27de0054bd7fe8e2f26e6383e9605458e53f89310b89	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:05:51.97+07	t	2026-11-03 16:05:51.97+07
+707e534a-e8ca-45fb-bd9b-c34417176a7a	149225749c2d0019b74bc93b4dd6e92087e4665a4cbbd197b3c88fc25456803e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:05:55.067+07	t	2026-11-03 16:05:55.067+07
+2b0e5efe-972f-442e-a1ae-b0edcbe8c3ec	f4fde5b1c477d22015f930090b85457d5cbcd42bd2dc525d7eecbb36f60fba20	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:06:04.66+07	t	2026-11-03 16:06:04.66+07
+df79a2ab-0ff3-41a9-a5e3-fb94843cb29b	4500c51f3de23a3bcac3b71ca28922f225c9765bbfc162d9cdfd1c5eef60a5a0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 12:35:03.861+07	t	2026-11-03 12:35:03.861+07
+f647faec-132f-47c2-a436-a0292cc974ee	4e2e244e7869cae05c2be133c87667c8ea4b48d46ce376dd2c1ac9d263ecee61	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:09:12.384+07	t	2026-11-03 16:09:12.385+07
+7c51ea75-08a8-4a57-8d33-823bba2c9c68	64c52f705e22e600e41ee9285f72d3d74c548dd8755fc25808234adb2c548d8c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:09:22.218+07	t	2026-11-03 16:09:22.219+07
+bbd6afaa-ef84-4cc4-96b8-9115f99c314d	4d44da8cf025fb465b6a79fa6f7378c2b8ba88111e886553e5b26d2efd1bd213	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:10:13.385+07	t	2026-11-03 16:10:13.386+07
+90e8604e-a326-4926-bdc9-d7a52860f17b	b421a3e3392fa6420a159321b6adcc0476d4d13eef5c807fadb9a854667b892b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:10:46.86+07	t	2026-11-03 16:10:46.861+07
+78524479-7e37-4ebe-9054-ab8005d74b0e	dd8fc2fab73c225e5cbe6e8b027b56702f28ff059c7d10118b3bbc237b4ec1d8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:10:51.596+07	t	2026-11-03 16:10:51.597+07
+7c5fc3e4-ca73-4d68-8444-fadcf75e383e	f73ae0d8582edb9684c4cbb3a97dc2dd515618e6e76f9d9dfd89b4e543d5a65e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:10:54.048+07	t	2026-11-03 16:10:54.048+07
+4e3d5083-aa83-45d1-99d1-3699aab1237a	7eb926a004e05fd642bbc409784421260560a54f4b6302ae33087c5eb371aef8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:11:00.187+07	t	2026-11-03 16:11:00.187+07
+a6092d9d-0d48-49b4-989b-f49103397b9a	b7fb1b36f05d736f1d9cb693c1ee447099465bdb86f30f6ecfd87512b41e6572	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:11:44.355+07	t	2026-11-03 16:11:44.355+07
+769c2434-50b6-4a9e-926c-575235198d8e	f3ad85e7a0aa588a95fcdf743c0b3f714332a7d3ef66071684ad78c9a17500c1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:11:47.78+07	t	2026-11-03 16:11:47.781+07
+bf8e76da-4bb4-4b10-b723-6d1650811f9f	174116d4d1415f55f3b79ddfc716955eae0f86dd177de0e6e9e1b309ad25cb20	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:11:59.052+07	t	2026-11-03 16:11:59.052+07
+277cb11e-36ba-4aa2-883b-3172843560a0	724e50e132af7bfa844f004b4efbf32a036f53e987fbdf515e7ddd4553a0cff4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:15:21.699+07	t	2026-11-03 16:15:21.699+07
+c85dc1e2-f1f4-4556-b81e-cb59c9b2caad	bd1027c97abc8c1217cc606aafde747e2206c2c77b1dcd5da7a9a99922d4f884	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:31:01.171+07	t	2026-11-03 16:31:01.172+07
+a511f11c-cc82-45e5-9be8-74003ff6f6cb	8581f90904bcab2126d04da0ad9823b967c7a7b7ffd0764ea8f62346d563b0a7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:31:18.297+07	t	2026-11-03 16:31:18.297+07
+bef49dd0-bcbf-4059-9316-4a7aa75a838f	1a9cdf2636382f9a557df6d4b64e4dc58d75a1e7b62f73fb6bf0fc0103b5198d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:31:18.478+07	t	2026-11-03 16:31:18.479+07
+de9b99e8-00d3-45c3-a0cf-49c3e1dc4e87	2f804a7b960fde827920c0d870e4b5628aad63a335d1b552cc533baa4308cace	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:13:58.186+07	t	2026-11-02 20:13:58.195+07
+1beb6b0c-a60f-4ee5-922c-7eafa148c89c	3425f78531dc3e079d2375d8ce61839c8f9f4abdc502ce8c284c599a81d4d3fb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-02 20:21:38.927+07	t	2026-11-02 20:21:38.928+07
+cc4b4e79-bb98-4621-8b58-39f835d62da7	9a4cbf5a4b9b58af1f5a723a57db537853a607b4bd8f5ab6df9fc6c8f5051d66	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:31:25.057+07	t	2026-11-03 16:31:25.057+07
+4ff7eb68-44ce-4c27-befc-e96b7cbe3024	98cc80d7a62822eb8959b9a470e556558fdf03b12a1daa277f2aed1f3e22af15	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:32:12.432+07	t	2026-11-03 16:32:12.432+07
+ee5bc75a-5c4f-42f5-9410-097ceeaded21	b7e0d565a0f26f3eada11b36feece89c4b0878945913030d945c033bc89012e8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:32:19.973+07	t	2026-11-03 16:32:19.973+07
+93704bee-eefb-49ed-9e82-d23377335179	b9f8005c0f13a2a0a8cfeb0b1fc56461c99b903ca232890808f87dae0a2adfab	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:32:36.331+07	t	2026-11-03 16:32:36.331+07
+f7f63be0-2cf8-45da-96a4-8198993d30ff	12d94f8a228f78e908cc885c45a9028b5583d9745f81efd7c7be3989f437c304	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:32:55.968+07	t	2026-11-03 16:32:55.969+07
+3168f232-9614-44fc-9bc7-49ed1402c191	9b959e9c858e4322ca6c85b3cfc3f4f0701038cb4e774af206ae9667aadb2182	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:34:30.188+07	t	2026-11-03 16:34:30.188+07
+a0b5586d-e377-4f4d-ba00-27257a2e1804	aa50a0b7985635ee53c8dac48070ad9ed693159eae7d0737cde274389c3eb111	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:34:30.695+07	t	2026-11-03 16:34:30.696+07
+c2e29bee-07be-4b1f-95f6-e677b3325862	487bc13684471c41c193c14971a5b0fbfc5492558dd0e22cab4a97b3703621ef	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:34:39.996+07	t	2026-11-03 16:34:39.997+07
+e6cb4707-f5db-4a8b-ba22-bcfb7734284b	27f3ee1cf8a53138c2a95db8e8fbc170b2d9d79a59d10d5268043b700f481770	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:54:44.277+07	t	2026-11-03 16:54:44.278+07
+76f735b0-c09c-4d58-b006-199f3ceea77c	4785be7d154fe0e8b9dd4fd602c3a41bd37fe00afdac8ccfeb9b9b4e47988bbf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:34:40.45+07	t	2026-11-03 16:34:40.45+07
+9c5095a1-7413-4bdc-bce7-4bbaec2fdb45	0d683e05c04990028c4979283c6828b04b38f6fe763deb60affb842a51ca75c6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:54:56.589+07	t	2026-11-03 16:54:56.589+07
+e74ca434-16ac-4b7f-bc08-1fa418e33a82	6d17ccdaecff5133397ead45eaefc11d51ffe68fe943223661e8d2a89fd2b775	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:54:56.972+07	t	2026-11-03 16:54:56.973+07
+208aaa23-a6dd-47a8-b374-1dff0a205151	9e49546207c79190d3cc2010740f14ecd9ca097f869cc0a9d7ae29b6130ea748	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:55:14.823+07	t	2026-11-03 16:55:14.824+07
+495f39cc-6139-44e8-8148-1fa52f106470	3059f6c5ddfdaea5b312bfbba08733eed7e530c38bb0f21bbe1d6cc9f3e9d991	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:55:15.143+07	t	2026-11-03 16:55:15.143+07
+15bf1cb9-2061-4e26-8ef3-f7c5f7e5fb0a	cce8d87009809ff68cdece8405bbc5a9be7f736d974c19d5c7d038f133cd0e93	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:59:52.654+07	t	2026-11-03 16:59:52.662+07
+01f28b48-9c48-4dac-b998-fb5d85cee0d2	a0c651a238ad81f0fe06f957e3e83a5403bf33aaf26f9aa8d552d003103aad50	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:07:17.277+07	t	2026-11-04 11:07:17.279+07
+43f1ecfc-a366-4266-96c8-3f73026761e6	09b8f7a46ea26d879bc415fbc9faa5f73a48e1968d57cf8812ca69a2c3128008	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:23:08.836+07	t	2026-11-04 11:23:08.837+07
+69caed2c-1bfa-45c6-be23-2b9117c0ecec	2327d367a39df8d9e66bd26fb7dbfa01fa64cf5d86c5f6cbdffdf372efe235ce	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:31:46.792+07	t	2026-11-04 11:31:46.792+07
+d3c87d88-4b0b-46fe-b824-cff78fc56522	064a4d71e62f34c32e7366949523804a71d19660130cf469fc0cd04c449452e6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:31:52.621+07	t	2026-11-04 11:31:52.622+07
+56c31529-bfa6-48b7-b818-a03edc01c30f	760efd9d99a01fa5f17110308c7f53914eeb9902055e4b6220745e1a77cbfaf0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:35:54.692+07	t	2026-11-04 11:35:54.693+07
+a89312f0-78d1-47ec-a1d2-eb3d4b067cf4	73d103b310d893b31c8f2782b2d925863537a4ce4a2ba49d3bda583153da65c1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:37:25.868+07	t	2026-11-04 11:37:25.869+07
+3d7e9208-7fa7-4c12-a5d8-9ea832d65cf8	ee05b3ddebf056ff51df469c05c0c5b2b80fc0d9d2ad77f05b7ed20f8f7cbf32	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:37:26.011+07	t	2026-11-04 11:37:26.011+07
+67340401-69b8-4ad4-87f6-1920f0754e99	ae718453f9fcc25a1914ec16e5844eadf497e56d9c16aeb3b1831425f8a92033	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:44:57.139+07	t	2026-11-04 11:44:57.14+07
+aa83a4b6-9f80-427d-820e-36c318b2e712	6d4b4cfc96d1af8cf50f28ecf4dbe532c085d4204e46d3b5ff6ec3eb25841c21	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:50:31.026+07	t	2026-11-04 11:50:31.026+07
+3cf4abe7-8854-472f-86ed-6449479606b1	664b315852d8df5a9f8566008655f3749e2f2c13790adf0b92bbb39886d32810	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:57:16.935+07	t	2026-11-04 11:57:16.936+07
+d1d4bc60-4186-440a-a0ea-5abb3d0f147c	d2118d62718d4713ef8901b3448f426407789d2a5f8bcf31a7edf8335c0f8ae0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:57:18.877+07	t	2026-11-04 11:57:18.877+07
+4d1838a2-63db-4695-9f94-3fb078c8519f	726018eaafdbc5584c6f8f6ff6fd1c8030047e7c36abb5298e945ba36c13fe3a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 11:58:51.601+07	t	2026-11-04 11:58:51.602+07
+63350c2d-7481-4955-8863-df12d544e5a0	68541cc60d5f309ec59db782943516476898a90bdbac88eb41c34b95b2c27dae	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 12:09:56.25+07	t	2026-11-04 12:09:56.251+07
+5f8bdde8-3ac3-464d-8068-82b1406c0789	b476ded53c16f7351c7f46c560b096a5af11daa0c8a3f54eb6e41f19a917d688	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 12:09:56.425+07	t	2026-11-04 12:09:56.426+07
+0272f3b6-91ca-4ce7-8a3a-ddd0f054638b	cffe3472f8764e17a420852a83dd91fb9f5544c536495f3f3c032845ecdf5493	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 14:55:56.833+07	t	2026-11-04 14:55:56.839+07
+c67647a7-b821-493b-8f33-dbb894614afc	9897a1e42b07dc61a7f80a2c4ad160139884a8c1f680c05c4f04af4d03889a2d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:16:04.604+07	t	2026-11-04 15:16:04.605+07
+39c6ca7c-7dd6-4ef9-8d51-ac3062fe0be9	fd21a59ad4de7c238aa6fe45121cd3993beb117231e2b7f5bbc82868fb6f8a62	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:54:44.264+07	t	2026-11-03 16:54:44.27+07
+79e9561c-a41f-4a40-80ef-64ec55ea8b00	af422f2617902652c04bedcc5e78fe80016da9937abb80da22e9023c74031983	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:27:30.023+07	t	2026-11-04 15:27:30.024+07
+320d2e29-5620-450b-adfa-5bfbdb5d9845	70fa29566a12b8a0e96634e704e86080eaedbaf219c36cf3d740604ba0b3cfc6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:27:57.989+07	t	2026-11-04 15:27:57.989+07
+be859a7b-4ccd-4bf3-a0d8-36d353354417	5f59b491da05b012206f58620e6e31c580e701e3d6e268982e34d55c3f89946f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:28:32.333+07	t	2026-11-04 15:28:32.334+07
+15137657-599f-46a3-ad16-5da083cc25e3	7229f563b8e4ac32d685452704517cd0bac7256a18f16feffe6abef634a2e53f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:30:45.293+07	t	2026-11-04 15:30:45.293+07
+e057d412-1168-4af9-b770-820a52eae3c4	241030cd87b2100475e6394fec2cdacb5584ec9c58c0dc456b92fe2f7848f437	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:44:07.63+07	t	2026-11-04 15:44:07.631+07
+a0fb75c4-795f-4e6a-a3db-dd67d3d99138	3ceddc50342bf9cf57b0f24e98d15370263133782d47e5f07004959aeee3dcf5	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 15:50:52.85+07	f	2026-11-04 15:50:52.85+07
+48cfcc93-a5c7-48eb-be28-304936d7c38f	49a754484bfc66f13965c2c9dc4fd12f8842f601290eddfa44aa9cafe1f9b15c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:45:47.797+07	t	2026-11-04 15:45:47.797+07
+41233d3a-238d-4cf7-b6f3-366db6dd3596	9cf3bed4ec6b6eb16769bc3c6bd73b201ae36feea0fdf6a0094a055c3143c04c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:57:39.462+07	t	2026-11-04 15:57:39.463+07
+462a57a1-7490-4482-8f2c-a068c07b257f	e03268fbb21ca4ea2fdfeeee067edd32aa493d80dd1e44b772c3a396fa333874	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:57:43.179+07	t	2026-11-04 15:57:43.18+07
+68ea9650-ed9c-439b-9db0-69fe411a7517	bcf9aef965a140f8fe28b4f8523612fbbb66e1f6172e582e776c02fb246934be	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:57:49.87+07	t	2026-11-04 15:57:49.87+07
+88dd6cc7-ec02-474e-90b5-c544a2e4ceee	aee78a259e51a3f9a4c1d09665bb077d8ae2682dc6216bc19e7ad89dc991b250	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:58:08.74+07	t	2026-11-04 15:58:08.741+07
+3db7a117-b37e-4f00-9978-294274bc1aee	98d1425fc7f1ff29d36d0852f8231b1750b67bba384c509dee6ab46a5e6d2941	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:58:43.706+07	t	2026-11-04 15:58:43.706+07
+7f0243dd-1d7a-4f28-b347-2711fe983b7f	e6741599c4d619e8974edbfc6dcfb4a5b644ff931e900dd14a0000abeb37957c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:58:55.357+07	t	2026-11-04 15:58:55.357+07
+9c5ca334-bd0c-44ba-b521-28176d5d220e	5a220291ebc06302738b16deb539f453833b381058d142d3b474f4799b6e8a97	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:00:10.335+07	t	2026-11-04 16:00:10.335+07
+205b45e6-bc58-4b09-9f22-41b3af030f02	188645cddd6a9be690db723820dc19533d680885f1664b341be04c00eb31bc37	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:03:44.072+07	t	2026-11-04 16:03:44.072+07
+11b842aa-621f-479e-b237-0c8005184393	c7f4d0d942816a59db75f6b10b9e1b80701c534cca7a88006ae1b447e74b6405	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:04:11.77+07	t	2026-11-04 16:04:11.77+07
+5b2e3b2a-c312-4c69-b7ba-3164b24c8db2	dde70abeb9a4d4c4ea6119691a1c3f254b60fd61955eb10c6bfa13e5a1deb706	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:04:59.371+07	t	2026-11-04 16:04:59.371+07
+c8a9e91f-1b04-4136-978c-8fd62a6c9738	81dc8324ed8859e5efc25414b97279bbdef03fda22809bb12c95d039167d994f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:06:05.27+07	t	2026-11-04 16:06:05.27+07
+6ef188d8-d5d3-4952-863d-fd73c8fa60da	79bc107c8889bc8f0c99474850df82a136103e60ebeae7fb5c3b135987c43355	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:06:48.016+07	t	2026-11-04 16:06:48.016+07
+e8c645ae-ef8a-4d59-8031-c2d4905d66a0	14c6118f35f6649ffe7b42dd9cdb15a2e93e5cfaf1d1c9fd29a43fcb1b2b23ac	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:11:34.902+07	t	2026-11-04 16:11:34.903+07
+d7a82f91-1977-4104-8ce7-56ce37ce1b54	acac95a4c309b31bba842ba8ec27d2338b9aa796aebaaa57fc28cf80148a8f74	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:11:47.948+07	t	2026-11-04 16:11:47.948+07
+f1392850-7e4d-4d26-b33c-9516e068359e	681b13031245ae7813d32fd30aca069a409e93b1a2070890d3a01fc03512fdfb	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:11:52.549+07	t	2026-11-04 16:11:52.549+07
+03ac48a8-2413-418c-ba37-41a2b2fc4ccc	b83a432f68e3fa7f4927e10c40dd28d1e35e53007153efe191249b16f09ae5f0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:12:23.858+07	t	2026-11-04 16:12:23.858+07
+7377fd48-0d36-4e39-a346-cfd6c88bfaba	6fdb06b28e5948d2da3f77adceb2ad440ebe3b66a98d6f720954517595b2fedd	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:13:11.491+07	t	2026-11-04 16:13:11.492+07
+02e1bede-db27-489a-9b64-506133d532b1	a9b6f44904b2499b836374ed86c5dea9330bf5503150102a00baadbced566c25	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:30:07.002+07	t	2026-11-04 16:30:07.003+07
+15a0fc9e-7722-45eb-b9e8-c41564646a39	caa3e157e2087c93eb3ebb7dfb215e96b155bd28ab3e9ed9a4b1a0b5341e4b6e	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 16:13:40.811+07	t	2026-11-04 16:13:40.811+07
+76ee52a4-8d0e-43b6-9248-6d589f57860f	41f86d0390a6d17ecd38419577bfc8c14128ddeac448f355d112f262961e662a	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 16:33:52.217+07	t	2026-11-04 16:33:52.217+07
+554a5287-880e-40a9-89c0-cd7f63b73692	505a143a814094cad6cb85c8304c26e96bb61364cd88699ce171fcfd7a8568d8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:33:50.755+07	t	2026-11-04 16:33:50.755+07
+1612dcdb-812c-46a2-977b-829c46832808	4316d0bbb999ccb386a21005b40f24834ff974ad41ba64082f429f77bf92a0c9	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 16:34:25.026+07	t	2026-11-04 16:34:25.027+07
+72a6cac3-fd43-4933-ae27-c0c9e7e59b61	87bc51ff7992bf0ddc769afab151e780e4339d71cafa6d6b7c981f801cfdf34b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 16:35:50.469+07	t	2026-11-04 16:35:50.469+07
+c7ebb758-6509-4f48-a718-57f6139a2eaa	121345d60dd26a23c4cc999f1a124e702cff0c1038ec7cf586318b32316029a5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 17:06:28.939+07	t	2026-11-04 17:06:28.939+07
+a9bb065c-f618-4392-9796-491c12111a79	86feadede1570a74c5f88b414098974d18aa8738ce0f1ee70fe158fa3fd19364	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 17:11:41.602+07	t	2026-11-04 17:11:41.603+07
+959ffad0-48c9-474a-ad9f-14b7a87f2afb	f1821d891ab52d31d603b8c0f412a249082122572dcf0d48ec3c58576c56252a	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 17:06:28.195+07	t	2026-11-04 17:06:28.196+07
+2ffb1a52-ad92-487a-bc55-065cff06da1b	a11552df59a4956ed995148e243265cdc235f03daa863cad0204887dd8b32cf9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 17:18:31.908+07	t	2026-11-04 17:18:31.909+07
+d195d230-6a9c-4a6c-8e7f-34ee2fd6b0d3	aa93e89c6a40c7b68946844a1383742c214f8cd6dfa0a06325bb6dc164b02f26	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 17:18:33.205+07	t	2026-11-04 17:18:33.206+07
+5f521b02-2771-4995-b448-7cd7537c76a2	7fb86c5b005db63415d7ea2deb44ad98e2695d4ae8d603026d06a352ea702809	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 17:18:43.45+07	t	2026-11-04 17:18:43.451+07
+4c4473ac-3fa9-4355-a6e2-0863fe04e575	dd8df68520df5c5c7a98f31c4121d324ef97f62f93e4b72d0c3c47e8bab721f9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 17:18:42.354+07	t	2026-11-04 17:18:42.354+07
+88d2ad95-0fb7-418f-837e-352213992e70	10a74be06ab744134648d222a5096f81cce2204634bc4f387afbb91027eda0ae	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 17:25:38.889+07	t	2026-11-04 17:25:38.889+07
+e520b6fa-3f6e-484a-a467-74591881d80e	af5f84fb7862e706d00584d5cb09ba102d75ba6353d99bb1bf2e0d993c88b0b8	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 20:18:42.89+07	t	2026-11-04 20:18:42.899+07
+9fa57598-f9c6-4d26-be0a-9f97bd330bf0	162d69fd1fb4eb85a111cdb6eb3b3b5007599ae7cd803e8e5bc248ff0d31ecee	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 20:19:24.875+07	t	2026-11-04 20:19:24.876+07
+b7eaab7d-0f96-4350-95e0-112b783d5724	32fe97f75fc7ed5f675ab71a7377d4667e6d0358367f23f2004cb76822aa09bc	92874248-d2e4-4503-87ff-359211c92c19	2026-12-04 20:19:34.828+07	f	2026-11-04 20:19:34.828+07
+984620d6-a4a9-4be6-aa13-20a057d155d2	71543a85e163610422b6d3caef6cf408f35f2d0fbf529b50f793be48569cd0c7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 20:19:41.645+07	t	2026-11-04 20:19:41.646+07
+4d298020-f413-47a6-a36a-7d052bb4df9b	7dcec35052c997cb11cb47220be59411706a262c553ed59822d640a78ad5572f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 11:38:29.179+07	t	2026-11-05 11:38:29.179+07
+41e1c4b0-3e61-4687-9a10-e859e38766f7	a7290538c29c9c4dd692430e69586742f3bf62c6d54428c7202bc83e434e6f6d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 11:40:18.797+07	t	2026-11-05 11:40:18.797+07
+1b06a0f9-ebcb-432e-acca-e61fa231c533	7537d9db3939870b2b75db494b797221ca6520e9b5a192053b84ccfd8df9bf6a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:07:47.74+07	t	2026-11-05 12:07:47.741+07
+7f7f8029-3812-4580-9db0-9ec1050a8fac	dab458c6e9cb91b7edae0ecbc6dd675cf1f20f3b6e446a593c0a31a4f6d99ee7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:07:59.688+07	t	2026-11-05 12:07:59.688+07
+072b06c5-19c9-4e9f-9d7e-c3e6b1cefbbb	8a064607f1566c9ab1f9f47ccd8ed6a7282b62390671f55e6a21184594f4fc01	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:49:23.138+07	t	2026-11-04 15:49:23.138+07
+bf80b573-0ffd-44e6-a04a-f34c506e0157	d6c7e5d04c254799bf70fe0347cdabc46c77faaf14dab2010eb236a1b6717445	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-03 16:59:52.874+07	t	2026-11-03 16:59:52.875+07
+67edae8f-6df7-449f-a8bf-5c60fe73c61c	a5b753cfedec0b53b3798d7c7cf42bbc6ca5a63abd716e89970889155e96a7a6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 12:31:57.393+07	t	2026-11-04 12:31:57.394+07
+9a996d4f-7625-4cc3-8b33-ae2db492d90c	644e487cf532bd8661979de899e6d60398e0f0cd234137d8ec4956ee2ce8c610	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 15:50:03.703+07	t	2026-11-04 15:50:03.703+07
+cec0d5d4-aa14-4d94-9b9f-34828470c6db	462be33f9e7daff597b2c322f273d832aeee7e087ca5b87950eb56ed18023172	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-04 17:25:38.891+07	t	2026-11-04 17:25:38.891+07
+b9695ad0-8037-4521-9a64-058845e8b75f	0884869c53d700b53b3328e33f17cea4132ae3bc4735147aaf8307cf078d7c3f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 11:20:29.057+07	t	2026-11-05 11:20:29.069+07
+119e3dcc-97d9-4cf0-a1f1-b8522e7d7c99	75dacb9f3a27a0b235902f1b5f0a6abf9510221ebcdf26b2f86656bd50296a14	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:17:04.61+07	t	2026-11-05 12:17:04.616+07
+8332a2ee-dc71-4c90-9b8a-e492c8f3fd78	4853b2bd4fe060812150ce9fb9400b42941d3c5405a9b7ffaccb04b61a2991e9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:21:20.084+07	t	2026-11-05 12:21:20.097+07
+e28a0ee5-7659-4cd8-a84d-658fd15a172e	e5f473d92c49edc6f67ec615c454ec22f58c3200b73354476843c5fb691c9d0a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:26:15.074+07	t	2026-11-05 12:26:15.081+07
+ce540b9b-64d9-40aa-af3e-2fd98ec58691	d7cfff4d9ab9c5087f333713b2245e8d1887ca9e10b1b466c1dc73b17d34c2d3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:37:40.827+07	t	2026-11-05 12:37:40.828+07
+6058b660-0b6d-4664-9068-3aa926d08df2	83a1171888e8b21482084df96791f30696d24ecdc849a0c8751cf5bf372b04db	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:37:41.88+07	t	2026-11-05 12:37:41.88+07
+1e35d67e-3df3-404c-85d0-c16a9a23a8b8	e89b5fbac72a056f24061654b9f977f6d666c5670f7d0d3ebd88bbeca9bb0475	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:37:51.068+07	t	2026-11-05 12:37:51.068+07
+f07d1bc0-4487-4086-8ea6-e0c28b2fbad2	64ec2fa36ce3d41e841cfc3c182f663f7fe5a208956fa84f75d08a4fde09d884	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:39:43.925+07	t	2026-11-05 12:39:43.925+07
+62c290e5-0c49-4440-aa07-b9150afb1d58	b1a777fd5d11338bb97999489d86bee92c5d205b723f6eb0fd6e2def98a854e6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:39:44.708+07	t	2026-11-05 12:39:44.708+07
+1dbdd839-5322-421d-a580-82aeeeef3ae9	7a35b2f8820152dea87801c43e19c936b85e8a84867e671176356a72cf6b3abf	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 12:39:50.083+07	t	2026-11-05 12:39:50.083+07
+d41a8567-98be-4a4f-bf35-8cc3755b2f7d	a10e5d7cfba1449c5f1f9f81203c64eb7ae42aed6f36b58d8862e1cf91bdf736	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 14:29:31.794+07	t	2026-11-05 14:29:31.807+07
+b3c84ae1-df77-4b4a-84ac-26895b2fc59c	aa67790b132b4fa8061b62c3f8a12429ef1bd3632dec44cb022fb5a1126471e4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 14:48:14.529+07	t	2026-11-05 14:48:14.53+07
+438c2737-7d4d-4eb1-bc75-739b62752977	034d9b27727195fa4d2eab08d058843076a69ad43786d791222705e388950979	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 14:54:24.281+07	t	2026-11-05 14:54:24.281+07
+04cf4b53-1f97-4d81-a14f-57065b3bef37	18aa83d803febddc146f6c9e248c31389bd81030e3a8005fbabb4e34eae13178	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 14:54:24.708+07	t	2026-11-05 14:54:24.709+07
+fe8e8efd-16f1-4874-8558-a37686afaadd	088385d790ef551c92245dabf8e4143f25c70a9edb23f268a6028d6f981dc3c4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 14:55:11.595+07	t	2026-11-05 14:55:11.595+07
+c2cacf2e-6d4b-4f74-9ca6-89e6fdc06b98	e601cfa9f87f38d9375f3f571520e648c5cef4da227fedf6b5ff88174513bed1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:01:14.355+07	t	2026-11-05 15:01:14.356+07
+314f7eea-d554-4ec4-a577-063860c77fed	f9570225dd923aff01a55f9b5aa8caa94137c62af30931cdc90106a9a7be30d5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:17:04.819+07	t	2026-11-05 15:17:04.819+07
+bde2f9fa-ebd5-4598-b9e3-067f431e5481	5643eea530a0cc95f96917f251a8b581a9ba4791cdddaad65a18900abc48de65	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:17:05.226+07	t	2026-11-05 15:17:05.227+07
+8fb39d70-7449-44ac-81a1-ed518cf6e956	a6dc10c742f4473f1207bceed9c65c847a7d277e6989b5a1560d2e54281d29c0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:17:25.67+07	t	2026-11-05 15:17:25.671+07
+ff4c8fdd-99ac-4f18-bed5-69a4eadd2630	8f57dfd7aab3b9b67fc733e7018a155432101c6262bb6ccafdecab76d44e0468	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:52:51.138+07	t	2026-11-05 15:52:51.139+07
+96db04eb-bca0-48bb-8407-b64e17e4fcc9	bca2e50b7bf8c824b0842af3238c41b5d34cea78a13bdc4692faf7fa3a743c43	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:52:52.51+07	t	2026-11-05 15:52:52.511+07
+8da2e326-7ff8-490c-ab19-42c24c8ca9ca	df806d47312219fded42e643028164455f407a0ad324bbc98238fb2a85aaabe1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:54:41.612+07	t	2026-11-05 15:54:41.612+07
+04d42e9a-8fea-49c6-9b0c-6b47b55c870d	037cec562689a5929154e0f52cfac180113f63a1a3f670f99f56442ed439eb37	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:56:13.581+07	t	2026-11-05 15:56:13.581+07
+e5c736ca-a8d0-4471-ba0d-a6ad9e878b13	bf9c9e0fd932c05a4122a7e31e78c3efae7b0792f207273f36d0900eeb252f80	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 15:57:35.82+07	t	2026-11-05 15:57:35.82+07
+ba4d1326-784f-4847-b674-461e3fa0550e	dad6b61c316ca00f8cd7b0d5cecc28084864d0b1cc6bbb671e256ed1364f3c82	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 16:06:45.301+07	t	2026-11-05 16:06:45.301+07
+f0ff2f96-9137-4c8c-a21d-4a45cf38cb47	d6cc3666b2a1f47e884d237a8611c8d8bfada8382451e7d3913760218ae7e865	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 16:10:36.669+07	t	2026-11-05 16:10:36.669+07
+1b57ac72-55e8-44b2-a45f-a80b79f87b6f	fec98476c0576e1c16c18040ee1903643cc1739366cb0a3308c705ddbbdaa00e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:17:26.369+07	t	2026-11-06 11:17:26.379+07
+352dd638-4664-4ac0-a3fc-766670202e19	917f206ce7402f34f65f3c8e8352f17017f17e3d9bce3956579cef233f0b124d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:21:46.081+07	t	2026-11-06 11:21:46.091+07
+a20e66b5-ac9d-45c2-90b6-b1e64a926635	b329bac6639cd1a4da8578d380f4d251345094fa034102810bc9a2c299ce548f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:35:29.019+07	t	2026-11-06 11:35:29.026+07
+4aa72091-1c73-4365-b7a2-f67bcdac1406	ee1c1b5fca97936d02a3d284a38ff93ad555806c3ad8c3a3fed06c6501d4eb59	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:42:10.506+07	t	2026-11-06 11:42:10.507+07
+22667a46-d399-4475-b6c4-c41c4adcd21e	0fd97c213ee0684a59ac6efce76ab26943591213358753adf13326754709c310	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:49:02.124+07	t	2026-11-06 11:49:02.135+07
+2a0abe99-a426-49c0-a958-51b5b459df52	1c99bac2cc2014e866aa2cc00072ad5853eacbb3fd4980cb1e9654ae9a450ad1	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:49:06.609+07	t	2026-11-06 11:49:06.61+07
+5a7b86a0-708b-45e8-b69f-615f6ded5427	620591ede1f02b0283b7ffe16557f3099f285a38b6efa93fcc9b207622381ff5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:52:58.567+07	t	2026-11-06 11:52:58.575+07
+e1658d74-b419-4f10-b830-8b8ba9099388	56e5968dd41811f473452b65235ab62595f4461619677e32e7e8d0f6d8694f41	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 11:54:04.36+07	t	2026-11-06 11:54:04.371+07
+8e29f7af-e315-4e0f-9471-3b56942076bb	c8d838569470ae11351338ea40c3a65395fe5ad6adba5fa69853d2f18e5dce26	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 12:16:27.215+07	t	2026-11-06 12:16:27.215+07
+018e0290-d6b3-49bf-8d16-1f011af27b06	a1cd09bf1b38db1ec18c402272e2e22f3fa1cbc85b30b23524ed0efae8df814c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 12:31:46.837+07	t	2026-11-06 12:31:46.838+07
+8e83cde4-ff81-4e76-a7a6-f97dc3268021	78abd418182c7fcd291db31742e0f1f718331dacbe1066b26de2aa613650ae07	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 14:59:08.384+07	t	2026-11-06 14:59:08.397+07
+23275ab5-4d72-4b76-9a93-1d95fd5d529b	6299ff5ce412663b9849ae0daede3ccb791ad3dede28e85ef81e3c3702ba5024	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 14:59:13.493+07	t	2026-11-06 14:59:13.494+07
+458ffaf3-55c3-48fd-b9a0-38d6d1cc8fe8	acf8e083a5f77c36f1d95ea128db77c41d65c84cbe440bb219c81fe4c4ad308f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:13:33.709+07	t	2026-11-06 15:13:33.71+07
+2bed1c87-e905-4acb-8ce8-f9e8a498b18c	06e0e0c14df66bdfb631e71a6ff0195d6773634f58103883d43b18d59b0e9c07	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:29:08.84+07	t	2026-11-06 15:29:08.84+07
+9f973013-5d70-4ceb-806e-8f20a4a2bf29	3a73592471bd4bbed6e9096c272c7d4af32fafbcb6e70e5a26f01e7d28e5760f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:29:09.284+07	t	2026-11-06 15:29:09.285+07
+feecc1f4-3227-418f-af40-c834e10cfee9	fc7653c902d7c84ccb01b91659a5c78dfbfa5546045659174bd83503ed20db8e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:30:21.16+07	t	2026-11-06 15:30:21.161+07
+92dc63e0-6bbd-40e8-8bda-47b7035ab9c3	955a2bea26dcc62be4daa015f5ae7139311bb0932a96e91071c74b1085cb618b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:38:52.409+07	t	2026-11-06 15:38:52.41+07
+45ae12fd-4cb9-491f-b21e-376461e212de	50a72afde366fd98ad403f58e6c798d93c95a4106a53374d28ee00417bebd1d8	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:40:12.552+07	t	2026-11-06 15:40:12.553+07
+a6462e61-8dc2-4c14-aa16-d00f53168edc	2bef9c53bea3403a97f15541a02e106a720ca50249908cf69975517d869646f3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-05 16:50:46.385+07	t	2026-11-05 16:50:46.386+07
+1cf19794-f20d-4c88-bb6e-4e2cb4df663e	88884273b0366d830b86aa582850d8dd4724a85aff8fbb02a7a560254568ae6f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:43:51.694+07	t	2026-11-06 15:43:51.694+07
+729770f5-ca9a-40e8-acc1-53520d7f7cd9	cbea32af28875af4f74a59d9c3fb9c1e5be71e9d16427b03d9d0470fa55e5ae0	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:45:38.541+07	t	2026-11-06 15:45:38.541+07
+5242c6aa-7e12-4339-b6aa-bba52312f787	e736680f37b1f25727fae0ed6a108ecddbfb92938c69325a489febd14bdd0e46	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:45:43.557+07	t	2026-11-06 15:45:43.557+07
+bff7e112-803b-4716-a66d-d2e71c52f584	8014682ae01d2f3f5d3da353aa5e415e7e990a4fd906337f2f6b2c4e5d0dea5e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:47:32.464+07	t	2026-11-06 15:47:32.464+07
+8e788e87-dbf5-41fe-af47-d5bb96e7d2e7	073ec2ac20a97eb60a9d5d79793008cef290d95d9750b10780aab79d11d775ef	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:50:28.702+07	t	2026-11-06 15:50:28.702+07
+d3b2426d-5b1a-4243-be72-6779d209e709	19b030f35ed422856b72d837f6b9af47d7fbd139e184e7749283423b0e9a965e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:01:36.378+07	t	2026-11-06 16:01:36.378+07
+9740fc29-11d7-42e4-b016-716d16348050	2a36b7879507ebc7ffd3e785f5f62a37ca784c74c6b2972322a6a45139ac5be6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:02:43.719+07	t	2026-11-06 16:02:43.719+07
+a517101c-2eaa-48e7-b6f9-a20596a6b1fb	6eab2be52560af087bdca3df29ab9c0c57fd0356b7e2b82875d43c404a176487	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:22:12.472+07	t	2026-11-06 16:22:12.478+07
+316f3588-a425-42ba-96bb-7f1fb56854f1	595f2931879ae485e5d098243700b9795ae083158c7236a0617c7e9116a7ba88	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:23:05.263+07	t	2026-11-06 16:23:05.264+07
+ccdb7a4d-4075-4010-9a2b-a97fe855eb0e	3e7027c071e745eb49c1edc3ebad09d843e52e1be1d9a039675334fb36e5f20e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:26:46.62+07	t	2026-11-06 16:26:46.62+07
+0a588397-a6d2-4add-bcca-f9fae1bf6dbc	e15724066215f3929c78acdf51ab51fb04b12a0bdcb0bd3c96062cb5ce841e0b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:26:49.388+07	t	2026-11-06 16:26:49.389+07
+959cc5fc-a0f5-4ee3-95a3-4b76459d9871	6b81f7a301d45a167849d251f8204a2bf7d8634c8a6f5bb91088462a6e70ee51	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:30:00.728+07	t	2026-11-06 16:30:00.728+07
+7b519247-6bcd-4fc4-abe9-a5c0af2dee03	83477ecd4646a5c24afe38c00011239e410ccacefcc8a83399d55bc361e9f837	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:30:01.441+07	t	2026-11-06 16:30:01.441+07
+00165d62-65cc-4d03-ad13-d31eaeb4175a	7047a9e98a25ec186be85d4e26dec1c91b335b099c776222373f495365732440	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:44:48.753+07	t	2026-11-06 19:44:48.761+07
+304e0930-cb81-440c-84fc-9952ede9559e	474c99bd4a06760da52640030eecb2af0c852112b707305d484d244f0370f637	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:53:10.53+07	t	2026-11-06 19:53:10.531+07
+fb31d712-b2ba-4d6c-81bc-9f6e788dce26	9a19cdcc0513667741123d870169e12564bdc651b226ea4038b9ea2169beaa38	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:53:13.398+07	t	2026-11-06 19:53:13.399+07
+66482e6c-5b60-42b2-847f-8dd9bbb0000b	a01a357f9954c61d47e5c6ef4e5c507f9710b3eda36d92f9bdad446adae42481	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:54:51.181+07	t	2026-11-06 19:54:51.182+07
+c9996465-fcd0-4493-8fad-d47858d0d488	49ed67702068f6a80ae95068ef212521c34f1a8cf9fd093b8448317461bd6bfd	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:54:59.066+07	t	2026-11-06 19:54:59.067+07
+6ab89086-1376-41e3-ad7f-0f7a5a723f41	077914fe95d005bbf387edf8c2fae54fc42627f263ebcd3e9abd78ddaa001cc3	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 19:59:12.475+07	t	2026-11-06 19:59:12.475+07
+1848f2ef-ab1a-4abf-82f7-18f67d03c9b8	c45a8e9ad92fafa6461a9c437cce5f5c897d1de15e89cb1200d9a7275e447ef5	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:01:52.975+07	t	2026-11-06 20:01:52.976+07
+f876ca7a-be3e-4845-8dab-08278c85b8b7	78ae3c7af17fa5b2812de41be74c99e3174b77f85e2e2ad781c5958b53aeecb7	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 12:32:30.345+07	t	2026-11-06 12:32:30.346+07
+fde7d27a-f933-48c4-8034-29bf5befad32	57bbaeb7e42cba8c80aec5529e7821a97f36fa5d605cf791555bc79dad038260	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 15:59:58.759+07	t	2026-11-06 15:59:58.76+07
+21111c92-9bd8-40ec-953f-203d066e804e	91780ab48f7a6c0f3e61288734cb4adf74bff21fa7c8146d5b83a2c626ac5309	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 16:30:24.285+07	t	2026-11-06 16:30:24.285+07
+873e3dd8-867a-4bf6-8288-640c81138699	5812d246867b5016b3693aeae5eb515f09360cca9fc228ed0c252dd5b25deb8d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:04:42.627+07	t	2026-11-06 20:04:42.627+07
+dbc707b4-fa86-45b0-9ea7-e0b29dc88655	ced66a654bb80f29f97bd3f9adc997294288c3706bf9ffb6164eb088d6f1f99f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:05:04.539+07	t	2026-11-06 20:05:04.539+07
+8f009049-7da9-4ce9-9eeb-2b92b25ac9f3	9368d7c1157af72008965cbb5123f45668ef12273acb2c06c7e6c83f9fba4502	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:07:58.59+07	t	2026-11-06 20:07:58.59+07
+5bef532d-a2da-4adb-a44c-a15dc1f7b95a	3c3aaec324a33c850e6a5ae7430d9c7fbf6f4b596f5f436b47506562d38f84f4	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:15:00.502+07	t	2026-11-06 20:15:00.51+07
+ac0dc7fe-a68f-4836-aaa6-e0f6f18b5bf5	059b5625661b4e16922e755d93cd818e6ccbc5b8c4a25e360357745bc97b171e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:15:57.565+07	t	2026-11-06 20:15:57.566+07
+0cb59ace-e07a-472e-adfa-005c7de106ca	2f870fe00954035d9c54364f60e72a9ce028900dfc880cb745276a220217e82b	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:16:00.142+07	t	2026-11-06 20:16:00.143+07
+04e58b7e-d1bd-4b04-bca7-c320b8aaf51c	c8044777678eb46cd3be89b25d0121ac8ace27da12c1a8b05cb528b178e9e4ac	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:16:47.415+07	t	2026-11-06 20:16:47.416+07
+cfa03b96-e559-4239-aa72-d74017c8e8aa	1546642bf028060f115a3cf7bf28de8b606d78b1eb7b85b2b63e5041373b5047	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:19:14.712+07	t	2026-11-06 20:19:14.713+07
+22c2a31e-2bd6-4fb1-9867-6decbdda4f8e	eccc8a52263c2626b07afffd0919d227a349d301933ecc1dd3d6196f9ef2bc8e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:21:31.215+07	t	2026-11-06 20:21:31.216+07
+210ab604-1d9a-4231-83e0-bdf0be3d88af	b54e37fe4f5e9975fd87e94d2579ca7c825ac6339e2504dbb80f7492e3868924	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:22:04.116+07	t	2026-11-06 20:22:04.116+07
+07c7edd1-39e0-4b6f-ad01-eebf5eadff15	51e8e9952afe5865e18b884155c9a0ee6d39aca8d51780d52402cfcadf469c06	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:22:23.841+07	t	2026-11-06 20:22:23.842+07
+907d2cf4-c7ad-4279-91cf-f79dd4e03446	b8d1126464c9c71d126ed75c8184ee9614c509dd0a12d8a7c16e2f87eb0f8d3a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:23:26.379+07	t	2026-11-06 20:23:26.38+07
+ff24b31a-cfd9-4998-8afc-07cf8fb6487b	b04d6020db90dc67b1d0f1f835e98010db84a9d5f7cbd38eae7467987cc49683	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:23:59.846+07	t	2026-11-06 20:23:59.846+07
+35b2fef8-01e8-44c4-b35a-c363aae32d2c	c1b760b5c8a1135062654a285c946245341c0f0cc9c1a610430d786daa073c47	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 20:24:16.48+07	f	2026-11-06 20:24:16.48+07
+9d4ce380-e8fd-4c54-a898-f2f494deec47	2947fa560d926c1cbb21046a9041aa63f1e0c3076aca68c21267e9a83034ea3f	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 21:33:30.118+07	t	2026-11-06 21:33:30.127+07
+c6ad60e5-cb74-4018-90c5-dc7bb352d1ca	1302cc33a7e34826b41fcdf75a3f1dc9954a99165daeac5743f2bb0864ff706a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 22:12:15.4+07	t	2026-11-06 22:12:15.408+07
+5dfbd7cc-dba0-4d16-a986-b538111e2084	1f0e296e7459095da56b622d4e0a6372c8219b1956552f866df14c4b10aebcc6	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 22:12:52.528+07	t	2026-11-06 22:12:52.528+07
+5c38d8af-236d-432c-92a1-d2de6cce6b64	b6b7e5329f28dfe57dffe4e91a178e479e9c1f8d9f21b53292d8a3541d93baa9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-06 22:13:21.028+07	f	2026-11-06 22:13:21.028+07
+46ca332f-e611-4ef9-a8d5-0005efe24646	ddcc8017447b8ac40b7b69188dba4f06e868021f5ec6e32c0ad98b23b2cc583a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 11:49:34.837+07	t	2026-11-07 11:49:34.85+07
+a9c94a0f-9f37-4051-a0d5-955ebfc694d4	c8f61be59214a2163df92ac8791e892141e8d057cba71cdcf13bb2f39bffcf40	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:00:20.215+07	f	2026-11-07 12:00:20.216+07
+f54b5049-f687-4bed-9fac-25994f57fd7d	e33437f6fa2ef1b9b1886a3fe518bf7da0dcac790e919b3f8a91a5160c9e491c	92874248-d2e4-4503-87ff-359211c92c19	2026-12-07 12:02:37.442+07	f	2026-11-07 12:02:37.443+07
+48cb4eae-a45f-4c2f-8f44-b77335590949	91bb075dd9a74a857e58d47ddb5d82086fb56186e057aa3a3bb8b3eb02c6aa8a	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 11:49:51.008+07	t	2026-11-07 11:49:51.009+07
+83da098f-1e9e-4e77-8117-8613f7188995	3f16ed1f32961e597e096c68bf9a54e879615d174c3cd938e5889ffa66d70ead	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:05:51.787+07	f	2026-11-07 12:05:51.789+07
+831a41ba-f812-48ef-b5db-1fb72b9ddbeb	0ea2c9508f963108ca717606a02fb30019e8002fb6d85941295c95b52d191d52	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:05:21.313+07	t	2026-11-07 12:05:21.327+07
+71977e5b-58a9-44c8-8b0c-d5a74e1c19a9	5aa8ae251f1a0ef5c0fb66ed1390674304916fb8419b3564b4289cfb7f6353a9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:18:34.549+07	f	2026-11-07 12:18:34.559+07
+fc31543a-9fd1-4383-8b1b-758b923b770b	f84744f2218d694b0ce3ec26382c59fc7b05eb7eb1186cd5956e30aeb990ff74	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:42:58.945+07	t	2026-11-07 12:42:58.955+07
+f4c625a5-24a1-433a-bb7f-d8d7119fbffb	e553b950bd2701f57e55ffcf54d6af46ccf2bf2509093c118c130b2d0aa3e5ad	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:43:57.529+07	t	2026-11-07 12:43:57.53+07
+a30d7753-adf5-4294-b3ce-2d8392eda39a	c7334e88c564212cbf12d5fbe8aa660c0d2ce374077b682a5c17578d900edad2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 12:45:53.073+07	f	2026-11-07 12:45:53.073+07
+b22c24b9-94c1-44bf-80d4-417b8dea5c87	d6a2f1e065849ec32ff3131577df2cfc0a8525e4b43b312e793ef77cd9e064ee	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 14:27:24.357+07	f	2026-11-07 14:27:24.368+07
+74b1bf16-2f46-4002-aafb-feb9dcd71d44	4a3556541d83964814916a4751974b5a1102325c6e143f69a6def8e680716698	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 14:38:14.294+07	t	2026-11-07 14:38:14.294+07
+dddedc27-cdbe-4a20-a8fb-26265e76f5cf	a90413bf3493e5b104949193c8e46bd1871a83fd552ef081b3bde5255cc2a3d9	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 14:48:07.023+07	t	2026-11-07 14:48:07.026+07
+14aab9e9-3ac8-4c6d-a4a7-2209222719fa	80e9be8b5668bb7f34596a8c7133b53353ec74f84db88d987570e54a714fcd8e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 14:34:29.792+07	t	2026-11-07 14:34:29.804+07
+0da6e3e6-29e4-45f0-92a1-69eef5de265d	966dec8b0fc2526b354cd2b587cedaa2e58d90977e0d65ac0d2f4202ef32baee	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:21:49.031+07	t	2026-11-07 15:21:49.038+07
+f929f38b-38b1-41a0-8f65-6f82ef88cce7	d9d2926d78cba8039429c74dd17e0abfcd692f529584826d3ca35a77fd594b2c	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:25:40.143+07	t	2026-11-07 15:25:40.143+07
+6a3478f0-10de-4188-8bb6-a2161fd03995	aeac9f6400dc492b2fc863c3b3adfd17fac8ba4092c85639dc04fa1e9564930e	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:27:54.625+07	t	2026-11-07 15:27:54.625+07
+6cf0e6c3-7959-4b47-808e-fcc872da006e	a4770b8575f4ba5a972bff03e9d63a8a8da3ad3533d6b3bd43ff837c4530b642	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:02.528+07	t	2026-11-07 15:34:02.528+07
+2a393bb2-8a01-4441-8851-9d6e5d90d368	1ebee34c825bbd15542b0386c2aa335298af3f0d4ccb69f520c9c816f3693dff	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:03.649+07	t	2026-11-07 15:34:03.649+07
+135196cc-9312-448a-bdb3-d17e4292b2a8	77490ac0bf73c9d44fc52ec21ae6c840060fea9104223fe39288b6474ae934db	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:23.479+07	t	2026-11-07 15:34:23.48+07
+7deb3a44-eea5-444a-bc3b-67d703525ae4	9370448f8a4cf686f0968d351d4a550dca9ee6b58fd0a0f784f0a16b87ecc5db	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:23.24+07	t	2026-11-07 15:34:23.241+07
+8b049b5f-5f38-43f3-98c9-33f75ef57a99	993681753ce653eb76d8e35dfd5f0f29db9cb00de57acdc62deb1f43922b2c59	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:39.728+07	f	2026-11-07 15:34:39.728+07
+21ddf283-923c-4871-ac6e-44bc12ec29e4	553e34f0169ee433a6de45068e06c80d7ade2b054945bf58308c0584241d82d2	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:37.922+07	t	2026-11-07 15:34:37.922+07
+1f3e639b-7632-49ce-a017-92f68681683a	18f693880ce06505cc417acfc84010c8142f81df99b65d5a51a223980683295d	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:34:42.482+07	f	2026-11-07 15:34:42.482+07
+b0472c4c-ba4b-4187-a119-0ea6c817a2de	5bf1bfce1d4393d2e8d831dbdae00c4d55255be2eafcdde97e7ff9fd09f48902	0532e415-d82b-4cc9-9575-3164a62b9134	2026-12-07 15:36:10.59+07	f	2026-11-07 15:36:10.59+07
 \.
 
 
 --
--- TOC entry 5696 (class 0 OID 24958)
+-- TOC entry 5778 (class 0 OID 24958)
 -- Dependencies: 241
 -- Data for Name: refund; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.refund (id, payment_id, amount, status, created_at, reason, updated_at) FROM stdin;
+COPY public.refund (id, payment_id, amount, status, created_at, reason, updated_at, completed_at, failure_reason, provider_refund_id, provider_request_id, raw_payload) FROM stdin;
+90d7cdf2-3def-4196-b8fd-6fd9ae469bcd	25830ed5-f662-46cf-ac86-e5231e48faae	60000.00	processing	2026-10-22 15:29:46.765+07	user_cancelled	2026-10-22 15:29:46.765+07	\N	\N	\N	\N	\N
+9e42ebfe-0382-4422-996d-d39c5b915630	5d00797e-a062-429f-b46b-ab7d856ce86a	40000.00	pending	2026-10-22 16:12:44.82+07	payment_after_expiry	2026-10-22 16:12:44.82+07	\N	\N	\N	\N	\N
+1eb46055-3944-487e-83f2-2f8e3f7010e8	9b24a5db-5796-4a5f-8354-55a7d123e431	40000.00	pending	2026-10-22 16:12:45.301+07	duplicate_payment	2026-10-22 16:12:45.301+07	\N	\N	\N	\N	\N
+910e8841-79b4-4b27-80a3-d0db0bd8f6d9	916dd21b-4668-4231-ad5b-73409cfbaaf4	40000.00	pending	2026-10-22 16:13:36.572+07	payment_after_expiry	2026-10-22 16:13:36.572+07	\N	\N	\N	\N	\N
+9e912bc6-3ae0-43e2-9fa0-6f3c1b8c6968	c113a436-3570-47e2-a428-403341aceb92	40000.00	pending	2026-10-22 16:13:37.512+07	duplicate_payment	2026-10-22 16:13:37.512+07	\N	\N	\N	\N	\N
+34a8196e-596a-497c-9ed9-0d5c2daefcc8	66c6f405-5ec2-440d-9d69-71f24ce35ed9	195000.00	pending	2026-10-24 20:16:26.939+07	transfer_settlement	2026-10-24 20:16:26.939+07	\N	\N	\N	\N	\N
+5a231b2e-d849-473d-bb18-5e440672d6ff	88983b37-7c5f-460d-8d62-b6afadb4ff98	90000.00	processing	2026-10-25 16:31:21.223+07	user_cancelled	2026-10-25 16:31:21.223+07	\N	\N	\N	\N	\N
+585a31e2-2d2f-45b3-abf5-cbc3928bdcb7	7a79347b-e330-412e-887f-6e12b2c2c3d5	120000.00	processing	2026-11-03 12:12:41.819+07	user_cancelled	2026-11-03 12:12:41.819+07	\N	\N	\N	\N	\N
 \.
 
 
 --
--- TOC entry 5697 (class 0 OID 24972)
+-- TOC entry 5779 (class 0 OID 24972)
 -- Dependencies: 242
 -- Data for Name: review; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.review (id, user_id, movie_id, rating, comment, created_at, updated_at) FROM stdin;
-d28841b2-228a-45c0-ace1-c17a881daf5f	36d4b114-f98b-4d81-b85a-2b12c83763a0	816462de-aa8e-41ad-b09f-9f40e5447c45	5	A crime drama disguised as a superhero film. Perfect.	2026-09-05 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-5df67107-95f3-46f0-ae6f-64352f6f29e5	36d4b114-f98b-4d81-b85a-2b12c83763a0	33413b36-db50-439e-ba5e-712f2cdcff2c	4	Mind-bending plot, but the emotional core could be stronger.	2026-09-11 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-c9043ab8-6b77-4d4e-a5ee-d995d5e68fb0	36d4b114-f98b-4d81-b85a-2b12c83763a0	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	3	Impressive craft but hard to follow with so many characters.	2026-09-14 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-67b3cb2b-294e-4b6e-9c06-30bccf8f4cce	36d4b114-f98b-4d81-b85a-2b12c83763a0	fb6daf10-29ff-421f-a7e9-6170757f0298	4	Great film, though the third act drags a little for me.	2026-09-16 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-befb3097-a146-40a6-a6e6-b215450af963	2b120fc1-b911-4ccb-9c92-489f4085bc3b	816462de-aa8e-41ad-b09f-9f40e5447c45	5	Heath Ledger's performance is unforgettable. Best superhero movie ever made.	2026-09-22 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-6fabd314-e096-4a85-8b59-11b58adbb493	2b120fc1-b911-4ccb-9c92-489f4085bc3b	33413b36-db50-439e-ba5e-712f2cdcff2c	5	Every rewatch reveals something new. Nolan at his best.	2026-09-19 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-535e9dcb-9d41-457c-8af5-3a056182c09d	2b120fc1-b911-4ccb-9c92-489f4085bc3b	92fdc560-a622-4815-b002-49b3edfb445e	3	Powerful but overhyped. Joaquin carries the whole movie.	2026-09-15 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-009e8998-fc09-4f1c-85a3-7791a51e77df	2b120fc1-b911-4ccb-9c92-489f4085bc3b	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	4	The payoff of 10 years of buildup. Pure fan service done right.	2026-09-21 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-f9177c5e-7bb1-4662-9d67-9214ba3f79ff	2b120fc1-b911-4ccb-9c92-489f4085bc3b	fb6daf10-29ff-421f-a7e9-6170757f0298	5	Still the most emotional sci-fi journey I have ever seen. The docking scene gets me every time.	2026-09-23 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-0551bc1a-3fd3-4e1d-b894-a9a271ab0f27	41a1bc2e-9019-4ef5-9f81-ce137b64351f	816462de-aa8e-41ad-b09f-9f40e5447c45	4	Dark, intense and brilliant. A bit long but worth it.	2026-09-17 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-8bc1527c-9b6e-457c-a0dd-bd60b18ff530	41a1bc2e-9019-4ef5-9f81-ce137b64351f	92fdc560-a622-4815-b002-49b3edfb445e	2	Style over substance. I wanted to like it more.	2026-09-09 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-254aa472-df9f-4069-9957-8d44e898f348	41a1bc2e-9019-4ef5-9f81-ce137b64351f	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	4	Three hours felt like one. The editing is phenomenal.	2026-09-18 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-bae37a4c-a1bc-484a-8215-af51b794493c	41a1bc2e-9019-4ef5-9f81-ce137b64351f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	3	Fun but predictable. The action is great, the story is not.	2026-09-13 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-c8b48e19-1885-45d4-bc71-71eda37ac803	41a1bc2e-9019-4ef5-9f81-ce137b64351f	fb6daf10-29ff-421f-a7e9-6170757f0298	5	Hans Zimmer score alone is worth the ticket. A true masterpiece.	2026-09-20 16:35:37.536121+07	2026-10-17 09:53:28.489628+07
-cb62a3f5-0b81-40f4-a89d-365f10a13953	0532e415-d82b-4cc9-9575-3164a62b9134	3bd56754-102a-400e-a452-0b67c34f747c	4	good	2026-09-27 08:24:04.705+07	2026-10-17 09:53:28.489628+07
-7af2e2be-bc85-49e5-9eb3-81ceed45bd94	0532e415-d82b-4cc9-9575-3164a62b9134	33413b36-db50-439e-ba5e-712f2cdcff2c	5	So excited to watch this	2026-09-26 14:42:41.976+07	2026-10-17 09:53:28.489628+07
-b032aa1b-2716-424b-b552-0db11d7477ce	36d4b114-f98b-4d81-b85a-2b12c83763a0	2868e707-bd8e-46d0-82b1-5e6c76974350	4	Emotional and spectacular.	2026-09-26 10:47:00+07	2026-10-17 09:53:28.489628+07
-474f01f2-1df8-4f5c-86b2-ac2c1925977b	36d4b114-f98b-4d81-b85a-2b12c83763a0	a3a98f0d-362c-46ae-a190-e6e105d18bc0	3	A decent reboot of the formula.	2026-09-22 09:18:00+07	2026-10-17 09:53:28.489628+07
-6d44bb59-b3d7-4d92-a068-fced21a52656	36d4b114-f98b-4d81-b85a-2b12c83763a0	32cecd54-f6ce-4281-b441-0a2a1e1ad697	4	Best sports film in years.	2026-09-19 08:22:00+07	2026-10-17 09:53:28.489628+07
-125456de-d306-4088-a230-366b8840d887	36d4b114-f98b-4d81-b85a-2b12c83763a0	2b78b473-e498-4100-b278-4c3abcf75200	4	Stitch steals every scene.	2026-09-04 10:06:00+07	2026-10-17 09:53:28.489628+07
-e821dab4-0a0f-4ad2-a21f-0cd8a5527d09	36d4b114-f98b-4d81-b85a-2b12c83763a0	083b7f00-28df-45bb-acfa-b51f806d6d71	4	Southern gothic horror done right.	2026-09-08 11:44:00+07	2026-10-17 09:53:28.489628+07
-a91aa06e-7b4b-4d97-b450-a7ca1cd8cf10	36d4b114-f98b-4d81-b85a-2b12c83763a0	cda34e19-d0de-4996-9c7a-8e9aacc4753d	3	Charming blocky fun.	2026-08-28 09:30:00+07	2026-10-17 09:53:28.489628+07
-9775ff94-c334-4aa3-ac02-0e7e2b48ea7e	36d4b114-f98b-4d81-b85a-2b12c83763a0	306a0398-0ba0-4665-93f4-2f72348bc52f	4	Not for the faint of heart.	2026-09-15 10:38:00+07	2026-10-17 09:53:28.489628+07
-4b627981-f744-46ef-bc73-ffb34c2f8735	36d4b114-f98b-4d81-b85a-2b12c83763a0	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	4	A gorgeous adaptation of a beloved musical.	2026-09-09 08:55:00+07	2026-10-17 09:53:28.489628+07
-e09cd648-d2c8-4bac-b5a2-786bf568bf76	36d4b114-f98b-4d81-b85a-2b12c83763a0	c28ed76f-6286-4744-a0c5-237a427f1c8d	3	A giant brawl on a massive scale. What else do you want?	2026-08-27 09:12:00+07	2026-10-17 09:53:28.489628+07
-681bee34-96cc-4cc0-bc92-0ac2bb525a57	36d4b114-f98b-4d81-b85a-2b12c83763a0	b686decb-715b-4aec-9752-9f0ea7be1ed1	4	Pure fun from start to finish.	2026-08-30 10:20:00+07	2026-10-17 09:53:28.489628+07
-f3aae471-db14-4cf2-bd68-fdf4e5fcb7bb	36d4b114-f98b-4d81-b85a-2b12c83763a0	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	4	Pixar back at their best.	2026-09-05 11:15:00+07	2026-10-17 09:53:28.489628+07
-5c228bd3-f0b6-4b92-ba67-5eba26094105	36d4b114-f98b-4d81-b85a-2b12c83763a0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	4	Long but worth every minute.	2026-09-14 09:40:00+07	2026-10-17 09:53:28.489628+07
-f2c1fd9f-41ff-41b2-821b-f79adf9fff9c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2868e707-bd8e-46d0-82b1-5e6c76974350	5	Cameron keeps raising the bar. See it in IMAX.	2026-09-24 20:28:00+07	2026-10-17 09:53:28.489628+07
-83b44ec0-028c-4af8-a954-6f03d507475b	2b120fc1-b911-4ccb-9c92-489f4085bc3b	e470de61-1c17-4195-88ee-a708a1b53bcf	4	Judy and Nick are back and better than ever.	2026-09-23 17:56:00+07	2026-10-17 09:53:28.489628+07
-3bf7da1c-df6e-4934-9885-62d204989d4e	2b120fc1-b911-4ccb-9c92-489f4085bc3b	a3a98f0d-362c-46ae-a190-e6e105d18bc0	3	A fun ride, though the plot is familiar.	2026-09-20 15:10:00+07	2026-10-17 09:53:28.489628+07
-f04157b8-f970-4c19-9896-f72358d7b8f4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	5	The racing scenes are breathtaking.	2026-09-16 21:37:00+07	2026-10-17 09:53:28.489628+07
-495b5c8f-58b0-4b0b-9f34-c1d75c02b76e	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2b78b473-e498-4100-b278-4c3abcf75200	4	Charming and faithful to the original.	2026-08-31 16:25:00+07	2026-10-17 09:53:28.489628+07
-d3a0a21d-17dd-475f-9c4c-e32ac5cd4c72	2b120fc1-b911-4ccb-9c92-489f4085bc3b	083b7f00-28df-45bb-acfa-b51f806d6d71	5	Coogler at his most ambitious. See it on the big screen.	2026-09-04 20:52:00+07	2026-10-17 09:53:28.489628+07
-0979e499-4077-441a-abbc-a10e251af4a4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	cda34e19-d0de-4996-9c7a-8e9aacc4753d	3	Better than expected. The kids loved it.	2026-08-23 14:07:00+07	2026-10-17 09:53:28.489628+07
-c1a5fb41-93e1-4f9f-9dd9-c9eb18f74f03	2b120fc1-b911-4ccb-9c92-489f4085bc3b	306a0398-0ba0-4665-93f4-2f72348bc52f	5	Eggers crafted pure atmosphere. Terrifying.	2026-09-11 23:14:00+07	2026-10-17 09:53:28.489628+07
-602d0f6f-0ec7-4b8a-8801-66ab3e2e32a0	2b120fc1-b911-4ccb-9c92-489f4085bc3b	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	4	A fun adventure with beautiful music.	2026-08-29 17:33:00+07	2026-10-17 09:53:28.489628+07
-052c19df-7ea7-4bbc-a9a8-59bc60781365	2b120fc1-b911-4ccb-9c92-489f4085bc3b	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5	The songs and visuals are stunning.	2026-09-06 15:26:00+07	2026-10-17 09:53:28.489628+07
-ebbe16ea-7b28-423f-9abd-29e83a7e73ba	2b120fc1-b911-4ccb-9c92-489f4085bc3b	c28ed76f-6286-4744-a0c5-237a427f1c8d	3	Great monster fights, thin plot.	2026-08-22 16:48:00+07	2026-10-17 09:53:28.489628+07
-6f147656-9be1-4de7-ad63-8bbe3f19c0b6	2b120fc1-b911-4ccb-9c92-489f4085bc3b	b686decb-715b-4aec-9752-9f0ea7be1ed1	5	Hilarious and chaotic in the best way.	2026-08-25 19:44:00+07	2026-10-17 09:53:28.489628+07
-0e756541-f908-4a86-adf0-cee7477e1b98	2b120fc1-b911-4ccb-9c92-489f4085bc3b	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	4	Funny and heartfelt. Great for the whole family.	2026-09-01 18:05:00+07	2026-10-17 09:53:28.489628+07
-8a157918-a1ad-40fe-a2e1-f8c82e8a6d09	2b120fc1-b911-4ccb-9c92-489f4085bc3b	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	A visual masterpiece. The desert battles are unforgettable.	2026-09-10 14:23:00+07	2026-10-17 09:53:28.489628+07
-32e1021f-ec43-48d6-a3ff-f1deb8f85385	41a1bc2e-9019-4ef5-9f81-ce137b64351f	2868e707-bd8e-46d0-82b1-5e6c76974350	5	The best-looking film of the year.	2026-09-25 21:04:00+07	2026-10-17 09:53:28.489628+07
-33c6a548-794f-4ba2-9c14-8763b4b39739	41a1bc2e-9019-4ef5-9f81-ce137b64351f	e470de61-1c17-4195-88ee-a708a1b53bcf	4	Smart, funny and full of heart.	2026-09-24 12:33:00+07	2026-10-17 09:53:28.489628+07
-17636169-f9f3-443b-8bc7-b620fe3be020	41a1bc2e-9019-4ef5-9f81-ce137b64351f	a3a98f0d-362c-46ae-a190-e6e105d18bc0	4	The dinosaur sequences are top notch.	2026-09-21 22:41:00+07	2026-10-17 09:53:28.489628+07
-e9005369-2073-4d1e-9014-b2cb0de5dbf1	41a1bc2e-9019-4ef5-9f81-ce137b64351f	32cecd54-f6ce-4281-b441-0a2a1e1ad697	5	Pitt still has it. Fast, fun and emotional.	2026-09-18 19:49:00+07	2026-10-17 09:53:28.489628+07
-f064540f-b09d-4738-81fc-dd46b2459f9d	41a1bc2e-9019-4ef5-9f81-ce137b64351f	2b78b473-e498-4100-b278-4c3abcf75200	3	Cute but the original is still better.	2026-09-02 13:58:00+07	2026-10-17 09:53:28.489628+07
-3f21bcdc-eb6b-4871-8e12-0d7a50d7b8b9	41a1bc2e-9019-4ef5-9f81-ce137b64351f	083b7f00-28df-45bb-acfa-b51f806d6d71	5	The soundtrack alone is worth the ticket.	2026-09-07 18:19:00+07	2026-10-17 09:53:28.489628+07
-9347b452-c222-4bff-b8dc-33a8829f5213	41a1bc2e-9019-4ef5-9f81-ce137b64351f	cda34e19-d0de-4996-9c7a-8e9aacc4753d	4	Surprisingly fun for fans of the game.	2026-08-26 21:21:00+07	2026-10-17 09:53:28.489628+07
-2f3ea02f-d531-4a78-a1c7-1a1a25308d3e	41a1bc2e-9019-4ef5-9f81-ce137b64351f	306a0398-0ba0-4665-93f4-2f72348bc52f	4	Gorgeous cinematography and a haunting score.	2026-09-13 19:02:00+07	2026-10-17 09:53:28.489628+07
-ae7f5b41-3581-4d1c-a05c-5f430baedf62	41a1bc2e-9019-4ef5-9f81-ce137b64351f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	4	Kids will love it, songs are catchy.	2026-09-02 12:47:00+07	2026-10-17 09:53:28.489628+07
-5e95f6be-06d3-4d13-99f8-bb33465a3cd3	41a1bc2e-9019-4ef5-9f81-ce137b64351f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5	Cynthia Erivo is phenomenal as Elphaba.	2026-09-08 22:09:00+07	2026-10-17 09:53:28.489628+07
-44f85b20-d089-4701-990d-bc86c51efc58	41a1bc2e-9019-4ef5-9f81-ce137b64351f	c28ed76f-6286-4744-a0c5-237a427f1c8d	4	Turn your brain off and enjoy.	2026-08-24 20:37:00+07	2026-10-17 09:53:28.489628+07
-de5a6acf-2a44-4088-87eb-b5c2e48e904e	41a1bc2e-9019-4ef5-9f81-ce137b64351f	b686decb-715b-4aec-9752-9f0ea7be1ed1	4	Ryan Reynolds never misses.	2026-08-28 13:02:00+07	2026-10-17 09:53:28.489628+07
-d6580014-3ded-4e34-bb8c-33d8cdcd05a4	41a1bc2e-9019-4ef5-9f81-ce137b64351f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	5	Anxiety was so relatable. I cried twice.	2026-09-03 21:30:00+07	2026-10-17 09:53:28.489628+07
-370b1d68-825a-44b8-9c25-3dd6906899c0	41a1bc2e-9019-4ef5-9f81-ce137b64351f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	Villeneuve outdid himself. Better than the first one.	2026-09-12 20:11:00+07	2026-10-17 09:53:28.489628+07
-137d04e5-c6d2-40ef-b4ef-f4bdc044eea0	dc701384-1292-4a5b-b7a5-907c7d88acfa	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	Visually stunning and epic in every way. Villeneuve nailed it.	2026-09-27 12:58:57.596701+07	2026-10-17 09:53:28.489628+07
-37768e65-d382-4d95-bbbd-bb6443f29c25	d36f5e18-7715-4ad1-a3ca-14e8366ae7bf	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	4	Great world building, the sandworm scenes are unforgettable.	2026-09-27 09:58:57.596701+07	2026-10-17 09:53:28.489628+07
-7a2fdad3-4776-4bd9-9021-09fd0ad559c8	1b317f7f-9b4c-4eb8-b181-3e0d97f77032	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	Best sci-fi sequel in years. The ending gives me chills.	2026-09-27 06:58:57.596701+07	2026-10-17 09:53:28.489628+07
-575ba917-f66a-40b6-a6e3-770315346ff2	dfdbc0cb-97a7-4e58-be55-316f5e3be7c6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	3	A bit slow in the middle, but the payoff is worth it.	2026-09-27 03:58:57.596701+07	2026-10-17 09:53:28.489628+07
-6831929f-5e05-4b0c-acd4-d8e097bcf364	9c1377c7-8166-4434-947d-6689f0f30ce5	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	4	Soundtrack and cinematography are top notch. Highly recommend.	2026-09-27 00:58:57.596701+07	2026-10-17 09:53:28.489628+07
-92ce382c-d69c-4f82-8cdf-999aeb236fa5	e2cf612e-df3a-4059-b59b-8070b9162d8c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	Chani and Paul chemistry is the heart of this movie.	2026-09-26 21:58:57.596701+07	2026-10-17 09:53:28.489628+07
-7459e677-5e65-4870-8db8-b77b31b9f764	81abc3da-b029-40de-8794-7ac6633af1c6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	4	The battle sequences are intense and beautifully shot.	2026-09-26 18:58:57.596701+07	2026-10-17 09:53:28.489628+07
-a59dc18a-bd88-4fa0-a693-af530bd2bb8e	c9720de8-2768-4e83-b710-adb725f60bb6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5	Instant classic. Already planning a second watch in IMAX.	2026-09-26 15:58:57.596701+07	2026-10-17 09:53:28.489628+07
-6a4c8755-4dc2-461d-9cd6-502a847be243	fc81f658-8eb4-464d-beb5-d8443623095c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	3	Good movie but the book is still better in my opinion.	2026-09-26 12:58:57.596701+07	2026-10-17 09:53:28.489628+07
-3e37765f-e4ce-48a3-9524-550d2813f66c	8de53226-2f70-4074-aef7-5768102612b9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	4	Timothy Chalamet really grew into the role. Amazing performance.	2026-09-26 09:58:57.596701+07	2026-10-17 09:53:28.489628+07
-1e883c1e-91c1-4214-9898-e6df59d13ac8	0532e415-d82b-4cc9-9575-3164a62b9134	306a0398-0ba0-4665-93f4-2f72348bc52f	4	new review	2026-09-28 01:55:14.367+07	2026-10-17 09:53:28.489628+07
-ad641dda-e7fa-4cb0-a073-a2ee6827dbf2	0532e415-d82b-4cc9-9575-3164a62b9134	2868e707-bd8e-46d0-82b1-5e6c76974350	4	ssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\nssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\nssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\n\nssdasd asoidihagaffi gasgfiag fusgdifg iggui	2026-10-15 09:27:51.126+07	2026-10-17 09:53:28.489628+07
+COPY public.review (id, user_id, movie_id, rating, comment, created_at, updated_at, deleted_at, upvote_count, downvote_count) FROM stdin;
+6fabd314-e096-4a85-8b59-11b58adbb493	2b120fc1-b911-4ccb-9c92-489f4085bc3b	33413b36-db50-439e-ba5e-712f2cdcff2c	10	Every rewatch reveals something new. Nolan at his best.	2026-09-19 16:35:37.536121+07	2026-11-07 14:46:34.188+07	\N	1	0
+d28841b2-228a-45c0-ace1-c17a881daf5f	36d4b114-f98b-4d81-b85a-2b12c83763a0	816462de-aa8e-41ad-b09f-9f40e5447c45	10	A crime drama disguised as a superhero film. Perfect.	2026-09-05 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+c9043ab8-6b77-4d4e-a5ee-d995d5e68fb0	36d4b114-f98b-4d81-b85a-2b12c83763a0	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6	Impressive craft but hard to follow with so many characters.	2026-09-14 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+67b3cb2b-294e-4b6e-9c06-30bccf8f4cce	36d4b114-f98b-4d81-b85a-2b12c83763a0	fb6daf10-29ff-421f-a7e9-6170757f0298	8	Great film, though the third act drags a little for me.	2026-09-16 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+befb3097-a146-40a6-a6e6-b215450af963	2b120fc1-b911-4ccb-9c92-489f4085bc3b	816462de-aa8e-41ad-b09f-9f40e5447c45	10	Heath Ledger's performance is unforgettable. Best superhero movie ever made.	2026-09-22 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+535e9dcb-9d41-457c-8af5-3a056182c09d	2b120fc1-b911-4ccb-9c92-489f4085bc3b	92fdc560-a622-4815-b002-49b3edfb445e	6	Powerful but overhyped. Joaquin carries the whole movie.	2026-09-15 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+009e8998-fc09-4f1c-85a3-7791a51e77df	2b120fc1-b911-4ccb-9c92-489f4085bc3b	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	8	The payoff of 10 years of buildup. Pure fan service done right.	2026-09-21 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+f9177c5e-7bb1-4662-9d67-9214ba3f79ff	2b120fc1-b911-4ccb-9c92-489f4085bc3b	fb6daf10-29ff-421f-a7e9-6170757f0298	10	Still the most emotional sci-fi journey I have ever seen. The docking scene gets me every time.	2026-09-23 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+0551bc1a-3fd3-4e1d-b894-a9a271ab0f27	41a1bc2e-9019-4ef5-9f81-ce137b64351f	816462de-aa8e-41ad-b09f-9f40e5447c45	8	Dark, intense and brilliant. A bit long but worth it.	2026-09-17 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+8bc1527c-9b6e-457c-a0dd-bd60b18ff530	41a1bc2e-9019-4ef5-9f81-ce137b64351f	92fdc560-a622-4815-b002-49b3edfb445e	4	Style over substance. I wanted to like it more.	2026-09-09 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+254aa472-df9f-4069-9957-8d44e898f348	41a1bc2e-9019-4ef5-9f81-ce137b64351f	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	8	Three hours felt like one. The editing is phenomenal.	2026-09-18 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+bae37a4c-a1bc-484a-8215-af51b794493c	41a1bc2e-9019-4ef5-9f81-ce137b64351f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6	Fun but predictable. The action is great, the story is not.	2026-09-13 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+c8b48e19-1885-45d4-bc71-71eda37ac803	41a1bc2e-9019-4ef5-9f81-ce137b64351f	fb6daf10-29ff-421f-a7e9-6170757f0298	10	Hans Zimmer score alone is worth the ticket. A true masterpiece.	2026-09-20 16:35:37.536121+07	2026-10-17 09:53:28.489628+07	\N	0	0
+cb62a3f5-0b81-40f4-a89d-365f10a13953	0532e415-d82b-4cc9-9575-3164a62b9134	3bd56754-102a-400e-a452-0b67c34f747c	8	good	2026-09-27 08:24:04.705+07	2026-10-17 09:53:28.489628+07	\N	0	0
+7af2e2be-bc85-49e5-9eb3-81ceed45bd94	0532e415-d82b-4cc9-9575-3164a62b9134	33413b36-db50-439e-ba5e-712f2cdcff2c	10	So excited to watch this	2026-09-26 14:42:41.976+07	2026-10-17 09:53:28.489628+07	\N	0	0
+b032aa1b-2716-424b-b552-0db11d7477ce	36d4b114-f98b-4d81-b85a-2b12c83763a0	2868e707-bd8e-46d0-82b1-5e6c76974350	8	Emotional and spectacular.	2026-09-26 10:47:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+474f01f2-1df8-4f5c-86b2-ac2c1925977b	36d4b114-f98b-4d81-b85a-2b12c83763a0	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6	A decent reboot of the formula.	2026-09-22 09:18:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+6d44bb59-b3d7-4d92-a068-fced21a52656	36d4b114-f98b-4d81-b85a-2b12c83763a0	32cecd54-f6ce-4281-b441-0a2a1e1ad697	8	Best sports film in years.	2026-09-19 08:22:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+125456de-d306-4088-a230-366b8840d887	36d4b114-f98b-4d81-b85a-2b12c83763a0	2b78b473-e498-4100-b278-4c3abcf75200	8	Stitch steals every scene.	2026-09-04 10:06:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+e821dab4-0a0f-4ad2-a21f-0cd8a5527d09	36d4b114-f98b-4d81-b85a-2b12c83763a0	083b7f00-28df-45bb-acfa-b51f806d6d71	8	Southern gothic horror done right.	2026-09-08 11:44:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+a91aa06e-7b4b-4d97-b450-a7ca1cd8cf10	36d4b114-f98b-4d81-b85a-2b12c83763a0	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6	Charming blocky fun.	2026-08-28 09:30:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+9775ff94-c334-4aa3-ac02-0e7e2b48ea7e	36d4b114-f98b-4d81-b85a-2b12c83763a0	306a0398-0ba0-4665-93f4-2f72348bc52f	8	Not for the faint of heart.	2026-09-15 10:38:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+4b627981-f744-46ef-bc73-ffb34c2f8735	36d4b114-f98b-4d81-b85a-2b12c83763a0	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	8	A gorgeous adaptation of a beloved musical.	2026-09-09 08:55:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+e09cd648-d2c8-4bac-b5a2-786bf568bf76	36d4b114-f98b-4d81-b85a-2b12c83763a0	c28ed76f-6286-4744-a0c5-237a427f1c8d	6	A giant brawl on a massive scale. What else do you want?	2026-08-27 09:12:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+681bee34-96cc-4cc0-bc92-0ac2bb525a57	36d4b114-f98b-4d81-b85a-2b12c83763a0	b686decb-715b-4aec-9752-9f0ea7be1ed1	8	Pure fun from start to finish.	2026-08-30 10:20:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+f3aae471-db14-4cf2-bd68-fdf4e5fcb7bb	36d4b114-f98b-4d81-b85a-2b12c83763a0	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	8	Pixar back at their best.	2026-09-05 11:15:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+5c228bd3-f0b6-4b92-ba67-5eba26094105	36d4b114-f98b-4d81-b85a-2b12c83763a0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	8	Long but worth every minute.	2026-09-14 09:40:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+f2c1fd9f-41ff-41b2-821b-f79adf9fff9c	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2868e707-bd8e-46d0-82b1-5e6c76974350	10	Cameron keeps raising the bar. See it in IMAX.	2026-09-24 20:28:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+83b44ec0-028c-4af8-a954-6f03d507475b	2b120fc1-b911-4ccb-9c92-489f4085bc3b	e470de61-1c17-4195-88ee-a708a1b53bcf	8	Judy and Nick are back and better than ever.	2026-09-23 17:56:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+3bf7da1c-df6e-4934-9885-62d204989d4e	2b120fc1-b911-4ccb-9c92-489f4085bc3b	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6	A fun ride, though the plot is familiar.	2026-09-20 15:10:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+f04157b8-f970-4c19-9896-f72358d7b8f4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	10	The racing scenes are breathtaking.	2026-09-16 21:37:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+495b5c8f-58b0-4b0b-9f34-c1d75c02b76e	2b120fc1-b911-4ccb-9c92-489f4085bc3b	2b78b473-e498-4100-b278-4c3abcf75200	8	Charming and faithful to the original.	2026-08-31 16:25:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+d3a0a21d-17dd-475f-9c4c-e32ac5cd4c72	2b120fc1-b911-4ccb-9c92-489f4085bc3b	083b7f00-28df-45bb-acfa-b51f806d6d71	10	Coogler at his most ambitious. See it on the big screen.	2026-09-04 20:52:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+0979e499-4077-441a-abbc-a10e251af4a4	2b120fc1-b911-4ccb-9c92-489f4085bc3b	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6	Better than expected. The kids loved it.	2026-08-23 14:07:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+c1a5fb41-93e1-4f9f-9dd9-c9eb18f74f03	2b120fc1-b911-4ccb-9c92-489f4085bc3b	306a0398-0ba0-4665-93f4-2f72348bc52f	10	Eggers crafted pure atmosphere. Terrifying.	2026-09-11 23:14:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+602d0f6f-0ec7-4b8a-8801-66ab3e2e32a0	2b120fc1-b911-4ccb-9c92-489f4085bc3b	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	8	A fun adventure with beautiful music.	2026-08-29 17:33:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+052c19df-7ea7-4bbc-a9a8-59bc60781365	2b120fc1-b911-4ccb-9c92-489f4085bc3b	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	10	The songs and visuals are stunning.	2026-09-06 15:26:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+6831929f-5e05-4b0c-acd4-d8e097bcf364	9c1377c7-8166-4434-947d-6689f0f30ce5	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	8	Soundtrack and cinematography are top notch. Highly recommend.	2026-09-27 00:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+92ce382c-d69c-4f82-8cdf-999aeb236fa5	e2cf612e-df3a-4059-b59b-8070b9162d8c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	Chani and Paul chemistry is the heart of this movie.	2026-09-26 21:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+7459e677-5e65-4870-8db8-b77b31b9f764	81abc3da-b029-40de-8794-7ac6633af1c6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	8	The battle sequences are intense and beautifully shot.	2026-09-26 18:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+a59dc18a-bd88-4fa0-a693-af530bd2bb8e	c9720de8-2768-4e83-b710-adb725f60bb6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	Instant classic. Already planning a second watch in IMAX.	2026-09-26 15:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+6a4c8755-4dc2-461d-9cd6-502a847be243	fc81f658-8eb4-464d-beb5-d8443623095c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6	Good movie but the book is still better in my opinion.	2026-09-26 12:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+3e37765f-e4ce-48a3-9524-550d2813f66c	8de53226-2f70-4074-aef7-5768102612b9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	8	Timothy Chalamet really grew into the role. Amazing performance.	2026-09-26 09:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+1e883c1e-91c1-4214-9898-e6df59d13ac8	0532e415-d82b-4cc9-9575-3164a62b9134	306a0398-0ba0-4665-93f4-2f72348bc52f	8	new review	2026-09-28 01:55:14.367+07	2026-10-17 09:53:28.489628+07	\N	0	0
+5df67107-95f3-46f0-ae6f-64352f6f29e5	36d4b114-f98b-4d81-b85a-2b12c83763a0	33413b36-db50-439e-ba5e-712f2cdcff2c	8	Mind-bending plot, but the emotional core could be stronger.	2026-09-11 16:35:37.536121+07	2026-11-07 14:46:42.548+07	\N	1	0
+ebbe16ea-7b28-423f-9abd-29e83a7e73ba	2b120fc1-b911-4ccb-9c92-489f4085bc3b	c28ed76f-6286-4744-a0c5-237a427f1c8d	6	Great monster fights, thin plot.	2026-08-22 16:48:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+6f147656-9be1-4de7-ad63-8bbe3f19c0b6	2b120fc1-b911-4ccb-9c92-489f4085bc3b	b686decb-715b-4aec-9752-9f0ea7be1ed1	10	Hilarious and chaotic in the best way.	2026-08-25 19:44:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+0e756541-f908-4a86-adf0-cee7477e1b98	2b120fc1-b911-4ccb-9c92-489f4085bc3b	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	8	Funny and heartfelt. Great for the whole family.	2026-09-01 18:05:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+8a157918-a1ad-40fe-a2e1-f8c82e8a6d09	2b120fc1-b911-4ccb-9c92-489f4085bc3b	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	A visual masterpiece. The desert battles are unforgettable.	2026-09-10 14:23:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+33c6a548-794f-4ba2-9c14-8763b4b39739	41a1bc2e-9019-4ef5-9f81-ce137b64351f	e470de61-1c17-4195-88ee-a708a1b53bcf	8	Smart, funny and full of heart.	2026-09-24 12:33:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+17636169-f9f3-443b-8bc7-b620fe3be020	41a1bc2e-9019-4ef5-9f81-ce137b64351f	a3a98f0d-362c-46ae-a190-e6e105d18bc0	8	The dinosaur sequences are top notch.	2026-09-21 22:41:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+e9005369-2073-4d1e-9014-b2cb0de5dbf1	41a1bc2e-9019-4ef5-9f81-ce137b64351f	32cecd54-f6ce-4281-b441-0a2a1e1ad697	10	Pitt still has it. Fast, fun and emotional.	2026-09-18 19:49:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+f064540f-b09d-4738-81fc-dd46b2459f9d	41a1bc2e-9019-4ef5-9f81-ce137b64351f	2b78b473-e498-4100-b278-4c3abcf75200	6	Cute but the original is still better.	2026-09-02 13:58:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+3f21bcdc-eb6b-4871-8e12-0d7a50d7b8b9	41a1bc2e-9019-4ef5-9f81-ce137b64351f	083b7f00-28df-45bb-acfa-b51f806d6d71	10	The soundtrack alone is worth the ticket.	2026-09-07 18:19:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+9347b452-c222-4bff-b8dc-33a8829f5213	41a1bc2e-9019-4ef5-9f81-ce137b64351f	cda34e19-d0de-4996-9c7a-8e9aacc4753d	8	Surprisingly fun for fans of the game.	2026-08-26 21:21:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+2f3ea02f-d531-4a78-a1c7-1a1a25308d3e	41a1bc2e-9019-4ef5-9f81-ce137b64351f	306a0398-0ba0-4665-93f4-2f72348bc52f	8	Gorgeous cinematography and a haunting score.	2026-09-13 19:02:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+ae7f5b41-3581-4d1c-a05c-5f430baedf62	41a1bc2e-9019-4ef5-9f81-ce137b64351f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	8	Kids will love it, songs are catchy.	2026-09-02 12:47:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+5e95f6be-06d3-4d13-99f8-bb33465a3cd3	41a1bc2e-9019-4ef5-9f81-ce137b64351f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	10	Cynthia Erivo is phenomenal as Elphaba.	2026-09-08 22:09:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+44f85b20-d089-4701-990d-bc86c51efc58	41a1bc2e-9019-4ef5-9f81-ce137b64351f	c28ed76f-6286-4744-a0c5-237a427f1c8d	8	Turn your brain off and enjoy.	2026-08-24 20:37:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+de5a6acf-2a44-4088-87eb-b5c2e48e904e	41a1bc2e-9019-4ef5-9f81-ce137b64351f	b686decb-715b-4aec-9752-9f0ea7be1ed1	8	Ryan Reynolds never misses.	2026-08-28 13:02:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+d6580014-3ded-4e34-bb8c-33d8cdcd05a4	41a1bc2e-9019-4ef5-9f81-ce137b64351f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	10	Anxiety was so relatable. I cried twice.	2026-09-03 21:30:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+370b1d68-825a-44b8-9c25-3dd6906899c0	41a1bc2e-9019-4ef5-9f81-ce137b64351f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	Villeneuve outdid himself. Better than the first one.	2026-09-12 20:11:00+07	2026-10-17 09:53:28.489628+07	\N	0	0
+137d04e5-c6d2-40ef-b4ef-f4bdc044eea0	dc701384-1292-4a5b-b7a5-907c7d88acfa	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	Visually stunning and epic in every way. Villeneuve nailed it.	2026-09-27 12:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+37768e65-d382-4d95-bbbd-bb6443f29c25	d36f5e18-7715-4ad1-a3ca-14e8366ae7bf	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	8	Great world building, the sandworm scenes are unforgettable.	2026-09-27 09:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+7a2fdad3-4776-4bd9-9021-09fd0ad559c8	1b317f7f-9b4c-4eb8-b181-3e0d97f77032	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	10	Best sci-fi sequel in years. The ending gives me chills.	2026-09-27 06:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+575ba917-f66a-40b6-a6e3-770315346ff2	dfdbc0cb-97a7-4e58-be55-316f5e3be7c6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6	A bit slow in the middle, but the payoff is worth it.	2026-09-27 03:58:57.596701+07	2026-10-17 09:53:28.489628+07	\N	0	0
+ad641dda-e7fa-4cb0-a073-a2ee6827dbf2	0532e415-d82b-4cc9-9575-3164a62b9134	2868e707-bd8e-46d0-82b1-5e6c76974350	8	ssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\nssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\nssdasd asoidihagaffi gasgfiag fusgdifg igf iuasdiu aius iuafiusdiuf gui \n\n\nssdasd asoidihagaffi gasgfiag fusgdifg iggui	2026-10-15 09:27:51.126+07	2026-10-17 09:53:28.489628+07	\N	0	0
+32e1021f-ec43-48d6-a3ff-f1deb8f85385	41a1bc2e-9019-4ef5-9f81-ce137b64351f	2868e707-bd8e-46d0-82b1-5e6c76974350	10	The best-looking film of the year.	2026-09-25 21:04:00+07	2026-11-03 11:21:47.991+07	\N	1	0
 \.
 
 
 --
--- TOC entry 5683 (class 0 OID 24791)
+-- TOC entry 5790 (class 0 OID 136227)
+-- Dependencies: 253
+-- Data for Name: review_vote; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.review_vote (review_id, user_id, value, created_at, updated_at) FROM stdin;
+32e1021f-ec43-48d6-a3ff-f1deb8f85385	0532e415-d82b-4cc9-9575-3164a62b9134	up	2026-11-03 11:21:46.699+07	2026-11-03 11:21:47.989+07
+6fabd314-e096-4a85-8b59-11b58adbb493	0532e415-d82b-4cc9-9575-3164a62b9134	up	2026-11-07 14:46:34.181+07	2026-11-07 14:46:34.181+07
+5df67107-95f3-46f0-ae6f-64352f6f29e5	0532e415-d82b-4cc9-9575-3164a62b9134	up	2026-11-07 14:46:39.671+07	2026-11-07 14:46:42.546+07
+\.
+
+
+--
+-- TOC entry 5765 (class 0 OID 24791)
 -- Dependencies: 228
 -- Data for Name: room; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -1936,7 +3001,7 @@ f1ab5868-4dbc-43d2-903f-6a3d809becd5	b87c2c53-1843-43c8-bbab-99b9a60eff4a	Screen
 
 
 --
--- TOC entry 5686 (class 0 OID 24823)
+-- TOC entry 5768 (class 0 OID 24823)
 -- Dependencies: 231
 -- Data for Name: room_seat_config; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -2666,7 +3731,7 @@ b3f95712-8fcc-4f9b-bf5f-52e6d85fca49	01ff3998-0aec-4109-82c8-b1be3742d0d3	J	7	8	
 
 
 --
--- TOC entry 5685 (class 0 OID 24811)
+-- TOC entry 5767 (class 0 OID 24811)
 -- Dependencies: 230
 -- Data for Name: seat; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -5556,17 +6621,45 @@ f238cdc4-2bea-4328-8c97-c25b6e43563c	01ff3998-0aec-4109-82c8-b1be3742d0d3	5ddd37
 
 
 --
--- TOC entry 5703 (class 0 OID 26275)
+-- TOC entry 5785 (class 0 OID 26275)
 -- Dependencies: 248
 -- Data for Name: seat_reservation; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.seat_reservation (id, showtime_id, seat_id, user_id, booking_id, created_at) FROM stdin;
+e94bdd7d-881d-4676-b3f5-ca1a93d5ba6c	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	5e72f6ce-6c56-4325-8868-c06babab56a6	2b120fc1-b911-4ccb-9c92-489f4085bc3b	b481f5dc-0e48-4d8d-a458-df872332d72f	2026-10-22 16:12:23.225+07
+b63619d4-edd3-46b8-ae14-12c00b629b4a	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	eec82ea7-7aed-4de9-9922-58f47cec70e5	2b120fc1-b911-4ccb-9c92-489f4085bc3b	1f6ec9fb-9925-46be-82a7-64c1713d44ec	2026-10-22 16:12:24.166+07
+3b9545c4-fa2d-4d83-b766-e59c590363d5	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	7775d3db-1121-4fec-8385-88acca01efb5	2b120fc1-b911-4ccb-9c92-489f4085bc3b	de753126-aee0-4e2b-9101-62264ea1e9fa	2026-10-22 16:12:45.248+07
+cfaac32c-0a3b-49c1-b6e2-22c567e7852f	4bc63399-e86d-4945-bea2-20d6f3d7cdbe	bab0a351-6343-4857-8847-20167bd872ef	2b120fc1-b911-4ccb-9c92-489f4085bc3b	c016d55c-5395-41bc-8461-4165bee17b22	2026-10-22 16:13:37.336+07
+91796106-148d-444d-b68c-7d4b2da6f77d	93bd84d1-c900-46b7-98d2-872ff74962f0	253e979e-826b-4adf-be5b-da1e11151d23	2b120fc1-b911-4ccb-9c92-489f4085bc3b	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	2026-10-22 20:04:33.814+07
+cbb9fb3e-ebaf-4598-bb4d-a9506714feed	93bd84d1-c900-46b7-98d2-872ff74962f0	7f24c0b5-b616-4202-8e63-16b202b8935b	2b120fc1-b911-4ccb-9c92-489f4085bc3b	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	2026-10-22 20:04:33.814+07
+b48a42f5-802d-464f-a06a-de95afb4a9c0	93bd84d1-c900-46b7-98d2-872ff74962f0	19d2e24d-c159-48a8-a60f-449ace42d786	2b120fc1-b911-4ccb-9c92-489f4085bc3b	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	2026-10-22 20:04:34.303+07
+de129691-24e6-443c-af9a-8f57e0735715	93bd84d1-c900-46b7-98d2-872ff74962f0	aa1cf084-3b42-48d5-ba94-b03f0cdf426a	2b120fc1-b911-4ccb-9c92-489f4085bc3b	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	2026-10-22 20:04:34.303+07
+8282b583-2841-4396-aa64-4843fc74dc0e	c0cbd55e-1fea-42cf-8d4a-eee96aaf70e6	77c819e2-be2b-4201-95d9-2ec190408835	2b120fc1-b911-4ccb-9c92-489f4085bc3b	ad935220-16f1-413c-a30e-541cc718bb66	2026-10-23 11:44:23.975+07
+e250b125-564d-4ee0-8084-e18dcbbf428b	d042b37b-517f-4c51-b985-4dac22ec9909	7f7017f4-8bed-4f12-9fba-76e8b07dabe9	0532e415-d82b-4cc9-9575-3164a62b9134	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	2026-10-23 12:15:59.212+07
+1e1b9942-0f17-4eb2-8eb9-d0fd0746a6d1	d042b37b-517f-4c51-b985-4dac22ec9909	82ef6716-f82c-47d7-86d7-66de6e692767	0532e415-d82b-4cc9-9575-3164a62b9134	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	2026-10-23 12:15:59.212+07
+9d54cd48-24b6-47d2-8378-0f5a6492d172	d042b37b-517f-4c51-b985-4dac22ec9909	8289ad52-2b91-4e46-b672-66c5f361586b	0532e415-d82b-4cc9-9575-3164a62b9134	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	2026-10-23 12:15:59.212+07
+6df543f7-a1b3-42db-92ac-34494b4a31a7	d042b37b-517f-4c51-b985-4dac22ec9909	d74635ac-077d-4c89-9e2d-cadfa929c326	0532e415-d82b-4cc9-9575-3164a62b9134	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	2026-10-23 12:15:59.212+07
+c6f0b9e7-4a8b-46c3-909c-105fb403870c	0920e305-6b53-4163-b252-81e74152dc84	d3e3d753-6c51-4f34-a728-4748c11325d1	36d4b114-f98b-4d81-b85a-2b12c83763a0	9bbd1387-c3c8-47c9-a766-f94314d245d6	2026-10-23 13:17:42.285+07
+700fa620-14ba-42db-8ddf-f973a3326486	2a2a38fd-eb3e-4759-9fa2-46a778b25d73	52b3e271-5e46-440e-a920-d134e4169f93	36d4b114-f98b-4d81-b85a-2b12c83763a0	4740c60c-c081-432a-a9ed-0949e6eb3fc8	2026-10-23 13:21:54.92+07
+3e566e82-a222-4c85-9332-23223cbc6602	0d676d27-d6ca-4c70-b9eb-9451f5963ba3	d11e5121-1782-4931-87ae-7231839265f4	36d4b114-f98b-4d81-b85a-2b12c83763a0	585407a2-9c66-48e4-9c77-30ea8a251ef8	2026-10-24 09:52:54.925+07
+964bae2b-e72d-4c31-899c-b009dee14063	0d676d27-d6ca-4c70-b9eb-9451f5963ba3	926e06e7-f0ee-4da7-8b1c-6bdf98a582ec	36d4b114-f98b-4d81-b85a-2b12c83763a0	585407a2-9c66-48e4-9c77-30ea8a251ef8	2026-10-24 09:52:54.925+07
+f5582735-ebcd-41b1-b8b4-2a6765aa2b5b	1a7c06ab-ac98-496d-aae6-010024bcc5af	44008570-b0fa-4eb7-817b-79cdfb150681	0532e415-d82b-4cc9-9575-3164a62b9134	793975c7-446a-438c-8e01-e344463f4841	2026-10-30 13:13:59.852+07
+dd0ebd22-1058-4bfe-a8b0-7a7387406bf8	1a7c06ab-ac98-496d-aae6-010024bcc5af	855fea11-26ee-482b-991b-49e89b26e2b4	0532e415-d82b-4cc9-9575-3164a62b9134	793975c7-446a-438c-8e01-e344463f4841	2026-10-30 13:13:59.852+07
+2eedf9cc-b6b4-48f8-8b2d-f2a9cb64c306	9af829ce-fbc0-4ad0-a223-557e146585f5	d7b87cea-d157-450a-9eed-97b830d32e5a	0532e415-d82b-4cc9-9575-3164a62b9134	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	2026-11-03 11:08:40.564+07
+770fc07b-63b8-4ead-8f1e-c4ab34bef798	9af829ce-fbc0-4ad0-a223-557e146585f5	c43fe4e6-2f8b-4574-a996-f0fa3f84279c	0532e415-d82b-4cc9-9575-3164a62b9134	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	2026-11-03 11:08:40.564+07
+29fc9022-c28d-4dec-8fc4-8904f6889f2a	eb535d38-6b91-4738-9af6-87b1a1c080ad	df4ce5dc-143a-456d-bbdf-70581edb7269	0532e415-d82b-4cc9-9575-3164a62b9134	060c3fae-1295-41cd-b6af-5b5b450e398a	2026-11-03 12:10:01.067+07
+0520c534-8e77-482f-9b10-54ef6fac8650	eb535d38-6b91-4738-9af6-87b1a1c080ad	081a43a4-0e61-4b68-afca-07b2ad93c6d6	0532e415-d82b-4cc9-9575-3164a62b9134	060c3fae-1295-41cd-b6af-5b5b450e398a	2026-11-03 12:10:01.067+07
+51a547bd-8e4c-4d72-9acb-f37a911436d5	028012a1-cda1-4023-a027-426f46c4a8bb	3e7d7727-1c2e-4d07-bbb2-0d542bc38943	0532e415-d82b-4cc9-9575-3164a62b9134	a2439980-89de-460b-b486-783b8dc24a76	2026-11-03 16:14:50.499+07
+ebdca770-3334-4769-ac5d-e55f39d235d6	26ef3563-f434-4805-ad03-7fc54c178a1e	c543127b-a293-4766-bacb-a897ed4aef4b	0532e415-d82b-4cc9-9575-3164a62b9134	e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	2026-11-04 11:41:31.719+07
+f71a606c-155b-43d3-9508-7b3dbd6fe032	b69b8248-0c63-4a39-ab6b-78bc013db11f	33a78ccc-c5cc-4600-9718-f3968100a0cd	0532e415-d82b-4cc9-9575-3164a62b9134	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	2026-11-04 15:05:28.114+07
+3c4f1ddd-828e-40a3-bb13-619b1790ef05	b69b8248-0c63-4a39-ab6b-78bc013db11f	885b6f2a-63f0-48f2-9751-99675c83dca3	0532e415-d82b-4cc9-9575-3164a62b9134	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	2026-11-04 15:05:28.114+07
+a466022d-803a-4220-8797-66c8221e7db7	45231a54-5f26-4f41-885c-a77aac7d932a	12bb8f8d-e7d0-466b-b51c-4257c20b7bb2	0532e415-d82b-4cc9-9575-3164a62b9134	6b865bac-7828-453a-b0cf-b60b9cdf556b	2026-11-04 17:33:07.616+07
 \.
 
 
 --
--- TOC entry 5684 (class 0 OID 24801)
+-- TOC entry 5766 (class 0 OID 24801)
 -- Dependencies: 229
 -- Data for Name: seat_type; Type: TABLE DATA; Schema: public; Owner: postgres
 --
@@ -5579,837 +6672,904 @@ b9f40ce8-06cb-4a3b-b033-5929f75ee39e	Standard	40000.00	2026-10-17 09:53:28.48962
 
 
 --
--- TOC entry 5687 (class 0 OID 24836)
+-- TOC entry 5769 (class 0 OID 24836)
 -- Dependencies: 232
 -- Data for Name: showtime; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.showtime (id, movie_id, room_id, date, start_time, end_time, created_at, format_id, updated_at) FROM stdin;
-7bbd782d-f6ee-4ea5-8f88-d330435c0527	32cecd54-f6ce-4281-b441-0a2a1e1ad697	80863d7d-473f-486c-b513-6eeb60183540	2026-10-22	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ab1d459b-dc73-4496-9b3f-04df768909c6	c28ed76f-6286-4744-a0c5-237a427f1c8d	80863d7d-473f-486c-b513-6eeb60183540	2026-10-22	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 be2fb016-c798-47ef-8955-a43ed2012c57	33413b36-db50-439e-ba5e-712f2cdcff2c	80863d7d-473f-486c-b513-6eeb60183540	2026-10-22	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4e29d58f-f17e-4e5b-9c13-3fbe8c176960	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	80863d7d-473f-486c-b513-6eeb60183540	2026-10-22	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b8736139-fbb2-4681-9f75-823c584a6b73	fb6daf10-29ff-421f-a7e9-6170757f0298	80863d7d-473f-486c-b513-6eeb60183540	2026-10-23	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4bb42ca4-f14e-49f9-bb69-0e9384d3ec67	92fdc560-a622-4815-b002-49b3edfb445e	80863d7d-473f-486c-b513-6eeb60183540	2026-10-23	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8aae3deb-e189-4d0f-978e-c0235cad1076	a3a98f0d-362c-46ae-a190-e6e105d18bc0	80863d7d-473f-486c-b513-6eeb60183540	2026-10-23	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-43089e2a-b0ad-465d-92f2-82aeb0ec418f	2b78b473-e498-4100-b278-4c3abcf75200	80863d7d-473f-486c-b513-6eeb60183540	2026-10-23	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f63ccf43-48f2-4504-bec6-d689404e2fc3	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	80863d7d-473f-486c-b513-6eeb60183540	2026-10-24	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8ecb6dfa-2001-4344-97ef-565fc3def205	306a0398-0ba0-4665-93f4-2f72348bc52f	80863d7d-473f-486c-b513-6eeb60183540	2026-10-24	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2e6ac82d-99b8-4e39-b009-f8de0426768c	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	80863d7d-473f-486c-b513-6eeb60183540	2026-10-24	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-033598a3-4c96-4e78-9803-e0dd5883f3fd	083b7f00-28df-45bb-acfa-b51f806d6d71	80863d7d-473f-486c-b513-6eeb60183540	2026-10-24	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0a9f688e-57df-4630-bc3c-17bf80464d0d	816462de-aa8e-41ad-b09f-9f40e5447c45	80863d7d-473f-486c-b513-6eeb60183540	2026-10-25	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-938aef4a-df29-4627-a512-cc3ec4a37c24	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	80863d7d-473f-486c-b513-6eeb60183540	2026-10-25	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-532fc139-1f66-4076-93dc-be772046bcb9	e470de61-1c17-4195-88ee-a708a1b53bcf	80863d7d-473f-486c-b513-6eeb60183540	2026-10-25	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-bb8ffaf8-3b2c-4158-9bd6-f4e8af126571	cda34e19-d0de-4996-9c7a-8e9aacc4753d	80863d7d-473f-486c-b513-6eeb60183540	2026-10-25	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 16a0eb66-adaa-46f0-a6e1-09edc360a8a8	2868e707-bd8e-46d0-82b1-5e6c76974350	80863d7d-473f-486c-b513-6eeb60183540	2026-10-26	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-199109a3-3471-4d83-9dc7-947f5d7aef61	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	80863d7d-473f-486c-b513-6eeb60183540	2026-10-26	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-28d2c175-f585-41c4-92ba-6330d632962d	b686decb-715b-4aec-9752-9f0ea7be1ed1	80863d7d-473f-486c-b513-6eeb60183540	2026-10-26	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-af05b57d-2ab8-4067-ad67-a1e4bf5eac8c	d48306ec-ab59-468e-8ac2-014a7bdba0a3	80863d7d-473f-486c-b513-6eeb60183540	2026-10-26	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-abf6a4c9-b155-4ce7-a95a-0838e8d4c614	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	80863d7d-473f-486c-b513-6eeb60183540	2026-10-27	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-97dd21f2-9435-4c5c-abd3-d18fc1dbdb83	32cecd54-f6ce-4281-b441-0a2a1e1ad697	80863d7d-473f-486c-b513-6eeb60183540	2026-10-27	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6d401155-2118-4c5c-95c7-26f5dd9608e1	c28ed76f-6286-4744-a0c5-237a427f1c8d	80863d7d-473f-486c-b513-6eeb60183540	2026-10-27	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c0602426-42f5-4887-aa83-52e8c3e09f6a	33413b36-db50-439e-ba5e-712f2cdcff2c	80863d7d-473f-486c-b513-6eeb60183540	2026-10-27	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-64ecd928-7789-4eca-ac7f-1a64a668e21e	32cecd54-f6ce-4281-b441-0a2a1e1ad697	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-21	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5967c624-c3cb-4f7c-aff6-aea3ddaf7589	c28ed76f-6286-4744-a0c5-237a427f1c8d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-22	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9cf29675-4837-4e19-b073-166df421d2bc	33413b36-db50-439e-ba5e-712f2cdcff2c	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-22	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-952d0292-15d5-4ebc-a3c5-611542349981	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-22	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8b80e8c4-749b-4ced-9792-6a39b1cfd43d	fb6daf10-29ff-421f-a7e9-6170757f0298	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-22	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a7e7af60-986f-4a50-915e-b909268c0481	92fdc560-a622-4815-b002-49b3edfb445e	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-23	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-de041c33-7346-438c-be7f-02638dd024c8	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-23	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4faf0e09-d942-4d1b-bb08-e140da74395b	2b78b473-e498-4100-b278-4c3abcf75200	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-23	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1e3c96af-278d-4834-8600-fcbb7c0303a7	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-23	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-53bc81be-9a62-4a2a-9b40-781b80066db0	306a0398-0ba0-4665-93f4-2f72348bc52f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-24	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b234c372-1583-4f60-b598-66c652b8f056	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-24	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7db10893-7c2e-480b-8a21-be18956caa8b	083b7f00-28df-45bb-acfa-b51f806d6d71	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-24	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9b9103fb-fd45-4b6c-ae20-37b37b7502f7	816462de-aa8e-41ad-b09f-9f40e5447c45	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-24	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1771cb8f-5e12-4cd7-a4a4-416aebafab7f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-25	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0d6d546f-9e3d-4021-8957-5eaa6d7ce643	e470de61-1c17-4195-88ee-a708a1b53bcf	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-25	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8fd49bd3-f950-40c9-87b6-f4ba158dcd67	cda34e19-d0de-4996-9c7a-8e9aacc4753d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-25	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3eec8b5f-5316-4c4d-aeb3-6d7f5db1387e	2868e707-bd8e-46d0-82b1-5e6c76974350	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-25	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3847cab3-f7e6-48ee-afbe-818c09e8cc36	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-26	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-eaaf9541-a709-4d20-982d-81293b66f044	b686decb-715b-4aec-9752-9f0ea7be1ed1	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-26	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e1d7c44d-0570-400d-865b-94e10965773c	d48306ec-ab59-468e-8ac2-014a7bdba0a3	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-26	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4fa87f10-5c5f-488d-ac93-bf4f63bbf515	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-26	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-82b5eeb7-2d1f-4a26-b85c-81f6aae38592	32cecd54-f6ce-4281-b441-0a2a1e1ad697	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-27	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5421e444-d2d1-46bd-bd1b-64c7ecceec49	c28ed76f-6286-4744-a0c5-237a427f1c8d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-27	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-24d4ffe5-9649-4c93-b7ea-bc77d1e8f23a	33413b36-db50-439e-ba5e-712f2cdcff2c	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-27	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dd9c41f0-7502-4178-b368-43e70a518b8b	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-27	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-89aa212b-8038-4a42-8114-271b7744cf9f	c28ed76f-6286-4744-a0c5-237a427f1c8d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-21	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-572ab85f-0000-4bdc-9302-41fd84cee99e	33413b36-db50-439e-ba5e-712f2cdcff2c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-22	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-346f0f28-c99d-43a7-b150-f25882a34ba4	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-22	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c5d485e8-4787-4441-98a3-002db44513c2	fb6daf10-29ff-421f-a7e9-6170757f0298	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-22	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b0f5a0a4-a516-4ba3-aad6-8535e9186ed1	92fdc560-a622-4815-b002-49b3edfb445e	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-22	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f1e7962a-d94e-40c4-bc08-52869f521771	a3a98f0d-362c-46ae-a190-e6e105d18bc0	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-23	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0a444d22-1b23-443b-a712-96c20ecef0fd	2b78b473-e498-4100-b278-4c3abcf75200	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-23	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 c0cbd55e-1fea-42cf-8d4a-eee96aaf70e6	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-23	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a8f52ad0-24e0-45cc-abf3-51ba9d0bfacf	306a0398-0ba0-4665-93f4-2f72348bc52f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-23	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-44c604fc-65dc-4657-be51-a24818ad6481	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-24	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e7d20fac-dabe-4bf8-b096-3728a0a1f71f	083b7f00-28df-45bb-acfa-b51f806d6d71	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-24	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9a81bd43-2030-47be-9793-5f7eb043cf2d	816462de-aa8e-41ad-b09f-9f40e5447c45	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-24	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-fd7aeb96-9838-418a-96ae-8fec2890ec22	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-24	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4ec711b4-e786-469d-9e50-ca94976886be	e470de61-1c17-4195-88ee-a708a1b53bcf	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-25	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f0779c87-3390-4199-b82f-ca270535ff5b	cda34e19-d0de-4996-9c7a-8e9aacc4753d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-25	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-002a24a0-d3a6-406c-be42-e0af649adaaa	2868e707-bd8e-46d0-82b1-5e6c76974350	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-25	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2f02c21e-dce7-441c-ac74-bbe23e2b7330	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-25	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0ce8c330-73cd-4491-9e5d-44b7edc2db98	b686decb-715b-4aec-9752-9f0ea7be1ed1	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-26	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-fbc898c8-aa0b-48f6-b96f-e2d50ee82f12	d48306ec-ab59-468e-8ac2-014a7bdba0a3	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-26	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-20dc6d75-be35-4518-9c3a-699a327f550f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-26	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-49d722e5-be60-4fcd-8559-7b2f89d76dcf	32cecd54-f6ce-4281-b441-0a2a1e1ad697	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-26	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-17f3a608-68e0-4123-ae39-6e8185ca452b	c28ed76f-6286-4744-a0c5-237a427f1c8d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-27	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-108a73b6-5606-4ba7-b2d2-d0f0d1481951	33413b36-db50-439e-ba5e-712f2cdcff2c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-27	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cdce653c-629e-4280-a8f0-0d80db586891	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-27	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c75386f2-0a7d-4f68-b4c6-f91130661984	fb6daf10-29ff-421f-a7e9-6170757f0298	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-27	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cc3415be-c9ad-4d2f-9392-2243f23095a1	33413b36-db50-439e-ba5e-712f2cdcff2c	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-21	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-e8978104-7d26-4fa9-8cc1-ab510ecab8e8	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-22	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-0fdb2990-0d2b-40a2-98e8-93647a83228e	fb6daf10-29ff-421f-a7e9-6170757f0298	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-22	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6a23072b-7ebd-483d-8ecf-87ec67105129	92fdc560-a622-4815-b002-49b3edfb445e	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-22	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5476b4e0-1740-4334-a9af-affb3158ae41	a3a98f0d-362c-46ae-a190-e6e105d18bc0	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-22	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
 3fb748f8-ecc3-4544-af74-2addb61857a9	2b78b473-e498-4100-b278-4c3abcf75200	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-23	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-c9f1e5fe-a74c-4786-a019-a0510c982ec1	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-23	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9e1847b4-7811-4f4f-8c7d-4953b4e38fba	306a0398-0ba0-4665-93f4-2f72348bc52f	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-23	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-27ef7bce-7825-4033-b960-3ff44150a663	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-23	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3fa8d4c4-b463-4ed0-a21f-4bf404514a87	083b7f00-28df-45bb-acfa-b51f806d6d71	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-24	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a813bcbe-555f-4ac2-a7b6-140f95982c00	816462de-aa8e-41ad-b09f-9f40e5447c45	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-24	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-02592379-dadb-41fc-9536-74326de4f8fb	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-24	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-63655f88-ad0b-46ce-9dfe-3483c1464bd4	e470de61-1c17-4195-88ee-a708a1b53bcf	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-24	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4d454bb1-c938-4b2f-8bfe-516472d552f3	cda34e19-d0de-4996-9c7a-8e9aacc4753d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-25	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4618f08a-4d48-44bd-8527-e53ce5431c80	2868e707-bd8e-46d0-82b1-5e6c76974350	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-25	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cd26f48a-4aad-4f5f-a8f1-9b0e6cef5f83	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-25	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a14a1318-b234-47b6-b6ba-ba463d35aa3a	b686decb-715b-4aec-9752-9f0ea7be1ed1	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-25	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ba67f088-a55e-4f25-b6e9-1af049d7e1c1	d48306ec-ab59-468e-8ac2-014a7bdba0a3	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-26	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ce030ac7-7c4d-41d2-a1f9-0eea1fdcc2f0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-26	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-31a749de-8082-4fbb-b5bc-30174c247c0e	32cecd54-f6ce-4281-b441-0a2a1e1ad697	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-26	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-87120a66-09d2-4931-a81d-8c5ee92d42df	c28ed76f-6286-4744-a0c5-237a427f1c8d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-26	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-b12f6b19-e98a-43aa-aae7-fdc87f379b9c	33413b36-db50-439e-ba5e-712f2cdcff2c	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-27	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-92f34e2b-d274-4f66-92cd-731452d46719	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-27	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cb18e8f5-3f01-409b-aee3-571f6db15e3c	fb6daf10-29ff-421f-a7e9-6170757f0298	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-27	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a2fa34d4-a22f-42ad-8ce1-204607dd62e7	92fdc560-a622-4815-b002-49b3edfb445e	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-27	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9a799cf8-f71b-4549-a8bc-6a78eaaf337c	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-21	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-702778f6-cd94-4b84-974d-1d5182709594	fb6daf10-29ff-421f-a7e9-6170757f0298	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-22	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9f8af5c5-3600-4959-8ad1-45d5ed575d2d	92fdc560-a622-4815-b002-49b3edfb445e	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-22	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-294a47de-e2e3-477a-9774-38c4b4ca06e1	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-22	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-6fe0ac82-41dc-4bca-bc32-a45c6d9cfae7	2b78b473-e498-4100-b278-4c3abcf75200	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-22	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ed59d6bf-7392-4062-854b-3f2f0251c458	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-23	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-afc17574-5563-4036-b878-c81c7d733a06	306a0398-0ba0-4665-93f4-2f72348bc52f	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-23	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ef4447cf-128b-40e5-97ca-ab0a6789755a	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-23	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9bf3d93e-5b62-4c79-a39a-70b61e7a766d	083b7f00-28df-45bb-acfa-b51f806d6d71	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-23	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b043b8aa-2294-47f2-896d-67edfb5e9187	816462de-aa8e-41ad-b09f-9f40e5447c45	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-24	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-d59e3b3a-9ce5-4558-8a42-6e39e393c35b	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-24	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e8283deb-80d1-4a0e-b45f-7cda8f2256c4	e470de61-1c17-4195-88ee-a708a1b53bcf	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-24	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-786353b3-9101-4ec5-b317-e9915e443060	cda34e19-d0de-4996-9c7a-8e9aacc4753d	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-24	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ca5551ac-3e66-45d3-ab9d-29480d314804	2868e707-bd8e-46d0-82b1-5e6c76974350	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-25	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e0ab2834-3147-414b-9cce-69ac14e2458b	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-25	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-76fa9799-4221-4f76-a562-af7e2f4ca8fd	b686decb-715b-4aec-9752-9f0ea7be1ed1	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-25	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-356dd29e-0263-436a-baee-acf9b822b0d9	d48306ec-ab59-468e-8ac2-014a7bdba0a3	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-25	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-290eef31-30d6-4ad0-a37b-d5e5f58c1b34	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-26	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b62977bc-df4f-407c-a884-afb326e80275	32cecd54-f6ce-4281-b441-0a2a1e1ad697	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-26	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-8943b6f9-b67e-499c-a2d5-30e7e4bea968	c28ed76f-6286-4744-a0c5-237a427f1c8d	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-26	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-dd4d8cd2-2dd2-4283-b0d4-719254ebfcb8	33413b36-db50-439e-ba5e-712f2cdcff2c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-26	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-d0318203-006f-416a-a960-6a24fe1a5ac3	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-27	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-c552f221-949a-4872-a245-f19a9e33a9a1	fb6daf10-29ff-421f-a7e9-6170757f0298	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-27	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-f5ff8810-045f-418d-9bb6-61e4edf4e400	92fdc560-a622-4815-b002-49b3edfb445e	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-27	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-73bf8425-170a-4d67-b75c-a3aa5636a58c	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-27	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-90d38a91-00f7-4950-bc1c-9329a6bf381c	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-21	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3a0d2260-6554-467f-95c6-05d90d4c5892	92fdc560-a622-4815-b002-49b3edfb445e	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-22	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1b3f6e20-6c7a-4899-94af-c5747d8f5b4f	a3a98f0d-362c-46ae-a190-e6e105d18bc0	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-22	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9f82420f-387e-4e1e-8d10-9f089949d4ff	2b78b473-e498-4100-b278-4c3abcf75200	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-22	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e77f12be-7034-4bb3-a735-56299f6d68b2	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-22	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-de60a217-28de-48c0-bf0d-9ba4748417b1	306a0398-0ba0-4665-93f4-2f72348bc52f	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-23	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e2dbf727-7b3e-4837-9caa-aad1d39e2562	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-23	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b239bcaf-90b3-49a1-8693-6b7e769d11ad	083b7f00-28df-45bb-acfa-b51f806d6d71	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-23	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1e9f1cf5-48d9-4ebf-927d-7993f65272a8	816462de-aa8e-41ad-b09f-9f40e5447c45	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-23	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cc77b908-0d8b-4f63-9745-2376f98eb7b7	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-24	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a6dc24ff-99dd-44a2-8fee-8192c59ce1d9	e470de61-1c17-4195-88ee-a708a1b53bcf	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-24	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-733ca601-3194-4a1b-a0eb-a369d3b90278	cda34e19-d0de-4996-9c7a-8e9aacc4753d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-24	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d01e229b-74d8-43cd-b0e4-13bf5f2a9a0f	2868e707-bd8e-46d0-82b1-5e6c76974350	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-24	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6e77dd4d-3ccc-4776-9044-6672f0a24857	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-25	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a636d4f9-f57f-4923-bfc9-b3277401d3e8	b686decb-715b-4aec-9752-9f0ea7be1ed1	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-25	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f5102687-3624-4fcd-9643-ff9213170b42	d48306ec-ab59-468e-8ac2-014a7bdba0a3	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-25	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-37af0f7b-557f-49a3-a753-ed4762be14f9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-25	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5e8d9f13-2558-4457-a810-74790eee5b8b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-26	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e2066909-1023-4459-b34e-5592d43c5451	c28ed76f-6286-4744-a0c5-237a427f1c8d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-26	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-41bc61c9-3f7b-40c2-87da-6926050944d5	33413b36-db50-439e-ba5e-712f2cdcff2c	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-26	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0359d0c2-325f-4b25-a221-1c897b47cd7f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-26	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-484e5878-acf1-467c-8f6a-e3c09f72ec3f	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-27	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-65ce1f2a-fcb2-41f2-b4d0-98410bfa486b	92fdc560-a622-4815-b002-49b3edfb445e	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-27	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-baa2b52d-d891-4e92-8d74-bd093a641952	a3a98f0d-362c-46ae-a190-e6e105d18bc0	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-27	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-907d0cbe-4aee-448a-8ef9-bb62d56d5433	2b78b473-e498-4100-b278-4c3abcf75200	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-27	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a0ae35e4-c923-405c-aa22-32a028b01010	92fdc560-a622-4815-b002-49b3edfb445e	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-21	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3133776a-edfe-499b-b618-3a60de1aac82	a3a98f0d-362c-46ae-a190-e6e105d18bc0	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-22	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8dbff6c0-d8fa-4f7f-bc1e-9d5908fba5d0	2b78b473-e498-4100-b278-4c3abcf75200	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-22	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-000bc5ed-f244-4b65-abd0-17299867b7e8	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-22	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a8724a45-16b8-4927-a09a-bf3a0532944a	306a0398-0ba0-4665-93f4-2f72348bc52f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-22	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e11a2c1e-5a3b-4b8c-9257-72c998eb688b	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-23	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7ae96bb2-c1be-47cb-a598-cf4d8ad5fe00	083b7f00-28df-45bb-acfa-b51f806d6d71	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-23	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-eadb51bf-8aae-4629-bcea-e6d2ddf74d32	816462de-aa8e-41ad-b09f-9f40e5447c45	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-23	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-12555be8-1948-4580-a53a-e0fca453040b	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-23	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a94e40f0-1273-4bd1-a13b-79a642f28aed	e470de61-1c17-4195-88ee-a708a1b53bcf	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-24	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1aa4f164-24de-45ef-a6eb-201eab0217ba	cda34e19-d0de-4996-9c7a-8e9aacc4753d	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-24	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-93806355-68cd-48fb-8a09-b02b42998ee3	2868e707-bd8e-46d0-82b1-5e6c76974350	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-24	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c124d1b6-b8d1-40d4-95b9-e5ea0e0e3e1f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-24	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d011ebfa-397b-44b6-a0a8-0a255b2128cc	b686decb-715b-4aec-9752-9f0ea7be1ed1	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-25	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-97319674-42d2-4b17-9bec-eb35060ba184	d48306ec-ab59-468e-8ac2-014a7bdba0a3	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-25	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d49047dc-f113-424e-a052-43b6083794c9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-25	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a41b9f39-673a-4003-be30-c120e3407209	32cecd54-f6ce-4281-b441-0a2a1e1ad697	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-25	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b7208750-1b8a-431a-8a6c-f750d4bce449	c28ed76f-6286-4744-a0c5-237a427f1c8d	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-26	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b3dbe9a6-808a-453a-bdba-ea42ebfeabdb	33413b36-db50-439e-ba5e-712f2cdcff2c	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-26	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8a0b68ff-bf77-42d0-bdb1-f7c6a8aa39f2	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-26	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c6986ff5-611a-4df9-920b-35f499601679	fb6daf10-29ff-421f-a7e9-6170757f0298	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-26	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b5adecd3-386c-4bb7-a309-990843e8d0fc	92fdc560-a622-4815-b002-49b3edfb445e	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-27	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dd9303c8-3c62-4451-9779-4f2375545459	a3a98f0d-362c-46ae-a190-e6e105d18bc0	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-27	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e19a35e5-72ab-4270-b335-2eef33528e56	2b78b473-e498-4100-b278-4c3abcf75200	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-27	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dfda9f1b-0bb0-4398-8ec6-8c0e3ad2f155	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-27	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9b5118cf-bb55-475d-8096-3389438339b4	a3a98f0d-362c-46ae-a190-e6e105d18bc0	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-21	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f8f92c23-7525-4e51-9788-0489923719ad	2b78b473-e498-4100-b278-4c3abcf75200	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-22	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6102119a-1769-4c7c-b019-d3a52f3ea3b0	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-22	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f2f04bd0-030a-4555-8187-f4c03418610a	306a0398-0ba0-4665-93f4-2f72348bc52f	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-22	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1c728443-c784-4cc3-9a3e-68fe43484149	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-22	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 93bd84d1-c900-46b7-98d2-872ff74962f0	083b7f00-28df-45bb-acfa-b51f806d6d71	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-23	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a0671d77-25a5-4015-ba9f-b7b782ab8e8d	816462de-aa8e-41ad-b09f-9f40e5447c45	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-23	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-be09f622-517e-4057-a707-0ede2a483370	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-23	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-aa4b7b40-2d92-42f3-8868-fa447558c9d3	e470de61-1c17-4195-88ee-a708a1b53bcf	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-23	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7e34945f-d83f-44a7-876f-ee604c7093dc	cda34e19-d0de-4996-9c7a-8e9aacc4753d	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-24	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d3d32e29-9f69-4ab1-aff3-4e2619c68bc3	2868e707-bd8e-46d0-82b1-5e6c76974350	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-24	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5c9ba996-9209-456a-9041-a127d1cacd79	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-24	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c2abb726-1b76-43e9-9975-bf7828f6995a	b686decb-715b-4aec-9752-9f0ea7be1ed1	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-24	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e27fd8d6-c345-4f4f-80e7-86690513da85	d48306ec-ab59-468e-8ac2-014a7bdba0a3	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-25	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-91f52f0a-4a85-4e1c-8cc9-1310069603aa	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-25	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-816c3b42-7655-4996-a8d1-730cc33e478a	32cecd54-f6ce-4281-b441-0a2a1e1ad697	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-25	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-550a3ed7-79fe-4b79-b20a-c322c1824c4a	c28ed76f-6286-4744-a0c5-237a427f1c8d	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-25	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cff33a5d-30f5-416b-b311-346f4602a54e	33413b36-db50-439e-ba5e-712f2cdcff2c	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-26	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0555afa7-44c5-4d9f-b31b-4b52b9a82390	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-26	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3eaaa758-e7d2-47a0-9d90-d84335082029	fb6daf10-29ff-421f-a7e9-6170757f0298	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-26	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b62c2a7a-50f8-46f9-801a-a4d6f272b421	92fdc560-a622-4815-b002-49b3edfb445e	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-26	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8ff0d176-84e5-4bcb-b0a5-6e6574f72be0	a3a98f0d-362c-46ae-a190-e6e105d18bc0	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-27	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7b473a7c-fe5d-4682-8d7b-7241c35a1245	2b78b473-e498-4100-b278-4c3abcf75200	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-27	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-20b1ec4a-20e3-4c5e-949c-b4c8c18facaa	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-27	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e82abe4a-7339-4ef1-b001-a804876eacfb	306a0398-0ba0-4665-93f4-2f72348bc52f	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-27	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-81ca7ee8-8dbe-4b94-949a-b75d4d9849df	2b78b473-e498-4100-b278-4c3abcf75200	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-21	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-577a1a6e-c36a-49dd-a50c-2608e23d887b	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-22	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-46a7c0f4-effa-4118-86c0-c393368e188c	306a0398-0ba0-4665-93f4-2f72348bc52f	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-22	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-642a00fd-f326-41a8-b380-8c4cdbbfc395	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-22	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-e0bdaac1-6825-4542-add8-c3efbf205c50	083b7f00-28df-45bb-acfa-b51f806d6d71	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-22	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-90929df0-ef99-4e91-9b54-e2459f9cf540	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-23	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cd0fc056-7afa-41ad-8d30-5dbe3c045e7d	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-23	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-36cc809e-4f2c-42d0-b797-607a64479760	e470de61-1c17-4195-88ee-a708a1b53bcf	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-23	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-379b5e8f-5210-4eb4-af20-35526f1c82e3	cda34e19-d0de-4996-9c7a-8e9aacc4753d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-23	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
 0920e305-6b53-4163-b252-81e74152dc84	2868e707-bd8e-46d0-82b1-5e6c76974350	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-24	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-053c21e7-4b2c-4a4f-bb73-8c137367baa7	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-24	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1381b247-fd87-4b3b-a591-d168bfcf7bd6	b686decb-715b-4aec-9752-9f0ea7be1ed1	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-24	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-c73a6bd8-bb74-4632-9ea1-5548ee90a619	d48306ec-ab59-468e-8ac2-014a7bdba0a3	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-24	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-40a7b775-a3ee-4bef-9823-c13c55bfdb84	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-25	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-03f612fd-deee-4244-a657-739883b0072a	32cecd54-f6ce-4281-b441-0a2a1e1ad697	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-25	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9d998553-a0d0-42dc-a6a7-a2a7f0d568ff	c28ed76f-6286-4744-a0c5-237a427f1c8d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-25	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a03e06c7-46de-4d14-a2c3-24005f6d705c	33413b36-db50-439e-ba5e-712f2cdcff2c	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-25	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-b2293a00-9db3-4a54-9b82-03c973a65cc1	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-26	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-499b121f-28c8-4808-b562-2423e26a9f35	fb6daf10-29ff-421f-a7e9-6170757f0298	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-26	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-894d6417-7032-402d-90ea-0ef59803fb06	92fdc560-a622-4815-b002-49b3edfb445e	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-26	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-04ddf63a-b0d8-46f0-97d6-94dc1b612af4	a3a98f0d-362c-46ae-a190-e6e105d18bc0	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-26	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-27f57e4f-8d73-4f28-ab9f-006b8854f3ae	2b78b473-e498-4100-b278-4c3abcf75200	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-27	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-8ddf344e-7754-4467-a21a-630078f4d04b	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-27	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a924cd35-9eca-4ded-aa9a-e53711ba9060	306a0398-0ba0-4665-93f4-2f72348bc52f	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-27	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4baa30c8-146d-4a30-a87a-040a439da005	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-27	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9e257977-4236-49ea-9725-0497be9a613c	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-21	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f289dd5b-b4cb-4c4f-ad97-6091064751c2	306a0398-0ba0-4665-93f4-2f72348bc52f	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-22	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-be366f76-f39b-4ace-ba87-c9b9f97d84d2	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-22	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-49bc63f0-8891-4e3b-acb4-86c130192993	083b7f00-28df-45bb-acfa-b51f806d6d71	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-22	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9ee5678f-d38b-4807-ae57-79f718ed8152	816462de-aa8e-41ad-b09f-9f40e5447c45	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-22	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b6a49626-101d-4265-b25d-0753cc026f99	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-23	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0590c257-32fc-4665-93b2-9c31b4175032	e470de61-1c17-4195-88ee-a708a1b53bcf	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-23	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8817f029-dd26-4505-9398-1ff9ff9cb5b1	cda34e19-d0de-4996-9c7a-8e9aacc4753d	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-23	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b57f7c19-a8a5-4b4e-85c1-8925bb2f4e87	2868e707-bd8e-46d0-82b1-5e6c76974350	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-23	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5b2b8bc9-4254-4e14-99e4-c468dd64cb9c	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-24	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8d1c7dcf-7bb6-468b-9736-939b0fa8322b	b686decb-715b-4aec-9752-9f0ea7be1ed1	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-24	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-efb43e1d-5eb1-4bf9-aad0-976b8867fdf2	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-24	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cda959d0-bb94-42d8-b256-33e198542771	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-24	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-be82cc4c-9278-488e-8871-2c61ad8342b2	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-25	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c4b370f7-c29b-421c-a415-4d4b6bd30d60	c28ed76f-6286-4744-a0c5-237a427f1c8d	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-25	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-06dadbdf-baa1-4e8a-8cf9-407416cebc03	33413b36-db50-439e-ba5e-712f2cdcff2c	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-25	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dcd7578b-fc56-47f4-a5f4-b57eefee857f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-25	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7f740af9-9c55-4f7f-8e8d-7bcb70b37f93	fb6daf10-29ff-421f-a7e9-6170757f0298	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-26	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-db9fc8da-d6d4-43fc-952b-a8414ca75cb3	92fdc560-a622-4815-b002-49b3edfb445e	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-26	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5f0aa2d6-75e8-49ac-8cd6-d9e616460dc7	a3a98f0d-362c-46ae-a190-e6e105d18bc0	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-26	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cb373387-02c5-4909-b5b8-638ed4374074	2b78b473-e498-4100-b278-4c3abcf75200	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-26	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e9f4f1c6-04fa-4b11-8bbe-e19bdd6ab2fc	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-27	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-94468912-4b47-4cf5-ba76-45065547be08	306a0398-0ba0-4665-93f4-2f72348bc52f	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-27	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f8644ce8-5d48-4f73-b0db-4df87af586af	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-27	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-26a7af9a-115d-4390-99d8-d10e22701fd4	083b7f00-28df-45bb-acfa-b51f806d6d71	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-27	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3d8b2393-fee0-41fb-9f6f-d8843acdb4bf	306a0398-0ba0-4665-93f4-2f72348bc52f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-21	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-80822a0a-1894-4f8b-bd0c-386da2e1b997	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-22	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8484aa1e-795b-4692-bd44-fd743956bbbb	083b7f00-28df-45bb-acfa-b51f806d6d71	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-22	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e5944ddb-7af3-4c38-b594-40c3c0836cd1	816462de-aa8e-41ad-b09f-9f40e5447c45	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-22	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ea48e326-1df5-4ccb-aab9-ec9be7895b5d	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-22	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-218f577c-abbd-4b35-ad54-9406523691b2	e470de61-1c17-4195-88ee-a708a1b53bcf	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-23	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cbbd1272-d2c3-4b4b-9803-32c4c822df72	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-23	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
+09fcf9ab-b163-4eae-8005-d99738f04f8d	cda34e19-d0de-4996-9c7a-8e9aacc4753d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-04	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+9a4519bf-aa13-4273-bcf4-17b5005187c0	cda34e19-d0de-4996-9c7a-8e9aacc4753d	80863d7d-473f-486c-b513-6eeb60183540	2026-11-04	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+38bb152a-bdec-436e-938b-41b1f79c581a	cda34e19-d0de-4996-9c7a-8e9aacc4753d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-04	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4e1d616b-5420-4e9b-847d-bf7285f50fa5	cda34e19-d0de-4996-9c7a-8e9aacc4753d	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-04	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+53bdac7a-1066-44f4-967d-d7ff2225dedb	cda34e19-d0de-4996-9c7a-8e9aacc4753d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-04	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b97a7e2c-3af7-4a1c-a4f1-187ca7ef4e55	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-03	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fdd7b88e-2ea8-4103-904e-77be29a4905a	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-03	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+1de17cca-31ec-4f29-bcc5-46d2b1a22e64	cda34e19-d0de-4996-9c7a-8e9aacc4753d	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-03	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+b0b6a863-fad9-49bc-ba74-d21b976000dd	cda34e19-d0de-4996-9c7a-8e9aacc4753d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-03	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+864431d0-0a7f-4e8e-bf53-a3c022945810	cda34e19-d0de-4996-9c7a-8e9aacc4753d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-03	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+354516aa-3fec-4fa6-b46b-b5eb33ffd41e	cda34e19-d0de-4996-9c7a-8e9aacc4753d	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-03	09:00:00	10:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+24b49dbb-30bb-43dc-94d7-e158e0cc7f49	cda34e19-d0de-4996-9c7a-8e9aacc4753d	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-02	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9e21b08a-b86c-492e-88c7-2ad0d44c45a3	cda34e19-d0de-4996-9c7a-8e9aacc4753d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-02	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5229ac56-c191-4434-8996-15d30aff790d	cda34e19-d0de-4996-9c7a-8e9aacc4753d	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-02	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ffb982a2-cddd-4a66-9a73-c05175ed0434	cda34e19-d0de-4996-9c7a-8e9aacc4753d	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-02	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f0c7f249-3d82-4e7e-9c3d-a47540ed1235	cda34e19-d0de-4996-9c7a-8e9aacc4753d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-02	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+17830f8f-7f2f-4416-ad80-ef1d99b1e6d4	cda34e19-d0de-4996-9c7a-8e9aacc4753d	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-02	09:00:00	10:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2db362a5-a5c3-4c88-9830-f0ae5e5c60c2	cda34e19-d0de-4996-9c7a-8e9aacc4753d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-01	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+7dc93534-526a-47d8-97ba-c04805dccd36	cda34e19-d0de-4996-9c7a-8e9aacc4753d	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-01	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b3e5ba57-3f60-4c9a-816d-d197380e2780	cda34e19-d0de-4996-9c7a-8e9aacc4753d	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-01	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5802cae0-1c66-4d9b-bc79-6098fe85dd98	cda34e19-d0de-4996-9c7a-8e9aacc4753d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-01	09:00:00	10:56:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e010a19e-b10b-495b-a0f6-899c1571ce8e	cda34e19-d0de-4996-9c7a-8e9aacc4753d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-01	09:00:00	10:56:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+12387121-0b00-47de-8418-bd02aa5ff436	cda34e19-d0de-4996-9c7a-8e9aacc4753d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-31	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+23e5557e-e13f-4d3a-baca-099f1d9ceb72	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-31	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c6034d49-6b36-49d1-a9c9-573a4142c42f	cda34e19-d0de-4996-9c7a-8e9aacc4753d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-31	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+111bf764-3c3f-4657-bc99-84f64d529e4c	cda34e19-d0de-4996-9c7a-8e9aacc4753d	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-31	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+75923454-a6f0-41c8-b97d-98f7d94c1e8d	cda34e19-d0de-4996-9c7a-8e9aacc4753d	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-31	09:00:00	10:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3871465b-4b64-4ba3-8153-be1ea2e40c6e	cda34e19-d0de-4996-9c7a-8e9aacc4753d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-30	19:30:00	21:26:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3260c7a0-75f4-4dc6-824e-67281d0e33b1	cda34e19-d0de-4996-9c7a-8e9aacc4753d	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-30	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+9f79e9d6-b0e0-49d0-ae3b-5287dee94ddf	cda34e19-d0de-4996-9c7a-8e9aacc4753d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-30	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e2152b5e-4388-4390-94d1-fb738113317f	cda34e19-d0de-4996-9c7a-8e9aacc4753d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-30	12:30:00	14:26:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+43e00530-5396-4645-9041-a73f1dbebb8f	cda34e19-d0de-4996-9c7a-8e9aacc4753d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-29	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c2e2ac49-5e8d-4101-b913-6d4841f00895	cda34e19-d0de-4996-9c7a-8e9aacc4753d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-29	16:00:00	17:56:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+45231a54-5f26-4f41-885c-a77aac7d932a	2868e707-bd8e-46d0-82b1-5e6c76974350	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-04	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f20a44ae-b523-451c-81bb-cbc48f9661f7	2868e707-bd8e-46d0-82b1-5e6c76974350	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-04	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+028012a1-cda1-4023-a027-426f46c4a8bb	2868e707-bd8e-46d0-82b1-5e6c76974350	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-04	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+89eeecaf-6e17-44a3-8da1-8ebc64d3fc2b	2868e707-bd8e-46d0-82b1-5e6c76974350	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-03	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+af015c33-5302-4011-91bc-0c9d9ead4b46	2868e707-bd8e-46d0-82b1-5e6c76974350	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-03	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f8f80078-676f-4531-a77e-367468dbdaf4	2868e707-bd8e-46d0-82b1-5e6c76974350	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-03	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4f1ed0b2-d3c0-476f-b5d7-f56d4a602e78	2868e707-bd8e-46d0-82b1-5e6c76974350	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-03	12:30:00	16:00:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+808dc0b2-bf44-4db6-bad3-9bfbf1486f62	2868e707-bd8e-46d0-82b1-5e6c76974350	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-03	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+9e08f3a6-7b48-471a-ae9f-2805ff46b809	2868e707-bd8e-46d0-82b1-5e6c76974350	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-02	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+79b92bb6-4742-460f-a229-94f5d028a420	2868e707-bd8e-46d0-82b1-5e6c76974350	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-02	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3f225d54-c664-459c-8da4-2f6d950a69d7	2868e707-bd8e-46d0-82b1-5e6c76974350	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-02	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6949dbde-e66e-4d3e-a003-e11dc43c2abe	2868e707-bd8e-46d0-82b1-5e6c76974350	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-02	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f15aec8f-78f1-4cc0-9782-623f7c0c04bc	2868e707-bd8e-46d0-82b1-5e6c76974350	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-02	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+55e02027-35ce-428d-9ff5-e1224f24247a	2868e707-bd8e-46d0-82b1-5e6c76974350	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-01	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+e9c9351d-a765-4bf1-ac32-85f1049144c0	2868e707-bd8e-46d0-82b1-5e6c76974350	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-01	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+37c60697-55c2-4a82-b5a3-12f2c4682053	2868e707-bd8e-46d0-82b1-5e6c76974350	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-01	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+09f2d6ab-4b9b-42b4-99c6-2f0a051a7b61	2868e707-bd8e-46d0-82b1-5e6c76974350	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-01	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bc51fd69-9e46-4dc9-87f7-b4c0417873cb	2868e707-bd8e-46d0-82b1-5e6c76974350	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-01	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c4a66eac-4f62-479c-bb07-5fed21bc2b06	2868e707-bd8e-46d0-82b1-5e6c76974350	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-01	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+47b7f706-9a98-42bb-8783-1035e43aa033	2868e707-bd8e-46d0-82b1-5e6c76974350	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-01	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9001f071-fa41-4cde-aeed-090c0c85990e	2868e707-bd8e-46d0-82b1-5e6c76974350	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-01	12:30:00	16:00:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+2065bbc5-8ccf-49c5-84dc-b34444c5d6a0	2868e707-bd8e-46d0-82b1-5e6c76974350	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-01	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+8c0abd33-61f8-400a-b2f5-0031fe275f47	2868e707-bd8e-46d0-82b1-5e6c76974350	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-01	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b5b56b51-d1a4-4e8f-a15e-6aabae071b0d	2868e707-bd8e-46d0-82b1-5e6c76974350	80863d7d-473f-486c-b513-6eeb60183540	2026-10-31	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+745662fd-f347-4c0f-8c96-a72e8bd4751f	2868e707-bd8e-46d0-82b1-5e6c76974350	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-31	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+905f8280-608b-47fd-b2b1-6ef2394ff828	2868e707-bd8e-46d0-82b1-5e6c76974350	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-31	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fc0587e6-78b1-45e3-aff2-87615a0a68b3	2868e707-bd8e-46d0-82b1-5e6c76974350	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-31	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ff80b9d9-f488-4ae8-9595-3e1c3202c4ec	2868e707-bd8e-46d0-82b1-5e6c76974350	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-31	09:00:00	12:30:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c046bd72-281c-4ca8-9b4c-9a59118be065	2868e707-bd8e-46d0-82b1-5e6c76974350	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-30	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+661010e1-0e76-4621-a529-53a70401b56e	2868e707-bd8e-46d0-82b1-5e6c76974350	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-30	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+66dd609d-4e1e-4f77-978b-79e2783623a2	2868e707-bd8e-46d0-82b1-5e6c76974350	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-30	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+485e7407-2fe8-4f4e-bc15-8bb03c36d4a1	2868e707-bd8e-46d0-82b1-5e6c76974350	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-30	12:30:00	16:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+96a6be5c-5df8-4856-a94c-5bd5102c767f	2868e707-bd8e-46d0-82b1-5e6c76974350	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-30	12:30:00	16:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4d0dde25-b8e4-4a42-aac5-58251b40e34b	2868e707-bd8e-46d0-82b1-5e6c76974350	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-29	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ef10a926-2ef1-47c4-a4c7-7612a13df4dc	2868e707-bd8e-46d0-82b1-5e6c76974350	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-29	19:30:00	23:00:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a82f1039-d97f-4d35-9297-3403ad1ce484	2868e707-bd8e-46d0-82b1-5e6c76974350	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-29	16:00:00	19:30:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ef5cad08-3be1-47fa-9a51-f53e34ec2dd3	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-04	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ed4cb8c5-6ae1-4c38-bf12-396b3089a327	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-04	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8aefc938-f09f-4f01-adb4-e533a8a949f3	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-04	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+aa45c0b3-b7fe-4cb0-b6b0-2613972d1b92	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-04	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d37e4bdc-78dc-4804-8772-8caa43a76d54	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-04	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+68db9c17-bf6c-4946-841c-49e9155f9790	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-03	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d119557d-6d62-4eb2-962f-002e48545dac	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-03	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+03e56f38-b09a-499c-8e99-03a0663c256e	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-03	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+1db8ef96-8404-4df7-86c0-65a52160efca	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	80863d7d-473f-486c-b513-6eeb60183540	2026-11-03	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+293b0b7b-898b-4bbd-bb17-2b758b6a179e	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-03	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b46b76d0-3dd4-4d3e-a0a3-ba9a0bd09be8	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-03	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4dab3e51-dc7d-4b67-8627-9192db7962b5	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-03	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ef592706-a350-4b11-a4a0-2c669fbf55f4	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-03	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e322bf15-21b6-4b29-8c38-91a10069b58f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-03	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b16dc6a4-6761-472a-bd32-c31b5371bf12	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-02	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+23285901-d8d1-4489-bbc2-d5d431d79598	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-02	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+59c5b658-a31b-4089-9f79-1fed833229a5	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-02	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f0b7f10c-7e11-4518-875f-28cc97632a06	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-02	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a57304f0-8e87-4147-85f1-67ef0700896e	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-02	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+39fb1811-b449-4dfa-b86b-c8d55df374c2	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-01	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+269e1bbb-c5f9-4abc-9a17-8a1b399dd202	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-01	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f3e3c1fb-0def-41fa-a2a1-092127722792	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-01	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c5723fbb-aa9c-4c82-8f80-65116bc9655b	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-01	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+20f63986-fa37-48ba-aca6-5f6d28a54c06	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-01	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+bfcb069f-2d7c-4388-bc8d-52ba9885652b	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-31	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ac2e8346-cc7e-480c-a20e-c7e196311072	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-31	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+57676109-df40-4490-b4aa-0bca71091a9d	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-31	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d4cd2461-5139-4a6c-9b7f-1c99cc62f492	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-31	09:00:00	11:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3ef08710-0996-4082-9d1a-fcf3764cbf6d	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-30	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6c605451-8667-4992-861b-eb86fda0ca4f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-30	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f159d7fa-15f0-48d9-b7cb-778af4181576	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-30	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+07b22328-b2b5-4e5a-95ef-eee8634d0d64	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-30	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d6834444-4af7-437c-bfe8-6b8df1f543b8	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-30	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+882efa5b-f29e-4cb2-adec-58deec89e1de	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-30	12:30:00	15:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2429e336-8398-4232-972d-c452717b4323	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-29	19:30:00	22:08:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+568ef7f8-60d2-4ef8-b465-5ba6a4ef209e	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-29	16:00:00	18:38:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6ee278e6-4570-47d5-918a-8fa14afb9a1a	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-04	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+bb6b2fde-2649-4dc2-9b89-6b506861c2ae	b686decb-715b-4aec-9752-9f0ea7be1ed1	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-04	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+501467d0-1654-450f-9b07-16783c57587b	b686decb-715b-4aec-9752-9f0ea7be1ed1	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-04	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ebdb7e0c-9774-4668-8781-def4d103dfc3	b686decb-715b-4aec-9752-9f0ea7be1ed1	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-04	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c32d0bca-6817-4773-bdab-20724531a0e3	b686decb-715b-4aec-9752-9f0ea7be1ed1	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-04	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8de8dff6-ee77-4345-a1f8-7089add74024	b686decb-715b-4aec-9752-9f0ea7be1ed1	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-04	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bf70bc41-12ae-4ade-a4f7-29f0b9b06245	b686decb-715b-4aec-9752-9f0ea7be1ed1	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-03	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5b2e1484-bf5e-45f9-96de-2f72a10d6151	b686decb-715b-4aec-9752-9f0ea7be1ed1	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-03	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5747723c-2306-4ff8-98f5-f80c576dbcb0	b686decb-715b-4aec-9752-9f0ea7be1ed1	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-03	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+af83fc5e-5956-4660-b491-d1a8f5759091	b686decb-715b-4aec-9752-9f0ea7be1ed1	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-03	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+becf3ce0-c177-42cf-b941-f540a059dafb	b686decb-715b-4aec-9752-9f0ea7be1ed1	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-03	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f0b02665-7f9f-415e-88de-8c1384d8af74	b686decb-715b-4aec-9752-9f0ea7be1ed1	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-03	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a6088606-ec54-49a1-8f89-e3adf5b0f2ff	b686decb-715b-4aec-9752-9f0ea7be1ed1	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-03	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+503eada3-eff2-40bc-b3b3-5e7b6b265512	b686decb-715b-4aec-9752-9f0ea7be1ed1	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-03	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e826dec2-ed0c-484d-94bd-832e64f10556	b686decb-715b-4aec-9752-9f0ea7be1ed1	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-03	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f32b592a-706d-464c-baf8-39ee4e5d8291	b686decb-715b-4aec-9752-9f0ea7be1ed1	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-02	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a92a3e5a-ae9c-4a50-9e71-3766ad9f24f4	b686decb-715b-4aec-9752-9f0ea7be1ed1	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-02	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d1c07cd4-c6d2-49a1-8d96-acd36984ae12	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-02	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4f298640-859f-428e-b075-48ee92205caf	b686decb-715b-4aec-9752-9f0ea7be1ed1	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-02	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+7442003d-ac69-434b-9287-e775d50921b4	b686decb-715b-4aec-9752-9f0ea7be1ed1	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-02	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+198753bf-d891-4110-85ea-c469e9a6a700	b686decb-715b-4aec-9752-9f0ea7be1ed1	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-02	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+0f039d21-0da2-4590-967f-38e268c22113	b686decb-715b-4aec-9752-9f0ea7be1ed1	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-02	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+44d98d9e-1531-48c2-a8df-745fdf6ccd6b	b686decb-715b-4aec-9752-9f0ea7be1ed1	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-01	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+eea9d749-66a7-4249-8e21-fb3bbf736643	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-01	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+0ec172b4-3330-4a34-bfeb-93cf9fd3ca48	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-01	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+27b52a9a-1d3e-4526-8d6c-d34fb8ed9808	b686decb-715b-4aec-9752-9f0ea7be1ed1	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-01	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8fc7ad42-2f2a-49cf-93ba-8990f2839879	b686decb-715b-4aec-9752-9f0ea7be1ed1	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-01	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+47227f5c-1542-4be1-8e98-19e17b5423e9	b686decb-715b-4aec-9752-9f0ea7be1ed1	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-01	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c2028406-0ff1-4913-b5b1-1d8a15705638	b686decb-715b-4aec-9752-9f0ea7be1ed1	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-01	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+559e4566-7b19-4f80-b5ea-877c15ae88f0	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-31	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4ae73dec-ba03-43a7-812f-3f504d455c2e	b686decb-715b-4aec-9752-9f0ea7be1ed1	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-31	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d70951b0-b8d6-4f80-84ca-18f3ae0a02f1	b686decb-715b-4aec-9752-9f0ea7be1ed1	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-31	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d211b9ca-230d-4360-af63-3eca238c720d	b686decb-715b-4aec-9752-9f0ea7be1ed1	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-31	12:30:00	14:53:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c9815fd9-82df-4f36-8d92-edc735e7671a	b686decb-715b-4aec-9752-9f0ea7be1ed1	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-31	09:00:00	11:23:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+82aa9912-cfd5-4b19-8a79-a0f5c87a1488	b686decb-715b-4aec-9752-9f0ea7be1ed1	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-30	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1a1b099c-6b8e-4d98-bf31-df5d8e5222a8	b686decb-715b-4aec-9752-9f0ea7be1ed1	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-29	19:30:00	21:53:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+36403517-edbf-4d9f-867c-363a0416f7e3	b686decb-715b-4aec-9752-9f0ea7be1ed1	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-29	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4707c969-bcaf-4a42-a99b-c2310b50906e	b686decb-715b-4aec-9752-9f0ea7be1ed1	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-29	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ebd3bcf7-1ff8-439c-a0ad-bc540c575155	b686decb-715b-4aec-9752-9f0ea7be1ed1	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-29	16:00:00	18:23:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3debc6a8-ad23-42a3-959e-76d2d6120c80	d48306ec-ab59-468e-8ac2-014a7bdba0a3	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+285f37b3-9bed-49f4-958c-f6547de963e2	d48306ec-ab59-468e-8ac2-014a7bdba0a3	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2a484481-34ba-4721-8365-831036711ce9	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4c7bf399-c1c6-4314-9ec3-156c4bd35a20	d48306ec-ab59-468e-8ac2-014a7bdba0a3	80863d7d-473f-486c-b513-6eeb60183540	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+23bf893b-ff41-46c8-b7fc-1b77c84a54d4	d48306ec-ab59-468e-8ac2-014a7bdba0a3	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+164383df-d9b0-4fe4-8ad0-1785df83fafa	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-04	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1fe82b1d-7668-430d-b43f-4fd63bdbbd90	d48306ec-ab59-468e-8ac2-014a7bdba0a3	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-03	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+573a05d0-0d52-4ee5-bee7-55e7c57ebefb	d48306ec-ab59-468e-8ac2-014a7bdba0a3	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+cb4c1d2f-607a-4a9a-bae9-c2ce5a5aa1f3	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9a6e07cf-4175-43fd-bd9f-8b904b09d328	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-03	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c8d433b2-c82d-4098-a0b8-3cc5cacda71a	d48306ec-ab59-468e-8ac2-014a7bdba0a3	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-03	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4cf2890d-b200-4f0d-bc72-2c7a99dbef20	d48306ec-ab59-468e-8ac2-014a7bdba0a3	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-02	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b49f1bff-9da5-4515-b425-aa8ce8a3c4ae	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ee7d0b88-400d-4a98-ac66-c7cb0fc42692	d48306ec-ab59-468e-8ac2-014a7bdba0a3	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1e3abe2f-e1ec-4102-929a-eb083199caf6	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-02	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d69d672f-64d1-4f59-997c-45ae9cfb92bb	d48306ec-ab59-468e-8ac2-014a7bdba0a3	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-02	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+353ed1fb-75ff-4616-a33f-22e562055b05	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-02	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+60a6d279-d02d-40c5-ae9d-84ae564cd8f0	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-02	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c0998553-a775-48c9-b151-14ee22208ee0	d48306ec-ab59-468e-8ac2-014a7bdba0a3	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-01	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+76b4913e-4acd-48f3-a04e-36f191c50120	d48306ec-ab59-468e-8ac2-014a7bdba0a3	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-01	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+31390bdd-162b-478b-a650-610cd84f96ab	d48306ec-ab59-468e-8ac2-014a7bdba0a3	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-01	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c86ce2ba-fc5a-4cdc-b0f1-1c2f84f26e5f	d48306ec-ab59-468e-8ac2-014a7bdba0a3	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-01	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4d62d4be-cd28-4b46-9600-3ca37f48058d	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-01	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6b1d8faf-4d1c-4dda-81aa-4c3731018eaa	d48306ec-ab59-468e-8ac2-014a7bdba0a3	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-31	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5b6db62c-4a8a-48c6-8471-2b66e06da1ed	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fa3809b8-af07-4b39-b023-5e7f0325ad58	d48306ec-ab59-468e-8ac2-014a7bdba0a3	80863d7d-473f-486c-b513-6eeb60183540	2026-10-31	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4d1fe58d-f521-4f14-894b-5ae519e2ab5f	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-31	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+585b872f-6b1f-4864-877e-d2fa6253bf81	d48306ec-ab59-468e-8ac2-014a7bdba0a3	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+9b0d9332-90c2-4524-b84a-76b968416522	d48306ec-ab59-468e-8ac2-014a7bdba0a3	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b3cc598a-b72e-4d90-8881-8815f8e975fa	d48306ec-ab59-468e-8ac2-014a7bdba0a3	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e3f17c4d-a3eb-4a4e-938e-0e49ff240559	d48306ec-ab59-468e-8ac2-014a7bdba0a3	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b6673525-a8eb-4d12-a638-2b517a37b01d	d48306ec-ab59-468e-8ac2-014a7bdba0a3	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+355804ef-00c6-42eb-8a4d-d46ad8527222	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+caccef05-b765-4dac-95fe-93b0f3c9e489	d48306ec-ab59-468e-8ac2-014a7bdba0a3	80863d7d-473f-486c-b513-6eeb60183540	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9d08c390-cea9-4e72-b2d1-1a91b4011132	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bfd428fe-cc32-44aa-bf76-4dcd9df72929	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+b70ca325-3e73-416f-b059-555b78391c81	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+07ec437b-a783-42eb-b873-7a4fd5b78ff0	d48306ec-ab59-468e-8ac2-014a7bdba0a3	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6e0f3c36-df19-4429-83a2-ec7eaef9ee4b	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-30	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+1a9a3f33-c88d-47e0-a26c-bdb92cb8140b	d48306ec-ab59-468e-8ac2-014a7bdba0a3	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-29	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9d297d56-046f-4dd2-8e34-952b039b3ddc	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-29	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+7d024bff-5aaf-4399-b173-7f56d0df0c3d	d48306ec-ab59-468e-8ac2-014a7bdba0a3	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-29	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+52713806-511d-443b-9016-cb1a2dec33bf	d48306ec-ab59-468e-8ac2-014a7bdba0a3	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-29	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f0be4683-cf58-40ac-8af9-d54b8e3b369d	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-04	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4a75a29a-9c8a-45de-b3f0-fbfe58d393cb	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-04	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+92b016a5-4340-4cab-930c-615f65b17503	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-04	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6c200fca-6b3a-44ef-bd5b-428aac193a8f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-04	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+cbf4919e-f49d-4f22-8c84-2384b22a1bb0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-04	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b78fb902-51bb-466a-a714-378af5889f36	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-04	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ab37842e-4cb4-405d-88d5-2679be9ebeb0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-04	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4c3c5de6-5288-4ef6-b4fa-a6a110d13537	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-04	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6926b8b2-f264-4de2-88af-668f408a4b44	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-04	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f9f2c935-056b-4226-8e22-a719dd51954b	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-03	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d15268d1-6afa-4e67-87c0-f06a9d83032c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-03	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0dd45f2d-9b68-47ef-95e0-46d22743fe30	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-03	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+110ec7d5-3f66-405b-b58b-ccb106562ed9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-03	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3da9f6cd-983b-46b2-b907-2cf489d0731f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-02	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c39d65a4-57ce-4956-b9a6-381210a495ea	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-02	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1f2394a8-237a-4022-a0e3-c40fe46c46f3	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-02	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6c7fe486-f5e8-4cf5-b538-be1e72ac68c1	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-02	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ec704b8f-851f-4e4e-9227-3542282dce31	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-02	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+59c83c3d-8c8f-4e5d-bc48-722a85c11ec8	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-02	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e65d9411-6929-4852-9955-c070c8429b46	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-01	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0289409b-0764-42d5-a879-2d46ca5796ef	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-01	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8d5e8994-6d77-4e48-bc69-92d4c2fde944	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-01	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4df74ab0-5c94-4f03-8dac-c49d8146197a	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-01	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1f12e3fa-141e-4712-99cf-30d31ad547b6	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-01	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8870ee2c-fc39-427f-8eaf-e140588a6a69	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-01	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0277e033-ea94-4eaa-9805-11952ab106a3	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-01	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e776b11a-ce3c-4f7b-a3e3-3675d29f9900	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-01	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dbd5b305-e507-42f5-9050-fa6b8a501a51	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-01	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ebf97945-c032-4d59-a0f7-30029f2f064b	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-01	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ea269004-08da-40f4-be55-edd2d1e4a0b0	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-01	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+621da856-1dff-451c-a1cf-801943a107af	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-01	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f02a245a-0044-411c-9c7b-fe090f95afdb	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-31	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+78d13177-42ed-425f-9834-3a838690eb4d	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-31	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+44917e15-13dc-4d17-89bd-77082de80dd4	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-31	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+afcfdf66-fbf1-4df8-bf1e-a6ec8a7529e9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-31	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c53325f1-03bf-4102-851f-1114b44e19e3	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-31	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+538c3521-a585-4f25-81bd-50f8445ad338	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-31	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ad5a8abf-b620-4756-b343-ca2b730bd705	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-31	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+03320fc1-b9e6-4eb1-a490-8c7e10c05573	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-31	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a5ab80d8-4691-4fd0-9974-89bd11d99691	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-30	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+72ec66f6-fc77-48da-b298-c1f8f7c850a9	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-30	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fbc66b53-1ad7-4423-9f54-7dfd1900e8e4	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-30	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+354e2f34-d92a-4185-ab30-bdc49144b0e1	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-30	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+061d834d-2c5a-4561-9ad1-53517321ec77	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-30	12:30:00	15:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+93f022d8-04a5-47d5-a552-416a49255980	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-30	09:00:00	12:01:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4ce2fb70-0b6f-427e-8d4f-3bc4c5e1f5b2	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-29	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d9dd24b5-8c0b-45ca-949d-1fb891004dab	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-29	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+18a59214-aa77-45c1-a2cb-2881155286fb	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-29	19:30:00	22:31:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a04c5768-37f3-4f80-80a7-2f7b58d8d674	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-29	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a9118510-e8ef-4ec7-9d8e-cd86c5891f57	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-29	16:00:00	19:01:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0f589621-dac3-44cb-bd0f-a348c1684bc6	32cecd54-f6ce-4281-b441-0a2a1e1ad697	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-04	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+dbc27fc5-cb45-4ba8-b8c6-5b85f88ef2c4	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-04	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8b87c9ee-683e-4377-b333-26c60243cabc	32cecd54-f6ce-4281-b441-0a2a1e1ad697	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-04	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+0d081fdf-4946-4578-bd28-b91a5eb4d508	32cecd54-f6ce-4281-b441-0a2a1e1ad697	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-04	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8fce4ae3-431a-466f-b0dc-7fd6a8fa4f2e	32cecd54-f6ce-4281-b441-0a2a1e1ad697	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-04	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+376a484a-1e8e-48e3-9ecb-276201de31e3	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-04	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dd0fb0c1-8092-4cf3-a284-ba4626157712	32cecd54-f6ce-4281-b441-0a2a1e1ad697	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-04	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a5c9bd3d-5e72-45b9-9d7a-22867daa3078	32cecd54-f6ce-4281-b441-0a2a1e1ad697	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-04	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+36fdc64c-6a4d-45b9-8269-20f6549a450d	32cecd54-f6ce-4281-b441-0a2a1e1ad697	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-04	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6d2e4889-7297-43b5-8e06-9657a90059d9	32cecd54-f6ce-4281-b441-0a2a1e1ad697	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-03	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+424dbddc-9e15-4431-aad7-52825e150e95	32cecd54-f6ce-4281-b441-0a2a1e1ad697	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-03	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4e9474dc-91ba-4b32-b05e-05f3b7257b49	32cecd54-f6ce-4281-b441-0a2a1e1ad697	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-02	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6527a6e8-8d03-45f7-9155-ae94c685ed5a	32cecd54-f6ce-4281-b441-0a2a1e1ad697	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-02	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1c697bca-7b2d-47a9-97d2-85422df2ab66	32cecd54-f6ce-4281-b441-0a2a1e1ad697	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-02	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b6d3b56b-b690-4396-8830-4cc4c79807d0	32cecd54-f6ce-4281-b441-0a2a1e1ad697	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-02	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f6769b69-f826-489d-9c43-7a3c814033ec	32cecd54-f6ce-4281-b441-0a2a1e1ad697	80863d7d-473f-486c-b513-6eeb60183540	2026-11-02	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c3f6d814-a770-4fce-84ff-0c09338b4047	32cecd54-f6ce-4281-b441-0a2a1e1ad697	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-02	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6be3e4a4-f961-4c24-8581-69bdb12b0d1b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-01	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d4c25e27-b90b-4501-94d6-272cb1990156	32cecd54-f6ce-4281-b441-0a2a1e1ad697	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-01	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5104ff3f-ad4e-475b-b572-9862d8f9e908	32cecd54-f6ce-4281-b441-0a2a1e1ad697	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-01	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ad3ebc91-5f70-4850-849c-ac1d914868bc	32cecd54-f6ce-4281-b441-0a2a1e1ad697	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-01	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+7bbfaf19-dc08-474a-92c8-d47059550940	32cecd54-f6ce-4281-b441-0a2a1e1ad697	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-01	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2ff9d4f7-15f1-41e9-ac65-30ca4d0c0a0e	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-01	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b691ba6f-8745-436c-916a-b087f81f6a2a	32cecd54-f6ce-4281-b441-0a2a1e1ad697	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-31	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bce40341-b238-4f31-b842-35299a2257f9	32cecd54-f6ce-4281-b441-0a2a1e1ad697	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-31	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d05f6645-7da8-4c7c-bf5d-b832ab4a26f3	32cecd54-f6ce-4281-b441-0a2a1e1ad697	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-31	12:30:00	15:20:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c9c86d40-9c8a-4b7c-aa42-bd6ed9e56ac6	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-31	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a8432fc6-919a-468b-ab62-649141a0aabf	32cecd54-f6ce-4281-b441-0a2a1e1ad697	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-30	19:30:00	22:20:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+fcb680c3-a2e6-4a69-b773-ef93cb225298	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-30	16:00:00	18:50:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+edb3e4c9-1a8a-4d39-ad06-b5c689fec4e9	32cecd54-f6ce-4281-b441-0a2a1e1ad697	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-30	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f075f973-cef3-481b-9c10-b0efb17c59ef	32cecd54-f6ce-4281-b441-0a2a1e1ad697	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-30	09:00:00	11:50:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+57f9de63-040b-4f3d-b25f-b395edf356aa	c28ed76f-6286-4744-a0c5-237a427f1c8d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-04	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+236ad093-04cd-49f5-a0a2-3dba20eb3f93	c28ed76f-6286-4744-a0c5-237a427f1c8d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-04	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
 2a2a38fd-eb3e-4759-9fa2-46a778b25d73	2868e707-bd8e-46d0-82b1-5e6c76974350	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-23	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e9ac3e12-e6f7-409f-9807-74e2f96af65a	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-23	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-54eeca12-f0a4-4474-90ed-452191d5c16d	b686decb-715b-4aec-9752-9f0ea7be1ed1	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-24	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-94ff1566-ecd7-4316-9f75-d87d70b9b789	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-24	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-57e6e840-6042-435f-b5ee-e388b048328a	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-24	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3ef53b9b-379c-4680-ae2e-4ba8454e9958	32cecd54-f6ce-4281-b441-0a2a1e1ad697	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-24	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dd6a48d9-eb1e-42fc-9f0d-117102d670ee	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-25	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0195b30e-a2b7-4b93-a0f2-4ea9732af806	33413b36-db50-439e-ba5e-712f2cdcff2c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-25	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d01a2f6a-28f9-49c8-bbae-1402e4e962af	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-25	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7fc7e88f-bec9-4124-8741-08959fefd448	fb6daf10-29ff-421f-a7e9-6170757f0298	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-25	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e40ba77c-647f-476f-a4ee-05def2e04e1c	92fdc560-a622-4815-b002-49b3edfb445e	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-26	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a4e94ea4-f088-4d40-b299-9934b337d3b3	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-26	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-01688095-9190-460d-9a30-86df5db598b3	2b78b473-e498-4100-b278-4c3abcf75200	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-26	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a5de6875-e194-4d34-8220-dc0456762231	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-26	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b5f30f7e-7dcc-487b-b666-859b78e068cb	306a0398-0ba0-4665-93f4-2f72348bc52f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-27	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7ff151ab-369c-4aa5-a60f-5ce9b729dd87	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-27	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8e7aad6c-bfd4-48aa-bcac-18082b365928	083b7f00-28df-45bb-acfa-b51f806d6d71	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-27	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-39373f0b-029c-4581-9129-b3a5ffda7601	816462de-aa8e-41ad-b09f-9f40e5447c45	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-27	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6b0350ee-1104-4301-8796-e74599701bf4	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-21	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1557071d-bb60-4daa-8ab6-0fad72aec506	083b7f00-28df-45bb-acfa-b51f806d6d71	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-22	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-77ec83b6-d031-40b4-9a0a-55c32d212b01	816462de-aa8e-41ad-b09f-9f40e5447c45	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-22	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7b2f9f6a-8a1f-4543-8e18-b6e8774f869f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-22	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-75f98175-9a9b-4673-bb6e-b124a13c6e1f	e470de61-1c17-4195-88ee-a708a1b53bcf	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-22	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2d72c5f5-369c-4b6f-88fa-9793e2b53dc9	cda34e19-d0de-4996-9c7a-8e9aacc4753d	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-23	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9434ee64-954b-4404-9c34-5425192fe944	2868e707-bd8e-46d0-82b1-5e6c76974350	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-23	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-46edf781-bdd6-4750-9811-638769d4dd60	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-23	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-54551114-6d84-4910-8e60-5524e00f3762	b686decb-715b-4aec-9752-9f0ea7be1ed1	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-23	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8208f10e-6bc9-4b45-b18c-ac231659d5eb	d48306ec-ab59-468e-8ac2-014a7bdba0a3	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-24	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b8822d6d-7c4b-442a-9fab-c5f665bf8743	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-24	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-265b4ce9-a22a-4904-b1b6-9260bce1d7aa	32cecd54-f6ce-4281-b441-0a2a1e1ad697	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-24	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-660156e4-c6df-4aef-9044-c4f483fe317b	c28ed76f-6286-4744-a0c5-237a427f1c8d	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-24	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-bcd2c057-e4f8-4775-9080-7daec388fcfd	33413b36-db50-439e-ba5e-712f2cdcff2c	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-25	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ca2bdee3-7938-4860-85fe-7ee220b90913	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-25	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-572e2493-dacc-4c28-bcea-a4fbacab5f13	fb6daf10-29ff-421f-a7e9-6170757f0298	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-25	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-629db407-aa95-4937-98f4-03ded573e98b	92fdc560-a622-4815-b002-49b3edfb445e	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-25	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-22d784b1-7d06-4ff1-989c-57dd90cef939	a3a98f0d-362c-46ae-a190-e6e105d18bc0	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-26	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b03539ab-4493-44d0-8eef-c03f3d91cf88	2b78b473-e498-4100-b278-4c3abcf75200	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-26	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-66b90823-5b4e-4586-9994-e81de89bfe31	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-26	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3072c949-9f09-4ec0-9edb-5d900685d07d	306a0398-0ba0-4665-93f4-2f72348bc52f	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-26	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-369e30d0-61d8-4ebf-b443-be818a4e8b38	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-27	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cf550032-d8e3-4ac0-8c75-69e15affc581	083b7f00-28df-45bb-acfa-b51f806d6d71	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-27	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b3ad436e-3d7a-4db5-b3e4-2a52aa92f812	816462de-aa8e-41ad-b09f-9f40e5447c45	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-27	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7277fe75-d844-4df2-966b-8b2032858176	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-27	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2dc3586f-fd67-4559-8775-155cc49e8636	083b7f00-28df-45bb-acfa-b51f806d6d71	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-21	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-0d766a54-dbb6-4308-b87f-7efa7703c5a8	816462de-aa8e-41ad-b09f-9f40e5447c45	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-22	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-dce918b2-c10a-491b-b9cd-e661fc57ee43	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-22	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-839c69e7-3d4a-476b-b663-46f1b3b28810	e470de61-1c17-4195-88ee-a708a1b53bcf	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-22	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ea6fb4c3-1ce5-4adb-92df-eed4ecc04974	cda34e19-d0de-4996-9c7a-8e9aacc4753d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-22	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ff5a9b11-e09d-4a96-b0c8-175b4b26e005	2868e707-bd8e-46d0-82b1-5e6c76974350	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-23	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-73809be6-bc45-44f7-8397-6e866363f784	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-23	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-d34b22a7-8b00-4082-9489-793f21b04ab7	b686decb-715b-4aec-9752-9f0ea7be1ed1	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-23	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3865eef8-d749-432a-90d8-8b9ea860b692	d48306ec-ab59-468e-8ac2-014a7bdba0a3	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-23	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-f7a171dc-9256-47ac-a1b9-bb327a8be6b4	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-24	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-e7e41780-f345-4daa-a8a4-b3f101fe26b7	32cecd54-f6ce-4281-b441-0a2a1e1ad697	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-24	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-c9bc1d44-140c-4037-a25b-1d80dcf07b35	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-24	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-73eea810-6c74-406d-aac2-f38b2f896272	33413b36-db50-439e-ba5e-712f2cdcff2c	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-24	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5bf86221-7d09-4b4e-9832-53d18a856301	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-25	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5a83638c-d855-427d-bd6f-98d26507cbdb	fb6daf10-29ff-421f-a7e9-6170757f0298	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-25	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-520f31b6-f121-4581-9fbb-e391a701028d	92fdc560-a622-4815-b002-49b3edfb445e	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-25	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1a29139f-ac15-4508-a096-446358ca216c	a3a98f0d-362c-46ae-a190-e6e105d18bc0	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-25	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-c5ed88af-eefe-474a-81e3-5c56d925aee3	2b78b473-e498-4100-b278-4c3abcf75200	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-26	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-dc556d4c-96de-4a36-847b-3e83b3152e72	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-26	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ce1858c3-cecb-4aba-a3c5-a0b62b8f49a3	306a0398-0ba0-4665-93f4-2f72348bc52f	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-26	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cc71e3c6-a0cb-4b14-831b-675af5d29b43	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-26	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4826b4e8-2a31-4cc2-8add-5c87055958dd	083b7f00-28df-45bb-acfa-b51f806d6d71	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-27	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4ff6ca80-17e2-451d-9367-f2e74516442b	816462de-aa8e-41ad-b09f-9f40e5447c45	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-27	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-05c09c00-be18-417f-8128-ff568ce5f181	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-27	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-64a110ca-ca0e-4451-a513-ff32b92e1bba	e470de61-1c17-4195-88ee-a708a1b53bcf	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-27	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6c0a2ce0-9a69-449f-ab34-9e36da9b7889	816462de-aa8e-41ad-b09f-9f40e5447c45	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-21	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ed8d5861-46f4-40bd-9aeb-331cf26b5537	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-22	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-d1bccd92-2586-4f5c-9fcf-a1638516e63d	e470de61-1c17-4195-88ee-a708a1b53bcf	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-22	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-2ad1f509-03ab-4a3c-8a4c-35c35b191413	cda34e19-d0de-4996-9c7a-8e9aacc4753d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-22	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-6dcf082c-6190-4b9e-947e-42f2cb25f639	2868e707-bd8e-46d0-82b1-5e6c76974350	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-22	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a5038353-5096-4044-9d9b-9bfadc468c59	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-23	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-80e627fd-e450-4b7d-af7e-fb55db13d235	b686decb-715b-4aec-9752-9f0ea7be1ed1	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-23	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-156fbe7f-0b34-45b4-98e1-fcb83f708d10	d48306ec-ab59-468e-8ac2-014a7bdba0a3	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-23	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-df5e8a00-03c0-48d4-81f7-7aeb83a4f58d	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-23	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-2e30569b-0788-4ee7-9eb4-3acbc6df0ee9	32cecd54-f6ce-4281-b441-0a2a1e1ad697	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-24	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e1c90360-01d8-44d8-a02b-1a768340b33b	c28ed76f-6286-4744-a0c5-237a427f1c8d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-24	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-0c8de254-5679-4359-8a67-c47ba0cf6e59	33413b36-db50-439e-ba5e-712f2cdcff2c	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-24	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-c4925493-1a86-431d-bf91-fe7e251a6664	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-24	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-1e11446c-585c-41e5-93aa-d1b99588c38e	fb6daf10-29ff-421f-a7e9-6170757f0298	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-25	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e57f0498-6637-4bc4-9ced-6cfb9888c160	92fdc560-a622-4815-b002-49b3edfb445e	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-25	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-512e4281-9857-4f78-b2fa-ca0eb97ab7bc	a3a98f0d-362c-46ae-a190-e6e105d18bc0	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-25	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9eec9f67-5d41-4178-beea-a7edcc520747	2b78b473-e498-4100-b278-4c3abcf75200	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-25	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-1668ce10-9c47-46eb-8d88-06ecf5b871f1	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-26	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-32545d79-a690-4495-8f88-86b9e6c0b950	306a0398-0ba0-4665-93f4-2f72348bc52f	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-26	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-77047ac6-69a3-417b-8df3-f7cc5aefe964	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-26	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a3ae9448-f07d-45a8-8353-baa07a221465	083b7f00-28df-45bb-acfa-b51f806d6d71	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-26	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-184e7171-0175-44a0-9f98-4d53ea2fe800	816462de-aa8e-41ad-b09f-9f40e5447c45	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-27	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-47768e4a-41cd-4a1f-bb8e-c5ed96bc56bb	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-27	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-865b7ebe-0634-4d37-a0a0-b76fda5a781e	e470de61-1c17-4195-88ee-a708a1b53bcf	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-27	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-7f014c5b-c967-47d6-933e-90b60a7f82f5	cda34e19-d0de-4996-9c7a-8e9aacc4753d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-27	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e5ef1269-ac09-4a2c-a28a-b72918e8f5f4	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-21	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e056aea0-d30b-46a6-8b7a-77b1a30b3cd0	e470de61-1c17-4195-88ee-a708a1b53bcf	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-22	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-14275595-5e7b-4bab-bf7d-671391033f89	cda34e19-d0de-4996-9c7a-8e9aacc4753d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-22	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0b81f7eb-5138-4ed8-a8fb-7f96ba7e97a5	2868e707-bd8e-46d0-82b1-5e6c76974350	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-22	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-030a3b79-28b1-4f52-97f8-6fdc2c2f0779	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-22	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3aaf9897-7818-44ea-929e-dfabef7ac67b	b686decb-715b-4aec-9752-9f0ea7be1ed1	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-23	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a74bf0f6-ba8f-4053-8d0b-aa3256253cbc	d48306ec-ab59-468e-8ac2-014a7bdba0a3	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-23	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ca512672-375e-489e-8256-c012588154f4	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-23	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8e2deada-4f20-4082-8d54-7cfa982b7016	32cecd54-f6ce-4281-b441-0a2a1e1ad697	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-23	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b8d3bfe3-33b6-4f4e-b668-037f067d46d4	c28ed76f-6286-4744-a0c5-237a427f1c8d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-24	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-02beac45-0aa8-4f24-be46-3f9cfbb3794b	33413b36-db50-439e-ba5e-712f2cdcff2c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-24	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5432028a-2403-4293-8f3a-fbe70ce793a5	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-24	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0126c548-e583-46f5-b3f5-b9aa51adcc71	fb6daf10-29ff-421f-a7e9-6170757f0298	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-24	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d0ea365c-60ae-44e7-aabc-12e042d1689e	92fdc560-a622-4815-b002-49b3edfb445e	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-25	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-69af2e94-0c26-4a64-8d9f-9a34f15ee826	a3a98f0d-362c-46ae-a190-e6e105d18bc0	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-25	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f4468e7c-4b5d-4744-90e8-4498529247af	2b78b473-e498-4100-b278-4c3abcf75200	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-25	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b41daec6-4a4b-4aec-bf12-4a7f20e5f724	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-25	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-937bc625-93ba-411b-8289-4b4922eb6c97	306a0398-0ba0-4665-93f4-2f72348bc52f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-26	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-97bf7be4-a1d2-4868-a80d-3da8ccfac8e7	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-26	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1c8db9d7-2cd5-4409-bb3b-cd8dcb71a067	083b7f00-28df-45bb-acfa-b51f806d6d71	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-26	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a05c76d6-83c1-4e8f-aaa0-e602afb5125f	816462de-aa8e-41ad-b09f-9f40e5447c45	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-26	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2d9a1712-4c71-4ea8-83f5-e0f8e636a71e	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-27	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8be3898e-b3cc-4c1c-92fe-6de56202f51f	e470de61-1c17-4195-88ee-a708a1b53bcf	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-27	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d8791f76-0ae0-481a-beb8-a64cb70f6bcb	cda34e19-d0de-4996-9c7a-8e9aacc4753d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-27	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
+5e8e8153-f3ed-45ed-998a-b68c508cc761	c28ed76f-6286-4744-a0c5-237a427f1c8d	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-04	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
 c927f00e-9b8d-465e-81e0-95c7f0de9972	2868e707-bd8e-46d0-82b1-5e6c76974350	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-27	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-10aad99a-0b17-4c21-a513-a54cf5fb4609	e470de61-1c17-4195-88ee-a708a1b53bcf	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-21	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-64f0ec0b-b27d-42b9-afc9-659040aa7129	cda34e19-d0de-4996-9c7a-8e9aacc4753d	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-22	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-66281bc3-5a9a-4fbe-8ada-434cf7c9fc28	2868e707-bd8e-46d0-82b1-5e6c76974350	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-22	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e6d75cec-0a4e-4af0-ad1a-1e89ede025c9	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-22	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b6b26719-7f11-4db0-9fa0-b44f1468170b	b686decb-715b-4aec-9752-9f0ea7be1ed1	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-22	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7669858d-162b-45d9-af2f-75c7984351da	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-23	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-685f1b81-82df-4d62-9a33-112f5fc47e6e	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-23	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e9a72269-3b89-427e-b7a2-c55e75ee1d7e	32cecd54-f6ce-4281-b441-0a2a1e1ad697	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-23	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b9bdad13-cd69-4db6-be47-2587ae7abd7a	c28ed76f-6286-4744-a0c5-237a427f1c8d	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-23	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-70bca177-8723-4a4f-8018-48064b8b0640	33413b36-db50-439e-ba5e-712f2cdcff2c	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-24	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-41182729-e2d7-4613-8ace-d8516c499ddb	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-24	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e294aa80-bf79-4281-aa65-7b7ea8623cf8	fb6daf10-29ff-421f-a7e9-6170757f0298	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-24	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ac175df9-fec0-4f42-8be5-162dab535988	92fdc560-a622-4815-b002-49b3edfb445e	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-24	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-61c9ac5d-2216-44ba-b2cd-f2e48986d167	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-25	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e4c7405a-6c1a-48d3-a632-a53606b86529	2b78b473-e498-4100-b278-4c3abcf75200	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-25	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4649b08e-041c-4c2e-9dd4-c1b27e3a7a7b	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-25	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-66fb9c6c-2ad7-4522-a366-d92c514bbc30	306a0398-0ba0-4665-93f4-2f72348bc52f	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-25	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-43a7b672-9d8a-4320-9c89-ed08a69dcf46	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-26	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-20525f20-650b-4883-b9f9-d5cf5678c281	083b7f00-28df-45bb-acfa-b51f806d6d71	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-26	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1dd967fa-7ab5-4015-9bf9-c2e258d0ca82	816462de-aa8e-41ad-b09f-9f40e5447c45	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-26	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-31e21035-273d-4586-9df2-4c92d7f40658	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-26	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7b87956d-8964-4325-ba13-44a88e472c83	e470de61-1c17-4195-88ee-a708a1b53bcf	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-27	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3d4229dc-cc11-4b09-b44b-a62cdd7d6d82	cda34e19-d0de-4996-9c7a-8e9aacc4753d	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-27	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 97665c24-d573-4581-94b4-de5ab4f1bb9f	2868e707-bd8e-46d0-82b1-5e6c76974350	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-27	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-24561e52-98bb-4deb-aa91-9ad1734e61ac	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-27	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ce65aa47-6d05-4590-beab-983eee3fdf04	cda34e19-d0de-4996-9c7a-8e9aacc4753d	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-21	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ec367910-31dd-4673-8915-acea06ebb73a	2868e707-bd8e-46d0-82b1-5e6c76974350	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-22	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-59d9259f-cefa-4614-8f22-e8ba7df5bcd4	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-22	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0b616f89-92ca-4a32-9e92-fd0f0112298f	b686decb-715b-4aec-9752-9f0ea7be1ed1	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-22	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c2266ff6-1373-4e0b-bfe1-b8a4a179d0e5	d48306ec-ab59-468e-8ac2-014a7bdba0a3	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-22	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5afcf52b-5550-4e13-ac54-5e5d6739cb27	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-23	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a23b4950-558d-45fc-a7d2-ffb99a12257a	32cecd54-f6ce-4281-b441-0a2a1e1ad697	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-23	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-081c162b-d343-4435-9523-00c78241f840	c28ed76f-6286-4744-a0c5-237a427f1c8d	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-23	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-522e2ed6-d29d-42fa-bc3f-b563f63a333b	33413b36-db50-439e-ba5e-712f2cdcff2c	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-23	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a929a926-38e9-426d-94ff-d569741859e0	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-24	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-27fab245-736b-4c4d-916d-3c2f0f778d9d	fb6daf10-29ff-421f-a7e9-6170757f0298	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-24	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ec15291c-86ed-43bf-a3f1-896f075efa5b	92fdc560-a622-4815-b002-49b3edfb445e	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-24	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-dac2cbe7-f3cd-4856-9898-76bd7cd2697f	a3a98f0d-362c-46ae-a190-e6e105d18bc0	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-24	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-20c29b67-6112-4b2a-9676-ca792f44c48b	2b78b473-e498-4100-b278-4c3abcf75200	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-25	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-99bd3535-93e3-43ec-bcb6-c54496af01b2	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-25	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-fee0fb2b-b09b-442d-a964-4a4deab2e650	306a0398-0ba0-4665-93f4-2f72348bc52f	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-25	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-51026839-82ae-402f-b4b1-531f538ca2d6	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-25	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-84c82def-a96e-43bc-80c8-f050b58cd396	083b7f00-28df-45bb-acfa-b51f806d6d71	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-26	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-009c9644-d194-4fff-9530-67d0a23ff9db	816462de-aa8e-41ad-b09f-9f40e5447c45	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-26	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-5ab42abf-4d95-4473-b294-6062820df854	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-26	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 d042b37b-517f-4c51-b985-4dac22ec9909	e470de61-1c17-4195-88ee-a708a1b53bcf	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-26	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4d99e1d6-f5a7-46ee-bc68-41b1280d5560	cda34e19-d0de-4996-9c7a-8e9aacc4753d	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-27	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ee1409df-4b27-472c-91d1-7090e672a1af	2868e707-bd8e-46d0-82b1-5e6c76974350	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-27	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2409d32f-85de-4026-8142-d63a83292abc	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-27	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-aab6a181-485a-460f-b3f0-21a4c5ff992a	b686decb-715b-4aec-9752-9f0ea7be1ed1	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-27	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-858192af-4824-4a3f-aaae-7c9701c5c57e	2868e707-bd8e-46d0-82b1-5e6c76974350	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-21	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a8599720-781a-45ab-a76f-df2b51854b99	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-22	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6870f8b7-e9e9-4376-bd2d-716f00fa197a	b686decb-715b-4aec-9752-9f0ea7be1ed1	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-22	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-aaecdeff-bd4f-4047-a276-d984a0361b74	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-22	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ff1f27a0-6184-4745-b824-a984fed247af	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-22	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1d29d52a-8f2e-4b16-830a-750207675a74	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-23	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-aa6210a6-3496-44c5-9258-9527d25da9b3	c28ed76f-6286-4744-a0c5-237a427f1c8d	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-23	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-923ec3bc-bb40-43ed-9e3c-71dc1f2fc898	33413b36-db50-439e-ba5e-712f2cdcff2c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-23	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-e7505f7d-82e4-4775-9bec-64232a49991f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-23	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cb7a5224-7f5e-42d9-a9f1-c931e275d1e3	fb6daf10-29ff-421f-a7e9-6170757f0298	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-24	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-43843e45-04bf-4b66-bae3-3f36dfbb4b8e	92fdc560-a622-4815-b002-49b3edfb445e	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-24	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-83a64615-6b3b-42f6-ab22-cf3147fd0fdb	a3a98f0d-362c-46ae-a190-e6e105d18bc0	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-24	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a4b965c7-4f6c-4be4-90f1-c1afb935b018	2b78b473-e498-4100-b278-4c3abcf75200	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-24	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-848ea679-418b-4a15-bfa0-b963cffde36d	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-25	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-b31a324b-b859-4ccf-ad47-1164c230f218	306a0398-0ba0-4665-93f4-2f72348bc52f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-25	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-f1062017-e2d0-40fe-8621-57eb9a1893d7	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-25	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-35d7e171-f35b-4746-b4eb-44298cb2d859	083b7f00-28df-45bb-acfa-b51f806d6d71	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-25	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-bad80328-b20e-48ff-8ee2-d4c1e7fa9ca0	816462de-aa8e-41ad-b09f-9f40e5447c45	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-26	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9e9479d5-bd48-482a-96f7-6310a1eaa84c	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-26	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-0995dc4e-b15f-4340-8d06-0e3fd1694ed8	e470de61-1c17-4195-88ee-a708a1b53bcf	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-26	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-96ecdc78-8fc5-4f1d-8f26-8fb96096a61c	cda34e19-d0de-4996-9c7a-8e9aacc4753d	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-26	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
+319dba9d-c108-48c8-a42e-0971ed58155f	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-04	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+583f5263-1707-48e7-a11c-16b07e0d2636	c28ed76f-6286-4744-a0c5-237a427f1c8d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-04	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a06d6ddc-a8bf-487d-a16d-9e9b95d3d49b	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-04	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
 4bc63399-e86d-4945-bea2-20d6f3d7cdbe	2868e707-bd8e-46d0-82b1-5e6c76974350	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-27	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-911c34ed-50ce-46f3-8b99-b2a6b64c09be	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-27	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5474f203-4bf3-47c5-b6d6-42f7e5ab65e9	b686decb-715b-4aec-9752-9f0ea7be1ed1	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-27	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-2b056add-d568-4c70-8106-e6e294fad937	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-27	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1db159c5-7331-44ac-a7fd-ff7de3b8b7e2	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-21	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-5303f6db-d8e0-4ed7-a14e-928167bedac9	b686decb-715b-4aec-9752-9f0ea7be1ed1	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-22	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ff4ae27c-5199-4749-b688-558baf69c2e3	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-22	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ee1a489e-3746-4213-88cb-0e351e847f10	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-22	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-1672a6be-ce56-4be3-a4e7-932fec8dfe7d	32cecd54-f6ce-4281-b441-0a2a1e1ad697	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-22	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-dbf0c96c-bc37-4f29-8f20-92464b4b3645	c28ed76f-6286-4744-a0c5-237a427f1c8d	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-23	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ed80824f-a934-4633-97c8-e5e7cdb832e2	33413b36-db50-439e-ba5e-712f2cdcff2c	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-23	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-51a074b8-312d-4863-9af1-b9831d9fcced	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-23	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-5d75b009-494e-4e87-9782-d9ab78d17c0d	fb6daf10-29ff-421f-a7e9-6170757f0298	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-23	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-c5fa823e-05bc-48bb-86f0-1844d479c85a	92fdc560-a622-4815-b002-49b3edfb445e	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-24	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-7dc51849-d409-4eab-8bb9-dd50d0df67b5	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-24	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a3104564-39f1-491f-b855-3e034524fc41	2b78b473-e498-4100-b278-4c3abcf75200	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-24	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b53eced5-ec04-4a6d-85b8-f617f3ffdd46	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-24	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b3e1b563-0db5-4d77-84c9-f60eab9ec284	306a0398-0ba0-4665-93f4-2f72348bc52f	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-25	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-c25bc674-07be-4212-a782-1967c684d42e	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-25	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-59653d88-5e45-4d91-ab46-f0752573636b	083b7f00-28df-45bb-acfa-b51f806d6d71	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-25	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e1e950cd-436c-43ee-9877-2b77af2bc1fb	816462de-aa8e-41ad-b09f-9f40e5447c45	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-25	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-2cfb931b-7e2b-4ca8-8ae2-6a45b4590686	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-26	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a7099567-d119-451e-bcee-867baa98b609	e470de61-1c17-4195-88ee-a708a1b53bcf	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-26	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a03ea6e1-ce22-4650-91ab-42a096fd327e	cda34e19-d0de-4996-9c7a-8e9aacc4753d	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-26	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-79e40f95-63b2-4204-82dd-b1db49a24d8d	2868e707-bd8e-46d0-82b1-5e6c76974350	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-26	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-78848448-7c2b-415f-bbc4-df730bede120	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-27	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e94ca22b-42fa-4798-bf11-60a95a38fdff	b686decb-715b-4aec-9752-9f0ea7be1ed1	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-27	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e98e8a5c-222c-40ad-9d6c-2638192b4f6a	d48306ec-ab59-468e-8ac2-014a7bdba0a3	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-27	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-f860c59d-1470-456c-9950-2ac92af08d00	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-27	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a6387b3c-ed11-406b-92dd-702a8325185d	b686decb-715b-4aec-9752-9f0ea7be1ed1	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-21	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b6f2cf81-2e35-4057-a346-8b0938bfad7b	d48306ec-ab59-468e-8ac2-014a7bdba0a3	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-22	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-afac1f90-9775-4bd3-a5c9-c8bae7279a8c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-22	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-741d8b61-a094-45af-b8f2-6db5a2fd0824	32cecd54-f6ce-4281-b441-0a2a1e1ad697	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-22	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8eff37f3-9e58-414f-96a1-57df682b1ee0	c28ed76f-6286-4744-a0c5-237a427f1c8d	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-22	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-27c67b82-b563-4bb1-a622-ff80f11c3b43	33413b36-db50-439e-ba5e-712f2cdcff2c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-23	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ceb2dd72-5700-43e0-895f-50481016b7eb	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-23	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f86b747a-fd1c-421a-85cb-d709d93fcb69	fb6daf10-29ff-421f-a7e9-6170757f0298	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-23	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-aed6f9e9-ebad-4d55-9682-d29051902370	92fdc560-a622-4815-b002-49b3edfb445e	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-23	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d4fc9baf-3cb0-4e9d-991a-b78890980a01	a3a98f0d-362c-46ae-a190-e6e105d18bc0	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-24	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a7916677-06a9-47f6-a7cf-deb5bbb0476c	2b78b473-e498-4100-b278-4c3abcf75200	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-24	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f7a005a2-fb6a-4aa5-9881-b06b96b483a6	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-24	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-da5475a5-e14e-4a38-8805-af790432396c	306a0398-0ba0-4665-93f4-2f72348bc52f	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-24	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b0675402-d048-4f39-8763-8eda2d886763	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-25	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-df182472-012b-4e30-83a2-55b242756f48	083b7f00-28df-45bb-acfa-b51f806d6d71	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-25	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f3542e1a-a905-4818-9065-7dc39e951649	816462de-aa8e-41ad-b09f-9f40e5447c45	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-25	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7da1b8b9-fb1e-413f-8c48-53db8a02b714	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-25	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d0645c52-faa9-46a5-9d55-23e5129153d5	e470de61-1c17-4195-88ee-a708a1b53bcf	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-26	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-660829d2-8d21-42bc-8d6c-e4cb563b8f47	cda34e19-d0de-4996-9c7a-8e9aacc4753d	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-26	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-926c1bcd-246e-41c7-a20e-1b2d55bfc478	2868e707-bd8e-46d0-82b1-5e6c76974350	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-26	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cfa943fb-990b-4512-bd07-9cced9fb6fa9	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-26	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4f1716c6-f497-4340-8dfe-6ae179623a83	b686decb-715b-4aec-9752-9f0ea7be1ed1	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-27	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8279c0e5-d7c6-44b4-9a9a-9a2af68e7e4d	d48306ec-ab59-468e-8ac2-014a7bdba0a3	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-27	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-461d31ea-7956-49c2-b5b4-39d93d9f9f42	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-27	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-50650613-a428-49e2-a9bb-1bd0502e7a39	32cecd54-f6ce-4281-b441-0a2a1e1ad697	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-27	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6a9156df-3419-4988-9af6-21d042175297	d48306ec-ab59-468e-8ac2-014a7bdba0a3	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-21	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-41a350b8-1379-436c-9257-e677f3e9b5e7	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-22	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7da90754-7d00-4212-833b-d0b781bef52f	32cecd54-f6ce-4281-b441-0a2a1e1ad697	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-22	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-50b97f69-cfbd-4116-b530-8b2ca65b17fd	c28ed76f-6286-4744-a0c5-237a427f1c8d	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-22	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-20673463-7370-4280-bf60-3627e9d711d6	33413b36-db50-439e-ba5e-712f2cdcff2c	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-22	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4e697abe-d769-43f2-b3f7-083b49f277f5	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-23	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-49fe0451-ab53-4d61-a072-8c97f16e4bea	fb6daf10-29ff-421f-a7e9-6170757f0298	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-23	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f61415b6-6dde-4f3e-b425-10c7e414ec71	92fdc560-a622-4815-b002-49b3edfb445e	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-23	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4df28ded-86f3-419b-b2cf-3df8d00895b9	a3a98f0d-362c-46ae-a190-e6e105d18bc0	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-23	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b859978e-6079-45cd-bd96-bdc4d8cbf59b	2b78b473-e498-4100-b278-4c3abcf75200	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-24	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ae359744-43b1-455d-aec1-27329d5050c3	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-24	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f19a6b1f-beee-49ef-b0c4-26b614c4d40b	306a0398-0ba0-4665-93f4-2f72348bc52f	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-24	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1ba91cec-d651-4157-b556-e6df13e09524	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-24	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3c028d88-143a-44ea-8e8c-eddb075a25fe	083b7f00-28df-45bb-acfa-b51f806d6d71	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-25	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7fb17958-cede-49df-8bbb-cb311219f4d5	816462de-aa8e-41ad-b09f-9f40e5447c45	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-25	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cfdb9feb-cf8d-4234-b2db-f54041b013a5	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-25	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-81810feb-e1ec-4093-bb81-efd34537328b	e470de61-1c17-4195-88ee-a708a1b53bcf	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-25	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a68d49fb-a922-436f-9e47-fc190d29fa54	cda34e19-d0de-4996-9c7a-8e9aacc4753d	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-26	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
 0d9c837c-f993-402b-9d48-786113cdcad4	2868e707-bd8e-46d0-82b1-5e6c76974350	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-26	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9c7477cf-929c-40a9-939a-1169368c5dcc	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-26	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-18efd88f-a7dc-45f5-88d4-226deede623f	b686decb-715b-4aec-9752-9f0ea7be1ed1	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-26	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d471cbc7-5be7-404a-87ea-3bed1c0ce473	d48306ec-ab59-468e-8ac2-014a7bdba0a3	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-27	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ce445602-fd8b-43aa-ae4c-219742a76e3a	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-27	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-840ad4c3-a1dc-4d18-a7c2-5824f0ea5c31	32cecd54-f6ce-4281-b441-0a2a1e1ad697	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-27	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6a711d46-3f29-4723-b6ea-e15426a9ae92	c28ed76f-6286-4744-a0c5-237a427f1c8d	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-27	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ca482c34-d1eb-4396-9e60-b0d4b88e7d58	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-21	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-832d9a70-ef6b-4007-80f5-b95a0875c063	32cecd54-f6ce-4281-b441-0a2a1e1ad697	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-22	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9e7de146-b030-4d7a-9f88-56de7e7f9389	c28ed76f-6286-4744-a0c5-237a427f1c8d	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-22	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6e85af2d-de51-4178-9d97-603f17d0853e	33413b36-db50-439e-ba5e-712f2cdcff2c	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-22	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-39a7eb46-4ae8-4940-9c8d-a0e031f78fdc	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-22	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-aa9e2a03-b61a-4c0a-a1ca-a34184c35d7a	fb6daf10-29ff-421f-a7e9-6170757f0298	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-23	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3ddaa195-e034-4c0d-a79c-58170cf3dd20	92fdc560-a622-4815-b002-49b3edfb445e	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-23	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-39296f49-2973-4282-87aa-10bd1fd7beac	a3a98f0d-362c-46ae-a190-e6e105d18bc0	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-23	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0a894199-2f41-4290-943e-d3cd8a7b4be3	2b78b473-e498-4100-b278-4c3abcf75200	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-23	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-701e367b-ea40-48e2-a74b-a1f08f1b3ad9	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-24	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6b822ae6-d2af-4c5a-b587-d6577723a238	306a0398-0ba0-4665-93f4-2f72348bc52f	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-24	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b6802071-4892-4219-9268-4bae79d0c996	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-24	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e86378cd-5bd1-445d-af8c-de624c9c28d7	083b7f00-28df-45bb-acfa-b51f806d6d71	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-24	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b56c633b-14e5-42cf-8c81-55697b59c5b1	816462de-aa8e-41ad-b09f-9f40e5447c45	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-25	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-fe61fd69-5272-44d4-b07c-5ac998c6df9f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-25	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ec933d52-bff1-4d75-8e2d-d79b6ff81457	e470de61-1c17-4195-88ee-a708a1b53bcf	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-25	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-19a5fbde-0210-4e9c-9c0a-86f84eb94020	cda34e19-d0de-4996-9c7a-8e9aacc4753d	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-25	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9b2b0ba7-9b48-42de-9b7d-f5abf45639e9	2868e707-bd8e-46d0-82b1-5e6c76974350	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-26	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-44b2c61b-ec9f-4459-bc1e-4848f5e9eda3	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-26	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-45fd30e1-a717-49a0-ae55-71fb12a363f7	b686decb-715b-4aec-9752-9f0ea7be1ed1	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-26	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-76626a28-fe98-419e-81a0-8c7ea55e28f6	d48306ec-ab59-468e-8ac2-014a7bdba0a3	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-26	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b4f08d36-7d2f-40cc-baa9-a382e064e98c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-27	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-107ffe6a-5e8f-46c8-8c43-7c010eeb2262	32cecd54-f6ce-4281-b441-0a2a1e1ad697	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-27	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-fefff090-9607-461a-b899-cd77b1b2929c	c28ed76f-6286-4744-a0c5-237a427f1c8d	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-27	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4ff394d5-0e87-40a3-b98f-efa244296b49	33413b36-db50-439e-ba5e-712f2cdcff2c	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-27	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-60506ff7-cc45-499a-b2d0-1c24a93e3306	32cecd54-f6ce-4281-b441-0a2a1e1ad697	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-21	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-7bb12a0a-5209-4bd3-bd0b-756bdade00ab	c28ed76f-6286-4744-a0c5-237a427f1c8d	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-22	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-97e76e43-34d1-4a90-a240-f9baafe483fe	33413b36-db50-439e-ba5e-712f2cdcff2c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-22	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6e146055-9cc5-489e-b2e7-3fc14543eafb	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-22	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-969cac7a-3c6a-4add-b192-553aff55d6b8	fb6daf10-29ff-421f-a7e9-6170757f0298	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-22	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3a691f21-a965-4352-9f68-a32613268922	92fdc560-a622-4815-b002-49b3edfb445e	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-23	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-99946974-ea0d-4577-95f6-e4e726d30a21	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-23	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-2053b2d3-5e39-4d41-bc68-5b84ef78b3f7	2b78b473-e498-4100-b278-4c3abcf75200	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-23	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-8b0d3bfd-70fc-4ccc-ae7a-2a384e883f92	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-23	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ac662fb6-2a91-432a-a66c-d38944d2dca8	306a0398-0ba0-4665-93f4-2f72348bc52f	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-24	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-2dec2807-4448-4e5c-bcc9-d18d111884a1	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-24	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-0e76dd99-83ad-45b9-9894-11f0df5c7c45	083b7f00-28df-45bb-acfa-b51f806d6d71	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-24	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-68ff263b-7d59-48e0-aedb-89a88a66c91c	816462de-aa8e-41ad-b09f-9f40e5447c45	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-24	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-63c4157b-4661-48de-9673-d7ebba4824aa	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-25	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ea79d832-9754-40dc-a7e1-27b33b528cea	e470de61-1c17-4195-88ee-a708a1b53bcf	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-25	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-48287ac9-0310-42fe-a634-c91fb3765f58	cda34e19-d0de-4996-9c7a-8e9aacc4753d	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-25	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-93413ad0-9b97-4e64-892d-830542d28e08	2868e707-bd8e-46d0-82b1-5e6c76974350	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-25	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3276b637-abb4-4f5a-a69e-ee91fd273418	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-26	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6018d67e-26aa-487c-b1b0-e15bb1fb00e6	b686decb-715b-4aec-9752-9f0ea7be1ed1	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-26	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-d0cf740f-c51c-4e14-baa6-0478468c2c9b	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-26	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ea60f5af-b38f-4580-8153-7ad465fb191f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-26	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4ebadce7-33ba-4498-ac26-29d799181635	32cecd54-f6ce-4281-b441-0a2a1e1ad697	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-27	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5bc88f13-38ee-4a7a-ba31-a56cd48d6ee3	c28ed76f-6286-4744-a0c5-237a427f1c8d	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-27	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4b74204f-9b54-47ad-a818-be4cb2b2096d	33413b36-db50-439e-ba5e-712f2cdcff2c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-27	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ce83c466-5331-465f-b411-b25eff52dcc7	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-27	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ad2294dc-82bc-480f-803d-65df418f9612	c28ed76f-6286-4744-a0c5-237a427f1c8d	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-21	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-bdca1c86-059f-4bbb-b8b7-e358f44ececd	33413b36-db50-439e-ba5e-712f2cdcff2c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-22	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-1a8eb05d-1bcf-4400-aacd-1fa7aa8a550b	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-22	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9f3e4eb6-d619-4aee-a8cd-f382577d5f94	fb6daf10-29ff-421f-a7e9-6170757f0298	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-22	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-dcfa7b0d-cbe4-4e99-936e-3eeb71142178	92fdc560-a622-4815-b002-49b3edfb445e	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-22	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-1df344a8-026c-4b82-9780-72746d9b0277	a3a98f0d-362c-46ae-a190-e6e105d18bc0	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-23	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-8bdaeaa3-67a5-4198-b09f-73de1f7399b1	2b78b473-e498-4100-b278-4c3abcf75200	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-23	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-88c1675d-96ab-4292-aa3f-8c2a564c81f0	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-23	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e4ff8ff5-2086-47f8-893d-e5cecad62a60	306a0398-0ba0-4665-93f4-2f72348bc52f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-23	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-70db3618-1ad8-4836-8d21-f80777425541	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-24	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-639f1bd3-02b9-4fa8-a379-886bb27fad82	083b7f00-28df-45bb-acfa-b51f806d6d71	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-24	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-c0a530c0-cd74-4959-a703-53e4208bdd6e	816462de-aa8e-41ad-b09f-9f40e5447c45	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-24	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-04caf982-8215-4a9f-9513-0b34e3820968	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-24	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-cc957a13-1f52-4251-a1e0-df581b014b42	e470de61-1c17-4195-88ee-a708a1b53bcf	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-25	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-6d9cbf3f-a6f9-496a-9e55-c0956ebbe28d	cda34e19-d0de-4996-9c7a-8e9aacc4753d	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-25	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
 0d676d27-d6ca-4c70-b9eb-9451f5963ba3	2868e707-bd8e-46d0-82b1-5e6c76974350	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-25	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ea5aca16-70c8-47ef-9004-3f4e651d16ce	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-25	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b4d4b458-7ae7-4bf2-9684-26da06c493b8	b686decb-715b-4aec-9752-9f0ea7be1ed1	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-26	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9e8ae536-2974-471e-8ea4-fbd0882f0d71	d48306ec-ab59-468e-8ac2-014a7bdba0a3	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-26	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-cff9b3d2-de3c-4dc1-9c73-a8e74b406de1	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-26	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-f12a8ec9-2ddf-4e11-8eb9-96147185499b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-26	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e48ae90f-72d0-4c9a-9e98-1b12542902e4	c28ed76f-6286-4744-a0c5-237a427f1c8d	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-27	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-0818568b-b42c-48d9-9cc9-6ad78ed17dbb	33413b36-db50-439e-ba5e-712f2cdcff2c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-27	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-58504337-b9f2-4d1b-8c9b-198cfdbe529d	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-27	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9d6c60ac-79df-4b29-b928-41dc1cc73442	fb6daf10-29ff-421f-a7e9-6170757f0298	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-27	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ec8ba05f-13b2-4e92-a6eb-843bea99c529	33413b36-db50-439e-ba5e-712f2cdcff2c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-21	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6f5aae6b-006b-4514-ad56-47534145a4ad	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-22	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-25c2b2b6-06cc-43b5-9057-561ff456c8d5	fb6daf10-29ff-421f-a7e9-6170757f0298	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-22	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-790b8dc0-811c-49b1-8407-dba848700d01	92fdc560-a622-4815-b002-49b3edfb445e	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-22	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6ead9986-2c98-41b5-bbf2-5f0a408f346b	a3a98f0d-362c-46ae-a190-e6e105d18bc0	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-22	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-38821ffe-f89c-423e-a488-6d06cce3ddbc	2b78b473-e498-4100-b278-4c3abcf75200	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-23	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-da25a7b5-018f-4363-bd89-811531f7164e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-23	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-60d2cb6d-d32c-4e01-a518-7e142c25868d	306a0398-0ba0-4665-93f4-2f72348bc52f	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-23	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-35dc424f-6cbc-4026-841b-7baf32385e9c	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-23	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-cbdc53b2-cb4a-4d8a-a872-7e299e1bf6a5	083b7f00-28df-45bb-acfa-b51f806d6d71	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-24	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-52b4507d-08c4-43c0-ab34-61612d68c4d9	816462de-aa8e-41ad-b09f-9f40e5447c45	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-24	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a85fdf49-796f-41e5-ba34-c7ebecaba664	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-24	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-eef8f965-6677-4070-89a5-7e5f7ac2a85a	e470de61-1c17-4195-88ee-a708a1b53bcf	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-24	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-fa4c4fec-b12e-4350-bf6f-35a4cb66a881	cda34e19-d0de-4996-9c7a-8e9aacc4753d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-25	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-b0f927e6-c601-43f2-9c48-a11418eaea9e	2868e707-bd8e-46d0-82b1-5e6c76974350	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-25	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-f2022629-7ad1-4965-a3d6-5a98d6cc027f	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-25	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-af24deea-bff9-43b4-b1b0-ae41153a2e61	b686decb-715b-4aec-9752-9f0ea7be1ed1	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-25	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-f860ea78-9d01-478b-a40b-8af187badfb4	d48306ec-ab59-468e-8ac2-014a7bdba0a3	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-26	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-84632f98-8f2b-4e02-a9b9-3d92a8a1cc95	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-26	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3730be9c-6e61-4812-acc2-a4d9296e34ad	32cecd54-f6ce-4281-b441-0a2a1e1ad697	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-26	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1ce7c342-953f-412b-ad6a-92e22bbe0a14	c28ed76f-6286-4744-a0c5-237a427f1c8d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-26	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-8b843533-8f40-4c21-a714-47df2f2f7665	33413b36-db50-439e-ba5e-712f2cdcff2c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-27	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a6ba179d-34b8-4401-a788-da04d1d7796a	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-27	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-348beb42-5bf6-4f10-8260-c5b96692cd7d	fb6daf10-29ff-421f-a7e9-6170757f0298	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-27	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-697c794e-6f5a-4a0f-bdb4-36e87cc4db04	92fdc560-a622-4815-b002-49b3edfb445e	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-27	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1ce44283-c6ee-422f-be68-c6ed3babbc5f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-21	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-830c6d39-8792-417f-a97b-5a4fbd36e165	fb6daf10-29ff-421f-a7e9-6170757f0298	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-22	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a89474fe-2d4f-48c7-92de-51ce48c3f857	92fdc560-a622-4815-b002-49b3edfb445e	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-22	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6fb24567-fe3f-4ea0-9cb0-f38b71505098	a3a98f0d-362c-46ae-a190-e6e105d18bc0	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-22	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4186ac10-d4c9-4b49-b80d-d5fcb79d2e79	2b78b473-e498-4100-b278-4c3abcf75200	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-22	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1877773c-b44a-4e0f-b336-382c26ad5f1e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-23	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-55150b09-33a3-4285-9211-6cfbbc664ffc	306a0398-0ba0-4665-93f4-2f72348bc52f	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-23	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0ceff2d6-bc77-4e1c-9d06-01bac483d382	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-23	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a65f6b36-5be7-4fe7-bbca-58dc2d2f9f7d	083b7f00-28df-45bb-acfa-b51f806d6d71	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-23	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-77beae06-5eb2-4be2-a221-b64def48980f	816462de-aa8e-41ad-b09f-9f40e5447c45	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-24	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b3ecfce1-23f8-429e-936b-e2e7930e8246	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-24	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0e2b180e-8ea2-46c2-aee6-7e98a11e6672	e470de61-1c17-4195-88ee-a708a1b53bcf	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-24	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ff8b30b4-e348-4ba6-9dc5-43e2f4b6dfa0	cda34e19-d0de-4996-9c7a-8e9aacc4753d	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-24	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b9012d1a-8fa7-4d39-8932-356cdd6a100d	2868e707-bd8e-46d0-82b1-5e6c76974350	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-25	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-1a65b5c0-d52a-44ef-96f5-1e3ccaddffdf	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-25	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-4c15ec03-c2df-458e-8ae9-0ed6d86d2601	b686decb-715b-4aec-9752-9f0ea7be1ed1	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-25	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d76622df-479b-40a5-945a-e845a4d89dd7	d48306ec-ab59-468e-8ac2-014a7bdba0a3	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-25	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b93061e1-0b00-46a5-90fd-780efd927d8f	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-26	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e1f6a733-18d5-415f-94a5-68d5894eba01	32cecd54-f6ce-4281-b441-0a2a1e1ad697	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-26	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a9f4baa4-6901-46e2-93f7-bfb7831e4fdd	c28ed76f-6286-4744-a0c5-237a427f1c8d	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-26	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cd9854ac-7c7f-41b0-a92e-afa016127ed6	33413b36-db50-439e-ba5e-712f2cdcff2c	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-26	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2ee41411-8256-481d-be32-66f20ecd7328	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-27	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-910438ba-cee1-4c25-babe-251de4e3405d	fb6daf10-29ff-421f-a7e9-6170757f0298	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-27	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-28ae1324-354e-4cef-820b-c2afb0c55845	92fdc560-a622-4815-b002-49b3edfb445e	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-27	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-83a2be7a-3451-4707-af77-8b7a131f8b04	a3a98f0d-362c-46ae-a190-e6e105d18bc0	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-27	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c38edeaa-cb90-44fe-9e57-c1c3bf0bebaa	fb6daf10-29ff-421f-a7e9-6170757f0298	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-21	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f691f35f-b3d8-4635-8e5c-034e1eb820d3	92fdc560-a622-4815-b002-49b3edfb445e	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-22	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7170736f-6954-4d21-b5e8-118ca0bf2564	a3a98f0d-362c-46ae-a190-e6e105d18bc0	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-22	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-28e3aa70-cbe9-455c-a349-89338891b3c1	2b78b473-e498-4100-b278-4c3abcf75200	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-22	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-88017a81-ccac-4a95-8c7f-29a34e1463ae	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-22	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b426cdcf-0a27-4296-9363-d730cbf2900d	306a0398-0ba0-4665-93f4-2f72348bc52f	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-23	09:00:00	11:27:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-cab0b0be-9751-47bf-912a-177779dfad00	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-23	12:30:00	15:45:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-171d4526-b4af-4fdf-82f4-5b1f5d216e73	083b7f00-28df-45bb-acfa-b51f806d6d71	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-23	16:00:00	18:32:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-51c3e875-1fac-49d7-a01d-9c8e69ee925c	816462de-aa8e-41ad-b09f-9f40e5447c45	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-23	19:30:00	22:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-03e6202d-52ce-4e8a-8450-004d38ce2b71	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-24	09:00:00	11:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9382c239-45c2-4851-8c47-02a359df25b6	e470de61-1c17-4195-88ee-a708a1b53bcf	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-24	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-78dc0f17-ee06-470d-8fb0-18b7b000c5e6	cda34e19-d0de-4996-9c7a-8e9aacc4753d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-24	16:00:00	17:56:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0af85072-020d-4074-837d-e7adcd067804	2868e707-bd8e-46d0-82b1-5e6c76974350	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-24	19:30:00	23:00:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-41f8f6e3-cc2f-43d1-89e4-b834df23e003	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-25	09:00:00	11:38:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-0581b8c0-a00c-443f-864c-067834f32f21	b686decb-715b-4aec-9752-9f0ea7be1ed1	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-25	12:30:00	14:53:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f943c2f5-aa20-4ec3-9f11-13df0e13576b	d48306ec-ab59-468e-8ac2-014a7bdba0a3	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-25	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-748d21bb-49a8-4519-a01f-b3948d7b195c	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-25	19:30:00	22:31:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7227b50d-a80d-4594-be01-caa5fb812b80	32cecd54-f6ce-4281-b441-0a2a1e1ad697	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-26	09:00:00	11:50:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-013ea9f4-0cb2-43fe-8441-ce812dfa926a	c28ed76f-6286-4744-a0c5-237a427f1c8d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-26	12:30:00	14:40:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c8e8936a-3481-4884-a440-bf5551e2cbf1	33413b36-db50-439e-ba5e-712f2cdcff2c	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-26	16:00:00	18:43:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-3b3b4f89-0487-4a50-8ebf-a2d429e7f606	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-26	19:30:00	21:21:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f6a673a9-87e5-40fc-ba9c-6880b91e96d0	fb6daf10-29ff-421f-a7e9-6170757f0298	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-27	09:00:00	12:04:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c7ef4d2b-b69a-4e13-b079-0724d1b3ac02	92fdc560-a622-4815-b002-49b3edfb445e	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-27	12:30:00	14:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-f816b3a2-ee36-466c-a152-3e9b8275e420	a3a98f0d-362c-46ae-a190-e6e105d18bc0	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-27	16:00:00	18:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-88fbffb6-bbb3-4a19-82a4-6953c8c6556d	2b78b473-e498-4100-b278-4c3abcf75200	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-27	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-673f0697-3861-4156-a493-09355ee83343	92fdc560-a622-4815-b002-49b3edfb445e	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-21	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-878b836f-066e-4602-8e03-7d82e6164954	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-22	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-bf6b6eb0-5245-4495-97bc-333b640b113e	2b78b473-e498-4100-b278-4c3abcf75200	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-22	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d8c0414d-53a3-4c08-b474-5488e5642889	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-22	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ca43923f-f1f1-4dc7-a949-745f951e52bb	306a0398-0ba0-4665-93f4-2f72348bc52f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-22	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-42afe223-3b87-4290-8453-4eb4beb60f6b	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-23	09:00:00	12:15:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-d8f16a20-271f-4d31-b826-8912c8b7974a	083b7f00-28df-45bb-acfa-b51f806d6d71	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-23	12:30:00	15:02:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-edbfa027-b505-430c-bfed-b2561e8f5c3b	816462de-aa8e-41ad-b09f-9f40e5447c45	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-23	16:00:00	18:47:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-6edd4a1e-bed4-4538-96a2-1e2e59ccd786	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-23	19:30:00	22:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c4202b9d-3808-4cf2-9cbd-c844829d898f	e470de61-1c17-4195-88ee-a708a1b53bcf	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-24	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-a03c62c7-7063-4454-b7d8-49728f362c27	cda34e19-d0de-4996-9c7a-8e9aacc4753d	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-24	12:30:00	14:26:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-9c524338-87f4-429a-a5ce-e0299b3716fc	2868e707-bd8e-46d0-82b1-5e6c76974350	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-24	16:00:00	19:30:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-b7886f89-ec6a-4406-80cb-171df238d28a	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-24	19:30:00	22:08:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-8d02cbe0-09bc-407d-bcee-ea3c04b3a6db	b686decb-715b-4aec-9752-9f0ea7be1ed1	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-25	09:00:00	11:23:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-2f3d1830-d42e-498c-856f-5ae62ca40baa	d48306ec-ab59-468e-8ac2-014a7bdba0a3	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-25	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-7e88a3d6-ea57-42b2-b1c3-2c671dda86d5	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-25	16:00:00	19:01:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-de87357c-369d-4739-b128-35c955360338	32cecd54-f6ce-4281-b441-0a2a1e1ad697	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-25	19:30:00	22:20:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-259ddc44-97b5-4eb3-ae89-e4cbfc8181c9	c28ed76f-6286-4744-a0c5-237a427f1c8d	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-26	09:00:00	11:10:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-131863fe-98f1-4071-8f5a-40a54a4e1baf	33413b36-db50-439e-ba5e-712f2cdcff2c	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-26	12:30:00	15:13:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-c5fd484f-04d0-459b-b104-79c2aedfc08c	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-26	16:00:00	17:51:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-e4c3cabd-e550-4939-b287-bf403e8fcaa6	fb6daf10-29ff-421f-a7e9-6170757f0298	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-26	19:30:00	22:34:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-92bef135-b0f9-4867-b413-c3aa87dfacab	92fdc560-a622-4815-b002-49b3edfb445e	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-27	09:00:00	11:17:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ef68b5ba-7e13-4369-9a50-20922a00d191	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-27	12:30:00	14:58:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-02757d78-0c93-4f9e-823d-a5ef51a14a53	2b78b473-e498-4100-b278-4c3abcf75200	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-27	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-ae80c9b5-c32e-435a-a705-4d9c8404f998	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-27	19:30:00	21:25:00	2026-10-21 16:48:45.166963+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:45.166963+07
-91dfee07-43d7-49c2-a624-87984e1a6de8	a3a98f0d-362c-46ae-a190-e6e105d18bc0	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-21	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-fecca17e-cc68-4a49-bcec-4bd3b15494eb	2b78b473-e498-4100-b278-4c3abcf75200	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-22	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-8bf6bbf8-f0b8-4184-bcef-8e7efe78bf5a	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-22	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-d438e312-2091-46d3-a894-054205c325cb	306a0398-0ba0-4665-93f4-2f72348bc52f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-22	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-a4f3bd25-f3c4-4305-9f51-38e853ffcf87	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-22	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-f0af25d1-2c23-43d1-b333-90c4da796483	083b7f00-28df-45bb-acfa-b51f806d6d71	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-23	09:00:00	11:32:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-2963b88c-50e5-4023-a061-abdfd1c09ab6	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-23	12:30:00	15:17:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-06ba8750-27b8-45c8-8905-c34b7de0a6fc	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-23	16:00:00	18:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-99c22eee-dcc5-481a-895c-4e4472f4b213	e470de61-1c17-4195-88ee-a708a1b53bcf	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-23	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-5e41181e-e911-4d8c-b1b9-ba47cba56ad2	cda34e19-d0de-4996-9c7a-8e9aacc4753d	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-24	09:00:00	10:56:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-95560443-b9e6-43e3-a2da-f673d3cb66ea	2868e707-bd8e-46d0-82b1-5e6c76974350	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-24	12:30:00	16:00:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-1b65d343-9bba-47d8-95a6-118c03e9c8c0	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-24	16:00:00	18:38:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-dce1cada-ee09-48dd-865a-1469cfe1ed88	b686decb-715b-4aec-9752-9f0ea7be1ed1	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-24	19:30:00	21:53:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-6cf7e4ad-6c70-421e-82bf-afaa229f6425	d48306ec-ab59-468e-8ac2-014a7bdba0a3	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-25	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-073e44f7-907f-4359-b683-ffa9282a471d	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-25	12:30:00	15:31:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-884220b0-b3a1-4f0e-b6ac-c31966608f79	32cecd54-f6ce-4281-b441-0a2a1e1ad697	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-25	16:00:00	18:50:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-ad416ce2-88eb-4bb8-a0c0-cc00c572aee4	c28ed76f-6286-4744-a0c5-237a427f1c8d	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-25	19:30:00	21:40:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-e6f86771-96fc-48c3-945c-cf0e9693fe48	33413b36-db50-439e-ba5e-712f2cdcff2c	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-26	09:00:00	11:43:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3b2f2220-7788-4d82-a84f-f7628978c680	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-26	12:30:00	14:21:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-3bdbc7c1-ce48-4848-b944-460792d8c3e9	fb6daf10-29ff-421f-a7e9-6170757f0298	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-26	16:00:00	19:04:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-4bb0f9b2-fc11-4de2-bb20-0302b3fc80f2	92fdc560-a622-4815-b002-49b3edfb445e	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-26	19:30:00	21:47:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-93cd3af1-6eae-4e75-9143-754b685263bc	a3a98f0d-362c-46ae-a190-e6e105d18bc0	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-27	09:00:00	11:28:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9916b035-8e86-469b-b732-9ad0fde8916e	2b78b473-e498-4100-b278-4c3abcf75200	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-27	12:30:00	14:33:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-c808a6f7-c729-410b-bbd7-aa5d237ea7db	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-27	16:00:00	17:55:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-9dac0429-39ab-47cf-9be8-01c3c73838e9	306a0398-0ba0-4665-93f4-2f72348bc52f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-27	19:30:00	21:57:00	2026-10-21 16:48:45.166963+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-21 16:48:45.166963+07
-2f47867d-cdaa-46ea-91e7-b1b6dbe39c15	2b78b473-e498-4100-b278-4c3abcf75200	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-21	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e93b7070-da08-4665-942e-2695115f0cb5	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-22	09:00:00	10:55:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-bc4e7c54-bb1b-402c-aff5-1ebf97fb28a5	306a0398-0ba0-4665-93f4-2f72348bc52f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-22	12:30:00	14:57:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a96743bd-aa60-4f60-95b2-f87df9174175	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-22	16:00:00	19:15:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-cad23ff0-87a3-4dd9-b3eb-f37411dbfab0	083b7f00-28df-45bb-acfa-b51f806d6d71	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-22	19:30:00	22:02:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-ca2ec5ab-3cde-41ac-bfd2-1ed0f6a2027c	816462de-aa8e-41ad-b09f-9f40e5447c45	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-23	09:00:00	11:47:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-bebe159a-4473-457b-a2d2-49e5afed24f9	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-23	12:30:00	15:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-329e3b49-7e56-4e40-aa5c-8dc9f8b75ebe	e470de61-1c17-4195-88ee-a708a1b53bcf	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-23	16:00:00	18:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-4d4caeed-b971-4096-b709-f2ba5701cb05	cda34e19-d0de-4996-9c7a-8e9aacc4753d	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-23	19:30:00	21:26:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-d4cbd87b-cb05-4b84-a290-ae5c4d205bf3	2868e707-bd8e-46d0-82b1-5e6c76974350	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-24	09:00:00	12:30:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-63be64cc-fe20-432a-861e-1871f085f831	eaeba68f-aee4-4cc1-aaf4-f03a7525afa5	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-24	12:30:00	15:08:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-0b39f13a-1f8a-4322-ab78-ac344c062330	b686decb-715b-4aec-9752-9f0ea7be1ed1	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-24	16:00:00	18:23:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b67eaabe-2cea-4be2-a5bb-f9e759f67e77	d48306ec-ab59-468e-8ac2-014a7bdba0a3	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-24	19:30:00	21:33:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-4c6519e1-ffa4-4c3e-86f7-4788ef36fe53	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-25	09:00:00	12:01:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-8ce81efd-256c-4662-84e1-803c2a149b7b	32cecd54-f6ce-4281-b441-0a2a1e1ad697	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-25	12:30:00	15:20:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-297d8b10-5ce6-4a19-96dd-78059c517228	c28ed76f-6286-4744-a0c5-237a427f1c8d	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-25	16:00:00	18:10:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-78c8a6e5-a2dc-4a79-a40b-7bcab67464d9	33413b36-db50-439e-ba5e-712f2cdcff2c	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-25	19:30:00	22:13:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-8b31444f-ce1c-4ca4-a877-f117de79d102	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-26	09:00:00	10:51:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-d0de6b0a-3aeb-49fe-a885-1e36bd47f90a	fb6daf10-29ff-421f-a7e9-6170757f0298	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-26	12:30:00	15:34:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-fb88c867-4036-40b5-9942-e96e82c2cd31	92fdc560-a622-4815-b002-49b3edfb445e	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-26	16:00:00	18:17:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-e5a05b53-a98e-43a0-b0b6-c547ec250a84	a3a98f0d-362c-46ae-a190-e6e105d18bc0	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-26	19:30:00	21:58:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-9ced46a0-9f93-4e94-bced-d4768135ce49	2b78b473-e498-4100-b278-4c3abcf75200	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-27	09:00:00	11:03:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b30bf9a0-11f1-4973-b02c-64776553fe86	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-27	12:30:00	14:25:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-a7ebe981-54ba-4eb6-be7c-f92206c4fe2e	306a0398-0ba0-4665-93f4-2f72348bc52f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-27	16:00:00	18:27:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-b817cce2-2da4-4b22-995a-3b0094b08ffc	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-27	19:30:00	22:45:00	2026-10-21 16:48:45.166963+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-21 16:48:45.166963+07
-470ff22d-c8c6-4f43-814e-f43105c65689	e470de61-1c17-4195-88ee-a708a1b53bcf	80863d7d-473f-486c-b513-6eeb60183540	2026-10-21	17:03:55.541965	19:06:55.541965	2026-10-21 16:48:55.541965+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-21 16:48:55.541965+07
+e0dbce0b-cdf8-481f-ae46-21b15567451f	c28ed76f-6286-4744-a0c5-237a427f1c8d	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-04	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8472e194-70dc-4053-86ef-0830ee9ce476	c28ed76f-6286-4744-a0c5-237a427f1c8d	80863d7d-473f-486c-b513-6eeb60183540	2026-11-04	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+36f2925a-105a-4654-add6-143e9a80a99c	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-03	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b4ae564f-c155-4b13-b866-6ecb997dae46	c28ed76f-6286-4744-a0c5-237a427f1c8d	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-03	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f285b3ad-2e2e-4132-ab10-1cebb827bd17	c28ed76f-6286-4744-a0c5-237a427f1c8d	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-03	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0f30e1bf-b654-487e-951e-bf4238d2e166	c28ed76f-6286-4744-a0c5-237a427f1c8d	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-02	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+057e24ee-5a6e-4a0e-8dd8-59d58ead4b91	c28ed76f-6286-4744-a0c5-237a427f1c8d	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-02	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a873fcfe-d017-4abc-b5ff-0732f10f6d6f	c28ed76f-6286-4744-a0c5-237a427f1c8d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-02	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6b3d9aa4-62ae-4142-bd86-176680068c60	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-02	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+cf98f135-92dd-4665-9b48-12778d0f5412	c28ed76f-6286-4744-a0c5-237a427f1c8d	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-02	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+41800e9c-eadb-4b2f-bb64-aa38f432c785	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-01	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+9fd67861-d31f-42a6-915a-d70de56c450c	c28ed76f-6286-4744-a0c5-237a427f1c8d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-01	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+962c67cc-6a43-4abd-a699-b3ebf4a16359	c28ed76f-6286-4744-a0c5-237a427f1c8d	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-01	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+13e47afe-027b-4aa7-9b60-a82bb466592f	c28ed76f-6286-4744-a0c5-237a427f1c8d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-01	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+42811bb9-2a69-49ae-a56f-0e3fdc99ac29	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-01	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+22dc98a5-555c-46ba-a917-3ef210ea1829	c28ed76f-6286-4744-a0c5-237a427f1c8d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-01	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+31511e78-ff74-4827-b448-fd78ed1017b1	c28ed76f-6286-4744-a0c5-237a427f1c8d	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-01	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e2b99726-aaa9-4e63-9798-3b44e57501ab	c28ed76f-6286-4744-a0c5-237a427f1c8d	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-01	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+43abce37-67fd-462c-83d4-4be4be24c5a2	c28ed76f-6286-4744-a0c5-237a427f1c8d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-01	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+de732cf4-29ea-45e8-8378-7fce56b7f838	c28ed76f-6286-4744-a0c5-237a427f1c8d	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-01	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a50d40d2-877d-4bc7-bf03-6bd9a4403254	c28ed76f-6286-4744-a0c5-237a427f1c8d	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-01	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+63080b1f-9670-4b24-b8db-74fe6b6e360d	c28ed76f-6286-4744-a0c5-237a427f1c8d	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-01	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e99ea9d4-05c9-4027-8647-e1f6ae91cb6e	c28ed76f-6286-4744-a0c5-237a427f1c8d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-31	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b10f8739-13e5-4bbc-8150-be39408eeb84	c28ed76f-6286-4744-a0c5-237a427f1c8d	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-31	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+826329af-3b1b-48bf-9a65-bc9b22f4f412	c28ed76f-6286-4744-a0c5-237a427f1c8d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-31	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d12c4e71-40ad-48a0-8d38-6bb924786be6	c28ed76f-6286-4744-a0c5-237a427f1c8d	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-31	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6f55207e-2c6a-4622-8e1d-eb0cadaf427e	c28ed76f-6286-4744-a0c5-237a427f1c8d	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-30	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1bdef001-43bf-425d-83b1-19120ef469fa	c28ed76f-6286-4744-a0c5-237a427f1c8d	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-30	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+83e88efd-5462-46c6-bdba-d5e935999018	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-30	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d80b2fe0-1fcc-4b9d-a0cc-82c3da2c7ffa	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-30	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5e2cd8ec-f536-4303-8683-6b113ec55bb6	c28ed76f-6286-4744-a0c5-237a427f1c8d	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-30	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+39bc2606-e731-4962-9493-cde8f2557459	c28ed76f-6286-4744-a0c5-237a427f1c8d	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-30	12:30:00	14:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+686e1561-2ecc-4ad2-9812-12d6f800651e	c28ed76f-6286-4744-a0c5-237a427f1c8d	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-30	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1a9cdd1a-1792-469b-bfbb-72ce8ae47408	c28ed76f-6286-4744-a0c5-237a427f1c8d	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-30	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2c9267ec-186c-405d-a5ca-40324bc7780a	c28ed76f-6286-4744-a0c5-237a427f1c8d	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-30	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b367d446-ef50-45fe-9eb1-378a8cfcafec	c28ed76f-6286-4744-a0c5-237a427f1c8d	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-30	09:00:00	11:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e2379723-82d6-45a6-97f5-726e86681e1d	c28ed76f-6286-4744-a0c5-237a427f1c8d	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-29	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+233b62d5-6724-49db-b9a4-11a9c88fc097	c28ed76f-6286-4744-a0c5-237a427f1c8d	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-29	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1c8e2b21-33cb-4dda-bc65-3fe655dfa7cd	c28ed76f-6286-4744-a0c5-237a427f1c8d	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-29	19:30:00	21:40:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+909d4a35-9fc7-411f-bcfe-bb909307d0b2	c28ed76f-6286-4744-a0c5-237a427f1c8d	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-29	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+80d7943d-a157-4c2a-a219-75a527b4a93f	c28ed76f-6286-4744-a0c5-237a427f1c8d	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-29	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c6da79ff-52bc-4ce9-b340-6991abf805a6	c28ed76f-6286-4744-a0c5-237a427f1c8d	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-29	16:00:00	18:10:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f9105727-67fc-4992-b765-b40578b1d864	33413b36-db50-439e-ba5e-712f2cdcff2c	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-04	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+417a54ad-5f73-436d-9b00-19decaae9d64	33413b36-db50-439e-ba5e-712f2cdcff2c	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-04	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ce05f78e-8fea-4c89-9240-e26a05f85b93	33413b36-db50-439e-ba5e-712f2cdcff2c	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-04	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e28921d3-6f52-4f4e-a47f-9ae95e308897	33413b36-db50-439e-ba5e-712f2cdcff2c	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-03	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+e7167b77-d408-4115-938a-72f7888a9147	33413b36-db50-439e-ba5e-712f2cdcff2c	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-03	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+35f0997b-d293-4f4d-a7a0-70d0a0115f53	33413b36-db50-439e-ba5e-712f2cdcff2c	80863d7d-473f-486c-b513-6eeb60183540	2026-11-03	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b8baf855-d61e-4f0b-8b96-dc1462a1d472	33413b36-db50-439e-ba5e-712f2cdcff2c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-03	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4f1a8be8-d662-4624-a973-949e1bd9b8f4	33413b36-db50-439e-ba5e-712f2cdcff2c	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-03	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3a451fcb-7b9f-4269-9445-ca879a338a4c	33413b36-db50-439e-ba5e-712f2cdcff2c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-03	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b12d6702-857d-474b-8cf6-9a180d8587e0	33413b36-db50-439e-ba5e-712f2cdcff2c	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-03	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+02a37d7f-31a7-4b93-b768-31362122032f	33413b36-db50-439e-ba5e-712f2cdcff2c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-03	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+eed1dac4-4ec7-444f-8e3d-bca18655d34a	33413b36-db50-439e-ba5e-712f2cdcff2c	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-03	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+73ffc132-dec8-415b-8d66-e02ffedcc82a	33413b36-db50-439e-ba5e-712f2cdcff2c	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-03	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5d331f5f-8b46-4948-874f-9e2f33c98f38	33413b36-db50-439e-ba5e-712f2cdcff2c	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-03	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+86ad8bf9-ec1e-42fc-ac62-ff0fc200792b	33413b36-db50-439e-ba5e-712f2cdcff2c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-03	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dcbdfd25-6bf8-47b2-a994-f2898a75b863	33413b36-db50-439e-ba5e-712f2cdcff2c	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-02	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2ede3733-9560-4195-a25c-deb142e8c099	33413b36-db50-439e-ba5e-712f2cdcff2c	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-02	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+40836bdc-4b84-4d38-be04-e5a07befe0bb	33413b36-db50-439e-ba5e-712f2cdcff2c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-02	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3b13a54f-f19a-4801-a898-71142f083fdc	33413b36-db50-439e-ba5e-712f2cdcff2c	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-02	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8704fb0d-e414-4946-8ff1-06d69d3b148d	33413b36-db50-439e-ba5e-712f2cdcff2c	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-02	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ad84d27c-c9e2-424b-a4c7-3bf0e9531f4e	33413b36-db50-439e-ba5e-712f2cdcff2c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-02	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b12ea561-6598-4e7e-8840-2f43672453d9	33413b36-db50-439e-ba5e-712f2cdcff2c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-02	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b6ecab75-bc5e-4c65-a42f-45f11f945889	33413b36-db50-439e-ba5e-712f2cdcff2c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-01	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d975ad44-83f6-4911-95ea-3ec4a6c3ab74	33413b36-db50-439e-ba5e-712f2cdcff2c	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-01	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+adbb8dff-f4e6-4180-afa9-8b0e08177095	33413b36-db50-439e-ba5e-712f2cdcff2c	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-01	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9fd605c0-eaa4-452f-a6a4-e79332608a6d	33413b36-db50-439e-ba5e-712f2cdcff2c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-01	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1a863cac-e2c4-4de4-a73c-44801a092dd1	33413b36-db50-439e-ba5e-712f2cdcff2c	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-01	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6d9f7737-35f5-4229-9168-ff68165a5386	33413b36-db50-439e-ba5e-712f2cdcff2c	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-01	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+cb12cfb0-4936-4533-bc58-0a5e64d02bff	33413b36-db50-439e-ba5e-712f2cdcff2c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-01	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f287bbae-8f55-407b-8675-4b6bae926a5c	33413b36-db50-439e-ba5e-712f2cdcff2c	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-31	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+20384861-c603-4c7e-bd9d-4d5e837fc5d1	33413b36-db50-439e-ba5e-712f2cdcff2c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-31	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e184fe93-12f6-465d-951d-3ca52ecd6e47	33413b36-db50-439e-ba5e-712f2cdcff2c	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-31	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+a3b25d3d-5d50-4817-acf3-f63e3f4568ca	33413b36-db50-439e-ba5e-712f2cdcff2c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-31	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d91cc8e2-fbe3-42e7-b042-e73d2cd1616c	33413b36-db50-439e-ba5e-712f2cdcff2c	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-31	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e8cb5066-2328-4ed7-86a9-65249a668881	33413b36-db50-439e-ba5e-712f2cdcff2c	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-31	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+878d8a52-66eb-4675-afc9-5aa2390cfd86	33413b36-db50-439e-ba5e-712f2cdcff2c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-30	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+750263f7-ca32-4e2f-8daf-45e20e567396	33413b36-db50-439e-ba5e-712f2cdcff2c	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-30	16:00:00	18:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4481382b-c761-4276-ad5c-83af83bbfd8e	33413b36-db50-439e-ba5e-712f2cdcff2c	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-30	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+38ce2581-c7b6-4744-bc4c-a053da9fa961	33413b36-db50-439e-ba5e-712f2cdcff2c	80863d7d-473f-486c-b513-6eeb60183540	2026-10-30	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+13d7d25a-4315-4173-8999-4fbe8ee058ce	33413b36-db50-439e-ba5e-712f2cdcff2c	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-30	12:30:00	15:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d86b3215-a3c7-455e-a936-cc9f8d1ca1ce	33413b36-db50-439e-ba5e-712f2cdcff2c	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-30	09:00:00	11:43:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0fee265c-1047-4920-8eef-cedfcf098205	33413b36-db50-439e-ba5e-712f2cdcff2c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-29	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6c337202-2261-4c48-94cc-58b48915895a	33413b36-db50-439e-ba5e-712f2cdcff2c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-29	19:30:00	22:13:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c8baca06-fc1a-40f9-a780-f26e8e3a8ca5	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-04	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+2992fdeb-122b-4cbe-a7a9-fdf7b1627880	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-04	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4c3d06ef-f260-4563-9b83-9249ce63ae98	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-04	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c9126bd0-3a0a-46ee-89b7-e4fe30ca5435	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-04	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+aa63040d-d05f-4112-936d-618bd7e172da	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-04	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+17552aa6-a0b8-457f-a566-f8e6fa25ac55	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-04	12:30:00	14:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+c7e9dfff-01a0-4bad-a8f1-067bf4a5de0e	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-04	12:30:00	14:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+05ada5a1-1c6a-4773-9684-7e34607092f6	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-04	12:30:00	14:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+7ac87b41-3e41-4be0-84d8-07048b32e18a	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-04	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+13e154c6-3959-4201-b154-11cd88e9d761	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-03	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+083af5b9-1062-468c-96a0-b9ad61ba69ba	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-03	12:30:00	14:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bd7be2bd-81da-4a38-9ecc-b4dbb8f4dd5a	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-03	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+63a04e5d-31e6-4ab4-b723-8171fa4498ad	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-03	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+947f1b18-9613-487d-b087-c70e024793c2	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-02	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8f6b355c-ac24-416c-8c9d-8cdbfe9d19f2	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-02	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+edffacaf-9c40-4796-a1aa-2a2dfb0d8e28	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-02	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9d055e7e-7a43-4ef7-bad8-cc6c83b09db9	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-02	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+189e8f9e-0bb5-4325-beed-f1add3db0c7e	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-02	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+338dfec2-fdc4-4648-ad2a-10fa5cd6359c	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-01	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+de66ea6f-12f2-4396-8c79-4ff335acdcb5	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-01	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ff3989e0-17b0-4566-8e46-a677b45e302c	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-01	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d2c53a95-6b6d-4fa0-96d2-41c0f541fb8d	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-01	12:30:00	14:21:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ea4c9b81-8f45-4f4d-b949-2345686b299d	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-31	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+acff4dbe-09fa-4e16-a30b-cd61d348a76f	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-31	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+33dba791-6989-49cb-9bef-8ff36edc8499	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-31	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+bab79136-12e7-40c7-88b8-55b865f6663b	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-31	09:00:00	10:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+290ef196-d220-4395-904e-aac318bf6147	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-30	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e6121eef-bdc9-465e-b9b4-7a71fa74e354	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-30	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2bff6005-991f-440c-9c69-250587851ec8	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-29	19:30:00	21:21:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+36c77a9c-6fa8-4c76-839c-798552ace232	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-29	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+20a25a51-a185-425d-b6fe-98458c01e1da	0b964f0e-0e45-4e1f-a3b6-ee034b9c599c	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-29	16:00:00	17:51:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9f4d0009-56de-4b1c-a907-99de77792b3e	fb6daf10-29ff-421f-a7e9-6170757f0298	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-04	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+6b8326ad-f184-46bc-b056-65372da7e4b8	fb6daf10-29ff-421f-a7e9-6170757f0298	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-04	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d8ebfd9d-71e7-4cfd-9b59-833bf64b3962	fb6daf10-29ff-421f-a7e9-6170757f0298	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-03	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4f61c2d1-adc4-49de-b9b3-46e1f24ad295	fb6daf10-29ff-421f-a7e9-6170757f0298	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-03	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d9549a62-b1b5-46ed-a53d-32e73899c09c	fb6daf10-29ff-421f-a7e9-6170757f0298	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-03	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ba7f0a40-a275-4cb6-80dd-fef25cc37cf3	fb6daf10-29ff-421f-a7e9-6170757f0298	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-03	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+78d2fd00-b959-4ac0-842e-e77639c1aea8	fb6daf10-29ff-421f-a7e9-6170757f0298	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-03	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+455e88cf-c462-419d-ae94-20d4eb064d03	fb6daf10-29ff-421f-a7e9-6170757f0298	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-03	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e17ac68f-21e5-46d8-b07e-f10fed60fbee	fb6daf10-29ff-421f-a7e9-6170757f0298	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-03	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+52761e80-db85-42c8-953e-bd627b5bdb11	fb6daf10-29ff-421f-a7e9-6170757f0298	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-03	09:00:00	12:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9b4d4b57-519f-4a4b-b8a9-4af4acc5c4a3	fb6daf10-29ff-421f-a7e9-6170757f0298	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-02	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0fa14738-eb0b-45b4-9c7a-7577f371d2ae	fb6daf10-29ff-421f-a7e9-6170757f0298	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-02	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d7ce26c1-d4bc-404e-aa7e-47123c81167f	fb6daf10-29ff-421f-a7e9-6170757f0298	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-02	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d846a226-4945-4582-9df5-17dd26396b0e	fb6daf10-29ff-421f-a7e9-6170757f0298	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-02	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+5311fe1b-083a-43e7-87b1-1d60ebfef842	fb6daf10-29ff-421f-a7e9-6170757f0298	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-02	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+efd018b6-cfde-4bef-aea7-21329d3d3745	fb6daf10-29ff-421f-a7e9-6170757f0298	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-02	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3acefdc9-58ce-4fb0-86e1-a183294943e9	fb6daf10-29ff-421f-a7e9-6170757f0298	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-02	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2ba5e592-addb-452b-97a7-c21ca42b876e	fb6daf10-29ff-421f-a7e9-6170757f0298	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-01	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ab3670a1-0633-4a6c-8558-4ecf12053a58	fb6daf10-29ff-421f-a7e9-6170757f0298	80863d7d-473f-486c-b513-6eeb60183540	2026-11-01	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+74635975-700b-4f47-852b-367f8e164872	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-01	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+89d33ba3-d042-4235-be82-10337cc4c367	fb6daf10-29ff-421f-a7e9-6170757f0298	80863d7d-473f-486c-b513-6eeb60183540	2026-11-01	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ca4e353d-e307-43c1-aca0-c70f206bf6a6	fb6daf10-29ff-421f-a7e9-6170757f0298	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-01	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+aaceb1fe-844b-4620-93bd-67d443713bf8	fb6daf10-29ff-421f-a7e9-6170757f0298	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-01	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+291aef72-3870-4073-b2d8-eeed425e5547	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-01	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d367025b-79f4-47fc-adef-8ac147ffd1f7	fb6daf10-29ff-421f-a7e9-6170757f0298	80863d7d-473f-486c-b513-6eeb60183540	2026-11-01	09:00:00	12:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a8f48023-f795-424d-8b52-7124a0cafe7d	fb6daf10-29ff-421f-a7e9-6170757f0298	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-31	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5cf4cfbb-5022-4051-b2b3-f5fd736344df	fb6daf10-29ff-421f-a7e9-6170757f0298	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-31	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6a80e4d5-1ea8-4ace-9069-9ccbcb4c0570	fb6daf10-29ff-421f-a7e9-6170757f0298	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-31	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b0357a76-0812-421d-9325-02dee3f12d76	fb6daf10-29ff-421f-a7e9-6170757f0298	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-31	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+cc62b628-02ed-443e-b727-41d8187c895a	fb6daf10-29ff-421f-a7e9-6170757f0298	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-31	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1744cfbc-62ec-4aba-9fa0-0c1cd82a54da	fb6daf10-29ff-421f-a7e9-6170757f0298	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-30	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6cc22156-b3d2-47a2-a96b-acc2659e4847	fb6daf10-29ff-421f-a7e9-6170757f0298	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-30	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+fd628dbe-f5c7-4158-b563-83c5af593db9	fb6daf10-29ff-421f-a7e9-6170757f0298	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-30	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f8ee8bbb-424f-41f6-836e-0790e9b76159	fb6daf10-29ff-421f-a7e9-6170757f0298	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-30	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+408e7399-4bb2-4c84-b055-13c947cc2712	fb6daf10-29ff-421f-a7e9-6170757f0298	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-30	16:00:00	19:04:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4be02b37-d55d-436c-b4af-5683047be7fe	fb6daf10-29ff-421f-a7e9-6170757f0298	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-30	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+a856a86a-daa7-4251-807c-8a314a383a61	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-30	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+358b26fb-d1b8-4da3-98f8-42df3c791169	fb6daf10-29ff-421f-a7e9-6170757f0298	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-30	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+176124d6-5a2c-47d3-9d4e-0e2ab43f745f	fb6daf10-29ff-421f-a7e9-6170757f0298	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-30	12:30:00	15:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6b8f969a-23a0-46b2-b4f1-5c356991bb73	fb6daf10-29ff-421f-a7e9-6170757f0298	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-30	09:00:00	12:04:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3486999a-cb7e-4480-ad72-41a0c184b9f5	fb6daf10-29ff-421f-a7e9-6170757f0298	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-29	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+2e5e97c9-6292-4c7a-9142-83ec2a253d1b	fb6daf10-29ff-421f-a7e9-6170757f0298	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-29	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+41e410a2-e324-4c50-b42a-1ccfe292827c	fb6daf10-29ff-421f-a7e9-6170757f0298	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-29	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+254160f9-090f-43dc-9449-719eecc78b47	fb6daf10-29ff-421f-a7e9-6170757f0298	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-29	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6cded893-b877-459e-9c39-e3af50bb1b4f	fb6daf10-29ff-421f-a7e9-6170757f0298	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-29	19:30:00	22:34:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dd26478c-d7fb-426f-bd43-ba85bd72948d	92fdc560-a622-4815-b002-49b3edfb445e	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-04	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+aed4a43f-7af1-47c1-a43c-fdf64932d905	92fdc560-a622-4815-b002-49b3edfb445e	80863d7d-473f-486c-b513-6eeb60183540	2026-11-04	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+94df5358-9a36-4bc5-8fc1-c77cbeef74d2	92fdc560-a622-4815-b002-49b3edfb445e	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-04	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4dd2fca7-66ac-4ceb-894b-66f263253280	92fdc560-a622-4815-b002-49b3edfb445e	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-04	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3f98d4fd-64df-41fe-a2c2-b3fc691cbd7b	92fdc560-a622-4815-b002-49b3edfb445e	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-03	12:30:00	14:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+67102e8e-2f9e-48ac-b38d-cd12dca553eb	92fdc560-a622-4815-b002-49b3edfb445e	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-03	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4817a629-07f9-4445-902f-ead7c2bbbbc5	92fdc560-a622-4815-b002-49b3edfb445e	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-02	19:30:00	21:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4bd6196d-618b-4e24-84d3-c63849c5e9c9	92fdc560-a622-4815-b002-49b3edfb445e	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-02	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5dd8233f-a07d-4ff3-b72f-0767311ba85d	92fdc560-a622-4815-b002-49b3edfb445e	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-02	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4d3cc513-4eea-4503-b9e6-e5ddddf2391b	92fdc560-a622-4815-b002-49b3edfb445e	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-02	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f556994a-ed7d-4dc3-aa40-028eb1fa78c1	92fdc560-a622-4815-b002-49b3edfb445e	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-01	19:30:00	21:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+06f4dbce-d898-412c-bcf6-0347dc4bafa4	92fdc560-a622-4815-b002-49b3edfb445e	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-01	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+935aae14-eb20-4bc4-b894-3dfc7366fa8d	92fdc560-a622-4815-b002-49b3edfb445e	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-01	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c1f7bd20-e222-4efa-b86e-6474035ab34b	92fdc560-a622-4815-b002-49b3edfb445e	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-01	12:30:00	14:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+eb3ba754-be65-4392-99d6-9de38c5c5796	92fdc560-a622-4815-b002-49b3edfb445e	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-31	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+5710fafa-23af-433d-9389-7ed80e325ef8	92fdc560-a622-4815-b002-49b3edfb445e	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-31	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c9e58787-38b1-465a-95d2-836e7cb624fd	92fdc560-a622-4815-b002-49b3edfb445e	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-31	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f9268348-9ea3-4a37-95b4-885795c319c0	92fdc560-a622-4815-b002-49b3edfb445e	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-31	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f52f2004-e83c-4d6a-b33d-965ded42747c	92fdc560-a622-4815-b002-49b3edfb445e	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-31	12:30:00	14:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a4c4049d-3584-45dc-ac64-068bd5d0824e	92fdc560-a622-4815-b002-49b3edfb445e	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-31	12:30:00	14:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4f1971be-c2b1-4b65-a9b6-aefc9b7b551e	92fdc560-a622-4815-b002-49b3edfb445e	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-31	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b47f84ed-74b4-4460-bda6-ba669f768378	92fdc560-a622-4815-b002-49b3edfb445e	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-30	19:30:00	21:47:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+175213b8-dee3-4e8f-bd2b-787a43a57172	92fdc560-a622-4815-b002-49b3edfb445e	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-30	19:30:00	21:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+89cb3ed1-1020-46c4-a450-41f65e7bc878	92fdc560-a622-4815-b002-49b3edfb445e	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-30	12:30:00	14:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+9ceeadca-f52f-497e-a05b-bb11428dfd81	92fdc560-a622-4815-b002-49b3edfb445e	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-30	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d7a1c708-d9b9-4a20-95c5-20c23568e1da	92fdc560-a622-4815-b002-49b3edfb445e	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-30	09:00:00	11:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5d39e880-d162-4bb7-88ca-2aad2e55edb4	92fdc560-a622-4815-b002-49b3edfb445e	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-29	16:00:00	18:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b1847ce5-3878-4d91-9dff-385ae7dd9885	a3a98f0d-362c-46ae-a190-e6e105d18bc0	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-04	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+91102a7b-0bc0-463d-8140-33c3fba32a82	a3a98f0d-362c-46ae-a190-e6e105d18bc0	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-04	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+50b8d15d-7dd4-47d6-9e28-a6e04a65d6c0	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-04	09:00:00	11:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4cc83d7f-6367-4ce5-b214-b1a54cf638f6	a3a98f0d-362c-46ae-a190-e6e105d18bc0	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-03	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f7d71a17-0bb4-4878-b1e9-cae1356a0de1	a3a98f0d-362c-46ae-a190-e6e105d18bc0	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-03	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dc9a8af9-cf00-497e-bf10-d9f07a949d93	a3a98f0d-362c-46ae-a190-e6e105d18bc0	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-03	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+821ae8d1-d0fe-40b7-93f5-c828a1031c34	a3a98f0d-362c-46ae-a190-e6e105d18bc0	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-03	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+064c5bb1-9b32-49ec-a76d-f18a93400a00	a3a98f0d-362c-46ae-a190-e6e105d18bc0	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-03	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4a4b0032-2fc9-4add-8cb4-c9b9e06a66e0	a3a98f0d-362c-46ae-a190-e6e105d18bc0	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-03	09:00:00	11:28:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+704e3d1f-531b-4c79-b288-945b9770c78e	a3a98f0d-362c-46ae-a190-e6e105d18bc0	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-02	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+7ed0be29-411d-4515-a468-61025f165cd6	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-02	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+132677c5-d36a-425f-9bd8-2b147543d374	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-02	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+280917f8-70e3-414a-b652-b5ea1eade942	a3a98f0d-362c-46ae-a190-e6e105d18bc0	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-02	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+50a653ae-2097-41c1-b118-390189fbeab4	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-02	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8942e003-5fa2-4497-9231-b77dd7919a40	a3a98f0d-362c-46ae-a190-e6e105d18bc0	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-02	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4cfbf9ca-322c-4fdb-a08a-be6de4d0919a	a3a98f0d-362c-46ae-a190-e6e105d18bc0	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-01	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+222eec76-c9bc-4c63-ae17-cbc4f9270805	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-01	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0c44316e-2774-4d40-be97-1a6f256569cc	a3a98f0d-362c-46ae-a190-e6e105d18bc0	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-01	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+90fdd39c-752c-4a34-bc5a-78a05242f656	a3a98f0d-362c-46ae-a190-e6e105d18bc0	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-31	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b89c5398-3d37-487e-80ff-82a8c08dc35a	a3a98f0d-362c-46ae-a190-e6e105d18bc0	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-31	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+cf76df03-9c89-416a-9214-7d02e2793ae8	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-31	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+16f5a641-e93c-4f24-8e98-8c830442e455	a3a98f0d-362c-46ae-a190-e6e105d18bc0	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-31	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+23d4e923-bf77-44ec-b4bd-daacdc99e36a	a3a98f0d-362c-46ae-a190-e6e105d18bc0	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-31	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+996d5a8d-c744-4c6d-924d-95c41f824c49	a3a98f0d-362c-46ae-a190-e6e105d18bc0	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-31	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b629fb5c-f17e-486c-bf2b-f7b9ac68360f	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-31	09:00:00	11:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+db570114-40ca-4426-aeea-6e5a30dc92c4	a3a98f0d-362c-46ae-a190-e6e105d18bc0	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-30	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1a7c06ab-ac98-496d-aae6-010024bcc5af	a3a98f0d-362c-46ae-a190-e6e105d18bc0	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-30	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a37e4f4c-e7b3-415a-a97d-79a80d9aa38e	a3a98f0d-362c-46ae-a190-e6e105d18bc0	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-30	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4febc19b-d636-4370-97a2-c6133bac8638	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-30	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+29424a91-2d7f-4730-997d-724c95f2f574	a3a98f0d-362c-46ae-a190-e6e105d18bc0	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-30	12:30:00	14:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8e28f881-379d-4139-aaf5-028116465c80	a3a98f0d-362c-46ae-a190-e6e105d18bc0	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-30	09:00:00	11:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a55ef7c6-d701-4971-9c82-9fb7187002e6	a3a98f0d-362c-46ae-a190-e6e105d18bc0	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-29	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+b8d80861-8ece-418a-b397-584fe5189f1c	a3a98f0d-362c-46ae-a190-e6e105d18bc0	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-29	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+45c99dbb-2025-4199-a179-0bee5a7439b2	a3a98f0d-362c-46ae-a190-e6e105d18bc0	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-29	19:30:00	21:58:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+54a830d2-23f7-4fe4-8db1-3b51cb6e970c	a3a98f0d-362c-46ae-a190-e6e105d18bc0	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-29	16:00:00	18:28:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fc2f6200-9ff0-4d19-98fc-8c12a417b0a4	2b78b473-e498-4100-b278-4c3abcf75200	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+69c1db4f-012b-4688-a8ba-89f26c3ee9cd	2b78b473-e498-4100-b278-4c3abcf75200	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+299b4b13-7ae8-430a-a312-3c25a3771855	2b78b473-e498-4100-b278-4c3abcf75200	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8af1bfe1-2c9c-42b8-a507-999a6e4e1ffc	2b78b473-e498-4100-b278-4c3abcf75200	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-04	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+099d047e-62d4-40d2-85f0-6fe0930bb4d4	2b78b473-e498-4100-b278-4c3abcf75200	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-04	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+eb535d38-6b91-4738-9af6-87b1a1c080ad	2b78b473-e498-4100-b278-4c3abcf75200	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2a25467c-5a8f-473d-b163-900d0f448a6c	2b78b473-e498-4100-b278-4c3abcf75200	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+951d78a5-c51c-4dfb-a257-922b711fdb1a	2b78b473-e498-4100-b278-4c3abcf75200	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-03	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+174df3d6-ee66-45b7-9b25-5ac28146c6f0	2b78b473-e498-4100-b278-4c3abcf75200	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-02	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fd783c51-2280-4465-8a4e-7ea0591c6f04	2b78b473-e498-4100-b278-4c3abcf75200	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ff64f16a-9830-4ce0-99de-87c0ad29e618	2b78b473-e498-4100-b278-4c3abcf75200	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-02	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+713ece99-2adf-4020-b3da-1f12343740db	2b78b473-e498-4100-b278-4c3abcf75200	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-02	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+bc0b7f03-15c4-41ea-a39e-55b269185ac2	2b78b473-e498-4100-b278-4c3abcf75200	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-01	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c97fa60d-b8f2-4d93-bf4c-ae94a1f10200	2b78b473-e498-4100-b278-4c3abcf75200	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-31	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ea1ddbb6-1dd0-42ab-991d-d4037578f90c	2b78b473-e498-4100-b278-4c3abcf75200	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+97d8a896-9a8b-431d-8573-10ca166e3718	2b78b473-e498-4100-b278-4c3abcf75200	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+2a6fccb6-1711-4247-bc04-d7bfa7f94d22	2b78b473-e498-4100-b278-4c3abcf75200	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+737d2146-b4ed-480b-99eb-de53148a4356	2b78b473-e498-4100-b278-4c3abcf75200	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-31	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f3ce83bc-f7ba-427e-9ce0-8ffb2bd1ed71	2b78b473-e498-4100-b278-4c3abcf75200	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-31	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+402629da-536a-4136-a73d-27151991d0c6	2b78b473-e498-4100-b278-4c3abcf75200	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4b36ba9c-68f8-4ca5-8b4b-49db22ebe318	2b78b473-e498-4100-b278-4c3abcf75200	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-31	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c915873c-bb77-4f97-8594-e28b19327be6	2b78b473-e498-4100-b278-4c3abcf75200	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3ce6fd00-f58e-4556-83f0-4f6d662d5855	2b78b473-e498-4100-b278-4c3abcf75200	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c48bd984-176e-4806-b2e6-d172d5187aca	2b78b473-e498-4100-b278-4c3abcf75200	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-10-30	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+a02d6187-cfe7-4901-8576-29688d29c44e	2b78b473-e498-4100-b278-4c3abcf75200	80863d7d-473f-486c-b513-6eeb60183540	2026-10-30	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+79acb671-cdee-45b8-955a-a86033dccc0d	2b78b473-e498-4100-b278-4c3abcf75200	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-10-30	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e58efc49-5198-4dbd-a0e6-cda86359088f	2b78b473-e498-4100-b278-4c3abcf75200	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-29	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+10f7a1c3-e5a9-4567-be4d-a886fbad9663	2b78b473-e498-4100-b278-4c3abcf75200	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-29	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3e6f8245-69fc-43af-8682-75d013f0ebba	2b78b473-e498-4100-b278-4c3abcf75200	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-29	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+eb54ecb9-7e4d-4d08-9c92-626258b4fe5f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-04	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+b9f5159f-b6f5-4338-9544-a57e6c62ea19	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-04	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+45ae6e09-81ce-444c-99c1-cff65b58f7bf	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-04	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3002e55f-8090-409f-98d3-ac8a89290b4c	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-04	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f27f9d44-8e1f-427f-b12b-e7722450c46a	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-04	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+12c55138-9912-495a-b3c2-1c1c0a827c3e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-04	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+217701d6-4702-4d51-8645-6d6f43cfcec7	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-03	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+58b6de1d-e67d-4fe9-85b2-6fedeb7dccf7	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-03	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a61a7943-6eae-4a5a-bec4-caa470c331d7	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-03	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8e6935d1-e8dc-4e6c-8eeb-f95f59163aed	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-03	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+7b16f269-dc97-4f04-abce-e9ad44b7d88f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-03	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b23bced4-4817-4ac2-980e-73f14d774140	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-03	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+952542df-f98c-416f-93f1-5b550524bcfa	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-03	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ba97a05c-6adc-448e-86cd-35b7467a199e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-03	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6616ddda-796d-4582-91ab-eab9abe7a99f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-02	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e783093f-0a6a-4e3d-9f2b-9830870a33d2	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-02	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a14d94ac-5d48-4334-9d39-3fa69a05bdde	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-02	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ab28ae97-cce1-43ee-bbfb-22e6c896c19e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-02	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+54f8d24e-bece-410a-ab0e-cb76dbf2a9dc	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-02	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+571a4d14-bff9-47dd-b4af-be12cdea9bea	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-02	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+535bf16c-b884-4e9e-ba21-81f5a9eff05e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-01	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6a2ead7c-4ba3-4b1b-94d4-a22792a23bae	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-01	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+0c9eef9c-d92c-445c-be35-7dff32f2ed06	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-01	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6f27a260-6083-4f9b-acd4-89bdffbc5424	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-01	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+2bdece11-1caf-45a9-bfb0-e357fc2fa63d	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-01	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+cfe55595-958a-4513-b558-b0bf5e2ead05	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-01	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+05917ee5-7f35-43b5-ae48-616571607b8e	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-01	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+394ae2cd-3b52-4582-9809-5d190f724eb1	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-31	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f12038dc-8159-4911-9086-7e5938c78975	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-31	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1ea8a2e0-993b-4a06-9c1d-5c864474aab6	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-31	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+987d51ca-40b8-4f01-b01c-5dd1d66ce970	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-31	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f435197f-b43a-45a4-9b92-be20a2319d2f	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-31	16:00:00	17:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+7ac46a95-a2d0-4e79-b6c4-810c8493e95d	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-31	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a326e7be-9732-429e-85dc-0217c3051253	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-31	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e1af48d3-37af-432f-91c4-3422b100ef49	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-30	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b47d7e08-6b54-4ae9-b120-66adef86d77c	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-30	12:30:00	14:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5c6571b2-38b6-4e2d-b7b0-4e006d914990	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-30	09:00:00	10:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+055e01e2-1d1c-4a47-bea5-b2f8a747fca4	f49538c2-57c9-4c70-91ba-922a9b2a7cdc	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-10-29	19:30:00	21:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b69b8248-0c63-4a39-ab6b-78bc013db11f	306a0398-0ba0-4665-93f4-2f72348bc52f	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-04	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5a2111be-a559-4a24-9174-5dfcd796bad3	306a0398-0ba0-4665-93f4-2f72348bc52f	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-04	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+26ef3563-f434-4805-ad03-7fc54c178a1e	306a0398-0ba0-4665-93f4-2f72348bc52f	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-04	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+847ae57d-cecb-4b47-b7dc-99c0a9206766	306a0398-0ba0-4665-93f4-2f72348bc52f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-04	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a1c5b59c-dec0-4f39-a4b3-9031a48dced0	306a0398-0ba0-4665-93f4-2f72348bc52f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-04	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+82e07468-e40a-40b8-a3d3-09196a8c7bcc	306a0398-0ba0-4665-93f4-2f72348bc52f	80863d7d-473f-486c-b513-6eeb60183540	2026-11-03	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+30176fdd-0eb4-4c77-af0a-aab790c6f6e8	306a0398-0ba0-4665-93f4-2f72348bc52f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-03	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a42584f6-95f6-4ce4-9deb-b79bc82483ff	306a0398-0ba0-4665-93f4-2f72348bc52f	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-03	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+84fb1276-168d-4e7c-8713-b1bac0c641da	306a0398-0ba0-4665-93f4-2f72348bc52f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-03	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+72820fce-599a-470e-8807-301d9e0a8a31	306a0398-0ba0-4665-93f4-2f72348bc52f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-03	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8fd9f544-50a4-4ced-9558-7687398a11c4	306a0398-0ba0-4665-93f4-2f72348bc52f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-03	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+642c1a07-6b88-48b1-ab94-7a92a8ac8dc0	306a0398-0ba0-4665-93f4-2f72348bc52f	80863d7d-473f-486c-b513-6eeb60183540	2026-11-02	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8570f7bd-469c-43f6-9f0d-a90bc7fe76b4	306a0398-0ba0-4665-93f4-2f72348bc52f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-02	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+23e58964-b569-450b-9543-d28a4c51fe95	306a0398-0ba0-4665-93f4-2f72348bc52f	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-02	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+179fbcac-98a4-4861-b184-93fccc45ed16	306a0398-0ba0-4665-93f4-2f72348bc52f	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-02	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2349d622-112c-4117-9f21-d80519e34dea	306a0398-0ba0-4665-93f4-2f72348bc52f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-01	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+37d11de8-8b28-46c7-8e71-e2c07a82f494	306a0398-0ba0-4665-93f4-2f72348bc52f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-01	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+00190ed4-c334-4591-aaa9-70853a6e2ac5	306a0398-0ba0-4665-93f4-2f72348bc52f	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-01	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4ab28cb1-a8dd-458a-b637-0eeb955e9501	306a0398-0ba0-4665-93f4-2f72348bc52f	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-01	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+9c74b153-ffa7-4dec-8072-71d9cb50e676	306a0398-0ba0-4665-93f4-2f72348bc52f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-01	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f3c188ae-cdb6-43ca-ac4b-a614e9f776a5	306a0398-0ba0-4665-93f4-2f72348bc52f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-31	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+81414f26-4aa8-4256-8095-2d597bcba2f0	306a0398-0ba0-4665-93f4-2f72348bc52f	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-31	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0f78d91e-9eb4-4bf2-9916-a54d18547656	306a0398-0ba0-4665-93f4-2f72348bc52f	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-31	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f3bdbcbb-7b43-4888-9bd5-4abf260338c8	306a0398-0ba0-4665-93f4-2f72348bc52f	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-31	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+845702ac-5715-43f0-ba43-6df5f6605385	306a0398-0ba0-4665-93f4-2f72348bc52f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-31	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+e4dd52fd-fcb5-43bc-a0a6-fbd007471d0a	306a0398-0ba0-4665-93f4-2f72348bc52f	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-31	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+691d3c60-984b-4f1f-ad18-d9bc8f884324	306a0398-0ba0-4665-93f4-2f72348bc52f	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-30	19:30:00	21:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4c8733fd-b744-4af5-b2fc-27387b010170	306a0398-0ba0-4665-93f4-2f72348bc52f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-30	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+524aa197-a000-48c1-bbbd-cb2e71f67545	306a0398-0ba0-4665-93f4-2f72348bc52f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-30	12:30:00	14:57:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5a54a379-f7ad-4547-bc53-78abae7288d0	306a0398-0ba0-4665-93f4-2f72348bc52f	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-30	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+9c3febaa-2e56-4d72-8661-728ca883e44f	306a0398-0ba0-4665-93f4-2f72348bc52f	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-30	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b5803b24-c7ad-4cc6-9f69-9ddd386dfb3d	306a0398-0ba0-4665-93f4-2f72348bc52f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-30	09:00:00	11:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+10f9f06f-487d-4c63-8edc-05c0460e4498	306a0398-0ba0-4665-93f4-2f72348bc52f	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-29	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+460b8832-7f50-4d7a-8c8a-445f48532178	306a0398-0ba0-4665-93f4-2f72348bc52f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-29	16:00:00	18:27:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ab40f8a4-f2cd-4365-80bc-eb90d72a75b2	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-04	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+bdd66bbf-ad68-44de-ae05-4882509a027f	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-04	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+10a6b24d-eaad-482b-9000-47725852d435	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-04	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e8345b6e-3c8a-4c0b-aa20-12829fc45e43	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-04	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e46e08c3-ca4d-46e3-9da7-7ae3d9c336a2	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-04	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+0a26cb24-e78a-4a59-8793-e624d4eb2be1	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-04	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+593e0711-5162-4be6-8f43-461559915e57	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-04	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+871d5527-2dc6-43d3-b661-1d37543a9bda	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-04	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+46471e5c-621c-46cb-b45f-e4ef55665889	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-03	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+36ef9ab6-6d58-48a9-a11a-517349b53419	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-03	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4ea8d099-feef-41cc-b72a-3d1104c9d505	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-03	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+fe3290af-f127-4a67-a137-da60b52072cb	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-03	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+41085529-9644-48be-b4a3-98d20056e255	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-03	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+dfda5be1-6fa1-4d02-9766-02f73ee212d2	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-03	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4121d428-6e14-41bf-a015-8299e7f5c1ee	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-03	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5c6bbdb0-11ad-4888-b63f-a6db31038a8a	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-02	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+19f87c1f-ab43-4f88-966e-b964d9ba1dde	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	80863d7d-473f-486c-b513-6eeb60183540	2026-11-02	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8d6f10e5-0ee3-4ec3-8b86-67e8ce0c88de	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-02	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f5f57663-b769-48ff-be27-90f69ec8db3d	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-02	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+86d545a7-6838-46d7-9671-5aecccb66266	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-02	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+75157fec-d65e-4955-8397-1d6d284c2683	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-02	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+880373b6-45e5-4558-8797-1def6c1889cd	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-02	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1496b578-7bd1-45ff-be7d-dcbb1dda2605	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-02	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+df8a8c82-5dbc-4e5d-973c-c43836dc45b7	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-01	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+d70700f5-9c83-44d7-bb49-292d6a8cd7be	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-01	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2ebe58ec-a1b3-44c0-971e-c4b2add01d85	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-01	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e4b368d7-a247-4a7b-a338-0503621c6113	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-31	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9ec9eeed-58b5-4345-a910-af15033eaa72	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-31	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+340c1e99-f31d-49f9-8022-4855868f78c3	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-31	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0b975107-50ac-4d5c-bf87-ae49259550bd	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-31	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+26db51da-11d2-45c7-9e13-8ea2c374c76a	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	80863d7d-473f-486c-b513-6eeb60183540	2026-10-31	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1ddf33b4-1b03-4142-9cfa-94d9034d942a	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-30	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f51115ce-2a6b-4fb6-98b2-8be42d7b929b	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-30	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b57d8c51-0dee-4907-85fd-5fcca55826ab	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-30	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f40031d7-1e96-414b-b780-8c31e5815bdf	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-10-30	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ca49d6d9-4978-4f2f-ac9e-1d02b646065f	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-10-30	12:30:00	15:45:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+875ae288-d94d-4046-a04d-43ca4f9df560	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-30	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+7d228a31-30d4-46a7-8a14-ef684c68bb77	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-30	09:00:00	12:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ab6c56a8-4b10-41a3-adff-17a22e3d6552	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-29	19:30:00	22:45:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+d5a1576e-9290-4fad-828a-719b423814c6	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-29	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c28c01f6-7346-43cb-9539-bc9f303c8497	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-29	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+32465f4b-e8a9-427d-9d33-4d7b42cae138	3b4c61fe-97b4-4e4a-9908-fe7b6db1ed5f	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-29	16:00:00	19:15:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d73977c4-5f9b-4c27-ba82-a95e0bc0e41b	083b7f00-28df-45bb-acfa-b51f806d6d71	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-04	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+85def940-b7ad-4047-a7c5-580742bf6eaa	083b7f00-28df-45bb-acfa-b51f806d6d71	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-04	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+95d8cee9-6e5f-4c59-af72-5c293fbdb530	083b7f00-28df-45bb-acfa-b51f806d6d71	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-11-04	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ad296026-e48d-4fe1-b50d-dfc6d6fdc9d7	083b7f00-28df-45bb-acfa-b51f806d6d71	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-04	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+2498c71f-6fcd-49cf-869e-1d39d78e21d0	083b7f00-28df-45bb-acfa-b51f806d6d71	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-04	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8b963808-263a-4451-950b-9ac22c551b4d	083b7f00-28df-45bb-acfa-b51f806d6d71	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-03	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0c30c83a-11d7-4048-97c2-5bdb32d825d1	083b7f00-28df-45bb-acfa-b51f806d6d71	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-03	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+1f78187a-5944-49f9-9add-811ba5c5eb1a	083b7f00-28df-45bb-acfa-b51f806d6d71	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-03	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+51b79651-dc67-43b2-8136-d65fd7f0cc99	083b7f00-28df-45bb-acfa-b51f806d6d71	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-11-03	09:00:00	11:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b210372e-fb68-4336-922f-ac78263a6166	083b7f00-28df-45bb-acfa-b51f806d6d71	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-02	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+8a17f53f-d77b-48a5-a50a-8832f6eb5c0b	083b7f00-28df-45bb-acfa-b51f806d6d71	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-02	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8ba3e0a7-3c4a-4ef6-a3cc-8230aea6374e	083b7f00-28df-45bb-acfa-b51f806d6d71	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-02	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2130fe39-f4ae-457c-b67c-1f25dd80fea8	083b7f00-28df-45bb-acfa-b51f806d6d71	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-02	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+9ecfa837-e1fe-4607-85cb-387140bd4568	083b7f00-28df-45bb-acfa-b51f806d6d71	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-02	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6a45363a-f15d-4140-b646-3c19dd7a10ab	083b7f00-28df-45bb-acfa-b51f806d6d71	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-01	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ca5d2372-a8d6-4162-af8c-4ebd4ef9e8cb	083b7f00-28df-45bb-acfa-b51f806d6d71	80863d7d-473f-486c-b513-6eeb60183540	2026-11-01	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fe4fff88-2516-49f2-abc4-39ae2c707a99	083b7f00-28df-45bb-acfa-b51f806d6d71	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-01	09:00:00	11:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+352e5332-ee42-4051-8764-5f7dcdf5ac62	083b7f00-28df-45bb-acfa-b51f806d6d71	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-31	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+53a012e8-84d6-40f7-9f8a-3f803da104cf	083b7f00-28df-45bb-acfa-b51f806d6d71	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-31	09:00:00	11:32:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+fd70a24c-8563-4f46-bfac-42e16c7e851c	083b7f00-28df-45bb-acfa-b51f806d6d71	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-30	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+caa27b36-1562-421a-80fe-61d415f7eed5	083b7f00-28df-45bb-acfa-b51f806d6d71	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-30	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e26a465b-05d5-41c9-b3c3-c4ea1a7872a2	083b7f00-28df-45bb-acfa-b51f806d6d71	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-30	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d1a69f24-d164-443a-b889-55844b592d9c	083b7f00-28df-45bb-acfa-b51f806d6d71	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-10-30	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+86d381a0-348b-44ce-9d83-2348cbc132a3	083b7f00-28df-45bb-acfa-b51f806d6d71	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-30	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6ef43b50-3359-41bb-ab81-28fb7f98804e	083b7f00-28df-45bb-acfa-b51f806d6d71	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-30	12:30:00	15:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a1168329-7b4d-4ca1-b637-78cf905f2381	083b7f00-28df-45bb-acfa-b51f806d6d71	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-30	09:00:00	11:32:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+64467a14-a01e-4453-845a-1c1b1ec6c314	083b7f00-28df-45bb-acfa-b51f806d6d71	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-30	09:00:00	11:32:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+b4f75a07-5636-48cc-a5d3-ece474f12a1e	083b7f00-28df-45bb-acfa-b51f806d6d71	0a247341-7752-4cc1-9d81-a27e482a6659	2026-10-29	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e08df98b-a800-4067-b1c4-ad83a66bc50a	083b7f00-28df-45bb-acfa-b51f806d6d71	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-29	19:30:00	22:02:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0c27f9a6-d891-4cc2-94ac-b959c3c503c4	083b7f00-28df-45bb-acfa-b51f806d6d71	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-29	16:00:00	18:32:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+3bd02a8e-b20a-4612-a65b-9384dc9323c0	816462de-aa8e-41ad-b09f-9f40e5447c45	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-11-04	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3b34e349-6fc2-4b2b-931b-e179640deff0	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-04	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+965cc5f2-0b4d-4658-b92d-bfb592f67268	816462de-aa8e-41ad-b09f-9f40e5447c45	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-11-04	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3a30f1e6-9afc-4514-a2f7-de6def090e33	816462de-aa8e-41ad-b09f-9f40e5447c45	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-04	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+911aa5de-9093-48fc-bbfb-ff297c9aa4fd	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-03	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+92f9ef56-b568-4aa6-b3d8-2fcf1428c077	816462de-aa8e-41ad-b09f-9f40e5447c45	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-03	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4d8ff30b-a688-4786-9a71-5d72f360dddb	816462de-aa8e-41ad-b09f-9f40e5447c45	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-03	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c17411a6-f4e1-4685-8bd3-37766db7f331	816462de-aa8e-41ad-b09f-9f40e5447c45	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-03	12:30:00	15:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2fa5c8ca-4f85-446c-9ebd-a6de4e8a9e7a	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-03	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+90e591e3-bbb1-482a-b45a-2ea8e97d31ae	816462de-aa8e-41ad-b09f-9f40e5447c45	80863d7d-473f-486c-b513-6eeb60183540	2026-11-03	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f0fdedd8-82c2-4c6a-9fa9-7872ee39425e	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-02	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b8f67d12-93aa-4978-9fc8-a2c73636dc81	816462de-aa8e-41ad-b09f-9f40e5447c45	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-02	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+2fad3aaa-fd7d-436f-90dd-72a1bed2f1d7	816462de-aa8e-41ad-b09f-9f40e5447c45	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-02	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3f9ce035-80e4-4ee1-b9c6-786ad87b5795	816462de-aa8e-41ad-b09f-9f40e5447c45	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-02	12:30:00	15:17:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+977966dc-1d92-4eb6-abbc-f4b55627d9b4	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-02	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+42ed4c6f-6bbd-4cac-80b3-9dfd2f97a587	816462de-aa8e-41ad-b09f-9f40e5447c45	80863d7d-473f-486c-b513-6eeb60183540	2026-11-02	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+5b005459-a71b-420f-99f6-eb82020b6adb	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-01	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+275100a2-2377-40ca-87a5-2034b707c54d	816462de-aa8e-41ad-b09f-9f40e5447c45	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-11-01	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d0b7baec-fd31-438e-965c-38ebba3318de	816462de-aa8e-41ad-b09f-9f40e5447c45	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-01	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+92103f84-3b3f-4c2d-9b35-e9f47a44bdde	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-01	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5d2729c9-e6f0-40c5-acf1-98a01fc5b273	816462de-aa8e-41ad-b09f-9f40e5447c45	23a2cc24-d621-463b-83c7-4079e33b2d69	2026-11-01	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+56b7fd30-516f-4cdb-b0f5-3cf12d34486b	816462de-aa8e-41ad-b09f-9f40e5447c45	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-01	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+76def161-3651-4719-8467-c9db73db2cce	816462de-aa8e-41ad-b09f-9f40e5447c45	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-31	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+f400d915-6038-4bc6-94f1-b980d129e5b9	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-31	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+ecb00f2f-9f7b-4390-86e9-b5c457b75cb4	816462de-aa8e-41ad-b09f-9f40e5447c45	80863d7d-473f-486c-b513-6eeb60183540	2026-10-31	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ace0dbb9-2933-4cf9-8abe-45746d37c8a7	816462de-aa8e-41ad-b09f-9f40e5447c45	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-10-31	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+8335dec7-7b78-4ad7-b903-a9815330026a	816462de-aa8e-41ad-b09f-9f40e5447c45	d0110aa9-d621-4b91-8405-8a3cff85eac6	2026-10-31	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+32002d81-88c2-4934-b3e8-b7543d971479	816462de-aa8e-41ad-b09f-9f40e5447c45	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-31	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f03e4305-48cc-4d1c-a465-af0a9cbada95	816462de-aa8e-41ad-b09f-9f40e5447c45	47339f7a-abb9-4618-9f21-14ba380d5425	2026-10-31	12:30:00	15:17:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+aa19b00a-a084-485e-a682-563b1e2f64ca	816462de-aa8e-41ad-b09f-9f40e5447c45	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-31	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c7ded3ed-cf71-4e4a-a895-fdea98579991	816462de-aa8e-41ad-b09f-9f40e5447c45	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-31	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e2a6c486-805e-4192-95a3-cc15c6e9430d	816462de-aa8e-41ad-b09f-9f40e5447c45	7b7775c6-784b-4a25-a982-4436e7198505	2026-10-31	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+730e5e5f-f47e-45ff-aa1e-0ee4be36f811	816462de-aa8e-41ad-b09f-9f40e5447c45	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-10-31	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fbda59d9-3e29-440a-a9f1-469cfa46133c	816462de-aa8e-41ad-b09f-9f40e5447c45	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-30	19:30:00	22:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+e7c29a9d-d8be-4b9a-ae07-4757d7d52032	816462de-aa8e-41ad-b09f-9f40e5447c45	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-30	12:30:00	15:17:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+60051593-e152-404f-a8cd-5a105587a4e8	816462de-aa8e-41ad-b09f-9f40e5447c45	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-30	09:00:00	11:47:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+af345ec9-d8dd-4745-b209-77c006305b8e	816462de-aa8e-41ad-b09f-9f40e5447c45	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-29	16:00:00	18:47:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+17ff864d-8e2b-4c9c-a5c2-fc9abfa22763	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	6caebd8c-1d89-4656-957b-7f91e036b116	2026-11-04	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+0029c4b1-b282-4190-aaf1-635299f83e6b	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-04	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a64047ff-096d-4ac6-a911-efa7a0d14daf	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-04	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a48deb73-925e-4704-b2e0-93c35caeb79d	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-04	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+58c9d271-00e3-43ae-b594-3d5860a5a005	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-04	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+924ea00a-8456-40cc-9044-f2afcea081a1	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-04	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+316d2ebc-95a5-4f9b-ad74-7e8488d37abd	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	47339f7a-abb9-4618-9f21-14ba380d5425	2026-11-03	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+b46e1158-4807-4c99-836d-4783f5619405	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-03	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f95f0056-5c17-4de5-84e3-1d3b18d0910d	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-03	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+5916d901-a2a6-430e-9804-840020fc59f7	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-03	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+776b5de5-52f1-4d37-88ef-3c2dd48a2ce1	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-03	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+db92263b-44ef-44c8-a471-a08c7ba4ea80	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-03	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+8edb1d31-cab5-4fb7-88f4-abdbd9b0827e	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-11-03	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d1210fa3-0999-45d7-a7da-a51da7a340da	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-02	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6a7543cb-82d3-4068-93e3-f9172305ea63	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-02	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+1f9ac29f-1832-4a29-96eb-984fbc03de64	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-11-02	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+25545721-9e2d-4de7-9292-66e4d278eb80	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-01	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+3faf6bd9-4e1b-4b63-8f29-5a0462a82dec	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7b7775c6-784b-4a25-a982-4436e7198505	2026-11-01	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c32f87cb-6250-417a-933b-358d1f9d7ab3	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-01	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+26987206-fb4c-46a2-8c05-c3faec667954	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-01	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+f63cce89-9e85-4e72-9391-16b33ef8397f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-01	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+443c33a6-3d4d-460e-bca4-803f80f7a103	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	aef42a98-9872-4085-9f7f-211d132b11ec	2026-10-31	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+f7485e04-a5fc-4623-8585-299ee7c213b2	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-31	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4d403bba-246b-46b7-857a-93cf9678e73f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-31	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c0522000-cbb2-4047-b981-b3dda60323bb	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-31	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+1fbc633b-534e-4c53-be42-bd4b1f7e6f44	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-31	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a2653cd5-7afe-47c0-81f5-8a42027d09e5	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-30	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+70330cac-2e6b-491d-8649-f24d21d90d9a	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	88aaf4c6-9e72-4375-a597-ceaa7e655726	2026-10-30	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ee89beb4-2392-49d7-9868-73bfe4c3d203	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-30	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+093428c7-8f07-4006-8a94-3537364bdd43	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d68aaeba-46cd-4836-a0e2-a2b1e0fed0f8	2026-10-30	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+4e6e2f9e-7d12-4f4e-a753-eed8d4ce7db2	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-10-30	12:30:00	15:25:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+e655db9a-28d8-4ccf-9197-81fbdde22257	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-30	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+e4b73685-8698-4a35-8531-b8392ae2252c	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-10-30	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+d041fbf5-974f-48e1-91a4-7fca2d7aa8b4	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-10-30	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+666fae12-bffd-4144-af07-35cf81b08be5	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-10-30	09:00:00	11:55:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+6cb3993e-9c16-4106-9172-92a56d2ea9a5	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-29	19:30:00	22:25:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c3367129-c71e-4daa-a4ab-2de9cb7bac7f	1b7812e1-78ee-4d6a-abfe-7f5ff1bfb7b7	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-29	16:00:00	18:55:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+c24e5aa1-6c64-437a-83a9-d06e67d989c1	e470de61-1c17-4195-88ee-a708a1b53bcf	71b4fa95-1f31-4945-8dca-46344ab5d599	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+383ddf51-3874-4b34-b83f-b4a71b1c9d26	e470de61-1c17-4195-88ee-a708a1b53bcf	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-11-04	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+880b9f02-ced1-40d3-951d-d3309841707c	e470de61-1c17-4195-88ee-a708a1b53bcf	6ca0280c-04d3-4615-8dce-04a677a2da42	2026-11-04	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+1f2f843c-f966-470d-ad4b-695c433e8f04	e470de61-1c17-4195-88ee-a708a1b53bcf	0a247341-7752-4cc1-9d81-a27e482a6659	2026-11-04	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+9af829ce-fbc0-4ad0-a223-557e146585f5	e470de61-1c17-4195-88ee-a708a1b53bcf	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a98b47d6-040c-49e5-8e4a-e61e81a7ccdb	e470de61-1c17-4195-88ee-a708a1b53bcf	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-04	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+381c015f-1fee-4dd7-a38e-6b6dc784f1c6	e470de61-1c17-4195-88ee-a708a1b53bcf	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-04	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+497c8f28-63ba-4157-a9a9-3809eec172a4	e470de61-1c17-4195-88ee-a708a1b53bcf	fdb18651-6ff0-4c50-b238-6932cf0e206f	2026-11-04	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c6752eda-6f9d-4ca0-9233-5b848bdca237	e470de61-1c17-4195-88ee-a708a1b53bcf	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-03	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+de3b71e9-8ec3-409c-92e1-ab94e8f8aee7	e470de61-1c17-4195-88ee-a708a1b53bcf	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+ced51c1d-34d7-4c52-81ba-7eaf06435d28	e470de61-1c17-4195-88ee-a708a1b53bcf	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+3d99f56d-218b-40df-81ed-c3707da3a433	e470de61-1c17-4195-88ee-a708a1b53bcf	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-03	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+fc26af01-b554-4b63-b090-9b08b5f3f3ea	e470de61-1c17-4195-88ee-a708a1b53bcf	f1ab5868-4dbc-43d2-903f-6a3d809becd5	2026-11-03	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+db851c0e-d6b7-4ce0-87b4-b9cebdd63c6d	e470de61-1c17-4195-88ee-a708a1b53bcf	bc141a47-14b0-4d1e-8418-4f486b0d8576	2026-11-02	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+269db488-f922-4245-8310-2b3783f3dad4	e470de61-1c17-4195-88ee-a708a1b53bcf	ede64228-ecaa-49c0-afe4-25aac20d18e7	2026-11-02	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+4284f42f-4b86-434a-a415-f68256322af6	e470de61-1c17-4195-88ee-a708a1b53bcf	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+8710555f-2a11-434f-bc07-b6cda03bffac	e470de61-1c17-4195-88ee-a708a1b53bcf	36bfec9f-ffbd-4853-b610-252421f84fdf	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ae7022a4-771e-43e8-9306-c7ba05b47b18	e470de61-1c17-4195-88ee-a708a1b53bcf	297dfc10-2b90-46ba-a609-4f90eb6e2dee	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+ed3a02af-1808-49d8-981d-8b543516c139	e470de61-1c17-4195-88ee-a708a1b53bcf	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-11-02	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f318b2d6-5217-4149-a524-a822b7219cb8	e470de61-1c17-4195-88ee-a708a1b53bcf	d0d10143-f2d4-4b47-88b9-8e1875d4c51d	2026-11-02	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+f9ed8969-1f02-4c56-8033-3c4f165bd283	e470de61-1c17-4195-88ee-a708a1b53bcf	67746a7f-9a3e-4066-b7ac-965f8012ebe0	2026-11-02	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+674beb16-2088-4106-9704-dda17205c357	e470de61-1c17-4195-88ee-a708a1b53bcf	aef42a98-9872-4085-9f7f-211d132b11ec	2026-11-01	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+6696b434-7e17-4533-913b-68673950eeb2	e470de61-1c17-4195-88ee-a708a1b53bcf	b54d4b4f-37e0-42d5-a409-45df301eb14f	2026-11-01	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+143557d8-dcd0-414d-8e40-73fb29c2406f	e470de61-1c17-4195-88ee-a708a1b53bcf	6caebd8c-1d89-4656-957b-7f91e036b116	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+c51064b5-d323-44e2-877c-018fa8350506	e470de61-1c17-4195-88ee-a708a1b53bcf	709a45fd-ae42-4ae7-9ba9-3e3136559a2f	2026-10-31	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+72cd693c-76e4-436b-9c0a-239d423053fc	e470de61-1c17-4195-88ee-a708a1b53bcf	40f9807b-4f8b-4d94-b8fb-4523259a5513	2026-10-31	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+a3ff267d-2fb1-46b9-b904-becaff2005c3	e470de61-1c17-4195-88ee-a708a1b53bcf	ad0f5daf-710c-4589-b380-28a8e61beb02	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+e6310d56-a0cb-491c-992c-a237630c26b5	e470de61-1c17-4195-88ee-a708a1b53bcf	b966bff4-2b35-44dc-a8d9-2952942045b2	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
+a7914e09-9404-4ead-9921-ce13a5e5d659	e470de61-1c17-4195-88ee-a708a1b53bcf	5b46e328-c306-4454-9fcb-87c021f4a18f	2026-10-30	19:30:00	21:33:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+f7f7b2a1-f337-49c3-af95-7e96e3b83360	e470de61-1c17-4195-88ee-a708a1b53bcf	80863d7d-473f-486c-b513-6eeb60183540	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+37a045c4-18e3-48d4-9d65-a5794851ba3b	e470de61-1c17-4195-88ee-a708a1b53bcf	7f5da690-5f42-4dff-8b91-2a62900b4402	2026-10-30	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	332db49c-419c-48d1-8b35-d76709bac4cb	2026-10-29 15:02:31.550632+07
+94bb5a0c-ba1f-4708-807c-609847964e2f	e470de61-1c17-4195-88ee-a708a1b53bcf	c62a867c-fa38-4694-a44e-3af9757b4ae9	2026-10-30	12:30:00	14:33:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+4ed97d1e-bbf1-41ca-a7cb-a00d4fb717a0	e470de61-1c17-4195-88ee-a708a1b53bcf	01ff3998-0aec-4109-82c8-b1be3742d0d3	2026-10-30	09:00:00	11:03:00	2026-10-29 15:02:31.550632+07	d27e580f-92dd-45ee-af0e-44a9200bc976	2026-10-29 15:02:31.550632+07
+34adaf4b-ab83-4f3b-a041-2e86b69fe2e9	e470de61-1c17-4195-88ee-a708a1b53bcf	7dc05d74-75a0-43ee-8586-98654a60f51a	2026-10-29	16:00:00	18:03:00	2026-10-29 15:02:31.550632+07	60c7cb69-1e66-424d-8ec0-f70c835e8eb0	2026-10-29 15:02:31.550632+07
 \.
 
 
 --
--- TOC entry 5704 (class 0 OID 28556)
+-- TOC entry 5786 (class 0 OID 28556)
 -- Dependencies: 249
 -- Data for Name: ticket; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.ticket (id, booking_id, owner_id, qr_token, status, issued_at, used_at, revoked_at, updated_at) FROM stdin;
+COPY public.ticket (id, booking_id, owner_id, qr_token, status, issued_at, used_at, revoked_at, updated_at, reminder_sent_at) FROM stdin;
+a6cb6d75-f7ee-4c04-90c4-0f7c89aa6c2b	9bbd1387-c3c8-47c9-a766-f94314d245d6	36d4b114-f98b-4d81-b85a-2b12c83763a0	ikcwaWQsnrPgMIUvX78ma9vL0k02iFg11VIduOx1vfE	expired	2026-10-23 13:17:42.542+07	\N	\N	2026-10-24 12:30:00.144+07	\N
+a8e5d365-64ae-4903-b8b3-4b2b8342d380	cca27570-2b46-4da8-b8d2-fe7ea9b43118	2b120fc1-b911-4ccb-9c92-489f4085bc3b	RfByc1liNDcBiAq62JeLmKuD3mpVfGgT8cEr-HkaskA	refunded	2026-10-22 15:29:00.782+07	\N	2026-10-22 15:29:46.736+07	2026-10-22 15:29:46.745+07	\N
+99336902-7b9f-4e99-be16-3deb9971dfbc	58fccb4d-fff0-4e6e-abee-a8f6d71dd02d	2b120fc1-b911-4ccb-9c92-489f4085bc3b	YSMfSsv-OuGwP6xStURzXsJ07mZEviwg3wkD_ymI5lk	expired	2026-10-22 20:04:33.982+07	\N	\N	2026-10-23 11:44:00.16+07	\N
+961722be-756e-44db-bde0-40377ae0c491	7ff74d0d-cac3-4d3a-b7fd-6e74b168bd67	2b120fc1-b911-4ccb-9c92-489f4085bc3b	uT_YLwCpZ8fhY6eb97PbGGofBgSdkgQlx8n_ePQsCok	expired	2026-10-22 20:04:34.351+07	\N	\N	2026-10-23 11:44:00.16+07	\N
+c9f105a5-606b-46fc-9182-17fb70e3456f	ad935220-16f1-413c-a30e-541cc718bb66	2b120fc1-b911-4ccb-9c92-489f4085bc3b	VfaRwJXfHnSMA8Od1JLUEnbVGXd3pfBN3WZ8AeRTJ1k	expired	2026-10-23 11:44:24.168+07	\N	\N	2026-10-24 09:12:00.075+07	\N
+d618f8ce-6ab1-433f-a917-e450034b108b	4740c60c-c081-432a-a9ed-0949e6eb3fc8	36d4b114-f98b-4d81-b85a-2b12c83763a0	c9Z9mrzPOkV52rWbb4SBgpYn-tGm4X_5L8xmgDu9u_o	expired	2026-10-23 13:22:11+07	\N	\N	2026-10-24 09:12:00.075+07	\N
+0d81a530-ff64-49ac-bda7-2eb94cda1cb2	acae404f-e6ca-4506-aa43-9e359142e588	0532e415-d82b-4cc9-9575-3164a62b9134	iV0XNGdihL53Cv_PHLknIsjksxcBb5rdh-cHuW05mH4	refunded	2026-10-25 14:49:01.798+07	\N	2026-10-25 16:31:21.198+07	2026-10-25 16:31:21.205+07	\N
+9715f361-e96f-450a-8b43-210619d9f349	585407a2-9c66-48e4-9c77-30ea8a251ef8	36d4b114-f98b-4d81-b85a-2b12c83763a0	-vSRxpGK1rJpFxX1ORqiDrbtXsRRCPsSmkABRBkzh9U	expired	2026-10-24 09:48:46.174+07	\N	\N	2026-10-26 10:29:00.301+07	\N
+12da6ff7-5faa-4f9b-a465-86b33e159936	d9c2bc7f-d0bb-4519-ba2f-8f6ab7637294	92874248-d2e4-4503-87ff-359211c92c19	mBq_xtpFXeuEpHpkradbW9P_0I0CqvfPbTHccyo6VSs	expired	2026-10-23 12:16:28.731+07	\N	\N	2026-10-27 10:37:00.317+07	\N
+88a3411e-a45c-424d-8af6-0e7bfca17b03	b481f5dc-0e48-4d8d-a458-df872332d72f	2b120fc1-b911-4ccb-9c92-489f4085bc3b	i2ytv_7-0IVTO7IoNFroOqiwyDBrdYUJfA3LDZ5S3s4	expired	2026-10-22 16:12:23.455+07	\N	\N	2026-10-27 19:30:00.369+07	\N
+56a6bd06-7833-472f-80c5-3d588b18a521	1f6ec9fb-9925-46be-82a7-64c1713d44ec	2b120fc1-b911-4ccb-9c92-489f4085bc3b	jsNQYy35gXfBoTxP3SVWJMzMqcPpmJTPU7HwscxmRMo	expired	2026-10-22 16:12:24.234+07	\N	\N	2026-10-27 19:30:00.369+07	\N
+8f5b54ad-8f23-440c-ac4d-ef5eb47facce	de753126-aee0-4e2b-9101-62264ea1e9fa	2b120fc1-b911-4ccb-9c92-489f4085bc3b	b17BP9yFRvEj6qKkF3hgnMifOiFP4S4FfmWKjmrtITg	expired	2026-10-22 16:12:45.29+07	\N	\N	2026-10-27 19:30:00.369+07	\N
+37948fca-a5e2-4f9c-afe2-5266f0aa59f0	c016d55c-5395-41bc-8461-4165bee17b22	2b120fc1-b911-4ccb-9c92-489f4085bc3b	CPz3xMOaL5qxOL3uMtZOVJrPHheHxO7cBoohRP94c9k	expired	2026-10-22 16:13:37.489+07	\N	\N	2026-10-27 19:30:00.369+07	\N
+28eea0ff-a88c-4dbf-af4f-6944bf9bcc77	793975c7-446a-438c-8e01-e344463f4841	0532e415-d82b-4cc9-9575-3164a62b9134	qD5ufBobZjhIzpGm3qL0CsbZV9v9HY-Udlkhsr7dgw4	expired	2026-10-30 13:14:10.692+07	\N	\N	2026-10-31 12:12:00.26+07	\N
+cf76ca76-b096-44e5-b968-1560ee38a2ae	514ec12b-082d-4e71-ba77-e31981c5f5c6	0532e415-d82b-4cc9-9575-3164a62b9134	QuRZqVACA8qUan5f16eaFBS9TbhT6xbwmh6Kd978G7o	refunded	2026-11-02 20:08:30.814+07	\N	2026-11-03 12:12:41.802+07	2026-11-03 12:12:41.804+07	\N
+a53436c1-bba2-4b6c-85df-ecd52d14f3f0	a2439980-89de-460b-b486-783b8dc24a76	0532e415-d82b-4cc9-9575-3164a62b9134	7kCS89zVO5GA36kufL86X9tFU0yxajr5mNAthY6In0w	expired	2026-11-03 16:14:55.028+07	\N	\N	2026-11-04 12:30:00.12+07	\N
+d7f77ba2-0bad-44ba-94bb-80879af40b9b	f788fa6f-bb65-4b2d-b2b6-93c373aa2537	0532e415-d82b-4cc9-9575-3164a62b9134	-n4Id2gBACQp4jzfArNly6wwjvaDz55Tr6ewmu2SNQI	expired	2026-11-03 11:11:42.197+07	\N	\N	2026-11-04 14:47:00.283+07	2026-11-04 11:07:00.021+07
+6b2e9fae-20d7-449c-a418-9138872e905e	060c3fae-1295-41cd-b6af-5b5b450e398a	0532e415-d82b-4cc9-9575-3164a62b9134	xYcp60ooPgypH16ECALb5kdndlS_vy0QuMvKPUwDhBE	expired	2026-11-03 12:10:04.394+07	\N	\N	2026-11-04 14:47:00.283+07	2026-11-04 11:07:00.021+07
+4f699504-0ea2-4738-b297-75194bdebb6d	e5bfd0d5-2da4-471b-9f14-e03f0a0e4826	0532e415-d82b-4cc9-9575-3164a62b9134	XVxobb7XpZ8cwEtF6vxSLFmXeG_wL8vM5uLUiLpesT8	expired	2026-11-04 11:41:42.869+07	\N	\N	2026-11-04 14:57:00.091+07	\N
+16243a24-737c-4129-8a42-5b9739a3a3d8	df8481a5-6c2b-4f5b-9698-8e7675e78bc0	0532e415-d82b-4cc9-9575-3164a62b9134	luWMAnZxFjwaKe3Wk09nOOL4IIAi9ak281fTb6K351Y	expired	2026-11-04 15:05:30.997+07	\N	\N	2026-11-04 20:19:00.078+07	\N
+6b4403de-34c4-42c0-ac01-f76e8f88d8b9	6b865bac-7828-453a-b0cf-b60b9cdf556b	0532e415-d82b-4cc9-9575-3164a62b9134	3QrLHe2GzoGwIby7tvKbtjBGiVH-S6yiAN_goKf0rd0	expired	2026-11-04 17:33:24.17+07	\N	\N	2026-11-05 11:09:00.327+07	\N
 \.
 
 
 --
--- TOC entry 5695 (class 0 OID 24941)
+-- TOC entry 5789 (class 0 OID 97542)
+-- Dependencies: 252
+-- Data for Name: ticket_modification; Type: TABLE DATA; Schema: public; Owner: postgres
+--
+
+COPY public.ticket_modification (id, ticket_id, actor_id, from_showtime_id, to_showtime_id, from_seat_ids, to_seat_ids, created_at) FROM stdin;
+cf1e1b06-9178-4667-aa44-6344fadc9f85	9715f361-e96f-450a-8b43-210619d9f349	36d4b114-f98b-4d81-b85a-2b12c83763a0	9b2b0ba7-9b48-42de-9b7d-f5abf45639e9	0d676d27-d6ca-4c70-b9eb-9451f5963ba3	{1c612224-53fa-43e7-9aff-073b9d7689f3,a9679025-705a-4bc0-8132-6a240edd6df4}	{d11e5121-1782-4931-87ae-7231839265f4,926e06e7-f0ee-4da7-8b1c-6bdf98a582ec}	2026-10-24 09:52:54.919+07
+d523bd6f-2db2-4a5b-a922-a0b143c4e357	0d81a530-ff64-49ac-bda7-2eb94cda1cb2	0532e415-d82b-4cc9-9575-3164a62b9134	926c1bcd-246e-41c7-a20e-1b2d55bfc478	0d9c837c-f993-402b-9d48-786113cdcad4	{18507c70-0679-4614-a503-aed41323931f}	{5e690837-37c6-459c-9924-b03ff9810ad7}	2026-10-25 14:50:25.29+07
+299f0e81-d499-475e-ab81-07edbe96f2e6	cf76ca76-b096-44e5-b968-1560ee38a2ae	0532e415-d82b-4cc9-9575-3164a62b9134	417a54ad-5f73-436d-9b00-19decaae9d64	417a54ad-5f73-436d-9b00-19decaae9d64	{8af112d4-0c12-4bab-b1d6-49e1290e9097,528d8e36-d351-4573-9f6f-4fb7532b57f1,450e5c10-7df3-42d7-b92a-631424afaad2}	{0c30824e-cfbe-4f09-bed6-4d7f4479d78e,40b9511b-0195-461a-9d27-808f57141242,de0b47be-8225-4786-b558-5b47c580a91f}	2026-11-03 12:11:20.95+07
+\.
+
+
+--
+-- TOC entry 5777 (class 0 OID 24941)
 -- Dependencies: 240
 -- Data for Name: ticket_transfer; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public.ticket_transfer (id, sender_id, recipient_id, transfer_snacks, status, created_at, ticket_id, updated_at) FROM stdin;
+COPY public.ticket_transfer (id, sender_id, recipient_id, status, created_at, ticket_id, updated_at, amount, payment_expires_at) FROM stdin;
+55c1e962-a7aa-4c4d-b074-f50eda31eb5f	0532e415-d82b-4cc9-9575-3164a62b9134	92874248-d2e4-4503-87ff-359211c92c19	accepted	2026-10-24 20:15:06.007+07	12da6ff7-5faa-4f9b-a465-86b33e159936	2026-10-24 20:16:26.923+07	195000.00	\N
 \.
 
 
 --
--- TOC entry 5705 (class 0 OID 32131)
--- Dependencies: 250
--- Data for Name: ticket_transfer_seat; Type: TABLE DATA; Schema: public; Owner: postgres
---
-
-COPY public.ticket_transfer_seat (transfer_id, seat_id) FROM stdin;
-\.
-
-
---
--- TOC entry 5676 (class 0 OID 24710)
+-- TOC entry 5758 (class 0 OID 24710)
 -- Dependencies: 221
 -- Data for Name: user; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
-COPY public."user" (id, email, password_hash, fullname, phone, dob, avatar_url, role, created_at, updated_at) FROM stdin;
-36d4b114-f98b-4d81-b85a-2b12c83763a0	admin@primseat.com	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Admin	0901234567	\N	\N	ADMIN	2026-09-04 13:19:23.181+07	2026-09-04 13:19:23.181+07
-2b120fc1-b911-4ccb-9c92-489f4085bc3b	user1@example.com	$2b$10$yEvyXQDnFknCN4xwlaUTiO0muhK5kBtGLmir/x0NSmTIcgwRWUOUe	Nguyen Van A	0912345678	1995-03-15	\N	USER	2026-09-04 13:19:23.262+07	2026-09-04 13:19:23.262+07
-41a1bc2e-9019-4ef5-9f81-ce137b64351f	user2@example.com	$2b$10$FKXRVWrN9UnSm1EqbQq6o.jv8ql4IfXHFgQWYROQ1ynTUf44.Jwse	Tran Thi B	0923456789	1998-07-22	\N	USER	2026-09-04 13:19:23.337+07	2026-09-04 13:19:23.337+07
-8a932952-45f4-44fb-920f-443034a15cd7	test@example.com	$2b$10$FtmkSiUbB3IDI0mKkQE.POXgWQpmOYUmEg3hi0.UiJNidijtUzmem	Test User	\N	\N	\N	USER	2026-09-05 13:20:56.722+07	2026-09-05 13:20:56.722+07
-0532e415-d82b-4cc9-9575-3164a62b9134	asd@gmail.com	$2b$10$nwqw4pwFPLgAYqNnOsyRYOUkCpPR5kQArvCcZzIoW3sictv05z5he	phan hoang quoc khanh	\N	\N	\N	USER	2026-09-08 13:09:43.262+07	2026-09-08 13:09:43.262+07
-dc701384-1292-4a5b-b7a5-907c7d88acfa	reviewer01@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 01	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-d36f5e18-7715-4ad1-a3ca-14e8366ae7bf	reviewer02@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 02	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-1b317f7f-9b4c-4eb8-b181-3e0d97f77032	reviewer03@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 03	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-dfdbc0cb-97a7-4e58-be55-316f5e3be7c6	reviewer04@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 04	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-9c1377c7-8166-4434-947d-6689f0f30ce5	reviewer05@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 05	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-e2cf612e-df3a-4059-b59b-8070b9162d8c	reviewer06@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 06	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-81abc3da-b029-40de-8794-7ac6633af1c6	reviewer07@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 07	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-c9720de8-2768-4e83-b710-adb725f60bb6	reviewer08@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 08	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-fc81f658-8eb4-464d-beb5-d8443623095c	reviewer09@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 09	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-8de53226-2f70-4074-aef7-5768102612b9	reviewer10@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 10	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07
-14afecd0-904e-4d94-a452-228dcee00871	smoke.a@example.com	$2b$10$sJxQhGmLPI9HWlmH/wmAFueEIbEsCq2AVoeL6TA/BGh9LF3EsfnrS	Smoke Tester A	\N	\N	\N	USER	2026-10-05 04:46:49.938+07	2026-10-05 04:46:49.938+07
-a57fcf00-1eea-4a5d-bf93-23f93412267c	smoke.b@example.com	$2b$10$MCjNDBPRG./2vftm2hYdiuKnEL6wgww39091k9ZSxBBOoYc9DzQmS	Smoke Tester B	\N	\N	\N	USER	2026-10-05 04:46:50.061+07	2026-10-05 04:46:50.061+07
-92874248-d2e4-4503-87ff-359211c92c19	asd2@gmail.com	$2b$10$5Id1vYnE1c2Zc6ewb6kHKubvSiF0QqI2theuheElHaVKefdVKu5ni	khanh 2	\N	\N	\N	USER	2026-10-17 13:03:56.803+07	2026-10-17 13:03:56.803+07
+COPY public."user" (id, email, password_hash, fullname, phone, dob, avatar_url, role, created_at, updated_at, status, avatar_public_id) FROM stdin;
+2b120fc1-b911-4ccb-9c92-489f4085bc3b	user1@example.com	$2b$10$yEvyXQDnFknCN4xwlaUTiO0muhK5kBtGLmir/x0NSmTIcgwRWUOUe	Nguyen Van A	0912345678	1995-03-15	\N	USER	2026-09-04 13:19:23.262+07	2026-09-04 13:19:23.262+07	active	\N
+41a1bc2e-9019-4ef5-9f81-ce137b64351f	user2@example.com	$2b$10$FKXRVWrN9UnSm1EqbQq6o.jv8ql4IfXHFgQWYROQ1ynTUf44.Jwse	Tran Thi B	0923456789	1998-07-22	\N	USER	2026-09-04 13:19:23.337+07	2026-09-04 13:19:23.337+07	active	\N
+8a932952-45f4-44fb-920f-443034a15cd7	test@example.com	$2b$10$FtmkSiUbB3IDI0mKkQE.POXgWQpmOYUmEg3hi0.UiJNidijtUzmem	Test User	\N	\N	\N	USER	2026-09-05 13:20:56.722+07	2026-09-05 13:20:56.722+07	active	\N
+dc701384-1292-4a5b-b7a5-907c7d88acfa	reviewer01@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 01	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+d36f5e18-7715-4ad1-a3ca-14e8366ae7bf	reviewer02@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 02	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+1b317f7f-9b4c-4eb8-b181-3e0d97f77032	reviewer03@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 03	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+dfdbc0cb-97a7-4e58-be55-316f5e3be7c6	reviewer04@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 04	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+9c1377c7-8166-4434-947d-6689f0f30ce5	reviewer05@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 05	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+e2cf612e-df3a-4059-b59b-8070b9162d8c	reviewer06@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 06	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+81abc3da-b029-40de-8794-7ac6633af1c6	reviewer07@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 07	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+c9720de8-2768-4e83-b710-adb725f60bb6	reviewer08@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 08	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+fc81f658-8eb4-464d-beb5-d8443623095c	reviewer09@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 09	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+8de53226-2f70-4074-aef7-5768102612b9	reviewer10@primseat.dev	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Test Reviewer 10	\N	\N	\N	USER	2026-09-27 15:58:57.596701+07	2026-09-27 15:58:57.596701+07	active	\N
+14afecd0-904e-4d94-a452-228dcee00871	smoke.a@example.com	$2b$10$sJxQhGmLPI9HWlmH/wmAFueEIbEsCq2AVoeL6TA/BGh9LF3EsfnrS	Smoke Tester A	\N	\N	\N	USER	2026-10-05 04:46:49.938+07	2026-10-05 04:46:49.938+07	active	\N
+a57fcf00-1eea-4a5d-bf93-23f93412267c	smoke.b@example.com	$2b$10$MCjNDBPRG./2vftm2hYdiuKnEL6wgww39091k9ZSxBBOoYc9DzQmS	Smoke Tester B	\N	\N	\N	USER	2026-10-05 04:46:50.061+07	2026-10-05 04:46:50.061+07	active	\N
+36d4b114-f98b-4d81-b85a-2b12c83763a0	admin@primeseat.com	$2b$10$4VeTugobg0Kzgh2vsBq4ouOVGvXIwYmy9UtLgy49VOZu2YvHGUCH6	Admin	0901234567	\N	\N	ADMIN	2026-09-04 13:19:23.181+07	2026-09-04 13:19:23.181+07	active	\N
+92874248-d2e4-4503-87ff-359211c92c19	asd2@gmail.com	$2b$10$5Id1vYnE1c2Zc6ewb6kHKubvSiF0QqI2theuheElHaVKefdVKu5ni	khanh 2	\N	\N	\N	USER	2026-10-17 13:03:56.803+07	2026-11-05 16:24:25.935+07	active	\N
+0532e415-d82b-4cc9-9575-3164a62b9134	asd@gmail.com	$2b$10$nwqw4pwFPLgAYqNnOsyRYOUkCpPR5kQArvCcZzIoW3sictv05z5he	phan hoang quoc khanh	0777140905	2005-11-14	https://res.cloudinary.com/dttk6ktdw/image/upload/v1794039815/avatars/0532e415-d82b-4cc9-9575-3164a62b9134/c4dbe7f3916cbbf7.webp	ADMIN	2026-09-08 13:09:43.262+07	2026-11-07 15:23:36.089+07	active	avatars/0532e415-d82b-4cc9-9575-3164a62b9134/c4dbe7f3916cbbf7
 \.
 
 
 --
--- TOC entry 5698 (class 0 OID 24985)
+-- TOC entry 5780 (class 0 OID 24985)
 -- Dependencies: 243
 -- Data for Name: wishlist; Type: TABLE DATA; Schema: public; Owner: postgres
 --
 
 COPY public.wishlist (user_id, movie_id, created_at) FROM stdin;
-0532e415-d82b-4cc9-9575-3164a62b9134	b99c47ef-8435-4032-b15d-e55c2d07c7c3	2026-10-16 08:01:46.147+07
 0532e415-d82b-4cc9-9575-3164a62b9134	e470de61-1c17-4195-88ee-a708a1b53bcf	2026-10-17 03:36:42.604+07
+0532e415-d82b-4cc9-9575-3164a62b9134	083b7f00-28df-45bb-acfa-b51f806d6d71	2026-11-02 18:56:26.847+07
+0532e415-d82b-4cc9-9575-3164a62b9134	cf4c4a2d-c533-401b-9ed0-da113b0f0afd	2026-11-07 15:31:31.042+07
 \.
 
 
 --
--- TOC entry 5379 (class 2606 OID 24709)
+-- TOC entry 5431 (class 2606 OID 24709)
 -- Name: _prisma_migrations _prisma_migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6418,7 +7578,7 @@ ALTER TABLE ONLY public._prisma_migrations
 
 
 --
--- TOC entry 5474 (class 2606 OID 25228)
+-- TOC entry 5534 (class 2606 OID 25228)
 -- Name: age_rating age_rating_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6427,7 +7587,7 @@ ALTER TABLE ONLY public.age_rating
 
 
 --
--- TOC entry 5435 (class 2606 OID 24902)
+-- TOC entry 5487 (class 2606 OID 24902)
 -- Name: booking_combo booking_combo_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6436,7 +7596,7 @@ ALTER TABLE ONLY public.booking_combo
 
 
 --
--- TOC entry 5441 (class 2606 OID 24925)
+-- TOC entry 5493 (class 2606 OID 24925)
 -- Name: booking_food booking_food_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6445,7 +7605,7 @@ ALTER TABLE ONLY public.booking_food
 
 
 --
--- TOC entry 5423 (class 2606 OID 24869)
+-- TOC entry 5475 (class 2606 OID 24869)
 -- Name: booking booking_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6454,7 +7614,7 @@ ALTER TABLE ONLY public.booking
 
 
 --
--- TOC entry 5428 (class 2606 OID 24880)
+-- TOC entry 5480 (class 2606 OID 24880)
 -- Name: booking_seat booking_seat_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6463,7 +7623,7 @@ ALTER TABLE ONLY public.booking_seat
 
 
 --
--- TOC entry 5396 (class 2606 OID 24769)
+-- TOC entry 5448 (class 2606 OID 24769)
 -- Name: cast_member cast_member_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6472,7 +7632,7 @@ ALTER TABLE ONLY public.cast_member
 
 
 --
--- TOC entry 5401 (class 2606 OID 24790)
+-- TOC entry 5453 (class 2606 OID 24790)
 -- Name: cinema cinema_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6481,7 +7641,7 @@ ALTER TABLE ONLY public.cinema
 
 
 --
--- TOC entry 5431 (class 2606 OID 24892)
+-- TOC entry 5483 (class 2606 OID 24892)
 -- Name: combo combo_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6490,7 +7650,7 @@ ALTER TABLE ONLY public.combo
 
 
 --
--- TOC entry 5437 (class 2606 OID 24915)
+-- TOC entry 5489 (class 2606 OID 24915)
 -- Name: food_item food_item_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6499,7 +7659,7 @@ ALTER TABLE ONLY public.food_item
 
 
 --
--- TOC entry 5471 (class 2606 OID 25211)
+-- TOC entry 5531 (class 2606 OID 25211)
 -- Name: format format_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6508,7 +7668,7 @@ ALTER TABLE ONLY public.format
 
 
 --
--- TOC entry 5391 (class 2606 OID 24753)
+-- TOC entry 5443 (class 2606 OID 24753)
 -- Name: genre genre_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6517,7 +7677,16 @@ ALTER TABLE ONLY public.genre
 
 
 --
--- TOC entry 5399 (class 2606 OID 24778)
+-- TOC entry 5547 (class 2606 OID 70603)
+-- Name: idempotency_key idempotency_key_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.idempotency_key
+    ADD CONSTRAINT idempotency_key_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5451 (class 2606 OID 24778)
 -- Name: movie_cast movie_cast_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6526,7 +7695,7 @@ ALTER TABLE ONLY public.movie_cast
 
 
 --
--- TOC entry 5394 (class 2606 OID 24760)
+-- TOC entry 5446 (class 2606 OID 24760)
 -- Name: movie_genre movie_genre_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6535,7 +7704,7 @@ ALTER TABLE ONLY public.movie_genre
 
 
 --
--- TOC entry 5386 (class 2606 OID 24744)
+-- TOC entry 5438 (class 2606 OID 24744)
 -- Name: movie movie_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6544,7 +7713,25 @@ ALTER TABLE ONLY public.movie
 
 
 --
--- TOC entry 5463 (class 2606 OID 25008)
+-- TOC entry 5559 (class 2606 OID 136274)
+-- Name: movie_research_candidate movie_research_candidate_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.movie_research_candidate
+    ADD CONSTRAINT movie_research_candidate_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5563 (class 2606 OID 136299)
+-- Name: movie_research_run movie_research_run_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.movie_research_run
+    ADD CONSTRAINT movie_research_run_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5523 (class 2606 OID 25008)
 -- Name: notification notification_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6553,7 +7740,16 @@ ALTER TABLE ONLY public.notification
 
 
 --
--- TOC entry 5444 (class 2606 OID 24940)
+-- TOC entry 5550 (class 2606 OID 88496)
+-- Name: payment_method payment_method_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.payment_method
+    ADD CONSTRAINT payment_method_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5498 (class 2606 OID 24940)
 -- Name: payment payment_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6562,7 +7758,7 @@ ALTER TABLE ONLY public.payment
 
 
 --
--- TOC entry 5466 (class 2606 OID 25180)
+-- TOC entry 5526 (class 2606 OID 25180)
 -- Name: refresh_token refresh_token_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6571,7 +7767,7 @@ ALTER TABLE ONLY public.refresh_token
 
 
 --
--- TOC entry 5454 (class 2606 OID 24971)
+-- TOC entry 5511 (class 2606 OID 24971)
 -- Name: refund refund_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6580,7 +7776,7 @@ ALTER TABLE ONLY public.refund
 
 
 --
--- TOC entry 5457 (class 2606 OID 24984)
+-- TOC entry 5517 (class 2606 OID 24984)
 -- Name: review review_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6589,7 +7785,16 @@ ALTER TABLE ONLY public.review
 
 
 --
--- TOC entry 5404 (class 2606 OID 24800)
+-- TOC entry 5555 (class 2606 OID 136238)
+-- Name: review_vote review_vote_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.review_vote
+    ADD CONSTRAINT review_vote_pkey PRIMARY KEY (review_id, user_id);
+
+
+--
+-- TOC entry 5456 (class 2606 OID 24800)
 -- Name: room room_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6598,7 +7803,7 @@ ALTER TABLE ONLY public.room
 
 
 --
--- TOC entry 5412 (class 2606 OID 24835)
+-- TOC entry 5464 (class 2606 OID 24835)
 -- Name: room_seat_config room_seat_config_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6607,7 +7812,7 @@ ALTER TABLE ONLY public.room_seat_config
 
 
 --
--- TOC entry 5408 (class 2606 OID 24822)
+-- TOC entry 5460 (class 2606 OID 24822)
 -- Name: seat seat_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6616,7 +7821,7 @@ ALTER TABLE ONLY public.seat
 
 
 --
--- TOC entry 5477 (class 2606 OID 26285)
+-- TOC entry 5537 (class 2606 OID 26285)
 -- Name: seat_reservation seat_reservation_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6625,7 +7830,7 @@ ALTER TABLE ONLY public.seat_reservation
 
 
 --
--- TOC entry 5406 (class 2606 OID 24810)
+-- TOC entry 5458 (class 2606 OID 24810)
 -- Name: seat_type seat_type_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6634,7 +7839,7 @@ ALTER TABLE ONLY public.seat_type
 
 
 --
--- TOC entry 5418 (class 2606 OID 24852)
+-- TOC entry 5470 (class 2606 OID 24852)
 -- Name: showtime showtime_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6643,7 +7848,7 @@ ALTER TABLE ONLY public.showtime
 
 
 --
--- TOC entry 5421 (class 2606 OID 32965)
+-- TOC entry 5473 (class 2606 OID 32965)
 -- Name: showtime showtime_room_no_overlap; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6656,7 +7861,16 @@ END)) WITH &&);
 
 
 --
--- TOC entry 5483 (class 2606 OID 28570)
+-- TOC entry 5552 (class 2606 OID 97555)
+-- Name: ticket_modification ticket_modification_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ticket_modification
+    ADD CONSTRAINT ticket_modification_pkey PRIMARY KEY (id);
+
+
+--
+-- TOC entry 5543 (class 2606 OID 28570)
 -- Name: ticket ticket_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6665,7 +7879,7 @@ ALTER TABLE ONLY public.ticket
 
 
 --
--- TOC entry 5448 (class 2606 OID 24957)
+-- TOC entry 5504 (class 2606 OID 24957)
 -- Name: ticket_transfer ticket_transfer_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6674,16 +7888,7 @@ ALTER TABLE ONLY public.ticket_transfer
 
 
 --
--- TOC entry 5486 (class 2606 OID 32137)
--- Name: ticket_transfer_seat ticket_transfer_seat_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.ticket_transfer_seat
-    ADD CONSTRAINT ticket_transfer_seat_pkey PRIMARY KEY (transfer_id, seat_id);
-
-
---
--- TOC entry 5382 (class 2606 OID 24726)
+-- TOC entry 5434 (class 2606 OID 24726)
 -- Name: user user_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6692,7 +7897,7 @@ ALTER TABLE ONLY public."user"
 
 
 --
--- TOC entry 5461 (class 2606 OID 24991)
+-- TOC entry 5521 (class 2606 OID 24991)
 -- Name: wishlist wishlist_pkey; Type: CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -6701,7 +7906,7 @@ ALTER TABLE ONLY public.wishlist
 
 
 --
--- TOC entry 5472 (class 1259 OID 25230)
+-- TOC entry 5532 (class 1259 OID 25230)
 -- Name: age_rating_name_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6709,7 +7914,7 @@ CREATE UNIQUE INDEX age_rating_name_key ON public.age_rating USING btree (name);
 
 
 --
--- TOC entry 5432 (class 1259 OID 25015)
+-- TOC entry 5484 (class 1259 OID 25015)
 -- Name: booking_combo_booking_id_combo_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6717,7 +7922,7 @@ CREATE UNIQUE INDEX booking_combo_booking_id_combo_id_key ON public.booking_comb
 
 
 --
--- TOC entry 5433 (class 1259 OID 31666)
+-- TOC entry 5485 (class 1259 OID 31666)
 -- Name: booking_combo_combo_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6725,7 +7930,7 @@ CREATE INDEX booking_combo_combo_id_idx ON public.booking_combo USING btree (com
 
 
 --
--- TOC entry 5438 (class 1259 OID 25016)
+-- TOC entry 5490 (class 1259 OID 25016)
 -- Name: booking_food_booking_id_food_item_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6733,7 +7938,7 @@ CREATE UNIQUE INDEX booking_food_booking_id_food_item_id_key ON public.booking_f
 
 
 --
--- TOC entry 5439 (class 1259 OID 31667)
+-- TOC entry 5491 (class 1259 OID 31667)
 -- Name: booking_food_food_item_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6741,7 +7946,7 @@ CREATE INDEX booking_food_food_item_id_idx ON public.booking_food USING btree (f
 
 
 --
--- TOC entry 5426 (class 1259 OID 25014)
+-- TOC entry 5478 (class 1259 OID 25014)
 -- Name: booking_seat_booking_id_seat_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6749,7 +7954,7 @@ CREATE UNIQUE INDEX booking_seat_booking_id_seat_id_key ON public.booking_seat U
 
 
 --
--- TOC entry 5429 (class 1259 OID 31668)
+-- TOC entry 5481 (class 1259 OID 31668)
 -- Name: booking_seat_seat_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6757,7 +7962,7 @@ CREATE INDEX booking_seat_seat_id_idx ON public.booking_seat USING btree (seat_i
 
 
 --
--- TOC entry 5424 (class 1259 OID 32035)
+-- TOC entry 5476 (class 1259 OID 32035)
 -- Name: booking_status_expires_at_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6765,7 +7970,7 @@ CREATE INDEX booking_status_expires_at_idx ON public.booking USING btree (status
 
 
 --
--- TOC entry 5425 (class 1259 OID 27424)
+-- TOC entry 5477 (class 1259 OID 27424)
 -- Name: booking_user_id_showtime_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6773,7 +7978,7 @@ CREATE INDEX booking_user_id_showtime_id_idx ON public.booking USING btree (user
 
 
 --
--- TOC entry 5469 (class 1259 OID 25229)
+-- TOC entry 5529 (class 1259 OID 25229)
 -- Name: format_name_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6781,7 +7986,7 @@ CREATE UNIQUE INDEX format_name_key ON public.format USING btree (name);
 
 
 --
--- TOC entry 5389 (class 1259 OID 25011)
+-- TOC entry 5441 (class 1259 OID 25011)
 -- Name: genre_name_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6789,7 +7994,23 @@ CREATE UNIQUE INDEX genre_name_key ON public.genre USING btree (name);
 
 
 --
--- TOC entry 5383 (class 1259 OID 31669)
+-- TOC entry 5545 (class 1259 OID 70604)
+-- Name: idempotency_key_expires_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX idempotency_key_expires_at_idx ON public.idempotency_key USING btree (expires_at);
+
+
+--
+-- TOC entry 5548 (class 1259 OID 70605)
+-- Name: idempotency_key_user_id_route_key_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX idempotency_key_user_id_route_key_key ON public.idempotency_key USING btree (user_id, route, key);
+
+
+--
+-- TOC entry 5435 (class 1259 OID 31669)
 -- Name: movie_age_rating_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6797,7 +8018,7 @@ CREATE INDEX movie_age_rating_id_idx ON public.movie USING btree (age_rating_id)
 
 
 --
--- TOC entry 5397 (class 1259 OID 31672)
+-- TOC entry 5449 (class 1259 OID 31672)
 -- Name: movie_cast_cast_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6805,7 +8026,7 @@ CREATE INDEX movie_cast_cast_id_idx ON public.movie_cast USING btree (cast_id);
 
 
 --
--- TOC entry 5392 (class 1259 OID 31673)
+-- TOC entry 5444 (class 1259 OID 31673)
 -- Name: movie_genre_genre_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6813,7 +8034,7 @@ CREATE INDEX movie_genre_genre_id_idx ON public.movie_genre USING btree (genre_i
 
 
 --
--- TOC entry 5384 (class 1259 OID 31671)
+-- TOC entry 5436 (class 1259 OID 31671)
 -- Name: movie_is_featured_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6821,7 +8042,39 @@ CREATE INDEX movie_is_featured_idx ON public.movie USING btree (is_featured);
 
 
 --
--- TOC entry 5387 (class 1259 OID 25010)
+-- TOC entry 5557 (class 1259 OID 136281)
+-- Name: movie_research_candidate_imported_movie_id_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX movie_research_candidate_imported_movie_id_key ON public.movie_research_candidate USING btree (imported_movie_id);
+
+
+--
+-- TOC entry 5560 (class 1259 OID 136282)
+-- Name: movie_research_candidate_status_release_date_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX movie_research_candidate_status_release_date_idx ON public.movie_research_candidate USING btree (status, release_date);
+
+
+--
+-- TOC entry 5561 (class 1259 OID 136280)
+-- Name: movie_research_candidate_tmdb_id_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX movie_research_candidate_tmdb_id_key ON public.movie_research_candidate USING btree (tmdb_id);
+
+
+--
+-- TOC entry 5564 (class 1259 OID 136300)
+-- Name: movie_research_run_started_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX movie_research_run_started_at_idx ON public.movie_research_run USING btree (started_at);
+
+
+--
+-- TOC entry 5439 (class 1259 OID 25010)
 -- Name: movie_slug_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6829,7 +8082,7 @@ CREATE UNIQUE INDEX movie_slug_key ON public.movie USING btree (slug);
 
 
 --
--- TOC entry 5388 (class 1259 OID 32022)
+-- TOC entry 5440 (class 1259 OID 32022)
 -- Name: movie_status_release_date_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6837,7 +8090,7 @@ CREATE INDEX movie_status_release_date_idx ON public.movie USING btree (status, 
 
 
 --
--- TOC entry 5464 (class 1259 OID 31674)
+-- TOC entry 5524 (class 1259 OID 31674)
 -- Name: notification_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6845,7 +8098,7 @@ CREATE INDEX notification_user_id_idx ON public.notification USING btree (user_i
 
 
 --
--- TOC entry 5442 (class 1259 OID 32046)
+-- TOC entry 5494 (class 1259 OID 32046)
 -- Name: payment_booking_id_status_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6853,7 +8106,31 @@ CREATE INDEX payment_booking_id_status_idx ON public.payment USING btree (bookin
 
 
 --
--- TOC entry 5445 (class 1259 OID 25018)
+-- TOC entry 5495 (class 1259 OID 70613)
+-- Name: payment_one_pending_intent_per_booking; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX payment_one_pending_intent_per_booking ON public.payment USING btree (booking_id) WHERE ((kind = 'booking'::public."PaymentKind") AND (status = 'pending'::public."PaymentStatus") AND (transaction_ref IS NOT NULL));
+
+
+--
+-- TOC entry 5496 (class 1259 OID 125061)
+-- Name: payment_one_pending_transfer_intent; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX payment_one_pending_transfer_intent ON public.payment USING btree (transfer_id) WHERE ((kind = 'transfer'::public."PaymentKind") AND (status = 'pending'::public."PaymentStatus") AND (transaction_ref IS NOT NULL));
+
+
+--
+-- TOC entry 5499 (class 1259 OID 70606)
+-- Name: payment_status_expires_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX payment_status_expires_at_idx ON public.payment USING btree (status, expires_at);
+
+
+--
+-- TOC entry 5500 (class 1259 OID 25018)
 -- Name: payment_transaction_ref_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6861,7 +8138,15 @@ CREATE UNIQUE INDEX payment_transaction_ref_key ON public.payment USING btree (t
 
 
 --
--- TOC entry 5467 (class 1259 OID 25181)
+-- TOC entry 5501 (class 1259 OID 125058)
+-- Name: payment_transfer_id_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX payment_transfer_id_status_idx ON public.payment USING btree (transfer_id, status);
+
+
+--
+-- TOC entry 5527 (class 1259 OID 25181)
 -- Name: refresh_token_token_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6869,7 +8154,7 @@ CREATE UNIQUE INDEX refresh_token_token_key ON public.refresh_token USING btree 
 
 
 --
--- TOC entry 5468 (class 1259 OID 25183)
+-- TOC entry 5528 (class 1259 OID 25183)
 -- Name: refresh_token_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6877,7 +8162,7 @@ CREATE INDEX refresh_token_user_id_idx ON public.refresh_token USING btree (user
 
 
 --
--- TOC entry 5452 (class 1259 OID 32149)
+-- TOC entry 5509 (class 1259 OID 32149)
 -- Name: refund_payment_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6885,7 +8170,23 @@ CREATE INDEX refund_payment_id_idx ON public.refund USING btree (payment_id);
 
 
 --
--- TOC entry 5455 (class 1259 OID 27426)
+-- TOC entry 5512 (class 1259 OID 70607)
+-- Name: refund_status_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX refund_status_idx ON public.refund USING btree (status);
+
+
+--
+-- TOC entry 5513 (class 1259 OID 130623)
+-- Name: review_deleted_at_live_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX review_deleted_at_live_idx ON public.review USING btree (deleted_at) WHERE (deleted_at IS NULL);
+
+
+--
+-- TOC entry 5514 (class 1259 OID 27426)
 -- Name: review_movie_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6893,7 +8194,15 @@ CREATE INDEX review_movie_id_idx ON public.review USING btree (movie_id);
 
 
 --
--- TOC entry 5458 (class 1259 OID 25020)
+-- TOC entry 5515 (class 1259 OID 136240)
+-- Name: review_movie_id_upvote_count_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX review_movie_id_upvote_count_idx ON public.review USING btree (movie_id, upvote_count DESC);
+
+
+--
+-- TOC entry 5518 (class 1259 OID 25020)
 -- Name: review_user_id_movie_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6901,7 +8210,15 @@ CREATE UNIQUE INDEX review_user_id_movie_id_key ON public.review USING btree (us
 
 
 --
--- TOC entry 5402 (class 1259 OID 31675)
+-- TOC entry 5556 (class 1259 OID 136239)
+-- Name: review_vote_user_id_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX review_vote_user_id_idx ON public.review_vote USING btree (user_id);
+
+
+--
+-- TOC entry 5454 (class 1259 OID 31675)
 -- Name: room_cinema_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6909,7 +8226,7 @@ CREATE INDEX room_cinema_id_idx ON public.room USING btree (cinema_id);
 
 
 --
--- TOC entry 5413 (class 1259 OID 25013)
+-- TOC entry 5465 (class 1259 OID 25013)
 -- Name: room_seat_config_room_id_row_label_segment_start_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6917,7 +8234,7 @@ CREATE UNIQUE INDEX room_seat_config_room_id_row_label_segment_start_key ON publ
 
 
 --
--- TOC entry 5414 (class 1259 OID 31676)
+-- TOC entry 5466 (class 1259 OID 31676)
 -- Name: room_seat_config_seat_type_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6925,7 +8242,7 @@ CREATE INDEX room_seat_config_seat_type_id_idx ON public.room_seat_config USING 
 
 
 --
--- TOC entry 5475 (class 1259 OID 27427)
+-- TOC entry 5535 (class 1259 OID 27427)
 -- Name: seat_reservation_booking_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6933,7 +8250,7 @@ CREATE INDEX seat_reservation_booking_id_idx ON public.seat_reservation USING bt
 
 
 --
--- TOC entry 5478 (class 1259 OID 26288)
+-- TOC entry 5538 (class 1259 OID 26288)
 -- Name: seat_reservation_showtime_id_seat_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6941,7 +8258,7 @@ CREATE UNIQUE INDEX seat_reservation_showtime_id_seat_id_key ON public.seat_rese
 
 
 --
--- TOC entry 5479 (class 1259 OID 26286)
+-- TOC entry 5539 (class 1259 OID 26286)
 -- Name: seat_reservation_user_id_showtime_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6949,7 +8266,7 @@ CREATE INDEX seat_reservation_user_id_showtime_id_idx ON public.seat_reservation
 
 
 --
--- TOC entry 5409 (class 1259 OID 25012)
+-- TOC entry 5461 (class 1259 OID 25012)
 -- Name: seat_room_id_row_label_seat_number_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6957,7 +8274,7 @@ CREATE UNIQUE INDEX seat_room_id_row_label_seat_number_key ON public.seat USING 
 
 
 --
--- TOC entry 5410 (class 1259 OID 31677)
+-- TOC entry 5462 (class 1259 OID 31677)
 -- Name: seat_seat_type_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6965,7 +8282,7 @@ CREATE INDEX seat_seat_type_id_idx ON public.seat USING btree (seat_type_id);
 
 
 --
--- TOC entry 5415 (class 1259 OID 31679)
+-- TOC entry 5467 (class 1259 OID 31679)
 -- Name: showtime_format_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6973,7 +8290,7 @@ CREATE INDEX showtime_format_id_idx ON public.showtime USING btree (format_id);
 
 
 --
--- TOC entry 5416 (class 1259 OID 27428)
+-- TOC entry 5468 (class 1259 OID 27428)
 -- Name: showtime_movie_id_date_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6981,7 +8298,7 @@ CREATE INDEX showtime_movie_id_date_idx ON public.showtime USING btree (movie_id
 
 
 --
--- TOC entry 5419 (class 1259 OID 31678)
+-- TOC entry 5471 (class 1259 OID 31678)
 -- Name: showtime_room_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6989,7 +8306,7 @@ CREATE INDEX showtime_room_id_idx ON public.showtime USING btree (room_id);
 
 
 --
--- TOC entry 5480 (class 1259 OID 28571)
+-- TOC entry 5540 (class 1259 OID 28571)
 -- Name: ticket_booking_id_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -6997,7 +8314,15 @@ CREATE UNIQUE INDEX ticket_booking_id_key ON public.ticket USING btree (booking_
 
 
 --
--- TOC entry 5481 (class 1259 OID 32067)
+-- TOC entry 5553 (class 1259 OID 97556)
+-- Name: ticket_modification_ticket_id_key; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE UNIQUE INDEX ticket_modification_ticket_id_key ON public.ticket_modification USING btree (ticket_id);
+
+
+--
+-- TOC entry 5541 (class 1259 OID 32067)
 -- Name: ticket_owner_id_status_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7005,7 +8330,7 @@ CREATE INDEX ticket_owner_id_status_idx ON public.ticket USING btree (owner_id, 
 
 
 --
--- TOC entry 5484 (class 1259 OID 28572)
+-- TOC entry 5544 (class 1259 OID 28572)
 -- Name: ticket_qr_token_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7013,15 +8338,15 @@ CREATE UNIQUE INDEX ticket_qr_token_key ON public.ticket USING btree (qr_token);
 
 
 --
--- TOC entry 5446 (class 1259 OID 43386)
--- Name: ticket_transfer_one_pending_per_ticket; Type: INDEX; Schema: public; Owner: postgres
+-- TOC entry 5502 (class 1259 OID 125060)
+-- Name: ticket_transfer_one_open_per_ticket; Type: INDEX; Schema: public; Owner: postgres
 --
 
-CREATE UNIQUE INDEX ticket_transfer_one_pending_per_ticket ON public.ticket_transfer USING btree (ticket_id) WHERE (status = 'pending'::public."TransferStatus");
+CREATE UNIQUE INDEX ticket_transfer_one_open_per_ticket ON public.ticket_transfer USING btree (ticket_id) WHERE (status = ANY (ARRAY['pending'::public."TransferStatus", 'awaiting_payment'::public."TransferStatus"]));
 
 
 --
--- TOC entry 5449 (class 1259 OID 32079)
+-- TOC entry 5505 (class 1259 OID 32079)
 -- Name: ticket_transfer_recipient_id_status_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7029,15 +8354,7 @@ CREATE INDEX ticket_transfer_recipient_id_status_idx ON public.ticket_transfer U
 
 
 --
--- TOC entry 5487 (class 1259 OID 32138)
--- Name: ticket_transfer_seat_seat_id_idx; Type: INDEX; Schema: public; Owner: postgres
---
-
-CREATE INDEX ticket_transfer_seat_seat_id_idx ON public.ticket_transfer_seat USING btree (seat_id);
-
-
---
--- TOC entry 5450 (class 1259 OID 31681)
+-- TOC entry 5506 (class 1259 OID 31681)
 -- Name: ticket_transfer_sender_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7045,7 +8362,15 @@ CREATE INDEX ticket_transfer_sender_id_idx ON public.ticket_transfer USING btree
 
 
 --
--- TOC entry 5451 (class 1259 OID 31680)
+-- TOC entry 5507 (class 1259 OID 125059)
+-- Name: ticket_transfer_status_payment_expires_at_idx; Type: INDEX; Schema: public; Owner: postgres
+--
+
+CREATE INDEX ticket_transfer_status_payment_expires_at_idx ON public.ticket_transfer USING btree (status, payment_expires_at);
+
+
+--
+-- TOC entry 5508 (class 1259 OID 31680)
 -- Name: ticket_transfer_ticket_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7053,7 +8378,7 @@ CREATE INDEX ticket_transfer_ticket_id_idx ON public.ticket_transfer USING btree
 
 
 --
--- TOC entry 5380 (class 1259 OID 25009)
+-- TOC entry 5432 (class 1259 OID 25009)
 -- Name: user_email_key; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7061,7 +8386,7 @@ CREATE UNIQUE INDEX user_email_key ON public."user" USING btree (email);
 
 
 --
--- TOC entry 5459 (class 1259 OID 31682)
+-- TOC entry 5519 (class 1259 OID 31682)
 -- Name: wishlist_movie_id_idx; Type: INDEX; Schema: public; Owner: postgres
 --
 
@@ -7069,7 +8394,7 @@ CREATE INDEX wishlist_movie_id_idx ON public.wishlist USING btree (movie_id);
 
 
 --
--- TOC entry 5505 (class 2606 OID 25096)
+-- TOC entry 5582 (class 2606 OID 25096)
 -- Name: booking_combo booking_combo_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7078,7 +8403,7 @@ ALTER TABLE ONLY public.booking_combo
 
 
 --
--- TOC entry 5506 (class 2606 OID 25101)
+-- TOC entry 5583 (class 2606 OID 25101)
 -- Name: booking_combo booking_combo_combo_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7087,7 +8412,7 @@ ALTER TABLE ONLY public.booking_combo
 
 
 --
--- TOC entry 5507 (class 2606 OID 25106)
+-- TOC entry 5584 (class 2606 OID 25106)
 -- Name: booking_food booking_food_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7096,7 +8421,7 @@ ALTER TABLE ONLY public.booking_food
 
 
 --
--- TOC entry 5508 (class 2606 OID 25111)
+-- TOC entry 5585 (class 2606 OID 25111)
 -- Name: booking_food booking_food_food_item_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7105,7 +8430,7 @@ ALTER TABLE ONLY public.booking_food
 
 
 --
--- TOC entry 5503 (class 2606 OID 25086)
+-- TOC entry 5580 (class 2606 OID 25086)
 -- Name: booking_seat booking_seat_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7114,7 +8439,7 @@ ALTER TABLE ONLY public.booking_seat
 
 
 --
--- TOC entry 5504 (class 2606 OID 25091)
+-- TOC entry 5581 (class 2606 OID 25091)
 -- Name: booking_seat booking_seat_seat_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7123,7 +8448,7 @@ ALTER TABLE ONLY public.booking_seat
 
 
 --
--- TOC entry 5501 (class 2606 OID 25081)
+-- TOC entry 5578 (class 2606 OID 25081)
 -- Name: booking booking_showtime_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7132,7 +8457,7 @@ ALTER TABLE ONLY public.booking
 
 
 --
--- TOC entry 5502 (class 2606 OID 25076)
+-- TOC entry 5579 (class 2606 OID 25076)
 -- Name: booking booking_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7141,7 +8466,16 @@ ALTER TABLE ONLY public.booking
 
 
 --
--- TOC entry 5488 (class 2606 OID 31656)
+-- TOC entry 5604 (class 2606 OID 70608)
+-- Name: idempotency_key idempotency_key_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.idempotency_key
+    ADD CONSTRAINT idempotency_key_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- TOC entry 5565 (class 2606 OID 31656)
 -- Name: movie movie_age_rating_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7150,7 +8484,7 @@ ALTER TABLE ONLY public.movie
 
 
 --
--- TOC entry 5491 (class 2606 OID 32160)
+-- TOC entry 5568 (class 2606 OID 32160)
 -- Name: movie_cast movie_cast_cast_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7159,7 +8493,7 @@ ALTER TABLE ONLY public.movie_cast
 
 
 --
--- TOC entry 5492 (class 2606 OID 32155)
+-- TOC entry 5569 (class 2606 OID 32155)
 -- Name: movie_cast movie_cast_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7168,7 +8502,7 @@ ALTER TABLE ONLY public.movie_cast
 
 
 --
--- TOC entry 5489 (class 2606 OID 25026)
+-- TOC entry 5566 (class 2606 OID 25026)
 -- Name: movie_genre movie_genre_genre_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7177,7 +8511,7 @@ ALTER TABLE ONLY public.movie_genre
 
 
 --
--- TOC entry 5490 (class 2606 OID 32150)
+-- TOC entry 5567 (class 2606 OID 32150)
 -- Name: movie_genre movie_genre_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7186,7 +8520,16 @@ ALTER TABLE ONLY public.movie_genre
 
 
 --
--- TOC entry 5518 (class 2606 OID 32220)
+-- TOC entry 5609 (class 2606 OID 136275)
+-- Name: movie_research_candidate movie_research_candidate_imported_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.movie_research_candidate
+    ADD CONSTRAINT movie_research_candidate_imported_movie_id_fkey FOREIGN KEY (imported_movie_id) REFERENCES public.movie(id) ON UPDATE CASCADE ON DELETE SET NULL;
+
+
+--
+-- TOC entry 5596 (class 2606 OID 32220)
 -- Name: notification notification_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7195,7 +8538,7 @@ ALTER TABLE ONLY public.notification
 
 
 --
--- TOC entry 5509 (class 2606 OID 32185)
+-- TOC entry 5586 (class 2606 OID 32185)
 -- Name: payment payment_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7204,7 +8547,16 @@ ALTER TABLE ONLY public.payment
 
 
 --
--- TOC entry 5519 (class 2606 OID 25184)
+-- TOC entry 5587 (class 2606 OID 125062)
+-- Name: payment payment_transfer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.payment
+    ADD CONSTRAINT payment_transfer_id_fkey FOREIGN KEY (transfer_id) REFERENCES public.ticket_transfer(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 5597 (class 2606 OID 25184)
 -- Name: refresh_token refresh_token_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7213,7 +8565,7 @@ ALTER TABLE ONLY public.refresh_token
 
 
 --
--- TOC entry 5513 (class 2606 OID 32195)
+-- TOC entry 5591 (class 2606 OID 32195)
 -- Name: refund refund_payment_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7222,7 +8574,7 @@ ALTER TABLE ONLY public.refund
 
 
 --
--- TOC entry 5514 (class 2606 OID 32205)
+-- TOC entry 5592 (class 2606 OID 32205)
 -- Name: review review_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7231,7 +8583,7 @@ ALTER TABLE ONLY public.review
 
 
 --
--- TOC entry 5515 (class 2606 OID 32200)
+-- TOC entry 5593 (class 2606 OID 32200)
 -- Name: review review_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7240,7 +8592,25 @@ ALTER TABLE ONLY public.review
 
 
 --
--- TOC entry 5493 (class 2606 OID 32165)
+-- TOC entry 5607 (class 2606 OID 136241)
+-- Name: review_vote review_vote_review_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.review_vote
+    ADD CONSTRAINT review_vote_review_id_fkey FOREIGN KEY (review_id) REFERENCES public.review(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- TOC entry 5608 (class 2606 OID 136246)
+-- Name: review_vote review_vote_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.review_vote
+    ADD CONSTRAINT review_vote_user_id_fkey FOREIGN KEY (user_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- TOC entry 5570 (class 2606 OID 32165)
 -- Name: room room_cinema_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7249,7 +8619,7 @@ ALTER TABLE ONLY public.room
 
 
 --
--- TOC entry 5496 (class 2606 OID 32175)
+-- TOC entry 5573 (class 2606 OID 32175)
 -- Name: room_seat_config room_seat_config_room_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7258,7 +8628,7 @@ ALTER TABLE ONLY public.room_seat_config
 
 
 --
--- TOC entry 5497 (class 2606 OID 25061)
+-- TOC entry 5574 (class 2606 OID 25061)
 -- Name: room_seat_config room_seat_config_seat_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7267,7 +8637,7 @@ ALTER TABLE ONLY public.room_seat_config
 
 
 --
--- TOC entry 5520 (class 2606 OID 26304)
+-- TOC entry 5598 (class 2606 OID 26304)
 -- Name: seat_reservation seat_reservation_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7276,7 +8646,7 @@ ALTER TABLE ONLY public.seat_reservation
 
 
 --
--- TOC entry 5521 (class 2606 OID 32180)
+-- TOC entry 5599 (class 2606 OID 32180)
 -- Name: seat_reservation seat_reservation_seat_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7285,7 +8655,7 @@ ALTER TABLE ONLY public.seat_reservation
 
 
 --
--- TOC entry 5522 (class 2606 OID 26289)
+-- TOC entry 5600 (class 2606 OID 26289)
 -- Name: seat_reservation seat_reservation_showtime_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7294,7 +8664,7 @@ ALTER TABLE ONLY public.seat_reservation
 
 
 --
--- TOC entry 5523 (class 2606 OID 26299)
+-- TOC entry 5601 (class 2606 OID 26299)
 -- Name: seat_reservation seat_reservation_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7303,7 +8673,7 @@ ALTER TABLE ONLY public.seat_reservation
 
 
 --
--- TOC entry 5494 (class 2606 OID 32170)
+-- TOC entry 5571 (class 2606 OID 32170)
 -- Name: seat seat_room_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7312,7 +8682,7 @@ ALTER TABLE ONLY public.seat
 
 
 --
--- TOC entry 5495 (class 2606 OID 25051)
+-- TOC entry 5572 (class 2606 OID 25051)
 -- Name: seat seat_seat_type_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7321,7 +8691,7 @@ ALTER TABLE ONLY public.seat
 
 
 --
--- TOC entry 5498 (class 2606 OID 31661)
+-- TOC entry 5575 (class 2606 OID 31661)
 -- Name: showtime showtime_format_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7330,7 +8700,7 @@ ALTER TABLE ONLY public.showtime
 
 
 --
--- TOC entry 5499 (class 2606 OID 25066)
+-- TOC entry 5576 (class 2606 OID 25066)
 -- Name: showtime showtime_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7339,7 +8709,7 @@ ALTER TABLE ONLY public.showtime
 
 
 --
--- TOC entry 5500 (class 2606 OID 25071)
+-- TOC entry 5577 (class 2606 OID 25071)
 -- Name: showtime showtime_room_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7348,7 +8718,7 @@ ALTER TABLE ONLY public.showtime
 
 
 --
--- TOC entry 5524 (class 2606 OID 28581)
+-- TOC entry 5602 (class 2606 OID 28581)
 -- Name: ticket ticket_booking_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7357,7 +8727,25 @@ ALTER TABLE ONLY public.ticket
 
 
 --
--- TOC entry 5525 (class 2606 OID 28586)
+-- TOC entry 5605 (class 2606 OID 97562)
+-- Name: ticket_modification ticket_modification_actor_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ticket_modification
+    ADD CONSTRAINT ticket_modification_actor_id_fkey FOREIGN KEY (actor_id) REFERENCES public."user"(id) ON UPDATE CASCADE ON DELETE RESTRICT;
+
+
+--
+-- TOC entry 5606 (class 2606 OID 97557)
+-- Name: ticket_modification ticket_modification_ticket_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
+--
+
+ALTER TABLE ONLY public.ticket_modification
+    ADD CONSTRAINT ticket_modification_ticket_id_fkey FOREIGN KEY (ticket_id) REFERENCES public.ticket(id) ON UPDATE CASCADE ON DELETE CASCADE;
+
+
+--
+-- TOC entry 5603 (class 2606 OID 28586)
 -- Name: ticket ticket_owner_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7366,7 +8754,7 @@ ALTER TABLE ONLY public.ticket
 
 
 --
--- TOC entry 5510 (class 2606 OID 25131)
+-- TOC entry 5588 (class 2606 OID 25131)
 -- Name: ticket_transfer ticket_transfer_recipient_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7375,25 +8763,7 @@ ALTER TABLE ONLY public.ticket_transfer
 
 
 --
--- TOC entry 5526 (class 2606 OID 32144)
--- Name: ticket_transfer_seat ticket_transfer_seat_seat_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.ticket_transfer_seat
-    ADD CONSTRAINT ticket_transfer_seat_seat_id_fkey FOREIGN KEY (seat_id) REFERENCES public.seat(id) ON UPDATE CASCADE ON DELETE RESTRICT;
-
-
---
--- TOC entry 5527 (class 2606 OID 32139)
--- Name: ticket_transfer_seat ticket_transfer_seat_transfer_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
---
-
-ALTER TABLE ONLY public.ticket_transfer_seat
-    ADD CONSTRAINT ticket_transfer_seat_transfer_id_fkey FOREIGN KEY (transfer_id) REFERENCES public.ticket_transfer(id) ON UPDATE CASCADE ON DELETE CASCADE;
-
-
---
--- TOC entry 5511 (class 2606 OID 25126)
+-- TOC entry 5589 (class 2606 OID 25126)
 -- Name: ticket_transfer ticket_transfer_sender_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7402,7 +8772,7 @@ ALTER TABLE ONLY public.ticket_transfer
 
 
 --
--- TOC entry 5512 (class 2606 OID 32190)
+-- TOC entry 5590 (class 2606 OID 32190)
 -- Name: ticket_transfer ticket_transfer_ticket_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7411,7 +8781,7 @@ ALTER TABLE ONLY public.ticket_transfer
 
 
 --
--- TOC entry 5516 (class 2606 OID 32215)
+-- TOC entry 5594 (class 2606 OID 32215)
 -- Name: wishlist wishlist_movie_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7420,7 +8790,7 @@ ALTER TABLE ONLY public.wishlist
 
 
 --
--- TOC entry 5517 (class 2606 OID 32210)
+-- TOC entry 5595 (class 2606 OID 32210)
 -- Name: wishlist wishlist_user_id_fkey; Type: FK CONSTRAINT; Schema: public; Owner: postgres
 --
 
@@ -7429,7 +8799,7 @@ ALTER TABLE ONLY public.wishlist
 
 
 --
--- TOC entry 5712 (class 0 OID 0)
+-- TOC entry 5799 (class 0 OID 0)
 -- Dependencies: 6
 -- Name: SCHEMA public; Type: ACL; Schema: -; Owner: postgres
 --
@@ -7439,7 +8809,7 @@ GRANT USAGE ON SCHEMA public TO mcp_ro;
 
 
 --
--- TOC entry 5714 (class 0 OID 0)
+-- TOC entry 5801 (class 0 OID 0)
 -- Dependencies: 220
 -- Name: TABLE _prisma_migrations; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7448,7 +8818,7 @@ GRANT SELECT ON TABLE public._prisma_migrations TO mcp_ro;
 
 
 --
--- TOC entry 5715 (class 0 OID 0)
+-- TOC entry 5802 (class 0 OID 0)
 -- Dependencies: 247
 -- Name: TABLE age_rating; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7457,7 +8827,7 @@ GRANT SELECT ON TABLE public.age_rating TO mcp_ro;
 
 
 --
--- TOC entry 5716 (class 0 OID 0)
+-- TOC entry 5803 (class 0 OID 0)
 -- Dependencies: 233
 -- Name: TABLE booking; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7466,7 +8836,7 @@ GRANT SELECT ON TABLE public.booking TO mcp_ro;
 
 
 --
--- TOC entry 5717 (class 0 OID 0)
+-- TOC entry 5804 (class 0 OID 0)
 -- Dependencies: 236
 -- Name: TABLE booking_combo; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7475,7 +8845,7 @@ GRANT SELECT ON TABLE public.booking_combo TO mcp_ro;
 
 
 --
--- TOC entry 5718 (class 0 OID 0)
+-- TOC entry 5805 (class 0 OID 0)
 -- Dependencies: 238
 -- Name: TABLE booking_food; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7484,7 +8854,7 @@ GRANT SELECT ON TABLE public.booking_food TO mcp_ro;
 
 
 --
--- TOC entry 5719 (class 0 OID 0)
+-- TOC entry 5806 (class 0 OID 0)
 -- Dependencies: 234
 -- Name: TABLE booking_seat; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7493,7 +8863,7 @@ GRANT SELECT ON TABLE public.booking_seat TO mcp_ro;
 
 
 --
--- TOC entry 5720 (class 0 OID 0)
+-- TOC entry 5807 (class 0 OID 0)
 -- Dependencies: 225
 -- Name: TABLE cast_member; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7502,7 +8872,7 @@ GRANT SELECT ON TABLE public.cast_member TO mcp_ro;
 
 
 --
--- TOC entry 5721 (class 0 OID 0)
+-- TOC entry 5808 (class 0 OID 0)
 -- Dependencies: 227
 -- Name: TABLE cinema; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7511,7 +8881,7 @@ GRANT SELECT ON TABLE public.cinema TO mcp_ro;
 
 
 --
--- TOC entry 5722 (class 0 OID 0)
+-- TOC entry 5809 (class 0 OID 0)
 -- Dependencies: 235
 -- Name: TABLE combo; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7520,7 +8890,7 @@ GRANT SELECT ON TABLE public.combo TO mcp_ro;
 
 
 --
--- TOC entry 5723 (class 0 OID 0)
+-- TOC entry 5810 (class 0 OID 0)
 -- Dependencies: 237
 -- Name: TABLE food_item; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7529,7 +8899,7 @@ GRANT SELECT ON TABLE public.food_item TO mcp_ro;
 
 
 --
--- TOC entry 5724 (class 0 OID 0)
+-- TOC entry 5811 (class 0 OID 0)
 -- Dependencies: 246
 -- Name: TABLE format; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7538,7 +8908,7 @@ GRANT SELECT ON TABLE public.format TO mcp_ro;
 
 
 --
--- TOC entry 5725 (class 0 OID 0)
+-- TOC entry 5812 (class 0 OID 0)
 -- Dependencies: 223
 -- Name: TABLE genre; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7547,7 +8917,16 @@ GRANT SELECT ON TABLE public.genre TO mcp_ro;
 
 
 --
--- TOC entry 5726 (class 0 OID 0)
+-- TOC entry 5813 (class 0 OID 0)
+-- Dependencies: 250
+-- Name: TABLE idempotency_key; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.idempotency_key TO mcp_ro;
+
+
+--
+-- TOC entry 5814 (class 0 OID 0)
 -- Dependencies: 222
 -- Name: TABLE movie; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7556,7 +8935,7 @@ GRANT SELECT ON TABLE public.movie TO mcp_ro;
 
 
 --
--- TOC entry 5727 (class 0 OID 0)
+-- TOC entry 5815 (class 0 OID 0)
 -- Dependencies: 226
 -- Name: TABLE movie_cast; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7565,7 +8944,7 @@ GRANT SELECT ON TABLE public.movie_cast TO mcp_ro;
 
 
 --
--- TOC entry 5728 (class 0 OID 0)
+-- TOC entry 5816 (class 0 OID 0)
 -- Dependencies: 224
 -- Name: TABLE movie_genre; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7574,7 +8953,25 @@ GRANT SELECT ON TABLE public.movie_genre TO mcp_ro;
 
 
 --
--- TOC entry 5729 (class 0 OID 0)
+-- TOC entry 5817 (class 0 OID 0)
+-- Dependencies: 254
+-- Name: TABLE movie_research_candidate; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.movie_research_candidate TO mcp_ro;
+
+
+--
+-- TOC entry 5818 (class 0 OID 0)
+-- Dependencies: 255
+-- Name: TABLE movie_research_run; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.movie_research_run TO mcp_ro;
+
+
+--
+-- TOC entry 5819 (class 0 OID 0)
 -- Dependencies: 244
 -- Name: TABLE notification; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7583,7 +8980,7 @@ GRANT SELECT ON TABLE public.notification TO mcp_ro;
 
 
 --
--- TOC entry 5730 (class 0 OID 0)
+-- TOC entry 5820 (class 0 OID 0)
 -- Dependencies: 239
 -- Name: TABLE payment; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7592,7 +8989,16 @@ GRANT SELECT ON TABLE public.payment TO mcp_ro;
 
 
 --
--- TOC entry 5731 (class 0 OID 0)
+-- TOC entry 5821 (class 0 OID 0)
+-- Dependencies: 251
+-- Name: TABLE payment_method; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.payment_method TO mcp_ro;
+
+
+--
+-- TOC entry 5822 (class 0 OID 0)
 -- Dependencies: 245
 -- Name: TABLE refresh_token; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7601,7 +9007,7 @@ GRANT SELECT ON TABLE public.refresh_token TO mcp_ro;
 
 
 --
--- TOC entry 5732 (class 0 OID 0)
+-- TOC entry 5823 (class 0 OID 0)
 -- Dependencies: 241
 -- Name: TABLE refund; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7610,7 +9016,7 @@ GRANT SELECT ON TABLE public.refund TO mcp_ro;
 
 
 --
--- TOC entry 5733 (class 0 OID 0)
+-- TOC entry 5824 (class 0 OID 0)
 -- Dependencies: 242
 -- Name: TABLE review; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7619,7 +9025,16 @@ GRANT SELECT ON TABLE public.review TO mcp_ro;
 
 
 --
--- TOC entry 5734 (class 0 OID 0)
+-- TOC entry 5825 (class 0 OID 0)
+-- Dependencies: 253
+-- Name: TABLE review_vote; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.review_vote TO mcp_ro;
+
+
+--
+-- TOC entry 5826 (class 0 OID 0)
 -- Dependencies: 228
 -- Name: TABLE room; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7628,7 +9043,7 @@ GRANT SELECT ON TABLE public.room TO mcp_ro;
 
 
 --
--- TOC entry 5735 (class 0 OID 0)
+-- TOC entry 5827 (class 0 OID 0)
 -- Dependencies: 231
 -- Name: TABLE room_seat_config; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7637,7 +9052,7 @@ GRANT SELECT ON TABLE public.room_seat_config TO mcp_ro;
 
 
 --
--- TOC entry 5736 (class 0 OID 0)
+-- TOC entry 5828 (class 0 OID 0)
 -- Dependencies: 230
 -- Name: TABLE seat; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7646,7 +9061,7 @@ GRANT SELECT ON TABLE public.seat TO mcp_ro;
 
 
 --
--- TOC entry 5737 (class 0 OID 0)
+-- TOC entry 5829 (class 0 OID 0)
 -- Dependencies: 248
 -- Name: TABLE seat_reservation; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7655,7 +9070,7 @@ GRANT SELECT ON TABLE public.seat_reservation TO mcp_ro;
 
 
 --
--- TOC entry 5738 (class 0 OID 0)
+-- TOC entry 5830 (class 0 OID 0)
 -- Dependencies: 229
 -- Name: TABLE seat_type; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7664,7 +9079,7 @@ GRANT SELECT ON TABLE public.seat_type TO mcp_ro;
 
 
 --
--- TOC entry 5739 (class 0 OID 0)
+-- TOC entry 5831 (class 0 OID 0)
 -- Dependencies: 232
 -- Name: TABLE showtime; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7673,7 +9088,7 @@ GRANT SELECT ON TABLE public.showtime TO mcp_ro;
 
 
 --
--- TOC entry 5740 (class 0 OID 0)
+-- TOC entry 5832 (class 0 OID 0)
 -- Dependencies: 249
 -- Name: TABLE ticket; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7682,7 +9097,16 @@ GRANT SELECT ON TABLE public.ticket TO mcp_ro;
 
 
 --
--- TOC entry 5741 (class 0 OID 0)
+-- TOC entry 5833 (class 0 OID 0)
+-- Dependencies: 252
+-- Name: TABLE ticket_modification; Type: ACL; Schema: public; Owner: postgres
+--
+
+GRANT SELECT ON TABLE public.ticket_modification TO mcp_ro;
+
+
+--
+-- TOC entry 5834 (class 0 OID 0)
 -- Dependencies: 240
 -- Name: TABLE ticket_transfer; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7691,16 +9115,7 @@ GRANT SELECT ON TABLE public.ticket_transfer TO mcp_ro;
 
 
 --
--- TOC entry 5742 (class 0 OID 0)
--- Dependencies: 250
--- Name: TABLE ticket_transfer_seat; Type: ACL; Schema: public; Owner: postgres
---
-
-GRANT SELECT ON TABLE public.ticket_transfer_seat TO mcp_ro;
-
-
---
--- TOC entry 5743 (class 0 OID 0)
+-- TOC entry 5835 (class 0 OID 0)
 -- Dependencies: 221
 -- Name: TABLE "user"; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7709,7 +9124,7 @@ GRANT SELECT ON TABLE public."user" TO mcp_ro;
 
 
 --
--- TOC entry 5744 (class 0 OID 0)
+-- TOC entry 5836 (class 0 OID 0)
 -- Dependencies: 243
 -- Name: TABLE wishlist; Type: ACL; Schema: public; Owner: postgres
 --
@@ -7718,7 +9133,7 @@ GRANT SELECT ON TABLE public.wishlist TO mcp_ro;
 
 
 --
--- TOC entry 2494 (class 826 OID 48602)
+-- TOC entry 2523 (class 826 OID 48602)
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: postgres
 --
 
@@ -7726,18 +9141,18 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON SEQU
 
 
 --
--- TOC entry 2493 (class 826 OID 48601)
+-- TOC entry 2522 (class 826 OID 48601)
 -- Name: DEFAULT PRIVILEGES FOR TABLES; Type: DEFAULT ACL; Schema: public; Owner: postgres
 --
 
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT SELECT ON TABLES TO mcp_ro;
 
 
--- Completed on 2026-10-21 17:04:58
+-- Completed on 2026-11-07 15:43:21
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict yyXCGpjGgiVqi3wq0CIJrOvR3GhC4A5hvqi9ENO3FVRQqbEPqEwGhS0qqcYIhdh
+\unrestrict pS4TukitQkJG0PyJyKzAoE0Xp0LSA8nfmEucPXFK9hYXvtogO5uiLlkfaSbrTpd
 
