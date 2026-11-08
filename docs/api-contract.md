@@ -177,7 +177,7 @@ Exact-email recipient lookup for ticket transfer — the transferor confirms who
 
 ### Admin movie research
 
-`GET /api/v1/admin/movie-research/candidates?status=pending` returns up to 100 candidates from TMDB; `GET /api/v1/admin/movie-research/runs` returns the latest 10 jobs. `POST /api/v1/admin/movie-research/runs` starts an asynchronous discovery run. `PATCH /api/v1/admin/movie-research/candidates/:id` accepts `{ "status": "pending" | "rejected" }`. `POST /api/v1/admin/movie-research/candidates/:id/import` creates the movie through the regular movie service and links the candidate. Every endpoint requires the `ADMIN` role. The daily job runs at 06:00 Asia/Bangkok when `MOVIE_RESEARCH_ENABLED=true`.
+`GET /api/v1/admin/movie-research/candidates?status=pending` returns up to 100 candidates from TMDB; `GET /api/v1/admin/movie-research/runs` returns the latest 10 jobs; `GET /api/v1/admin/movie-research/models` lists free OpenRouter models for the run picker (cached 10 min). `POST /api/v1/admin/movie-research/runs` accepts `{ "model"?: string }` and starts an asynchronous discovery run; `POST /api/v1/admin/movie-research/runs/:id/pause|resume|stop` controls the single in-flight run (statuses `running | paused | completed | failed | stopped`, live counters on `processed`/`discovered`/`enriched`). `PATCH /api/v1/admin/movie-research/candidates/:id` accepts `{ "status": "pending" | "rejected" }`. `POST /api/v1/admin/movie-research/candidates/:id/import` creates the movie through the regular movie service and links the candidate. Every endpoint requires the `ADMIN` role. The daily job runs at 06:00 Asia/Bangkok when `MOVIE_RESEARCH_ENABLED=true`.
 
 ### `GET /api/v1/movies`
 
