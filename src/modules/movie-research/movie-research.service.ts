@@ -11,6 +11,17 @@ import { MoviesService } from '../movies/movies.service';
 import { CreateMovieDto } from '../movies/dto/create-movie.dto';
 import { MovieResearchRepository } from './movie-research.repository';
 import { pickTrailerUrl, type TmdbVideo } from './utils/tmdb-trailer.util';
+import { filter, map, type Observable, Subject } from 'rxjs';
+
+type ResearchRunEvent = {
+  type: 'candidate' | 'progress' | 'done';
+  runId: string;
+  candidate?: unknown;
+  processed?: number;
+  discovered?: number;
+  enriched?: number;
+  status?: string;
+};
 
 type TmdbMovie = {
   id: number;
@@ -40,6 +51,17 @@ export class MovieResearchService {
   private readonly logger = new Logger(MovieResearchService.name);
   private running = false;
   private backfilling = false;
+  private paused = false;
+  private stopped = false;
+  private activeRunId: string | null = null;
+  private runAbort: AbortController | null = null;
+  private modelsCache: {
+    at: number;
+    models: { id: string; name: string }[];
+  } | null = null;
+  // Hot subject shared by every SSE subscriber; events carry runId so a
+  // stream only sees its own run. Never completed — runs are sequential.
+  private readonly runEvents = new Subject<ResearchRunEvent>();
 
   constructor(
     private readonly repo: MovieResearchRepository,
@@ -62,6 +84,37 @@ export class MovieResearchService {
     await this.runResearch();
   }
 
+  /** Free OpenRouter models for the admin picker; cached 10 min — the catalog
+   *  changes slowly and the endpoint is public but rate-limited. */
+  async listModels() {
+    const cached = this.modelsCache;
+    if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.models;
+    const response = await fetch('https://openrouter.ai/api/v1/models', {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!response.ok)
+      throw new Error(`OpenRouter models returned ${response.status}`);
+    const payload = (await response.json()) as {
+      data?: {
+        id: string;
+        name: string;
+        pricing?: { prompt?: string; completion?: string };
+      }[];
+    };
+    const models = (payload.data ?? [])
+      .filter((model) => {
+        const isFreeTag = model.id.endsWith(':free');
+        const isZeroPriced =
+          Number(model.pricing?.prompt ?? 1) === 0 &&
+          Number(model.pricing?.completion ?? 1) === 0;
+        return isFreeTag || isZeroPriced;
+      })
+      .map((model) => ({ id: model.id, name: model.name || model.id }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    this.modelsCache = { at: Date.now(), models };
+    return models;
+  }
+
   async listCandidates(status?: string) {
     return this.repo.candidates(status);
   }
@@ -69,7 +122,7 @@ export class MovieResearchService {
     return this.repo.recentRuns();
   }
 
-  runNow() {
+  runNow(model?: string) {
     if (
       !this.config.get('TMDB_API_KEY') ||
       !this.config.get('OPENROUTER_API_KEY')
@@ -82,10 +135,51 @@ export class MovieResearchService {
       throw new BadRequestException(
         'A movie research run is already in progress',
       );
-    void this.runResearch().catch((error) =>
+    void this.runResearch(model).catch((error) =>
       this.logger.error(`Manual movie research failed: ${String(error)}`),
     );
     return { status: 'started' };
+  }
+
+  /** Pause/resume/stop apply to the single in-flight run — the service only
+   *  ever runs one at a time (`this.running`), so the id is just a guard. */
+  private requireActiveRun(id: string) {
+    if (!this.running || this.activeRunId !== id)
+      throw new BadRequestException('No matching research run is in progress');
+  }
+
+  async pauseRun(id: string) {
+    this.requireActiveRun(id);
+    if (this.paused) return { status: 'paused' };
+    this.paused = true;
+    await this.repo.setRunStatus(id, 'paused');
+    return { status: 'paused' };
+  }
+
+  async resumeRun(id: string) {
+    this.requireActiveRun(id);
+    if (!this.paused) return { status: 'running' };
+    this.paused = false;
+    await this.repo.setRunStatus(id, 'running');
+    return { status: 'running' };
+  }
+
+  stopRun(id: string) {
+    this.requireActiveRun(id);
+    this.stopped = true;
+    this.paused = false;
+    // Abort whichever provider call is in flight; the loop breaks at the next
+    // iteration boundary and finishes the run row as 'stopped'.
+    this.runAbort?.abort();
+    return { status: 'stopping' };
+  }
+
+  /** SSE feed for one run — candidates/progress/done pushed as they happen. */
+  runEventStream(runId: string): Observable<{ data: ResearchRunEvent }> {
+    return this.runEvents.pipe(
+      filter((event) => event.runId === runId),
+      map((event) => ({ data: event })),
+    );
   }
 
   /**
@@ -171,18 +265,32 @@ export class MovieResearchService {
     return pickTrailerUrl(detail.videos);
   }
 
-  private async runResearch() {
+  /** Blocks the run loop while paused; stop releases it immediately. */
+  private async waitIfPaused() {
+    while (this.paused && !this.stopped) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+  }
+
+  private async runResearch(modelOverride?: string) {
     if (this.running)
       throw new BadRequestException(
         'A movie research run is already in progress',
       );
     this.running = true;
+    this.paused = false;
+    this.stopped = false;
+    this.activeRunId = null;
+    this.runAbort = new AbortController();
+    const model = modelOverride ?? this.config.get<string>('OPENROUTER_MODEL');
     let run: Awaited<ReturnType<MovieResearchRepository['createRun']>> | null =
       null;
     let discovered = 0;
     let enriched = 0;
+    let processed = 0;
     try {
-      run = await this.repo.createRun();
+      run = await this.repo.createRun(model ?? undefined);
+      this.activeRunId = run.id;
       const source = new Map<number, Set<string>>();
       const normalize = (title: string) =>
         title
@@ -193,29 +301,58 @@ export class MovieResearchService {
       const existingTitles = new Set(
         (await this.repo.movieTitles()).map((movie) => normalize(movie.title)),
       );
+      // Upcoming only: now_playing leaks already-released titles, and TMDB's
+      // popularity sort has no date bound — the window keeps "sắp chiếu"
+      // honest (today → +90 days).
+      const today = new Date().toISOString().slice(0, 10);
+      const horizon = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
       for (const region of ['GLOBAL', 'VN']) {
-        for (const category of ['upcoming', 'now_playing']) {
-          const movies = await this.fetchTmdb<{ results: TmdbMovie[] }>(
-            `/movie/${category}`,
-            {
-              language: 'en-US',
-              ...(region === 'GLOBAL' ? {} : { region }),
-            },
-          );
-          for (const item of movies.results ?? []) {
-            if (!source.has(item.id)) source.set(item.id, new Set());
-            source.get(item.id)!.add(`${region}:${category}`);
-          }
+        const movies = await this.fetchTmdb<{ results: TmdbMovie[] }>(
+          '/movie/upcoming',
+          {
+            language: 'en-US',
+            primary_release_date_gte: today,
+            primary_release_date_lte: horizon,
+            ...(region === 'GLOBAL' ? {} : { region }),
+          },
+          this.runAbort?.signal,
+        );
+        for (const item of movies.results ?? []) {
+          if (!source.has(item.id)) source.set(item.id, new Set());
+          source.get(item.id)!.add(`${region}:upcoming`);
         }
       }
 
       const seenTitles = new Set(existingTitles);
       for (const [tmdbId, markets] of [...source.entries()].slice(0, 20)) {
+        await this.waitIfPaused();
+        if (this.stopped) break;
+        processed++;
+        // `continue` paths below would skip a bottom-of-loop write, so the
+        // counters are flushed up front — one iteration of lag at most.
+        await this.repo.updateRunProgress(run.id, {
+          discovered,
+          enriched,
+          processed,
+        });
+        this.runEvents.next({
+          type: 'progress',
+          runId: run.id,
+          processed,
+          discovered,
+          enriched,
+        });
         try {
-          const detail = await this.fetchTmdb<TmdbDetails>(`/movie/${tmdbId}`, {
-            language: 'en-US',
-            append_to_response: 'credits,release_dates,videos',
-          });
+          const detail = await this.fetchTmdb<TmdbDetails>(
+            `/movie/${tmdbId}`,
+            {
+              language: 'en-US',
+              append_to_response: 'credits,release_dates,videos',
+            },
+            this.runAbort?.signal,
+          );
           if (
             seenTitles.has(normalize(detail.title)) ||
             (detail.original_title &&
@@ -230,14 +367,19 @@ export class MovieResearchService {
             confidence: 0,
           };
           try {
-            ai = await this.enrich(detail, genres);
+            ai = await this.enrich(
+              detail,
+              genres,
+              model,
+              this.runAbort?.signal,
+            );
             enriched++;
           } catch (error) {
             this.logger.warn(
               `AI enrichment failed for TMDB movie ${tmdbId}: ${String(error)}`,
             );
           }
-          await this.repo.upsertCandidate(tmdbId, {
+          const saved = await this.repo.upsertCandidate(tmdbId, {
             tmdbId,
             title: detail.title,
             originalTitle: detail.original_title ?? null,
@@ -260,9 +402,14 @@ export class MovieResearchService {
             sourceUrl: `https://www.themoviedb.org/movie/${tmdbId}`,
             aiReason: ai.reason,
             aiConfidence: ai.confidence,
-            aiModel: this.config.get('OPENROUTER_MODEL'),
+            aiModel: model ?? null,
             status: 'pending',
             importedMovieId: null,
+          });
+          this.runEvents.next({
+            type: 'candidate',
+            runId: run.id,
+            candidate: saved,
           });
           seenTitles.add(normalize(detail.title));
           if (detail.original_title)
@@ -274,35 +421,54 @@ export class MovieResearchService {
           );
         }
       }
+      const finalStatus = this.stopped ? 'stopped' : 'completed';
       await this.repo.finishRun(run.id, {
-        status: 'completed',
+        status: finalStatus,
         discovered,
         enriched,
+        processed,
       });
-      return { id: run.id, status: 'completed', discovered, enriched };
+      this.runEvents.next({ type: 'done', runId: run.id, status: finalStatus });
+      return { id: run.id, status: finalStatus, discovered, enriched };
     } catch (error) {
-      if (run)
+      if (run) {
         await this.repo.finishRun(run.id, {
           status: 'failed',
           discovered,
           enriched,
+          processed,
           error: String(error).slice(0, 2000),
         });
+        this.runEvents.next({
+          type: 'done',
+          runId: run.id,
+          status: 'failed',
+        });
+      }
       throw error;
     } finally {
       this.running = false;
+      this.paused = false;
+      this.stopped = false;
+      this.activeRunId = null;
+      this.runAbort = null;
     }
   }
 
   private async fetchTmdb<T>(
     path: string,
     params: Record<string, string>,
+    signal?: AbortSignal,
   ): Promise<T> {
     const url = new URL(`${this.config.get('TMDB_API_BASE_URL')}${path}`);
     url.searchParams.set('api_key', this.config.get('TMDB_API_KEY')!);
     for (const [key, value] of Object.entries(params))
       url.searchParams.set(key, value);
-    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const response = await fetch(url, {
+      signal: signal
+        ? AbortSignal.any([signal, AbortSignal.timeout(15_000)])
+        : AbortSignal.timeout(15_000),
+    });
     if (!response.ok) throw new Error(`TMDB returned ${response.status}`);
     return response.json() as Promise<T>;
   }
@@ -325,6 +491,8 @@ export class MovieResearchService {
   private async enrich(
     movie: TmdbDetails,
     genres: string[],
+    model: string | undefined,
+    signal?: AbortSignal,
   ): Promise<{
     synopsisVi: string | null;
     reason: string;
@@ -342,7 +510,7 @@ export class MovieResearchService {
           'X-Title': 'PrimeSeat Movie Research',
         },
         body: JSON.stringify({
-          model: this.config.get<string>('OPENROUTER_MODEL'),
+          model: model ?? this.config.get<string>('OPENROUTER_MODEL'),
           temperature: 0.2,
           response_format: { type: 'json_object' },
           messages: [
@@ -362,7 +530,9 @@ export class MovieResearchService {
             },
           ],
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal: signal
+          ? AbortSignal.any([signal, AbortSignal.timeout(30_000)])
+          : AbortSignal.timeout(30_000),
       },
     );
     if (!response.ok) throw new Error(`OpenRouter returned ${response.status}`);

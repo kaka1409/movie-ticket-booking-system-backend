@@ -259,6 +259,8 @@ model MovieResearchRun {
   status         String   @default("running")
   discovered     Int      @default(0)
   enriched       Int      @default(0)
+  processed      Int      @default(0)
+  model          String?
   error          String?  @db.Text
   startedAt      DateTime @default(now()) @map("started_at") @db.Timestamptz
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz

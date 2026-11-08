@@ -6,8 +6,10 @@ import { Prisma } from 'src/generated/prisma/client';
 export class MovieResearchRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  createRun() {
-    return this.prisma.movieResearchRun.create({ data: {} });
+  createRun(model?: string) {
+    return this.prisma.movieResearchRun.create({
+      data: { model: model ?? null },
+    });
   }
 
   finishRun(
@@ -16,12 +18,31 @@ export class MovieResearchRepository {
       status: string;
       discovered?: number;
       enriched?: number;
+      processed?: number;
       error?: string;
     },
   ) {
     return this.prisma.movieResearchRun.update({
       where: { id },
       data: { ...data, finishedAt: new Date() },
+    });
+  }
+
+  setRunStatus(id: string, status: string) {
+    return this.prisma.movieResearchRun.update({
+      where: { id },
+      data: { status },
+    });
+  }
+
+  /** Live counters so polling reads real progress instead of waiting for finishRun. */
+  updateRunProgress(
+    id: string,
+    data: { discovered: number; enriched: number; processed: number },
+  ) {
+    return this.prisma.movieResearchRun.update({
+      where: { id },
+      data,
     });
   }
 

@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
   Query,
+  Sse,
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
@@ -15,6 +16,7 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { MovieResearchService } from './movie-research.service';
+import { RunResearchDto } from './dto/run-research.dto';
 import { UpdateCandidateDto } from './dto/update-candidate.dto';
 
 @ApiTags('Movie Research')
@@ -31,6 +33,17 @@ export class MovieResearchController {
     return new SuccessResponse(await this.service.listCandidates(status));
   }
 
+  @Get('models')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
+  @Roles('ADMIN')
+  @ApiOperation({
+    summary: 'Admin: list free OpenRouter models for research runs',
+  })
+  async models() {
+    return new SuccessResponse(await this.service.listModels());
+  }
+
   @Get('runs')
   @Public()
   @UseGuards(AdminReadAuthGuard)
@@ -43,8 +56,38 @@ export class MovieResearchController {
   @Post('runs')
   @Roles('ADMIN')
   @ApiOperation({ summary: 'Admin: start movie research now' })
-  run() {
-    return new SuccessResponse(this.service.runNow());
+  run(@Body() body: RunResearchDto) {
+    return new SuccessResponse(this.service.runNow(body.model));
+  }
+
+  @Sse('runs/:id/events')
+  @Public()
+  @UseGuards(AdminReadAuthGuard)
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: stream research run events (SSE)' })
+  runEvents(@Param('id', ParseUUIDPipe) id: string) {
+    return this.service.runEventStream(id);
+  }
+
+  @Post('runs/:id/pause')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: pause the in-flight research run' })
+  async pause(@Param('id', ParseUUIDPipe) id: string) {
+    return new SuccessResponse(await this.service.pauseRun(id));
+  }
+
+  @Post('runs/:id/resume')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: resume a paused research run' })
+  async resume(@Param('id', ParseUUIDPipe) id: string) {
+    return new SuccessResponse(await this.service.resumeRun(id));
+  }
+
+  @Post('runs/:id/stop')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: stop the in-flight research run' })
+  stop(@Param('id', ParseUUIDPipe) id: string) {
+    return new SuccessResponse(this.service.stopRun(id));
   }
 
   @Post('backfill-trailers')
