@@ -26,6 +26,31 @@ export class HealthController {
     private readonly redis: RedisService,
   ) {}
 
+  /**
+   * Liveness: the process answers HTTP. Must never depend on PG/Redis — a
+   * restart loop is the wrong answer to a database blip.
+   */
+  @Get('live')
+  @ApiOperation({ summary: 'Liveness probe (no dependencies)' })
+  @ApiResponse({ status: 200, description: 'Process is up' })
+  live() {
+    return { status: 'ok' };
+  }
+
+  /**
+   * Readiness: can this instance serve traffic right now? A failing dependency
+   * removes it from the load balancer without killing it.
+   */
+  @Get('ready')
+  @HealthCheck()
+  @ApiOperation({ summary: 'Readiness probe (DB + Redis connectivity)' })
+  @ApiResponse({ status: 200, description: 'All checks passing' })
+  @ApiResponse({ status: 503, description: 'One or more checks failing' })
+  ready() {
+    return this.checkDatabaseAndRedis();
+  }
+
+  /** Backwards-compatible alias: the old probes and uptime checks hit `/health`. */
   @Get()
   @HealthCheck()
   @ApiOperation({
