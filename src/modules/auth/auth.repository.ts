@@ -18,8 +18,8 @@ export class AuthRepository {
     return this.prisma.user.findUnique({ where: { email } });
   }
 
-  getUserById(id: string) {
-    return this.prisma.user.findUnique({ where: { id } });
+  getUserById(id: string, client: DatabaseClient = this.prisma) {
+    return client.user.findUnique({ where: { id } });
   }
 
   createUser(data: Prisma.UserCreateInput) {
@@ -33,15 +33,15 @@ export class AuthRepository {
     return client.refreshToken.create({ data });
   }
 
-  getRefreshToken(token: string) {
-    return this.prisma.refreshToken.findUnique({ where: { token } });
+  getRefreshToken(token: string, client: DatabaseClient = this.prisma) {
+    return client.refreshToken.findUnique({ where: { token } });
   }
 
   /** Logout: revoke by hash, returns the affected count. */
   revokeRefreshTokenByHash(token: string) {
     return this.prisma.refreshToken.updateMany({
       where: { token },
-      data: { revoked: true },
+      data: { revoked: true, revokedAt: new Date() },
     });
   }
 
@@ -52,14 +52,33 @@ export class AuthRepository {
   ) {
     return client.refreshToken.updateMany({
       where: { userId, revoked: false },
-      data: { revoked: true },
+      data: { revoked: true, revokedAt: new Date() },
     });
   }
 
-  markTokenRevoked(token: string, client: DatabaseClient = this.prisma) {
-    return client.refreshToken.update({
-      where: { token },
-      data: { revoked: true },
+  /**
+   * Serialise every rotation of one account on a transaction-scoped advisory
+   * lock. Rotation is a read-then-write (read `revoked`, then revoke and mint),
+   * so without it two parallel refreshes both pass the check and leave two live
+   * tokens behind — which also defeats reuse detection in exactly the case it
+   * exists for.
+   */
+  lockUserSessions(client: DatabaseClient, userId: string) {
+    return client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+  }
+
+  /**
+   * Conditional revoke: only the caller that finds the row still live flips it.
+   * `count === 0` means a parallel rotation already won.
+   */
+  revokeTokenIfActive(
+    token: string,
+    revokedAt: Date,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.refreshToken.updateMany({
+      where: { token, revoked: false },
+      data: { revoked: true, revokedAt },
     });
   }
 

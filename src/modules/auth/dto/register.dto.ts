@@ -27,6 +27,19 @@ export class RegisterDto {
   email: string;
 
   @ApiProperty({
+    example: '0912345678',
+    description:
+      'Contact phone number (Vietnamese format: 0xxxxxxxxx or +84xxxxxxxxx)',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @Matches(/^(0\d{9}|\+84\d{9})$/, {
+    message:
+      'Phone must be a valid Vietnamese number (0xxxxxxxxx or +84xxxxxxxxx)',
+  })
+  phone: string;
+
+  @ApiProperty({
     example: 'Password@123',
     description:
       'Password (min 8 chars, 1 uppercase, 1 number, 1 special character)',

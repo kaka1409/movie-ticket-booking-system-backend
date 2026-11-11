@@ -17,6 +17,16 @@ import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { parseDuration } from 'src/common/utils/duration';
 import { sha256Hex } from 'src/common/utils/token-hash';
 import { UserResponseSchema } from 'src/modules/users/schemas/user.response.schema';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
+import type { RotationOutcome } from './types/rotation-outcome.type';
+
+/**
+ * How long after a revoke a repeated presentation still counts as a parallel
+ * request from the same client instead of a stolen token. Two tabs mounting at
+ * once routinely race one refresh: the loser is treated as `raced` (401, family
+ * intact). A replay outside this window is theft and revokes every session.
+ */
+export const REUSE_GRACE_MS = 10_000;
 
 @Injectable()
 export class AuthService {
@@ -31,6 +41,7 @@ export class AuthService {
     private readonly authRepository: AuthRepository,
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly redisLock: RedisLockService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -48,6 +59,7 @@ export class AuthService {
     const created = await this.authRepository.createUser({
       fullname: dto.fullname,
       email: dto.email,
+      phone: dto.phone,
       passwordHash: passwordHash,
     });
 
@@ -123,6 +135,17 @@ export class AuthService {
     return { message: 'Logged out successfully' };
   }
 
+  /**
+   * Rotate the refresh cookie: the old token is revoked and a fresh one minted
+   * in one transaction. Presenting an already-revoked token is treated as theft
+   * — every live session of that user is revoked before the 401 goes out —
+   * except inside {@link REUSE_GRACE_MS}, where a parallel request from the same
+   * client (two tabs mounting at once) is the far likelier explanation.
+   *
+   * The revoke is conditional and runs under a per-user advisory lock: a plain
+   * read-then-write let two simultaneous refreshes both succeed and leave two
+   * live tokens behind.
+   */
   async rotateRefreshToken(refreshToken: string) {
     if (!refreshToken) throw new UnauthorizedException('Invalid refresh token');
 
@@ -132,72 +155,129 @@ export class AuthService {
 
     if (!token) throw new UnauthorizedException('Invalid refresh token');
 
-    if (token.revoked) {
-      // Reuse detection: a revoked token presented again means the token
-      // family is compromised — revoke every live token of that user so both
-      // the attacker and the legitimate client must re-authenticate.
-      await this.authRepository.revokeAllActiveTokensForUser(token.userId);
-      // Loud on purpose: someone presented an already-revoked token, so every
-      // live session of this user was just killed. Without this line the only
-      // witness is the 401 handed back to whoever asked.
-      this.logger.error(
-        `refresh token reuse detected: user=${token.userId} — every live session of that user was revoked`,
-      );
-      throw new UnauthorizedException(
-        'Refresh token reuse detected — all sessions revoked',
-      );
-    }
-    if (token.expiresAt < new Date())
-      throw new UnauthorizedException('Refresh token expired');
-
     const newRefreshToken = this.generateRefreshToken();
-    await this.authRepository.withTransaction(async (tx) => {
-      await this.authRepository.markTokenRevoked(hashedToken, tx);
-      await this.authRepository.createRefreshToken(
-        {
-          token: sha256Hex(newRefreshToken),
-          userId: token.userId,
-          expiresAt: this.computeRefreshTokenExpiry(),
-        },
-        tx,
-      );
-    });
+    const now = new Date();
 
-    const user = await this.authRepository.getUserById(token.userId);
+    const rotation = await this.authRepository.withTransaction<RotationOutcome>(
+      async (tx) => {
+        // Serialise rotations of one account: the grace check below can only be
+        // evaluated once the competing request has finished writing.
+        await this.authRepository.lockUserSessions(tx, token.userId);
 
-    if (!user) throw new UnauthorizedException('User not found');
+        const current = await this.authRepository.getRefreshToken(
+          hashedToken,
+          tx,
+        );
+        if (!current) return { outcome: 'invalid' };
 
-    if (user.status === 'banned') {
-      // Banned accounts cannot mint new sessions; existing tokens were
-      // already revoked when the ban was applied.
-      this.logger.warn(`refresh refused: user=${user.id} reason=banned`);
-      throw new AppException({
-        code: ERROR_CODES.ACCOUNT_BANNED,
-        message: 'This account is banned — contact support',
-        status: HttpStatus.FORBIDDEN,
-      });
+        if (current.revoked) {
+          const withinGrace =
+            current.revokedAt !== null &&
+            now.getTime() - current.revokedAt.getTime() < REUSE_GRACE_MS;
+          return withinGrace
+            ? { outcome: 'raced', userId: current.userId }
+            : { outcome: 'reused', userId: current.userId };
+        }
+
+        if (current.expiresAt <= now) return { outcome: 'expired' };
+
+        // Read the owner before minting: a banned account must not receive a
+        // live token that only gets rejected after it was persisted.
+        const owner = await this.authRepository.getUserById(current.userId, tx);
+        if (!owner) return { outcome: 'invalid' };
+        if (owner.status === 'banned') {
+          return { outcome: 'banned', userId: current.userId };
+        }
+
+        const revoked = await this.authRepository.revokeTokenIfActive(
+          hashedToken,
+          now,
+          tx,
+        );
+        // The advisory lock should make this unreachable; treat it like a race
+        // rather than silently minting a second live token.
+        if (revoked.count === 0) {
+          return { outcome: 'raced', userId: current.userId };
+        }
+
+        await this.authRepository.createRefreshToken(
+          {
+            token: sha256Hex(newRefreshToken),
+            userId: current.userId,
+            expiresAt: this.computeRefreshTokenExpiry(),
+          },
+          tx,
+        );
+        return { outcome: 'rotated', userId: current.userId, user: owner };
+      },
+    );
+
+    switch (rotation.outcome) {
+      case 'invalid':
+        throw new UnauthorizedException('Invalid refresh token');
+      case 'expired':
+        throw new UnauthorizedException('Refresh token expired');
+      case 'banned':
+        // Banned accounts cannot mint new sessions; existing tokens were
+        // already revoked when the ban was applied.
+        this.logger.warn(
+          `refresh refused: user=${rotation.userId} reason=banned`,
+        );
+        throw new AppException({
+          code: ERROR_CODES.ACCOUNT_BANNED,
+          message: 'This account is banned — contact support',
+          status: HttpStatus.FORBIDDEN,
+        });
+      case 'raced':
+        // A parallel request already rotated this token; the browser keeps the
+        // cookie that request returned, so this caller only has to ask again.
+        this.logger.warn(
+          `refresh rotation raced: user=${rotation.userId} — the other request owns the new token`,
+        );
+        throw new UnauthorizedException('Refresh token already rotated');
+      case 'reused':
+        // Reuse detection: a revoked token presented again means the token
+        // family is compromised — revoke every live token of that user so both
+        // the attacker and the legitimate client must re-authenticate.
+        await this.authRepository.revokeAllActiveTokensForUser(rotation.userId);
+        // Loud on purpose: someone presented an already-revoked token, so every
+        // live session of this user was just killed. Without this line the only
+        // witness is the 401 handed back to whoever asked.
+        this.logger.error(
+          `refresh token reuse detected: user=${rotation.userId} — every live session of that user was revoked`,
+        );
+        throw new UnauthorizedException(
+          'Refresh token reuse detected — all sessions revoked',
+        );
     }
 
     const accessToken = this.jwtService.sign({
-      sub: user.id,
-      role: user.role,
+      sub: rotation.user.id,
+      role: rotation.user.role,
     });
 
-    this.logger.log(`refresh rotation: user=${token.userId}`);
+    this.logger.log(`refresh rotation: user=${rotation.userId}`);
     return {
       accessToken: accessToken,
       refreshToken: newRefreshToken,
-      user: UserResponseSchema.parse(user),
+      user: UserResponseSchema.parse(rotation.user),
     };
   }
 
+  /** Nightly sweep of expired refresh-token rows; runs under the Redis lock so replicas don't duplicate the delete. */
   @Cron(CronExpression.EVERY_DAY_AT_2AM)
   async cleanupExpiredRefreshTokens() {
-    const { count } = await this.authRepository.deleteExpiredRefreshTokens(
-      new Date(),
-    );
+    await this.redisLock.withLock(
+      'cron:auth:cleanup-expired-refresh-tokens',
+      600_000, // 10 minutes TTL
+      async () => {
+        const { count } = await this.authRepository.deleteExpiredRefreshTokens(
+          new Date(),
+        );
 
-    this.logger.log(`cleanup: ${count} expired refresh tokens`);
+        this.logger.log(`cleanup: ${count} expired refresh tokens`);
+      },
+    );
   }
 
   private generateRefreshToken(): string {
