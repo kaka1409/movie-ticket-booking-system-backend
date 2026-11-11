@@ -30,9 +30,10 @@ export class OptionalReadAuthGuard extends AuthGuard('jwt') {
 
     if (this.hasBearerToken(request)) {
       try {
-        return (await super.canActivate(context)) as boolean;
+        if ((await super.canActivate(context)) as boolean) return true;
       } catch {
-        return true;
+        // A stale RAM access token must not hide a valid refresh cookie: the
+        // two credentials are alternatives, so fall through and try the other.
       }
     }
 

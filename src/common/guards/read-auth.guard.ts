@@ -33,7 +33,12 @@ export class ReadAuthGuard extends AuthGuard('jwt') {
     const request = context.switchToHttp().getRequest<RequestWithAuth>();
 
     if (this.hasBearerToken(request)) {
-      return (await super.canActivate(context)) as boolean;
+      try {
+        if ((await super.canActivate(context)) as boolean) return true;
+      } catch {
+        // Stale RAM access token + valid refresh cookie is a normal state for a
+        // long-lived tab, so the cookie stays a fallback rather than a 401.
+      }
     }
 
     const user = await this.userFromRefreshCookie(
