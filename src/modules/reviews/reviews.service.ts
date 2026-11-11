@@ -176,6 +176,11 @@ export class ReviewsService {
     return ReviewResponseSchema.parse(review);
   }
 
+  /**
+   * Owner delete is a hard delete; an admin deleting someone else's review is
+   * a soft delete so the moderation trail (and restore) survives. Only the
+   * moderation path notifies the author.
+   */
   async deleteReview(userId: string, reviewId: string, requesterRole?: string) {
     const review =
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
@@ -273,6 +278,8 @@ export class ReviewsService {
         skip: (page - 1) * limit,
         take: limit,
         sort: query.sort ?? 'recent',
+        sortBy: query.sortBy,
+        dir: query.dir,
       }),
       this.reviewsRepository.countAdminReviews(where),
     ]);

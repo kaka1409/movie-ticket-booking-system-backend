@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Socket } from 'socket.io';
 import { NotificationsGateway } from './notifications.gateway';
+import { AuthRepository } from '../auth/auth.repository';
 
 // @nestjs/config (and jwt) are ESM-only under Jest — inject fakes instead.
 jest.mock('@nestjs/config', () => ({
@@ -29,48 +30,78 @@ const makeSocket = (auth: Record<string, unknown>): FakeSocket => ({
 describe('NotificationsGateway', () => {
   let gateway: NotificationsGateway;
   let jwtService: { verify: jest.Mock };
+  let authRepository: { getUserById: jest.Mock };
 
   beforeEach(async () => {
     jwtService = { verify: jest.fn() };
+    authRepository = {
+      getUserById: jest.fn().mockResolvedValue({ id: 'u-1', status: 'active' }),
+    };
 
     const moduleRef = await Test.createTestingModule({
       providers: [
         NotificationsGateway,
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: { getOrThrow: () => 'secret' } },
+        { provide: AuthRepository, useValue: authRepository },
       ],
     }).compile();
 
     gateway = moduleRef.get(NotificationsGateway);
   });
 
-  it('joins the user room for a valid token', () => {
+  it('joins the user room for a valid token of an active account', async () => {
     jwtService.verify.mockReturnValue({ sub: 'u-1' });
     const socket = makeSocket({ token: 'valid.jwt' });
 
-    gateway.handleConnection(socket as unknown as Socket);
+    await gateway.handleConnection(socket as unknown as Socket);
 
     expect(socket.data.userId).toBe('u-1');
     expect(socket.join).toHaveBeenCalledWith('user:u-1');
     expect(socket.disconnect).not.toHaveBeenCalled();
   });
 
-  it('disconnects when no token is present', () => {
+  it('disconnects when no token is present', async () => {
     const socket = makeSocket({});
 
-    gateway.handleConnection(socket as unknown as Socket);
+    await gateway.handleConnection(socket as unknown as Socket);
 
     expect(socket.disconnect).toHaveBeenCalledWith(true);
     expect(socket.join).not.toHaveBeenCalled();
   });
 
-  it('disconnects when the token fails verification', () => {
+  it('disconnects when the token fails verification', async () => {
     jwtService.verify.mockImplementation(() => {
       throw new Error('invalid signature');
     });
     const socket = makeSocket({ token: 'tampered.jwt' });
 
-    gateway.handleConnection(socket as unknown as Socket);
+    await gateway.handleConnection(socket as unknown as Socket);
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('refuses a valid token whose account was banned after the token was minted', async () => {
+    jwtService.verify.mockReturnValue({ sub: 'u-1' });
+    authRepository.getUserById.mockResolvedValue({
+      id: 'u-1',
+      status: 'banned',
+    });
+    const socket = makeSocket({ token: 'valid.jwt' });
+
+    await gateway.handleConnection(socket as unknown as Socket);
+
+    expect(socket.disconnect).toHaveBeenCalledWith(true);
+    expect(socket.join).not.toHaveBeenCalled();
+  });
+
+  it('drops the socket when the account lookup fails', async () => {
+    jwtService.verify.mockReturnValue({ sub: 'u-1' });
+    authRepository.getUserById.mockRejectedValue(new Error('db down'));
+    const socket = makeSocket({ token: 'valid.jwt' });
+
+    await gateway.handleConnection(socket as unknown as Socket);
 
     expect(socket.disconnect).toHaveBeenCalledWith(true);
     expect(socket.join).not.toHaveBeenCalled();

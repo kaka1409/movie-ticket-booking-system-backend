@@ -49,6 +49,7 @@ function harness() {
   };
 
   const createCalls: Record<string, unknown>[] = [];
+  const createClients: unknown[] = [];
   const markReadCalls: string[] = [];
   const findManyArgs: [string, number, number][] = [];
   const publisherCalls: { userId: string; payload: NotificationResponse }[] =
@@ -69,8 +70,10 @@ function harness() {
       Promise.resolve(state.byId),
     create: (
       data: Record<string, unknown>,
+      client?: unknown,
     ): Promise<Record<string, unknown>> => {
       createCalls.push(data);
+      createClients.push(client);
       if (state.createThrows) return Promise.reject(new Error('db down'));
       return Promise.resolve(makeRow(data));
     },
@@ -105,6 +108,7 @@ function harness() {
     service,
     state,
     createCalls,
+    createClients,
     markReadCalls,
     findManyArgs,
     publisherCalls,
@@ -207,10 +211,14 @@ describe('NotificationsService', () => {
   });
 
   describe('producers', () => {
-    it('payment success persists text with the movie title and publishes', async () => {
-      const { service, createCalls, publisherCalls } = harness();
+    it('payment success writes with the transaction client and stays unpublished until commit', async () => {
+      const { service, createCalls, createClients, publisherCalls } = harness();
+      const tx = { marker: 'tx' };
 
-      await service.notifyPaymentSuccess({ userId: 'u-1', ticketId: 't-1' });
+      const notice = await service.notifyPaymentSuccessWithin(tx as never, {
+        userId: 'u-1',
+        ticketId: 't-1',
+      });
 
       expect(createCalls).toHaveLength(1);
       expect(createCalls[0]).toMatchObject({
@@ -221,6 +229,14 @@ describe('NotificationsService', () => {
         href: '/tickets/t-1',
       });
       expect(String(createCalls[0].message)).toContain('Dune: Part Two');
+      // The insert (and the title lookup) must run on the caller's connection:
+      // a ticket minted in the payment transaction is invisible otherwise.
+      expect(createClients[0]).toBe(tx);
+      // Nothing is pushed before the business transaction commits.
+      expect(publisherCalls).toHaveLength(0);
+
+      service.publishDelivered([notice]);
+
       expect(publisherCalls).toHaveLength(1);
       expect(publisherCalls[0].userId).toBe('u-1');
       expect(publisherCalls[0].payload).toMatchObject({
@@ -243,23 +259,36 @@ describe('NotificationsService', () => {
       expect(publisherCalls[0].userId).toBe('u-2');
     });
 
-    it('transfer accepted notifies the sender', async () => {
+    it('transfer settled writes both receipts in the transaction, then pushes both', async () => {
       const { service, createCalls, publisherCalls } = harness();
 
-      await service.notifyTransferAccepted({
+      const notices = await service.notifyTransferSettledWithin({} as never, {
         senderId: 'u-1',
         recipientId: 'u-2',
         ticketId: 't-1',
       });
 
+      expect(createCalls).toHaveLength(2);
       // The sender lost ownership: the CTA must not point at the ticket.
       expect(createCalls[0]).toMatchObject({
         userId: 'u-1',
         type: 'success',
+        code: 'transfer_accepted',
         href: '/tickets',
         actionLabel: 'View my tickets',
       });
-      expect(publisherCalls[0].userId).toBe('u-1');
+      // The recipient now owns it, and their money left.
+      expect(createCalls[1]).toMatchObject({
+        userId: 'u-2',
+        type: 'success',
+        code: 'transfer_payment_success',
+        href: '/tickets/t-1',
+      });
+      expect(publisherCalls).toHaveLength(0);
+
+      service.publishDelivered(notices);
+
+      expect(publisherCalls.map((call) => call.userId)).toEqual(['u-1', 'u-2']);
     });
 
     it('transfer cancelled notifies the recipient without a dead ticket link', async () => {
@@ -313,7 +342,10 @@ describe('NotificationsService', () => {
       const { service, state, createCalls } = harness();
       state.movieTitle = null;
 
-      await service.notifyTicketCancelled({ userId: 'u-1', ticketId: 't-1' });
+      await service.notifyTicketCancelledWithin({} as never, {
+        userId: 'u-1',
+        ticketId: 't-1',
+      });
 
       expect(String(createCalls[0].message)).toContain('your movie');
     });
@@ -321,7 +353,10 @@ describe('NotificationsService', () => {
     it('payment failed resolves the movie from the booking, not a ticket', async () => {
       const { service, createCalls, publisherCalls } = harness();
 
-      await service.notifyPaymentFailed({ userId: 'u-1', bookingId: 'b-1' });
+      const notice = await service.notifyPaymentFailedWithin({} as never, {
+        userId: 'u-1',
+        bookingId: 'b-1',
+      });
 
       expect(createCalls[0]).toMatchObject({
         userId: 'u-1',
@@ -331,33 +366,17 @@ describe('NotificationsService', () => {
         actionLabel: null,
       });
       expect(String(createCalls[0].message)).toContain('Dune: Part Two');
+      expect(publisherCalls).toHaveLength(0);
+
+      service.publishDelivered([notice]);
+
       expect(publisherCalls[0].userId).toBe('u-1');
-    });
-
-    it('transfer payment success notifies the recipient, not the sender', async () => {
-      const { service, createCalls, publisherCalls } = harness();
-
-      await service.notifyTransferPaymentSuccess({
-        recipientId: 'u-2',
-        senderId: 'u-1',
-        ticketId: 't-1',
-      });
-
-      // The recipient now owns the ticket: the CTA must open it.
-      expect(createCalls[0]).toMatchObject({
-        userId: 'u-2',
-        type: 'success',
-        code: 'transfer_payment_success',
-        href: '/tickets/t-1',
-      });
-      expect(String(createCalls[0].message)).toContain('Minh');
-      expect(publisherCalls[0].userId).toBe('u-2');
     });
 
     it('booking expired links to the movie so the user can rebook', async () => {
       const { service, createCalls } = harness();
 
-      await service.notifyBookingExpired({
+      await service.notifyBookingExpiredWithin({} as never, {
         userId: 'u-1',
         movieTitle: 'Dune: Part Two',
         movieSlug: 'dune-part-two',
@@ -437,14 +456,46 @@ describe('NotificationsService', () => {
       });
     });
 
-    it('swallows persistence errors so a producer flow never fails', async () => {
+    it('swallows persistence errors on a post-commit producer', async () => {
       const { service, state, publisherCalls } = harness();
       state.createThrows = true;
 
       await expect(
-        service.notifyPaymentSuccess({ userId: 'u-1', ticketId: 't-1' }),
+        service.notifyTransferReceived({
+          recipientId: 'u-2',
+          senderId: 'u-1',
+          ticketId: 't-1',
+        }),
       ).resolves.toBeUndefined();
       expect(publisherCalls).toHaveLength(0);
+    });
+
+    it('lets a failed in-transaction insert abort instead of hiding it', async () => {
+      const { service, state, publisherCalls } = harness();
+      state.createThrows = true;
+
+      // Swallowing this would leave the caller committing a transaction that
+      // PostgreSQL already aborted; the money path must roll back and retry.
+      await expect(
+        service.notifyTicketCancelledWithin({} as never, {
+          userId: 'u-1',
+          ticketId: 't-1',
+        }),
+      ).rejects.toThrow('db down');
+      expect(publisherCalls).toHaveLength(0);
+    });
+
+    it('publishDelivered pushes each notice once and ignores empty slots', async () => {
+      const { service, publisherCalls } = harness();
+      const notice = await service.notifyBookingExpiredWithin({} as never, {
+        userId: 'u-1',
+        movieTitle: 'Dune: Part Two',
+      });
+
+      service.publishDelivered([notice, null, undefined]);
+
+      expect(publisherCalls).toHaveLength(1);
+      expect(publisherCalls[0].userId).toBe('u-1');
     });
   });
 });

@@ -44,6 +44,7 @@ export class TicketModifyService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  /** Showtimes the ticket could move to: same movie + cinema, still outside the mutation cutoff. */
   async getEligibleShowtimes(
     ticketId: string,
     ownerId: string,
@@ -71,6 +72,12 @@ export class TicketModifyService {
       );
   }
 
+  /**
+   * Apply the one allowed post-purchase change (new showtime and/or same-price
+   * seat swap) in a single transaction: claim the modification slot, move the
+   * seat reservations, rewrite the booking snapshot when the room changed, and
+   * rotate the QR token so a screenshot of the old ticket stops working.
+   */
   async modifyTicket(
     ticketId: string,
     ownerId: string,

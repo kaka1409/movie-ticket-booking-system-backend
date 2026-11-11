@@ -1,10 +1,10 @@
 import { HttpStatus, NotFoundException } from '@nestjs/common';
-import { AppException } from 'src/common/response/error.response';
+import type { AppExceptionInit } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { BookingsService } from './bookings.service';
 
 // ESM-only (@nestjs/config) and the generated Prisma client cannot load under
-// jest — collaborators are injected fakes, so mock the modules away.
+// jest â€” collaborators are injected fakes, so mock the modules away.
 jest.mock('@nestjs/config', () => ({
   ConfigService: class ConfigService {},
 }));
@@ -24,6 +24,9 @@ jest.mock('../seats/services/seats.service', () => ({
 jest.mock('../notifications/notifications.service', () => ({
   NotificationsService: class NotificationsService {},
 }));
+jest.mock('src/integrations/redis/redis-lock.service', () => ({
+  RedisLockService: class RedisLockService {},
+}));
 
 interface ExpiryNotice {
   userId: string;
@@ -42,6 +45,7 @@ function sweepHarness(options: SweepOptions = {}) {
   const expiredPayments: string[] = [];
   const deletedReservations: string[] = [];
   const notices: ExpiryNotice[] = [];
+  const published: string[] = [];
   let transactions = 0;
 
   const repository = {
@@ -74,10 +78,19 @@ function sweepHarness(options: SweepOptions = {}) {
   };
 
   const notificationsService = {
-    notifyBookingExpired: (input: ExpiryNotice) => {
+    // Written inside the sweep transaction; the payload is pushed afterwards.
+    notifyBookingExpiredWithin: (_tx: unknown, input: ExpiryNotice) => {
       notices.push(input);
-      return Promise.resolve();
+      return Promise.resolve({ userId: input.userId, payload: {} });
     },
+    publishDelivered: (batch: { userId: string }[]) => {
+      published.push(...batch.map((notice) => notice.userId));
+    },
+  };
+
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
   };
 
   const service = new BookingsService(
@@ -86,6 +99,8 @@ function sweepHarness(options: SweepOptions = {}) {
     {} as never,
     { assertComplete: () => Promise.resolve() } as never,
     notificationsService as never,
+    {} as never,
+    redisLock as never,
   );
 
   return {
@@ -94,6 +109,7 @@ function sweepHarness(options: SweepOptions = {}) {
     expiredPayments,
     deletedReservations,
     notices,
+    published,
     transactions: () => transactions,
     log: jest
       .spyOn(
@@ -133,12 +149,19 @@ function replaceHarness(options: ReplaceOptions) {
     getSeatHoldOwners: () => Promise.resolve(new Map<string, string>()),
   };
 
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
   const service = new BookingsService(
     repository as never,
     seatHoldsService as never,
     {} as never,
     { assertComplete: () => Promise.resolve() } as never,
     {} as never,
+    {} as never,
+    redisLock as never,
   );
 
   return { service, deletedReservations, expiredPayments };
@@ -161,6 +184,7 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
         movieSlug: 'dune-part-two',
       },
     ]);
+    expect(h.published).toEqual(['user-of-b-1']);
     expect(h.log).toHaveBeenCalledWith('cleanup: 1 expired bookings');
   });
 
@@ -172,9 +196,10 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
     expect(h.calls).toEqual(['expire:b-1']);
     expect(h.expiredPayments).toEqual([]);
     expect(h.deletedReservations).toEqual([]);
-    // A booking paid between the scan and the flip keeps its seats — telling the
+    // A booking paid between the scan and the flip keeps its seats â€” telling the
     // owner it "expired" would be a lie about an order that was just paid.
     expect(h.notices).toEqual([]);
+    expect(h.published).toEqual([]);
     expect(h.log).not.toHaveBeenCalled();
   });
 
@@ -199,17 +224,19 @@ describe('BookingsService.expireOverduePendingBookings (F1)', () => {
       'user-of-b-1',
       'user-of-b-3',
     ]);
+    // One batch push after the loop: both rows were durable before any emit.
+    expect(h.published).toEqual(['user-of-b-1', 'user-of-b-3']);
     expect(h.log).toHaveBeenCalledWith('cleanup: 2 expired bookings');
   });
 });
 
-describe('BookingsService.createBooking — own pending replacement (F1)', () => {
+describe('BookingsService.createBooking â€” own pending replacement (F1)', () => {
   it('refuses to replace a pending booking that was paid in the meantime', async () => {
     const h = replaceHarness({ flipCount: 0, status: 'paid' });
 
     await expect(
       h.service.createBooking('u-1', createDto as never),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.INVALID_STATE,
     });

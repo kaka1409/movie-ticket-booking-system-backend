@@ -67,6 +67,7 @@ interface EligibleShowtimeRow {
   room: {
     id: string;
     name: string;
+    nameVi: string | null;
     cinema: { id: string; name: string };
   };
 }
@@ -531,6 +532,7 @@ describe('TicketModifyService.getEligibleShowtimes', () => {
       room: {
         id: 'r-2',
         name: 'Screen 2',
+        nameVi: null,
         cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
       },
       ...overrides,

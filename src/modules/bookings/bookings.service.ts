@@ -18,7 +18,9 @@ import { SeatHoldsService } from '../seats/services/seat-holds.service';
 import { SeatsService } from '../seats/services/seats.service';
 import { SweetboxPolicy } from '../seats/services/sweetbox-policy';
 import { NotificationsService } from '../notifications/notifications.service';
+import type { DeliveredNotice } from '../notifications/interfaces/delivered-notice.interface';
 import { TicketRefundService } from '../tickets/services/ticket-refund.service';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import type { BookingDetail } from './interfaces/booking-detail.interface';
 import type { AdminTransactionDetail } from './interfaces/admin-transaction-detail.interface';
 import type { AdminTransactionSummary } from './interfaces/admin-transaction.interface';
@@ -39,6 +41,7 @@ export class BookingsService {
     private readonly sweetboxPolicy: SweetboxPolicy,
     private readonly notificationsService: NotificationsService,
     private readonly ticketRefundService: TicketRefundService,
+    private readonly redisLock: RedisLockService,
   ) {}
 
   /**
@@ -51,7 +54,9 @@ export class BookingsService {
     userId: string,
     dto: CreateBookingDto,
   ): Promise<BookingDetail> {
-    const seatIds = [...new Set(dto.seatIds)];
+    // The client's order is preserved by `Set`, then sorted so concurrent
+    // bookings with the same seats take their row locks in one order.
+    const seatIds = [...new Set(dto.seatIds)].sort();
     if (seatIds.length !== dto.seatIds.length) {
       throw new AppException({
         code: ERROR_CODES.VALIDATION_ERROR,
@@ -350,6 +355,8 @@ export class BookingsService {
         where,
         skip: (page - 1) * limit,
         take: limit,
+        sort: query.sort,
+        dir: query.dir,
       }),
       this.bookingsRepository.countAdminTransactions(where),
     ]);
@@ -598,47 +605,60 @@ export class BookingsService {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireOverduePendingBookings() {
-    const now = new Date();
+    await this.redisLock.withLock(
+      'cron:bookings:expire-overdue-pending',
+      120_000, // 2 minutes TTL
+      async () => {
+        const now = new Date();
 
-    const candidates =
-      await this.bookingsRepository.getExpiredPendingBookingIds(now);
-    if (candidates.length === 0) return;
+        const candidates =
+          await this.bookingsRepository.getExpiredPendingBookingIds(now);
+        if (candidates.length === 0) return;
 
-    let expired = 0;
-    for (const booking of candidates) {
-      const closed = await this.bookingsRepository.withTransaction(
-        async (tx) => {
-          const flipped = await this.bookingsRepository.expireBookingIfPending(
-            booking.id,
-            tx,
+        let expired = 0;
+        const notices: DeliveredNotice[] = [];
+        for (const booking of candidates) {
+          const notice = await this.bookingsRepository.withTransaction(
+            async (tx) => {
+              const flipped =
+                await this.bookingsRepository.expireBookingIfPending(
+                  booking.id,
+                  tx,
+                );
+              if (flipped.count === 0) return null;
+              await this.bookingsRepository.expirePendingPaymentsForBooking(
+                booking.id,
+                tx,
+              );
+              await this.bookingsRepository.deleteReservationsForBooking(
+                booking.id,
+                tx,
+              );
+              // Only the row that actually flipped notifies: a booking paid in
+              // the race keeps its seats and must never receive an "expired"
+              // notice. The row commits with the seat release, so a crash
+              // before the push below cannot lose it.
+              return this.notificationsService.notifyBookingExpiredWithin(tx, {
+                userId: booking.userId,
+                movieTitle: booking.showtime.movie.title,
+                movieSlug: booking.showtime.movie.slug,
+              });
+            },
           );
-          if (flipped.count === 0) return false;
-          await this.bookingsRepository.expirePendingPaymentsForBooking(
-            booking.id,
-            tx,
-          );
-          await this.bookingsRepository.deleteReservationsForBooking(
-            booking.id,
-            tx,
-          );
-          return true;
-        },
-      );
-      if (!closed) continue;
+          if (!notice) continue;
 
-      expired++;
-      // Only the row that actually flipped notifies: a booking paid in the race
-      // keeps its seats and must never receive an "expired" notice.
-      void this.notificationsService.notifyBookingExpired({
-        userId: booking.userId,
-        movieTitle: booking.showtime.movie.title,
-        movieSlug: booking.showtime.movie.slug,
-      });
-    }
+          expired++;
+          notices.push(notice);
+        }
 
-    if (expired > 0) {
-      this.logger.log(`cleanup: ${expired} expired bookings`);
-    }
+        // Rows are durable by now; the entire sweep fans out in one batch.
+        this.notificationsService.publishDelivered(notices);
+
+        if (expired > 0) {
+          this.logger.log(`cleanup: ${expired} expired bookings`);
+        }
+      },
+    );
   }
 
   private async loadComboPrices(

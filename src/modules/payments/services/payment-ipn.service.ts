@@ -27,6 +27,7 @@ import { SimulatedGateway } from '../gateways/simulated.gateway';
 import type { SimulatedOutcome } from '../types/simulated-outcome.type';
 import { TicketsService } from '../../tickets/services/tickets.service';
 import { NotificationsService } from '../../notifications/notifications.service';
+import type { DeliveredNotice } from '../../notifications/interfaces/delivered-notice.interface';
 
 /** The attempt plus everything settling needs (order owner/status, the deal). */
 type PaymentWithContext = Prisma.PaymentGetPayload<{
@@ -60,12 +61,15 @@ interface DeclineInput {
 
 /**
  * The outcome of one settle attempt, still inside the transaction. `transferId`
- * / `ticketId` are the two handles a caller may need after commit.
+ * / `ticketId` are the two handles a caller may need after commit, and
+ * `notices` are the rows written by the same transaction — pushed only once the
+ * transaction has committed, so a rollback can never leave a phantom receipt.
  */
 interface CaptureResult {
   settlement: PaymentSettlement;
   refundId: string | null;
   ticketId: string | null;
+  notices: DeliveredNotice[];
 }
 
 /**
@@ -345,10 +349,19 @@ export class PaymentIpnService {
           payment.booking.userId,
           tx,
         );
+        // Written inside the settle transaction: a crash between commit and the
+        // push cannot lose the receipt, because the row is committed with the
+        // money. The push below is best-effort; the inbox re-read covers it.
+        const notice =
+          await this.notificationsService.notifyPaymentSuccessWithin(tx, {
+            userId: payment.booking.userId,
+            ticketId: ticket.id,
+          });
         return {
           settlement: 'settled' as const,
           refundId: null,
           ticketId: ticket.id,
+          notices: [notice],
         };
       }
 
@@ -377,6 +390,7 @@ export class PaymentIpnService {
           : ('late_success' as const),
         refundId: refund.id,
         ticketId: null,
+        notices: [],
       };
     });
 
@@ -384,11 +398,8 @@ export class PaymentIpnService {
       this.logger.log(
         `payment settled: payment=${payment.id} booking=${payment.bookingId} amount=${input.amount} ref=${payment.transactionRef ?? '-'}`,
       );
-      // After commit, fire-and-forget: a notification must never undo a settle.
-      void this.notificationsService.notifyPaymentSuccess({
-        userId: payment.booking.userId,
-        ticketId: result.ticketId,
-      });
+      // After commit: the rows are already durable, this only pushes them.
+      this.notificationsService.publishDelivered(result.notices);
     } else if (
       result.settlement === 'late_success' ||
       result.settlement === 'duplicate_charge'
@@ -450,10 +461,19 @@ export class PaymentIpnService {
           tx,
         );
         if (handedOver) {
+          // Both receipts belong to the same transaction as the hand-over: the
+          // sender lost the ticket, the recipient's money left.
+          const notices =
+            await this.notificationsService.notifyTransferSettledWithin(tx, {
+              senderId: transfer.senderId,
+              recipientId: transfer.recipientId,
+              ticketId: transfer.ticketId,
+            });
           return {
             settlement: 'transfer_settled' as const,
             refundId: await this.refundOriginalOrder(payment, transfer.id, tx),
             ticketId: transfer.ticketId,
+            notices,
           };
         }
         // Defensive: the deal was claimable but the ticket could no longer
@@ -467,6 +487,7 @@ export class PaymentIpnService {
             tx,
           ),
           ticketId: null,
+          notices: [],
         };
       }
 
@@ -486,6 +507,7 @@ export class PaymentIpnService {
           tx,
         ),
         ticketId: null,
+        notices: [],
       };
     });
 
@@ -493,16 +515,8 @@ export class PaymentIpnService {
       this.logger.log(
         `transfer settled: payment=${payment.id} transfer=${transfer.id} ticket=${transfer.ticketId} amount=${input.amount} refund=${result.refundId ?? '-'}`,
       );
-      void this.notificationsService.notifyTransferAccepted({
-        senderId: transfer.senderId,
-        recipientId: transfer.recipientId,
-        ticketId: transfer.ticketId,
-      });
-      void this.notificationsService.notifyTransferPaymentSuccess({
-        recipientId: transfer.recipientId,
-        senderId: transfer.senderId,
-        ticketId: transfer.ticketId,
-      });
+      // After commit: the receipts are durable, this only pushes them.
+      this.notificationsService.publishDelivered(result.notices);
     } else if (
       result.settlement === 'transfer_expired' ||
       result.settlement === 'duplicate_charge'
@@ -580,20 +594,33 @@ export class PaymentIpnService {
     payment: PaymentWithContext,
     input: DeclineInput,
   ): Promise<PaymentOutcome> {
-    const claimed = await this.paymentsRepository.claimPendingPayment(
-      payment.id,
-      {
-        status: 'failed',
-        reason: input.reason,
-        providerTransactionId: input.providerTransactionId,
-        ipnReceivedAt: new Date(),
-        rawIpn: input.raw as Prisma.InputJsonValue,
-      },
-    );
+    const notice = await this.paymentsRepository.withTransaction(async (tx) => {
+      const claimed = await this.paymentsRepository.claimPendingPayment(
+        payment.id,
+        {
+          status: 'failed',
+          reason: input.reason,
+          providerTransactionId: input.providerTransactionId,
+          ipnReceivedAt: new Date(),
+          rawIpn: input.raw as Prisma.InputJsonValue,
+        },
+        tx,
+      );
+      // Closed meanwhile (swept, or a twin attempt won): the decline is late and
+      // changes nothing.
+      if (claimed.count === 0) return null;
 
-    // Closed meanwhile (swept, or a twin attempt won): the decline is late and
-    // changes nothing — the attempt keeps the outcome that was recorded.
-    if (claimed.count === 0) {
+      // The payer, not the order owner: a transfer charge's `booking_id` points
+      // at the ticket's ORIGINAL order, whose user is the sender.
+      return this.notificationsService.notifyPaymentFailedWithin(tx, {
+        userId: payment.transfer?.recipientId ?? payment.booking.userId,
+        bookingId: payment.bookingId,
+      });
+    });
+
+    // The attempt kept the outcome that was recorded earlier; telling the payer
+    // about a decline that never happened would be a lie.
+    if (!notice) {
       return {
         settlement: 'no_change',
         paymentId: payment.id,
@@ -607,13 +634,7 @@ export class PaymentIpnService {
     this.logger.warn(
       `payment declined: payment=${payment.id} booking=${payment.bookingId} kind=${payment.kind} reason=${input.reason}`,
     );
-
-    // The payer, not the order owner: a transfer charge's `booking_id` points at
-    // the ticket's ORIGINAL order, whose user is the sender.
-    void this.notificationsService.notifyPaymentFailed({
-      userId: payment.transfer?.recipientId ?? payment.booking.userId,
-      bookingId: payment.bookingId,
-    });
+    this.notificationsService.publishDelivered([notice]);
 
     return {
       settlement: 'declined',
@@ -743,5 +764,10 @@ export class PaymentIpnService {
 
 /** Replay / already-decided attempt: nothing to do, nothing to refund. */
 function noChange(): CaptureResult {
-  return { settlement: 'no_change', refundId: null, ticketId: null };
+  return {
+    settlement: 'no_change',
+    refundId: null,
+    ticketId: null,
+    notices: [],
+  };
 }

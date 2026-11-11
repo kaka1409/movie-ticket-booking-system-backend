@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import { AppException } from 'src/common/response/error.response';
+import type { AppExceptionInit } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { PaymentIpnService } from './payment-ipn.service';
 import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
@@ -8,6 +8,7 @@ import type { GatewayStatus } from '../interfaces/gateway-status.interface';
 import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
 import type { GatewayIpnOutcome } from '../types/gateway-ipn-outcome.type';
 import type { SimulatedOutcome } from '../types/simulated-outcome.type';
+import type { DeliveredNotice } from '../../notifications/interfaces/delivered-notice.interface';
 
 // ESM-only modules cannot load under jest; collaborators are injected fakes.
 jest.mock('@nestjs/config', () => ({
@@ -51,6 +52,14 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
+/** A notice row the notification service claims to have written in the tx. */
+function noticeFor(userId: string): DeliveredNotice {
+  return {
+    userId,
+    payload: { id: `n-${userId}` } as DeliveredNotice['payload'],
+  };
+}
+
 /** The deal a `kind = 'transfer'` charge settles. */
 function transferRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,7 +72,7 @@ function transferRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** A pending charge for an accepted transfer — the recipient's checkout. */
+/** A pending charge for an accepted transfer â€” the recipient's checkout. */
 function transferPaymentRow(overrides: Record<string, unknown> = {}) {
   return paymentRow({
     kind: 'transfer',
@@ -86,7 +95,7 @@ interface HarnessOptions {
   providerStatus?: GatewayStatus | null;
   /** Force what the webhook says, independent of the simulated signer. */
   ipnOutcome?: GatewayIpnOutcome;
-  /** The transfer claim (`awaiting_payment` → `accepted`) result. */
+  /** The transfer claim (`awaiting_payment` â†’ `accepted`) result. */
   transferClaimCount?: number;
   /** `null` = the ticket could no longer change hands (defensive unwind). */
   handedOverQr?: string | null;
@@ -112,9 +121,10 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ count: number }>,
       [string, unknown, unknown]
     >(() => Promise.resolve({ count: options.capturedCount ?? 1 })),
-    claimPendingPayment: jest.fn<Promise<{ count: number }>, [string, unknown]>(
-      () => Promise.resolve({ count: options.claimedCount ?? 1 }),
-    ),
+    claimPendingPayment: jest.fn<
+      Promise<{ count: number }>,
+      [string, unknown, unknown]
+    >(() => Promise.resolve({ count: options.claimedCount ?? 1 })),
     settlePendingBooking: jest.fn<
       Promise<{ count: number }>,
       [string, Date, unknown]
@@ -160,7 +170,7 @@ function harness(options: HarnessOptions = {}) {
           : options.originalBookingPayment,
       ),
     ),
-    // ── Transfer charge path ────────────────────────────────────────────
+    // â”€â”€ Transfer charge path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     getTransferForRecipient: jest.fn<
       Promise<{ id: string } | null>,
       [string, string]
@@ -258,22 +268,19 @@ function harness(options: HarnessOptions = {}) {
   };
 
   const notifications = {
-    notifyPaymentSuccess: jest.fn<
-      Promise<void>,
-      [{ userId: string; ticketId: string }]
-    >(() => Promise.resolve()),
-    notifyTransferAccepted: jest.fn<
-      Promise<void>,
-      [{ senderId: string; recipientId: string; ticketId: string }]
-    >(() => Promise.resolve()),
-    notifyTransferPaymentSuccess: jest.fn<
-      Promise<void>,
-      [{ recipientId: string; senderId: string; ticketId: string }]
-    >(() => Promise.resolve()),
-    notifyPaymentFailed: jest.fn<
-      Promise<void>,
-      [{ userId: string; bookingId: string }]
-    >(() => Promise.resolve()),
+    notifyPaymentSuccessWithin: jest.fn<
+      Promise<DeliveredNotice>,
+      [unknown, { userId: string; ticketId: string }]
+    >(() => Promise.resolve(noticeFor('u-1'))),
+    notifyTransferSettledWithin: jest.fn<
+      Promise<DeliveredNotice[]>,
+      [unknown, { senderId: string; recipientId: string; ticketId: string }]
+    >(() => Promise.resolve([noticeFor('u-1'), noticeFor('u-2')])),
+    notifyPaymentFailedWithin: jest.fn<
+      Promise<DeliveredNotice>,
+      [unknown, { userId: string; bookingId: string }]
+    >(() => Promise.resolve(noticeFor('u-1'))),
+    publishDelivered: jest.fn<void, [DeliveredNotice[]]>(),
   };
 
   const service = new PaymentIpnService(
@@ -321,7 +328,7 @@ function successPayload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** Signed payload for an arbitrary amount — the signature covers it. */
+/** Signed payload for an arbitrary amount â€” the signature covers it. */
 function payloadFor(outcome: SimulatedOutcome = 'success', amount = 125000) {
   return simulatedGateway().buildIpnPayload({
     orderId: ORDER_ID,
@@ -364,11 +371,15 @@ describe('PaymentIpnService.handleIpn', () => {
       'u-1',
       expect.anything(),
     );
-    // Notification is post-commit and never part of the settle path.
-    expect(h.notifications.notifyPaymentSuccess).toHaveBeenCalledWith({
-      userId: 'u-1',
-      ticketId: 't-1',
-    });
+    // The receipt is written inside the settle transaction, on its client…
+    expect(h.notifications.notifyPaymentSuccessWithin).toHaveBeenCalledWith(
+      expect.anything(),
+      { userId: 'u-1', ticketId: 't-1' },
+    );
+    // …and pushed only after that transaction committed.
+    expect(h.notifications.publishDelivered).toHaveBeenCalledWith([
+      noticeFor('u-1'),
+    ]);
   });
 
   it('acks a replayed webhook without settling twice', async () => {
@@ -379,7 +390,8 @@ describe('PaymentIpnService.handleIpn', () => {
     expect(outcome.settlement).toBe('no_change');
     expect(h.billing.settlePendingBooking).not.toHaveBeenCalled();
     expect(h.tickets.issueTicketForPaidBooking).not.toHaveBeenCalled();
-    expect(h.notifications.notifyPaymentSuccess).not.toHaveBeenCalled();
+    expect(h.notifications.notifyPaymentSuccessWithin).not.toHaveBeenCalled();
+    expect(h.notifications.publishDelivered).not.toHaveBeenCalled();
   });
 
   it('refunds a twin charge when another attempt already paid the booking', async () => {
@@ -419,7 +431,8 @@ describe('PaymentIpnService.handleIpn', () => {
       }),
       expect.anything(),
     );
-    expect(h.notifications.notifyPaymentSuccess).not.toHaveBeenCalled();
+    expect(h.notifications.notifyPaymentSuccessWithin).not.toHaveBeenCalled();
+    expect(h.notifications.publishDelivered).not.toHaveBeenCalled();
   });
 
   it('records a decline as failed with the provider reason', async () => {
@@ -439,10 +452,16 @@ describe('PaymentIpnService.handleIpn', () => {
       reason: 'user_cancelled',
     });
     expect(h.billing.settlePendingBooking).not.toHaveBeenCalled();
-    expect(h.notifications.notifyPaymentFailed).toHaveBeenCalledWith({
-      userId: 'u-1',
-      bookingId: 'b-1',
-    });
+    expect(h.notifications.notifyPaymentFailedWithin).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        userId: 'u-1',
+        bookingId: 'b-1',
+      },
+    );
+    expect(h.notifications.publishDelivered).toHaveBeenCalledWith([
+      noticeFor('u-1'),
+    ]);
   });
 
   it('notifies the payer of a declined transfer charge, not the order owner', async () => {
@@ -459,11 +478,14 @@ describe('PaymentIpnService.handleIpn', () => {
     );
 
     // A transfer charge's `booking_id` is the ticket's ORIGINAL order, so its
-    // owner is the sender — telling them "your payment failed" would be wrong.
-    expect(h.notifications.notifyPaymentFailed).toHaveBeenCalledWith({
-      userId: 'u-2',
-      bookingId: 'b-1',
-    });
+    // owner is the sender â€” telling them "your payment failed" would be wrong.
+    expect(h.notifications.notifyPaymentFailedWithin).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        userId: 'u-2',
+        bookingId: 'b-1',
+      },
+    );
   });
 
   it('ignores a decline that arrives after the attempt closed', async () => {
@@ -481,7 +503,8 @@ describe('PaymentIpnService.handleIpn', () => {
 
     expect(outcome.settlement).toBe('no_change');
     // The earlier outcome already notified; a late duplicate must stay silent.
-    expect(h.notifications.notifyPaymentFailed).not.toHaveBeenCalled();
+    expect(h.notifications.notifyPaymentFailedWithin).not.toHaveBeenCalled();
+    expect(h.notifications.publishDelivered).not.toHaveBeenCalled();
   });
 
   it('acks an authorised-but-not-captured webhook without writing', async () => {
@@ -502,7 +525,7 @@ describe('PaymentIpnService.handleIpn', () => {
         'simulated',
         successPayload({ signature: 'deadbeef' }),
       ),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.BAD_REQUEST,
       code: ERROR_CODES.INVALID_SIGNATURE,
     });
@@ -524,7 +547,7 @@ describe('PaymentIpnService.handleIpn', () => {
 
     await expect(
       h.service.handleIpn('simulated', payloadFor('success', 1)),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.BAD_REQUEST,
       code: ERROR_CODES.PAYMENT_AMOUNT_MISMATCH,
     });
@@ -556,7 +579,7 @@ describe('PaymentIpnService.simulate', () => {
 
     await expect(
       h.service.simulate('u-1', 'b-1', 'success'),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.FORBIDDEN,
       code: ERROR_CODES.FORBIDDEN,
     });
@@ -568,7 +591,7 @@ describe('PaymentIpnService.simulate', () => {
 
     await expect(
       h.service.simulate('u-1', 'b-1', 'success'),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.INVALID_STATE,
     });
@@ -628,7 +651,7 @@ describe('PaymentIpnService.sync', () => {
  * ticket that moved without a refund (or money taken for a deal that closed) is
  * a money leak, not a UI bug.
  */
-describe('PaymentIpnService — transfer charges', () => {
+describe('PaymentIpnService â€” transfer charges', () => {
   it('hands the ticket over and refunds the sender in one capture transaction', async () => {
     const h = harness({ payment: transferPaymentRow() });
 
@@ -666,19 +689,20 @@ describe('PaymentIpnService — transfer charges', () => {
     // A transfer charge never touches the booking's own settle path.
     expect(h.billing.settlePendingBooking).not.toHaveBeenCalled();
     expect(h.tickets.issueTicketForPaidBooking).not.toHaveBeenCalled();
-    expect(h.notifications.notifyTransferAccepted).toHaveBeenCalledWith({
-      senderId: 'u-1',
-      recipientId: 'u-2',
-      ticketId: 't-1',
-    });
-    // Both sides of the deal are told: the recipient's money left, and the
-    // ticket only appears in their list otherwise.
-    expect(h.notifications.notifyTransferPaymentSuccess).toHaveBeenCalledWith({
-      recipientId: 'u-2',
-      senderId: 'u-1',
-      ticketId: 't-1',
-    });
-    expect(h.notifications.notifyPaymentSuccess).not.toHaveBeenCalled();
+    expect(h.notifications.notifyTransferSettledWithin).toHaveBeenCalledWith(
+      expect.anything(),
+      {
+        senderId: 'u-1',
+        recipientId: 'u-2',
+        ticketId: 't-1',
+      },
+    );
+    // Both sides of the deal are told, and only after the commit.
+    expect(h.notifications.publishDelivered).toHaveBeenCalledWith([
+      noticeFor('u-1'),
+      noticeFor('u-2'),
+    ]);
+    expect(h.notifications.notifyPaymentSuccessWithin).not.toHaveBeenCalled();
   });
 
   it('refunds the recipient when the ticket can no longer change hands', async () => {
@@ -708,7 +732,7 @@ describe('PaymentIpnService — transfer charges', () => {
       }),
       expect.anything(),
     );
-    expect(h.notifications.notifyTransferAccepted).not.toHaveBeenCalled();
+    expect(h.notifications.notifyTransferSettledWithin).not.toHaveBeenCalled();
   });
 
   it('refunds a twin charge when another attempt already settled the deal', async () => {
@@ -730,7 +754,7 @@ describe('PaymentIpnService — transfer charges', () => {
       expect.anything(),
     );
     expect(h.tickets.moveTicketOwnership).not.toHaveBeenCalled();
-    // The refund goes to the original order exactly once — the winner's.
+    // The refund goes to the original order exactly once â€” the winner's.
     expect(
       h.billing.getLatestSuccessfulBookingPaymentRow,
     ).not.toHaveBeenCalled();
@@ -791,7 +815,7 @@ describe('PaymentIpnService — transfer charges', () => {
 
     await expect(
       h.service.simulateTransfer('u-2', 'tr-1', 'success'),
-    ).rejects.toMatchObject<Partial<AppException>>({
+    ).rejects.toMatchObject<Partial<AppExceptionInit>>({
       status: HttpStatus.FORBIDDEN,
       code: ERROR_CODES.FORBIDDEN,
     });

@@ -36,6 +36,10 @@ export class TicketRefundService {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  /**
+   * Customer cancel: owner + active ticket + inside the mutation window, then
+   * the shared refund path (`refundTicket`) decides who gets paid back.
+   */
   async cancelTicketWithRefund(
     ticketId: string,
     ownerId: string,
@@ -130,39 +134,55 @@ export class TicketRefundService {
       : bookingTotalPrice;
 
     const now = new Date();
-    await this.ticketsRepository.withTransaction(async (tx) => {
-      await this.ticketsRepository.updateTicket(
-        ticketId,
-        { status: 'refunded', revokedAt: now },
-        tx,
-      );
-      // The booking is the *buyer's* order record: once it has been refunded
-      // through a transfer settlement it stays as history, not "cancelled".
-      if (!viaTransfer) {
-        await this.ticketsRepository.updateBooking(
-          bookingId,
-          { status: 'cancelled' },
+    const notice = await this.ticketsRepository.withTransaction(
+      async (tx) => {
+        // First write on purpose: the winner of a concurrent double-cancel is
+        // decided by this conditional update, so the loser never reaches the
+        // refund insert below.
+        const revoked = await this.ticketsRepository.revokeTicketForRefund(
+          ticketId,
+          now,
           tx,
         );
-      }
-      await this.ticketsRepository.deleteSeatReservations(bookingId, tx);
-      if (refundAmount > 0) {
-        await this.ticketsRepository.createRefund(
-          {
-            paymentId: payment.id,
-            amount: refundAmount,
-            status: 'processing',
-            reason,
-          },
-          tx,
-        );
-      }
-    });
+        if (revoked.count === 0) {
+          throw new AppException({
+            code: ERROR_CODES.TICKET_NOT_ACTIVE,
+            message: 'Ticket is not active',
+            status: HttpStatus.CONFLICT,
+          });
+        }
+        // The booking is the *buyer's* order record: once it has been refunded
+        // through a transfer settlement it stays as history, not "cancelled".
+        if (!viaTransfer) {
+          await this.ticketsRepository.updateBooking(
+            bookingId,
+            { status: 'cancelled' },
+            tx,
+          );
+        }
+        await this.ticketsRepository.deleteSeatReservations(bookingId, tx);
+        if (refundAmount > 0) {
+          await this.ticketsRepository.createRefund(
+            {
+              paymentId: payment.id,
+              amount: refundAmount,
+              status: 'processing',
+              reason,
+            },
+            tx,
+          );
+        }
+        // The owner is told the ticket died in the same transaction that
+        // revoked it: the money path and its receipt commit together.
+        return this.notificationsService.notifyTicketCancelledWithin(tx, {
+          userId: ownerId,
+          ticketId,
+        });
+      },
+      { timeout: 15_000 },
+    );
 
-    void this.notificationsService.notifyTicketCancelled({
-      userId: ownerId,
-      ticketId,
-    });
+    this.notificationsService.publishDelivered([notice]);
 
     this.logger.log(
       `ticket refunded: ticket=${ticketId} user=${ownerId} amount=${refundAmount} status=processing via=${viaTransfer ? 'transfer' : 'booking'} reason=${reason}`,
