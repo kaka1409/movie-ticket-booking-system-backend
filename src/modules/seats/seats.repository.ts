@@ -48,12 +48,56 @@ export class SeatsRepository {
     return this.prisma.seatType.findMany();
   }
 
+  /** `_count` rides along so the catalog can warn before a delete. */
+  private seatTypeWithUsage() {
+    return {
+      id: true,
+      name: true,
+      basePrice: true,
+      _count: { select: { seats: true, seatConfigs: true } },
+    } as const;
+  }
+
   /** Admin catalog read: the room layout editor assigns one type per segment. */
   getSeatTypeCatalog() {
     return this.prisma.seatType.findMany({
-      select: { id: true, name: true, basePrice: true },
+      select: this.seatTypeWithUsage(),
       orderBy: { name: 'asc' },
     });
+  }
+
+  getSeatTypeById(id: string) {
+    return this.prisma.seatType.findUnique({
+      where: { id },
+      select: this.seatTypeWithUsage(),
+    });
+  }
+
+  getSeatTypeByName(name: string, excludeId?: string) {
+    return this.prisma.seatType.findFirst({
+      where: { name, ...(excludeId ? { NOT: { id: excludeId } } : {}) },
+      select: { id: true },
+    });
+  }
+
+  createSeatType(data: { name: string; basePrice: number }) {
+    return this.prisma.seatType.create({
+      data,
+      select: this.seatTypeWithUsage(),
+    });
+  }
+
+  updateSeatTypeById(id: string, data: { name?: string; basePrice?: number }) {
+    return this.prisma.seatType.update({
+      where: { id },
+      data,
+      select: this.seatTypeWithUsage(),
+    });
+  }
+
+  /** `Seat`/`RoomSeatConfig` FKs are Restrict — callers count usage first. */
+  deleteSeatTypeById(id: string) {
+    return this.prisma.seatType.delete({ where: { id } });
   }
 
   /** Committed reservations for a showtime; optionally narrowed to seat ids. */

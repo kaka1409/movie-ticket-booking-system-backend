@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { SeatsRepository } from '../seats.repository';
 import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import {
@@ -10,6 +15,19 @@ import { SeatTypeResponseSchema } from '../schemas/seat-type.response.schema';
 import type { SeatMapResponse } from '../interfaces/seat-map-response.interface';
 import type { SeatMapRow } from '../interfaces/seat-map-row.interface';
 import type { SeatMapCellKind } from '../types/seat-map-cell-kind.type';
+import type { CreateSeatTypeDto } from '../dto/create-seat-type.dto';
+import type { UpdateSeatTypeDto } from '../dto/update-seat-type.dto';
+import { AppException } from 'src/common/response/error.response';
+import { ERROR_CODES } from 'src/common/constants/error-codes';
+import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
+
+type SeatTypeWithUsage = {
+  id: string;
+  name: string;
+  basePrice: unknown;
+  _count: { seats: number; seatConfigs: number };
+};
 
 @Injectable()
 export class SeatsService {
@@ -18,6 +36,7 @@ export class SeatsService {
   constructor(
     private readonly seatsRepository: SeatsRepository,
     private readonly seatHolds: SeatHoldsService,
+    private readonly cacheInvalidation: CacheInvalidationService,
   ) {}
 
   /**
@@ -50,7 +69,52 @@ export class SeatsService {
   /** Admin catalog: every seat type the room layout editor can assign. */
   async getSeatTypeCatalog() {
     const seatTypes = await this.seatsRepository.getSeatTypeCatalog();
-    return SeatTypeResponseSchema.array().parse(seatTypes);
+    return seatTypes.map((row) => this.toSeatTypeResponse(row));
+  }
+
+  async createSeatType(dto: CreateSeatTypeDto) {
+    await this.requireSeatTypeNameAvailable(dto.name);
+
+    const created = await this.seatsRepository.createSeatType({
+      name: dto.name,
+      basePrice: dto.basePrice,
+    });
+
+    await this.invalidateSeatTypeNamespaces();
+    this.logger.log(`seat type created: id=${created.id} name=${created.name}`);
+
+    return this.toSeatTypeResponse(created);
+  }
+
+  async updateSeatType(id: string, dto: UpdateSeatTypeDto) {
+    const existing = await this.requireSeatType(id);
+
+    if (dto.name !== undefined && dto.name !== existing.name) {
+      await this.requireSeatTypeNameAvailable(dto.name, id);
+    }
+
+    const updated = await this.seatsRepository.updateSeatTypeById(id, {
+      ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.basePrice !== undefined && { basePrice: dto.basePrice }),
+    });
+
+    await this.invalidateSeatTypeNamespaces();
+    this.logger.log(`seat type updated: id=${id} name=${updated.name}`);
+
+    return this.toSeatTypeResponse(updated);
+  }
+
+  async deleteSeatType(id: string) {
+    const existing = await this.requireSeatType(id);
+
+    const usage = existing._count.seats + existing._count.seatConfigs;
+    requireNotInUse(usage, 'Seat type');
+
+    await this.seatsRepository.deleteSeatTypeById(id);
+    await this.invalidateSeatTypeNamespaces();
+    this.logger.log(`seat type deleted: id=${id}`);
+
+    return { id, deleted: true };
   }
 
   /**
@@ -172,5 +236,44 @@ export class SeatsService {
       maxSeatsPerBooking: MAX_SEATS_PER_BOOKING,
       holdTtlSeconds: SEAT_HOLD_TTL_SECONDS,
     };
+  }
+
+  // ─── seat-type admin helpers ─────────────────────────────────
+
+  private toSeatTypeResponse(row: SeatTypeWithUsage) {
+    return SeatTypeResponseSchema.parse({
+      id: row.id,
+      name: row.name,
+      basePrice: row.basePrice,
+      seatCount: row._count.seats,
+      configCount: row._count.seatConfigs,
+    });
+  }
+
+  private async requireSeatType(id: string) {
+    const seatType = await this.seatsRepository.getSeatTypeById(id);
+    if (!seatType) {
+      throw new NotFoundException(`Seat type with id ${id} not found`);
+    }
+    return seatType;
+  }
+
+  private async requireSeatTypeNameAvailable(name: string, excludeId?: string) {
+    const existing = await this.seatsRepository.getSeatTypeByName(
+      name,
+      excludeId,
+    );
+    if (existing) {
+      throw new AppException({
+        code: ERROR_CODES.CONFLICT,
+        message: `Seat type "${name}" already exists`,
+        status: HttpStatus.CONFLICT,
+      });
+    }
+  }
+
+  /** Name→kind mapping + prices surface in seat maps and showtime seat views. */
+  private invalidateSeatTypeNamespaces(): Promise<void> {
+    return this.cacheInvalidation.invalidateNamespaces('showtimes', 'cinemas');
   }
 }

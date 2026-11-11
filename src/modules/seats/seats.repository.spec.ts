@@ -34,7 +34,12 @@ describe('SeatsRepository.getSeatTypeCatalog', () => {
     await repository.getSeatTypeCatalog();
 
     expect(captured[0]).toEqual({
-      select: { id: true, name: true, basePrice: true },
+      select: {
+        id: true,
+        name: true,
+        basePrice: true,
+        _count: { select: { seats: true, seatConfigs: true } },
+      },
       orderBy: { name: 'asc' },
     });
   });
@@ -46,7 +51,15 @@ describe('SeatsRepository.getSeatTypeCatalog', () => {
         id: 'type-vip',
         name: 'VIP',
         basePrice: { toString: () => '90000.00' },
+        seatCount: 0,
+        configCount: 0,
       }),
-    ).toEqual({ id: 'type-vip', name: 'VIP', basePrice: 90000 });
+    ).toEqual({
+      id: 'type-vip',
+      name: 'VIP',
+      basePrice: 90000,
+      seatCount: 0,
+      configCount: 0,
+    });
   });
 });

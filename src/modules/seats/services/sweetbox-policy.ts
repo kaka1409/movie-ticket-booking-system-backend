@@ -13,6 +13,12 @@ import { getIncompleteSweetboxSegments } from '../utils/sweetbox-policy.util';
 export class SweetboxPolicy {
   constructor(private readonly seatsRepository: SeatsRepository) {}
 
+  /**
+   * Throws `VALIDATION_ERROR` when the selection splits a SweetBox pair.
+   * Only the rows the selected ids actually touch are inspected; ids that
+   * belong to no room seat are ignored here — the caller's own validation
+   * reports those as 404/400.
+   */
   async assertComplete(roomId: string, seatIds: string[]): Promise<void> {
     const seats = await this.seatsRepository.getRoomSeatsWithType(roomId);
     const selected = new Set(seatIds);
