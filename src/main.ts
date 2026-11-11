@@ -1,5 +1,6 @@
 import { NestFactory, Reflector } from '@nestjs/core';
-import { ValidationPipe, Logger, type LogLevel } from '@nestjs/common';
+import { ValidationPipe, Logger } from '@nestjs/common';
+import { Logger as PinoLogger } from 'nestjs-pino';
 import type { ValidationError } from 'class-validator';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -19,41 +20,29 @@ import { UnknownExceptionFilter } from './common/filters/unknown-exception.filte
 import { AppException } from './common/response/error.response';
 import { ERROR_CODES } from './common/constants/error-codes';
 import { RequestIdMiddleware } from './common/middlewares/request-id.middleware';
-import { AccessLogMiddleware } from './common/middlewares/access-log.middleware';
 import { RedisIoAdapter } from './integrations/redis/redis-io.adapter';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
-/** Everything below `log` is per-request chatter — never wanted in production. */
-const PRODUCTION_LOG_LEVELS: LogLevel[] = ['fatal', 'error', 'warn', 'log'];
-const DEVELOPMENT_LOG_LEVELS: LogLevel[] = [
-  'fatal',
-  'log',
-  'error',
-  'warn',
-  'debug',
-  'verbose',
-];
-
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule, { bodyParser: false });
+  // Buffered so every bootstrap log goes through pino once it is installed
+  // below — otherwise the first lines print in Nest's default format.
+  const app = await NestFactory.create(AppModule, {
+    bodyParser: false,
+    bufferLogs: true,
+  });
   const config = app.get(ConfigService);
   const logger = new Logger('Bootstrap');
   const nodeEnv = config.get<string>('NODE_ENV') ?? 'development';
 
   app.enableShutdownHooks();
 
-  // Log levels first: CacheInterceptor debug would emit one line/request;
-  // only bootstrap/Redis/cron/access-log use 'log'.
-  app.useLogger(
-    nodeEnv === 'production' ? PRODUCTION_LOG_LEVELS : DEVELOPMENT_LOG_LEVELS,
-  );
+  // One logger for the whole app: `new Logger(...)` keeps working everywhere,
+  // the output is pino's (level, redaction, request id). Level lives in the
+  // pino config (`info` in production, `debug` otherwise).
+  app.useLogger(app.get(PinoLogger));
+  app.flushLogs();
 
   app.setGlobalPrefix('api/v1');
-
-  // First on purpose (pre-CORS/helmet) so unmatched/CORS/body failures
-  // log; see AccessLogMiddleware.
-  const accessLogMiddleware = new AccessLogMiddleware();
-  app.use(accessLogMiddleware.use.bind(accessLogMiddleware));
 
   // Behind Nginx/Docker the real client IP lives in X-Forwarded-For
   if (config.get<string>('TRUST_PROXY') === 'true') {
@@ -102,7 +91,10 @@ async function bootstrap() {
   const httpServer = app.getHttpServer() as import('http').Server & {
     requestTimeout?: number;
   };
-  httpServer.requestTimeout = 15000;
+  // Must outlast the longest transaction (`createBooking` runs a 20 s one) —
+  // a shorter request timeout would answer the client with a network error
+  // while PostgreSQL still commits the booking.
+  httpServer.requestTimeout = 30_000;
 
   app.use(cookieParser());
 
