@@ -67,6 +67,7 @@ CREATE TABLE "refresh_token" (
     "user_id" UUID NOT NULL,
     "expires_at" TIMESTAMPTZ NOT NULL,
     "revoked" BOOLEAN NOT NULL DEFAULT false,
+    "revoked_at" TIMESTAMPTZ,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "refresh_token_pkey" PRIMARY KEY ("id")
