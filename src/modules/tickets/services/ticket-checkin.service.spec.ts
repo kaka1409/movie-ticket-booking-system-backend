@@ -32,6 +32,7 @@ function showtime(overrides: Record<string, unknown> = {}) {
     room: {
       id: 'room-1',
       name: 'Room 3',
+      nameVi: null,
       cinema: { name: 'PrimeSeat Landmark' },
     },
     ...overrides,
@@ -143,6 +144,7 @@ describe('TicketCheckinService.checkIn', () => {
       movieTitle: 'Dune: Part Two',
       cinemaName: 'PrimeSeat Landmark',
       roomName: 'Room 3',
+      roomNameVi: null,
       format: '2D',
       date: gateTicket.booking.showtime.date.toISOString().slice(0, 10),
       startTime: formatTime(gateTicket.booking.showtime.startTime),

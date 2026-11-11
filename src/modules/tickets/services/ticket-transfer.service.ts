@@ -14,6 +14,7 @@ import { CreateTransferDto } from '../dto/create-transfer.dto';
 import { TicketsRepository } from '../tickets.repository';
 import { TicketsService } from './tickets.service';
 import { NotificationsService } from 'src/modules/notifications/notifications.service';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
 import {
   OPEN_TRANSFER_STATUSES,
@@ -47,6 +48,7 @@ export class TicketTransferService {
     private readonly ticketsRepository: TicketsRepository,
     private readonly ticketsService: TicketsService,
     private readonly notificationsService: NotificationsService,
+    private readonly redisLock: RedisLockService,
   ) {}
 
   /**
@@ -284,42 +286,48 @@ export class TicketTransferService {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireLapsedTransfers() {
-    const now = Date.now();
-    const open = await this.ticketsRepository.getOpenTransfers();
-    let expired = 0;
+    await this.redisLock.withLock(
+      'cron:ticket-transfer:expire-lapsed',
+      120_000, // 2 minutes TTL
+      async () => {
+        const now = Date.now();
+        const open = await this.ticketsRepository.getOpenTransfers();
+        let expired = 0;
 
-    for (const transfer of open) {
-      if (!this.hasLapsed(transfer, now)) continue;
+        for (const transfer of open) {
+          if (!this.hasLapsed(transfer, now)) continue;
 
-      const closed = await this.closeTransfer(
-        transfer.ticket.id,
-        async (tx) => {
-          const result = await this.ticketsRepository.expireTransfer(
-            transfer.id,
-            transfer.status,
-            tx,
+          const closed = await this.closeTransfer(
+            transfer.ticket.id,
+            async (tx) => {
+              const result = await this.ticketsRepository.expireTransfer(
+                transfer.id,
+                transfer.status,
+                tx,
+              );
+              if (result.count === 0) return false;
+              await this.ticketsRepository.expirePendingPaymentsForTransfer(
+                transfer.id,
+                tx,
+              );
+              return true;
+            },
           );
-          if (result.count === 0) return false;
-          await this.ticketsRepository.expirePendingPaymentsForTransfer(
-            transfer.id,
-            tx,
-          );
-          return true;
-        },
-      );
-      if (!closed) continue;
+          if (!closed) continue;
 
-      expired++;
-      void this.notificationsService.notifyTransferExpired({
-        senderId: transfer.senderId,
-        recipientId: transfer.recipientId,
-        ticketId: transfer.ticket.id,
-      });
-    }
+          expired++;
+          void this.notificationsService.notifyTransferExpired({
+            senderId: transfer.senderId,
+            recipientId: transfer.recipientId,
+            ticketId: transfer.ticket.id,
+          });
+        }
 
-    if (expired > 0) {
-      this.logger.log(`cleanup: ${expired} transfers expired`);
-    }
+        if (expired > 0) {
+          this.logger.log(`cleanup: ${expired} transfers expired`);
+        }
+      },
+    );
   }
 
   /**

@@ -27,6 +27,9 @@ jest.mock('../../seats/services/seats.service', () => ({
 jest.mock('../../notifications/notifications.service', () => ({
   NotificationsService: class NotificationsService {},
 }));
+jest.mock('src/integrations/redis/redis-lock.service', () => ({
+  RedisLockService: class RedisLockService {},
+}));
 
 /** Showtime ending `minutesFromNow` from now (negative = already ended). */
 function showtimeEndingIn(minutesFromNow: number) {
@@ -66,11 +69,17 @@ function harness(
     },
   };
 
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
   const service = new TicketsService(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     {} as unknown as import('../../seats/services/seats.service').SeatsService,
     {} as unknown as import('./ticket-qr.service').TicketQrService,
     {} as unknown as import('../../notifications/notifications.service').NotificationsService,
+    redisLock as never,
   );
 
   return { service, expireCalls, closedCalls };
@@ -160,6 +169,11 @@ function reminderHarness({
     },
   };
 
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
   const service = new TicketsService(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     {} as unknown as import('../../seats/services/seats.service').SeatsService,
@@ -170,6 +184,7 @@ function reminderHarness({
         return Promise.resolve();
       },
     } as unknown as import('../../notifications/notifications.service').NotificationsService,
+    redisLock as never,
   );
 
   return { service, claimCalls, notices, windows };
@@ -298,6 +313,7 @@ function listingHarness(rows: ReturnType<typeof summaryRow>[]) {
     seatsService as unknown as import('../../seats/services/seats.service').SeatsService,
     {} as unknown as import('./ticket-qr.service').TicketQrService,
     {} as unknown as import('../../notifications/notifications.service').NotificationsService,
+    {} as never,
   );
   return { service };
 }
@@ -388,6 +404,7 @@ describe('TicketsService mutation preambles', () => {
       {} as unknown as import('../../seats/services/seats.service').SeatsService,
       {} as unknown as import('./ticket-qr.service').TicketQrService,
       {} as unknown as import('../../notifications/notifications.service').NotificationsService,
+      {} as never,
     );
   }
 
@@ -491,6 +508,7 @@ describe('TicketsService.moveTicketOwnership', () => {
         mintQrToken: () => 'new-qr-token',
       } as unknown as import('./ticket-qr.service').TicketQrService,
       {} as unknown as import('../../notifications/notifications.service').NotificationsService,
+      {} as never,
     );
     return { service, claims };
   }
@@ -635,6 +653,7 @@ describe('TicketsService.getTicketDetail', () => {
         },
       } as unknown as import('./ticket-qr.service').TicketQrService,
       {} as unknown as import('../../notifications/notifications.service').NotificationsService,
+      {} as never,
     );
     return { service, built };
   }

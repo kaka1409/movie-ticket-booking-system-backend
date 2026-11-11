@@ -42,6 +42,11 @@ export class TicketCheckinService {
     private readonly seatsService: SeatsService,
   ) {}
 
+  /**
+   * QR scan path: verify the signed payload, then bind it to the stored row
+   * before the shared check-in tail runs. A forged or rotated token answers
+   * `INVALID_QR` rather than touching ticket state.
+   */
   async checkIn(payload: string, staffId: string): Promise<CheckinResponse> {
     const decoded = this.qrService.verifyQrScanPayload(payload);
     if (!decoded) {
@@ -125,14 +130,14 @@ export class TicketCheckinService {
   private assertWithinShowtime(showtime: CheckinShowtime): void {
     const now = Date.now();
     if (now < getShowtimeStart(showtime).getTime()) {
+      // The sweep runs every minute, so a scan can land in the gap between the
+      // showtime end and the row flipping to `expired`.
       throw new AppException({
         code: ERROR_CODES.CHECKIN_NOT_OPEN,
         message: 'Check-in opens when the showtime starts',
         status: HttpStatus.CONFLICT,
       });
     }
-    // The sweep runs every minute, so a scan can land in the gap between the
-    // showtime end and the row flipping to `expired`.
     if (now > getShowtimeEnd(showtime).getTime()) {
       throw this.expired();
     }

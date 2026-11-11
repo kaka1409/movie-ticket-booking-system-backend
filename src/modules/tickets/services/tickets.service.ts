@@ -19,6 +19,7 @@ import {
 import { todayInZone } from 'src/common/utils/time-zone';
 import { SHOWTIME_REMINDER_LEAD_HOURS } from 'src/common/constants/booking';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import type { TicketPage } from '../interfaces/ticket-page.interface';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
@@ -41,6 +42,7 @@ export class TicketsService {
     private readonly seatsService: SeatsService,
     private readonly qrService: TicketQrService,
     private readonly notificationsService: NotificationsService,
+    private readonly redisLock: RedisLockService,
   ) {}
 
   /** Mint inside pay tx — paid-without-ticket (or vice versa) must never exist. */
@@ -203,6 +205,8 @@ export class TicketsService {
         where,
         skip: (page - 1) * limit,
         take: limit,
+        sort: query.sort,
+        dir: query.dir,
       }),
       this.repository.countAdminTickets(where),
     ]);
@@ -331,25 +335,32 @@ export class TicketsService {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async expireOverdueTickets() {
-    const candidates = await this.repository.getActiveTicketsUpTo(new Date());
-    const now = Date.now();
+    await this.redisLock.withLock(
+      'cron:tickets:expire-overdue',
+      120_000, // 2 minutes TTL
+      async () => {
+        const candidates = await this.repository.getActiveTicketsUpTo(
+          new Date(),
+        );
+        const now = Date.now();
 
-    const ids = candidates
-      .filter(
-        (ticket) => getShowtimeEnd(ticket.booking.showtime).getTime() < now,
-      )
-      .map((ticket) => ticket.id);
+        const ids = candidates
+          .filter(
+            (ticket) => getShowtimeEnd(ticket.booking.showtime).getTime() < now,
+          )
+          .map((ticket) => ticket.id);
 
-    if (ids.length === 0) return;
+        if (ids.length === 0) return;
 
-    const [expired, closedTransfers] = await this.repository.withTransaction(
-      async (tx) => [
-        await this.repository.expireTickets(ids, tx),
-        await this.repository.expireOpenTransfersForTickets(ids, tx),
-      ],
-    );
-    this.logger.log(
-      `cleanup: ${expired.count} expired tickets, ${closedTransfers.count} transfers closed`,
+        const [expired, closedTransfers] =
+          await this.repository.withTransaction(async (tx) => [
+            await this.repository.expireTickets(ids, tx),
+            await this.repository.expireOpenTransfersForTickets(ids, tx),
+          ]);
+        this.logger.log(
+          `cleanup: ${expired.count} expired tickets, ${closedTransfers.count} transfers closed`,
+        );
+      },
     );
   }
 
@@ -367,30 +378,36 @@ export class TicketsService {
    */
   @Cron(CronExpression.EVERY_MINUTE)
   async sendShowtimeReminders() {
-    const now = new Date();
-    const leadMs = SHOWTIME_REMINDER_LEAD_HOURS * 3_600_000;
+    await this.redisLock.withLock(
+      'cron:tickets:showtime-reminders',
+      120_000, // 2 minutes TTL
+      async () => {
+        const now = new Date();
+        const leadMs = SHOWTIME_REMINDER_LEAD_HOURS * 3_600_000;
 
-    const candidates = await this.repository.getTicketsDueForReminder(
-      todayInZone(now),
-      new Date(now.getTime() + leadMs + 24 * 3_600_000),
+        const candidates = await this.repository.getTicketsDueForReminder(
+          todayInZone(now),
+          new Date(now.getTime() + leadMs + 24 * 3_600_000),
+        );
+
+        for (const ticket of candidates) {
+          const start = getShowtimeStart(ticket.booking.showtime);
+          const lead = start.getTime() - now.getTime();
+          if (lead <= 0 || lead > leadMs) continue;
+          if (ticket.issuedAt.getTime() > start.getTime() - leadMs) continue;
+
+          const claimed = await this.repository.claimReminder(ticket.id, now);
+          if (claimed.count === 0) continue;
+
+          void this.notificationsService.notifyShowtimeReminder({
+            userId: ticket.ownerId,
+            ticketId: ticket.id,
+            movieTitle: ticket.booking.showtime.movie.title,
+            showtimeStartAt: start.toISOString(),
+          });
+        }
+      },
     );
-
-    for (const ticket of candidates) {
-      const start = getShowtimeStart(ticket.booking.showtime);
-      const lead = start.getTime() - now.getTime();
-      if (lead <= 0 || lead > leadMs) continue;
-      if (ticket.issuedAt.getTime() > start.getTime() - leadMs) continue;
-
-      const claimed = await this.repository.claimReminder(ticket.id, now);
-      if (claimed.count === 0) continue;
-
-      void this.notificationsService.notifyShowtimeReminder({
-        userId: ticket.ownerId,
-        ticketId: ticket.id,
-        movieTitle: ticket.booking.showtime.movie.title,
-        showtimeStartAt: start.toISOString(),
-      });
-    }
   }
 
   private async toSummaries(

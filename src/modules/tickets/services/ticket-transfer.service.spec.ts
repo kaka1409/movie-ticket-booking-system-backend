@@ -23,6 +23,9 @@ jest.mock('./tickets.service', () => ({
 jest.mock('src/modules/notifications/notifications.service', () => ({
   NotificationsService: class NotificationsService {},
 }));
+jest.mock('src/integrations/redis/redis-lock.service', () => ({
+  RedisLockService: class RedisLockService {},
+}));
 
 /** Showtime starting `minutesFromNow` (the accept window closes 120 min before). */
 function showtimeStartingIn(minutesFromNow: number) {
@@ -126,10 +129,16 @@ function harness(options: HarnessOptions = {}) {
     notifyTransferExpired: () => Promise.resolve(),
   };
 
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
   const service = new TicketTransferService(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     ticketsService as unknown as import('./tickets.service').TicketsService,
     notifications as unknown as import('src/modules/notifications/notifications.service').NotificationsService,
+    redisLock as never,
   );
 
   return {
@@ -392,10 +401,16 @@ function sweepHarness(open: unknown[], expireCount = 1) {
     },
   };
 
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
   const service = new TicketTransferService(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     {} as unknown as import('./tickets.service').TicketsService,
     notifications as unknown as import('src/modules/notifications/notifications.service').NotificationsService,
+    redisLock as never,
   );
 
   return { service, expired, cleared, closedCharge, notified };
