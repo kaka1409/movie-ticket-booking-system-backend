@@ -198,6 +198,7 @@ export function toTicketSummary(
     posterUrl: booking.showtime.movie.posterUrl ?? null,
     cinemaName: booking.showtime.room.cinema.name,
     roomName: booking.showtime.room.name,
+    roomNameVi: booking.showtime.room.nameVi,
     showtimeDate: booking.showtime.date.toISOString().slice(0, 10),
     showtimeStart: formatTime(booking.showtime.startTime),
     showtimeEnd: formatTime(booking.showtime.endTime),

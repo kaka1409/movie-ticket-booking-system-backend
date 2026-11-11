@@ -38,6 +38,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: {
               select: {
                 id: true,
@@ -93,6 +94,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: {
               select: {
                 id: true,
@@ -151,6 +153,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: { select: { id: true, name: true } },
           },
         },
@@ -170,6 +173,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: { select: { id: true, name: true } },
           },
         },
@@ -203,6 +207,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: { select: { id: true, name: true } },
           },
         },
@@ -242,6 +247,7 @@ export class ShowtimesRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             cinema: {
               select: { id: true, name: true, address: true, badge: true },
             },
@@ -342,7 +348,7 @@ export class ShowtimesRepository {
       select: {
         id: true,
         roomId: true,
-        room: { select: { name: true } },
+        room: { select: { name: true, nameVi: true } },
       },
     });
     if (!showtime) return null;

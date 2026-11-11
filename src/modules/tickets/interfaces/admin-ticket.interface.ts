@@ -34,6 +34,7 @@ export interface AdminTicketSummary {
     };
     cinemaName: string;
     roomName: string;
+    roomNameVi: string | null;
   };
   seatCount: number;
   hasOpenTransfer: boolean;

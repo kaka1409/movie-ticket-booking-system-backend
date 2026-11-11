@@ -133,6 +133,7 @@ export class CinemasService {
 
     const created = await this.cinemasRepository.createRoom({
       name: dto.name,
+      ...(dto.nameVi !== undefined && { nameVi: dto.nameVi?.trim() || null }),
       cinema: { connect: { id: dto.cinemaId } },
     });
 
@@ -156,6 +157,7 @@ export class CinemasService {
 
     const updated = await this.cinemasRepository.updateRoomById(id, {
       ...(dto.name !== undefined && { name: dto.name }),
+      ...(dto.nameVi !== undefined && { nameVi: dto.nameVi?.trim() || null }),
       ...(dto.cinemaId !== undefined && {
         cinema: { connect: { id: dto.cinemaId } },
       }),

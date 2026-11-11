@@ -45,6 +45,7 @@ const ShowtimeCinemaResponseSchema = ShowtimeCinemaRowSchema.transform(
 const ShowtimeRoomResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nameVi: z.string().nullable(),
 });
 
 const ShowtimeDetailRowSchema = z.object({
@@ -92,6 +93,7 @@ export const ShowtimeSlotResponseSchema = ShowtimeSlotRowSchema.transform(
     format: row.format.name,
     roomId: row.room.id,
     roomName: row.room.name,
+    roomNameVi: row.room.nameVi,
   }),
 );
 

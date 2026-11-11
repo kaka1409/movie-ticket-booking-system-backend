@@ -10,6 +10,12 @@ export class UpdateRoomDto {
   @MaxLength(120)
   name?: string;
 
+  @ApiPropertyOptional({ nullable: true, example: 'Phòng 1' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameVi?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

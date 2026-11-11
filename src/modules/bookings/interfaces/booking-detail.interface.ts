@@ -25,7 +25,7 @@ export interface BookingDetail {
       ageRating: string | null;
     };
     cinema: { id: string; name: string; address: string };
-    room: { id: string; name: string };
+    room: { id: string; name: string; nameVi: string | null };
   };
   seats: { id: string; label: string; type: string; price: number }[];
   combos: { id: string; name: string; quantity: number; price: number }[];

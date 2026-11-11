@@ -332,6 +332,7 @@ export class ShowtimesService {
         roomGroup = {
           id: row.room.id,
           name: row.room.name,
+          nameVi: row.room.nameVi,
           totalSeats: row.room._count.seats,
           showtimes: [],
         };
@@ -440,6 +441,7 @@ export class ShowtimesService {
     return {
       showtimeId: data.showtime.id,
       roomName: data.showtime.room.name,
+      roomNameVi: data.showtime.room.nameVi,
       rows: Array.from(rows.values()),
     };
   }

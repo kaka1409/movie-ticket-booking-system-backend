@@ -7,6 +7,7 @@ export interface CheckinResult {
   movieTitle: string;
   cinemaName: string;
   roomName: string;
+  roomNameVi: string | null;
   format: string;
   date: string;
   startTime: string;

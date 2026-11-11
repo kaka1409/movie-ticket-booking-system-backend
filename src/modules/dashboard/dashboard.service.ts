@@ -62,6 +62,7 @@ type OpsShowtimeRow = Prisma.ShowtimeGetPayload<{
     room: {
       select: {
         name: true;
+        nameVi: true;
         cinema: { select: { name: true } };
         _count: { select: { seats: true } };
       };
@@ -83,6 +84,11 @@ export class DashboardService {
 
   /* ── Metrics (KPI + analytics chart) ────────────────────────── */
 
+  /**
+   * KPI cards + analytics series for the 7d/30d/12m windows. Each range is
+   * computed from its own previous-period window (for deltas) in parallel;
+   * open pending payments feed the "payments awaiting action" KPI.
+   */
   async getMetrics(): Promise<DashboardMetricsResponse> {
     const windows = buildDashboardWindows();
     const pending = await this.dashboardRepository.getOpenPendingPayments();
@@ -168,6 +174,10 @@ export class DashboardService {
 
   /* ── Top box office ─────────────────────────────────────────── */
 
+  /**
+   * Top 5 movies by settled revenue over the last 30 cinema days, joined with
+   * occupancy (booked/total seats) and localized genre labels.
+   */
   async getTopMovies(lang?: SupportedLocale): Promise<DashboardTopMovie[]> {
     const locale = resolveLocale(lang);
     const today = todayInZone();
@@ -223,6 +233,11 @@ export class DashboardService {
 
   /* ── Live operations ────────────────────────────────────────── */
 
+  /**
+   * Ops board for today + yesterday: every showtime still running or upcoming,
+   * with booked/checked-in seat counts and a fill-based status
+   * (selling → almost_full → sold_out → in_screen → ended).
+   */
   async getLiveShowtimes(): Promise<DashboardLiveShowtime[]> {
     const now = new Date();
     const today = todayInZone(now);
@@ -278,6 +293,7 @@ export class DashboardService {
             posterUrl: row.movie.posterUrl,
             cinemaName: row.room.cinema.name,
             roomName: row.room.name,
+            roomNameVi: row.room.nameVi,
             format: row.format.name,
             bookedSeats,
             checkedInSeats: checkedById.get(row.id) ?? 0,
@@ -294,6 +310,7 @@ export class DashboardService {
     );
   }
 
+  /** Most recent bookings for the live feed; `bookingCode` prefers the payment transaction ref over the raw id. */
   async getLiveBookings(): Promise<DashboardLiveBooking[]> {
     const rows =
       await this.dashboardRepository.getRecentBookings(LIVE_BOOKINGS_LIMIT);
@@ -312,6 +329,7 @@ export class DashboardService {
           moviePosterUrl: booking.showtime.movie.posterUrl,
           cinemaName: booking.showtime.room.cinema.name,
           roomName: booking.showtime.room.name,
+          roomNameVi: booking.showtime.room.nameVi,
           showtime: {
             date: booking.showtime.date.toISOString().slice(0, 10),
             startTime: formatTime(booking.showtime.startTime),
@@ -338,6 +356,7 @@ export class DashboardService {
 
   /* ── Action queue ───────────────────────────────────────────── */
 
+  /** Counts of items waiting on an admin decision (payments, refunds, transfers, review moderation, bans). */
   async getActionQueue(): Promise<DashboardActionQueue> {
     const [
       pendingPayments,
@@ -365,6 +384,11 @@ export class DashboardService {
 
   /* ── Payment health ─────────────────────────────────────────── */
 
+  /**
+   * Per-method payment stats for the last 30 days (success/failed/pending/
+   * expired counts + settled revenue), merged with the catalog rows so a
+   * method with zero traffic still appears.
+   */
   async getPaymentHealth(): Promise<DashboardPaymentHealth> {
     const since = new Date(Date.now() - PAYMENT_HEALTH_DAYS * DAY_MS);
     const [options, statRows] = await Promise.all([

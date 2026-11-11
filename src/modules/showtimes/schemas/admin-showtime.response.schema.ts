@@ -11,6 +11,7 @@ export const AdminShowtimeResponseSchema = z.object({
   room: z.object({
     id: z.string(),
     name: z.string(),
+    nameVi: z.string().nullable(),
     cinema: z.object({ id: z.string(), name: z.string() }),
   }),
   format: z.object({ id: z.string(), name: z.string() }),

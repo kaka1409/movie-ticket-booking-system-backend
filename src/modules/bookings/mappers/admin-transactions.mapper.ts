@@ -19,7 +19,13 @@ export const ADMIN_TRANSACTION_INCLUDE = {
       movie: {
         select: { id: true, title: true, slug: true, posterUrl: true },
       },
-      room: { select: { name: true, cinema: { select: { name: true } } } },
+      room: {
+        select: {
+          name: true,
+          nameVi: true,
+          cinema: { select: { name: true } },
+        },
+      },
     },
   },
   payments: {
@@ -112,6 +118,7 @@ export function toAdminTransactionSummary(
       startTime: formatTime(booking.showtime.startTime),
       cinemaName: booking.showtime.room.cinema.name,
       roomName: booking.showtime.room.name,
+      roomNameVi: booking.showtime.room.nameVi,
     },
     seatCount: booking.seats.length,
     payment: payment
@@ -181,6 +188,7 @@ export function toAdminTransactionDetail(
       room: {
         id: showtime.room.id,
         name: showtime.room.name,
+        nameVi: showtime.room.nameVi,
       },
     },
     seats: booking.seats.map((row) => ({

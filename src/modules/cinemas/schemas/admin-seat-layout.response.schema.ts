@@ -22,6 +22,7 @@ const AdminSeatLayoutRowSchema = z.object({
 export const AdminSeatLayoutResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nameVi: z.string().nullable(),
   cinemaId: z.string(),
   cinemaName: z.string(),
   rows: z.array(AdminSeatLayoutRowSchema),

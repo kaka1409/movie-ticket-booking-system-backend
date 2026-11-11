@@ -42,6 +42,7 @@ export function toCheckinResult(
     movieTitle: booking.showtime.movie.title,
     cinemaName: booking.showtime.room.cinema.name,
     roomName: booking.showtime.room.name,
+    roomNameVi: booking.showtime.room.nameVi,
     format: booking.showtime.format.name,
     date: booking.showtime.date.toISOString().slice(0, 10),
     startTime: formatTime(booking.showtime.startTime),

@@ -27,6 +27,7 @@ export interface AdminTransactionSummary {
     startTime: string;
     cinemaName: string;
     roomName: string;
+    roomNameVi: string | null;
   };
   seatCount: number;
   payment: {

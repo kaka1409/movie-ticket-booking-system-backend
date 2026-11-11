@@ -1,5 +1,11 @@
-import { IsNotEmpty, IsString, IsUUID, MaxLength } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import {
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  MaxLength,
+} from 'class-validator';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateRoomDto {
   @ApiProperty({ description: 'Cinema the room belongs to' })
@@ -11,4 +17,10 @@ export class CreateRoomDto {
   @IsNotEmpty()
   @MaxLength(120)
   name: string;
+
+  @ApiPropertyOptional({ example: 'Phòng 1' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(120)
+  nameVi?: string;
 }

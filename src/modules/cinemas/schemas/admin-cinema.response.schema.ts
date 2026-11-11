@@ -4,6 +4,7 @@ import { z } from 'zod';
 const AdminRoomRefSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nameVi: z.string().nullable(),
   showtimes: z.number().int(),
   seats: z.number().int(),
 });

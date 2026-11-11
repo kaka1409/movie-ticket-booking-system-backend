@@ -24,6 +24,7 @@ function detailRow(overrides: Record<string, unknown> = {}) {
     room: {
       id: 'r-1',
       name: 'S1',
+      nameVi: null,
       cinema: {
         id: 'cin-1',
         name: 'PrimeSeat Thu Duc',
@@ -61,7 +62,7 @@ describe('ShowtimeDetailResponseSchema', () => {
         longitude: 106.75,
         badge: '',
       },
-      room: { id: 'r-1', name: 'S1' },
+      room: { id: 'r-1', name: 'S1', nameVi: null },
     });
   });
 });
@@ -74,7 +75,7 @@ describe('ShowtimeSlotResponseSchema', () => {
         startTime: wallClockTime(13, 0),
         endTime: wallClockTime(15, 0),
         format: { name: 'IMAX' },
-        room: { id: 'r-2', name: 'S2' },
+        room: { id: 'r-2', name: 'S2', nameVi: null },
       }),
     ).toEqual({
       id: 'st-2',
@@ -83,6 +84,7 @@ describe('ShowtimeSlotResponseSchema', () => {
       format: 'IMAX',
       roomId: 'r-2',
       roomName: 'S2',
+      roomNameVi: null,
     });
   });
 });

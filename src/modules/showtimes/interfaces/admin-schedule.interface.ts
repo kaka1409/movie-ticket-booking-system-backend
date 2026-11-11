@@ -21,6 +21,7 @@ export interface AdminScheduleSlot {
 export interface AdminScheduleRoom {
   id: string;
   name: string;
+  nameVi: string | null;
   totalSeats: number;
   showtimes: AdminScheduleSlot[];
 }

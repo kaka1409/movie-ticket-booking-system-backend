@@ -99,6 +99,7 @@ export function toAdminTicketSummary(
       },
       cinemaName: booking.showtime.room.cinema.name,
       roomName: booking.showtime.room.name,
+      roomNameVi: booking.showtime.room.nameVi,
     },
     seatCount: booking.seats.length,
     hasOpenTransfer: Boolean(openTransfer),

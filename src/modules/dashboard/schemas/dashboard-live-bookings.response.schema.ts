@@ -12,6 +12,7 @@ export const DashboardLiveBookingSchema = z.object({
   moviePosterUrl: z.string().nullable(),
   cinemaName: z.string(),
   roomName: z.string(),
+  roomNameVi: z.string().nullable(),
   showtime: z.object({
     date: z.string(),
     startTime: z.string(),

@@ -12,6 +12,7 @@ const EligibleCinemaRowSchema = z.object({
 const EligibleRoomRowSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nameVi: z.string().nullable(),
   cinema: EligibleCinemaRowSchema,
 });
 
@@ -45,7 +46,11 @@ export function buildEligibleShowtimeResponseSchema(
       pickLocaleText(row.format.name, row.format.nameVi, lang) ??
       row.format.name,
     cinema: row.room.cinema,
-    room: { id: row.room.id, name: row.room.name },
+    room: {
+      id: row.room.id,
+      name: row.room.name,
+      nameVi: row.room.nameVi,
+    },
     requiresSeatSelection: row.room.id !== currentRoomId,
   }));
 }

@@ -12,6 +12,7 @@ export interface GroupedShowtimeCinema {
     format: string;
     roomId: string;
     roomName: string;
+    roomNameVi: string | null;
     isAvailable: boolean;
   }[];
 }

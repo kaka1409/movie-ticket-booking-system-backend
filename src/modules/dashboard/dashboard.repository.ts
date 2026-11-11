@@ -205,6 +205,7 @@ export class DashboardRepository {
         room: {
           select: {
             name: true,
+            nameVi: true,
             cinema: { select: { name: true } },
             _count: { select: { seats: true } },
           },
@@ -261,7 +262,11 @@ export class DashboardRepository {
             startTime: true,
             movie: { select: { title: true, posterUrl: true } },
             room: {
-              select: { name: true, cinema: { select: { name: true } } },
+              select: {
+                name: true,
+                nameVi: true,
+                cinema: { select: { name: true } },
+              },
             },
           },
         },

@@ -11,6 +11,7 @@ const row = {
   room: {
     id: 'r-1',
     name: 'S1',
+    nameVi: null,
     cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
   },
 };
@@ -27,7 +28,7 @@ describe('buildEligibleShowtimeResponseSchema', () => {
       endTime: '11:30',
       format: '2D',
       cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
-      room: { id: 'r-1', name: 'S1' },
+      room: { id: 'r-1', name: 'S1', nameVi: null },
       requiresSeatSelection: false,
     });
   });

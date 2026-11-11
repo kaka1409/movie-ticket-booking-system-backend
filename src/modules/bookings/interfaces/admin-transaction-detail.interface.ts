@@ -38,6 +38,7 @@ export interface AdminTransactionDetail {
     room: {
       id: string;
       name: string;
+      nameVi: string | null;
     };
   };
   seats: {

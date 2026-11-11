@@ -4,6 +4,7 @@ import { AdminSeatLayoutResponseSchema } from '../schemas/admin-seat-layout.resp
 const room = {
   id: 'room-1',
   name: 'Screen 1',
+  nameVi: null,
   cinemaId: 'cinema-1',
   cinema: { id: 'cinema-1', name: 'PrimeSeat Thu Duc' },
 };
@@ -39,6 +40,7 @@ describe('mapAdminSeatLayout', () => {
     expect(layout).toEqual({
       id: 'room-1',
       name: 'Screen 1',
+      nameVi: null,
       cinemaId: 'cinema-1',
       cinemaName: 'PrimeSeat Thu Duc',
       rows: [

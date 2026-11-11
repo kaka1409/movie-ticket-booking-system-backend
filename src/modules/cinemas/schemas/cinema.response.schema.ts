@@ -4,6 +4,7 @@ import { z } from 'zod';
 const RoomRefRowSchema = z.object({
   id: z.string(),
   name: z.string(),
+  nameVi: z.string().nullable(),
 });
 
 const CinemaWithRoomsRowSchema = z.object({

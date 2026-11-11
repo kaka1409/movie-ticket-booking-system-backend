@@ -1,4 +1,10 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Query,
+  UseGuards,
+  UseInterceptors,
+} from '@nestjs/common';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -10,20 +16,28 @@ import { Roles } from 'src/common/decorators/roles.decorator';
 import { AdminReadAuthGuard } from 'src/common/guards/admin-read-auth.guard';
 import { SuccessResponse } from 'src/common/response/success.response';
 import { LangQueryDto } from 'src/common/dto/lang-query.dto';
+import { Cache } from 'src/common/decorators/cache.decorator';
+import { CacheInterceptor } from 'src/common/interceptors/cache.interceptor';
 import { DashboardService } from './dashboard.service';
 
 /**
  * Admin dashboard reporting surface — read-only aggregates for the console
  * landing page. Every route is a GET guarded by `AdminReadAuthGuard` so server
  * components can read it with only the refresh cookie.
+ *
+ * `@Cache` TTL *is* the freshness contract: aggregates span nearly every
+ * table, so invalidating on each write would mean touching half the app —
+ * a short TTL self-heals instead. Live feeds get the shortest TTL.
  */
 @ApiTags('Admin Dashboard')
 @ApiBearerAuth('JWT-auth')
 @Controller('admin/dashboard')
+@UseInterceptors(CacheInterceptor)
 export class AdminDashboardController {
   constructor(private readonly dashboardService: DashboardService) {}
 
   @Get('metrics')
+  @Cache(60, 'dashboard:metrics')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
@@ -37,6 +51,7 @@ export class AdminDashboardController {
   }
 
   @Get('top-movies')
+  @Cache(60, 'dashboard:top-movies')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
@@ -51,6 +66,7 @@ export class AdminDashboardController {
   }
 
   @Get('live-showtimes')
+  @Cache(30, 'dashboard:live-showtimes')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
@@ -63,6 +79,7 @@ export class AdminDashboardController {
   }
 
   @Get('live-bookings')
+  @Cache(30, 'dashboard:live-bookings')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
@@ -73,6 +90,7 @@ export class AdminDashboardController {
   }
 
   @Get('action-queue')
+  @Cache(60, 'dashboard:action-queue')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')
@@ -85,6 +103,7 @@ export class AdminDashboardController {
   }
 
   @Get('payment-health')
+  @Cache(60, 'dashboard:payment-health')
   @Public()
   @UseGuards(AdminReadAuthGuard)
   @Roles('ADMIN')

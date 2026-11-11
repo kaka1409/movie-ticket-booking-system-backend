@@ -17,5 +17,6 @@ export interface AdminSeatRow {
 export interface AdminShowtimeSeatsResult {
   showtimeId: string;
   roomName: string;
+  roomNameVi: string | null;
   rows: AdminSeatRow[];
 }

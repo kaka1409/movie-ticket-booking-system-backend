@@ -25,6 +25,7 @@ export class CinemasRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
           },
         },
       },
@@ -45,6 +46,7 @@ export class CinemasRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
           },
         },
       },
@@ -68,6 +70,7 @@ export class CinemasRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             _count: {
               select: { showtimes: true, seats: true },
             },
@@ -92,6 +95,7 @@ export class CinemasRepository {
           select: {
             id: true,
             name: true,
+            nameVi: true,
             _count: {
               select: { showtimes: true, seats: true },
             },
@@ -132,6 +136,7 @@ export class CinemasRepository {
       select: {
         id: true,
         name: true,
+        nameVi: true,
         cinemaId: true,
         cinema: { select: { id: true, name: true } },
         _count: { select: { showtimes: true, seats: true } },
@@ -167,6 +172,7 @@ export class CinemasRepository {
       select: {
         id: true,
         name: true,
+        nameVi: true,
         cinemaId: true,
         cinema: { select: { id: true, name: true } },
         _count: { select: { showtimes: true, seats: true } },
@@ -251,6 +257,7 @@ export class CinemasRepository {
       select: {
         id: true,
         name: true,
+        nameVi: true,
         _count: { select: { showtimes: true, seats: true } },
       },
     },

@@ -7,6 +7,7 @@ export interface TicketSummary {
   posterUrl: string | null;
   cinemaName: string;
   roomName: string;
+  roomNameVi: string | null;
   showtimeDate: string;
   showtimeStart: string;
   showtimeEnd: string;

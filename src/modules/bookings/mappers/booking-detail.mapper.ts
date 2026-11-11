@@ -78,6 +78,7 @@ export function toBookingDetail(
       room: {
         id: booking.showtime.room.id,
         name: booking.showtime.room.name,
+        nameVi: booking.showtime.room.nameVi,
       },
     },
     seats: booking.seats.map((row) => ({

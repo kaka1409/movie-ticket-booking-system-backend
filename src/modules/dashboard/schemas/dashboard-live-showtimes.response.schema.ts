@@ -17,6 +17,7 @@ export const DashboardLiveShowtimeSchema = z.object({
   posterUrl: z.string().nullable(),
   cinemaName: z.string(),
   roomName: z.string(),
+  roomNameVi: z.string().nullable(),
   format: z.string(),
   bookedSeats: z.number(),
   checkedInSeats: z.number(),

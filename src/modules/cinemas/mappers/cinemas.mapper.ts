@@ -9,6 +9,7 @@ import type { AdminSeatLayoutResponse } from '../schemas/admin-seat-layout.respo
 interface AdminRoomCountRow {
   id: string;
   name: string;
+  nameVi?: string | null;
   cinemaId?: string;
   cinema?: { id: string; name: string };
   _count?: { showtimes: number; seats: number };
@@ -18,6 +19,7 @@ export function mapAdminRoom(row: AdminRoomCountRow): AdminRoomResponse {
   return {
     id: row.id,
     name: row.name,
+    nameVi: row.nameVi ?? null,
     showtimes: row._count?.showtimes ?? 0,
     seats: row._count?.seats ?? 0,
     cinemaId: row.cinemaId ?? row.cinema?.id ?? '',
@@ -58,6 +60,7 @@ interface AdminSeatConfigRow {
 interface AdminRoomIdentityRow {
   id: string;
   name: string;
+  nameVi?: string | null;
   cinemaId: string;
   cinema?: { id: string; name: string } | null;
 }
@@ -91,6 +94,7 @@ export function mapAdminSeatLayout(
   return {
     id: room.id,
     name: room.name,
+    nameVi: room.nameVi ?? null,
     cinemaId: room.cinemaId,
     cinemaName: room.cinema?.name ?? '',
     rows: [...rows.values()],

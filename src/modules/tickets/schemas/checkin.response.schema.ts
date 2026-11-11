@@ -10,6 +10,7 @@ export const CheckinResponseSchema = z.object({
   movieTitle: z.string(),
   cinemaName: z.string(),
   roomName: z.string(),
+  roomNameVi: z.string().nullable(),
   format: z.string(),
   date: z.string(),
   startTime: z.string(),
