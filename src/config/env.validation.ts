@@ -82,6 +82,12 @@ const envSchema = z
       .enum(['simulated', 'sandbox', 'live'])
       .optional()
       .default('simulated'),
+    /**
+     * Escape hatch for a public demo deployment. Without it a production boot
+     * in `simulated` mode is refused: that mode serves `POST /payments/:id/simulate`,
+     * which would let any signed-in visitor settle their own booking for free.
+     */
+    ALLOW_DEMO_PAYMENTS: z.enum(['true', 'false']).optional().default('false'),
     /** Public base URL of this API: gateways call it back, so it must be reachable. */
     PUBLIC_API_BASE_URL: z.url().optional(),
     FE_BASE_URL: z.url().optional().default('http://localhost:3000'),
@@ -168,7 +174,18 @@ const envSchema = z
       }
     }
 
-    if (env.PAYMENT_GATEWAY_MODE === 'simulated') return;
+    if (env.PAYMENT_GATEWAY_MODE === 'simulated') {
+      // Fail closed: production must not ship the demo adapter by accident.
+      if (env.NODE_ENV === 'production' && env.ALLOW_DEMO_PAYMENTS !== 'true') {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['PAYMENT_GATEWAY_MODE'],
+          message:
+            'PAYMENT_GATEWAY_MODE is "simulated" in production — the demo adapter would settle payments for free (set ALLOW_DEMO_PAYMENTS=true only for a demo deployment)',
+        });
+      }
+      return;
+    }
 
     for (const key of REAL_GATEWAY_REQUIRED_KEYS) {
       if (env[key]) continue;
