@@ -6,7 +6,10 @@ import {
   ADMIN_TRANSACTION_DETAIL_INCLUDE,
   ADMIN_TRANSACTION_INCLUDE,
 } from './mappers/admin-transactions.mapper';
+import type { AdminTransactionSortField } from './types/admin-transaction-sort.type';
+import type { SortOrder } from 'src/common/types/sort-order.type';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
+import { inSeatLockOrder } from 'src/common/utils/seat-lock-order.util';
 
 @Injectable()
 export class BookingsRepository {
@@ -172,7 +175,8 @@ export class BookingsRepository {
     data: Prisma.SeatReservationCreateManyInput[],
     client: DatabaseClient = this.prisma,
   ) {
-    return client.seatReservation.createMany({ data });
+    // Insert order IS lock order — see `inSeatLockOrder`.
+    return client.seatReservation.createMany({ data: inSeatLockOrder(data) });
   }
 
   getExpiredPendingBookingIds(now: Date) {
@@ -196,14 +200,44 @@ export class BookingsRepository {
     where: Prisma.BookingWhereInput;
     skip: number;
     take: number;
+    sort?: AdminTransactionSortField;
+    dir?: SortOrder;
   }) {
     return this.prisma.booking.findMany({
       where: params.where,
       include: ADMIN_TRANSACTION_INCLUDE,
-      orderBy: { createdAt: 'desc' },
+      orderBy: this.buildAdminTransactionOrderBy(params.sort, params.dir),
       skip: params.skip,
       take: params.take,
     });
+  }
+
+  /**
+   * `showtimeDate` walks the to-one `showtime` relation (wall-clock date then
+   * start time); the CSV export keeps the default `createdAt desc` order.
+   */
+  private buildAdminTransactionOrderBy(
+    sort: AdminTransactionSortField | undefined,
+    dir: SortOrder = 'desc',
+  ): Prisma.BookingOrderByWithRelationInput[] {
+    // No `sort` means the historical default — `dir` alone must not flip it.
+    const primary: Prisma.BookingOrderByWithRelationInput[] =
+      sort === undefined
+        ? [{ createdAt: 'desc' }]
+        : sort === 'totalPrice'
+          ? [{ totalPrice: dir }]
+          : sort === 'status'
+            ? [{ status: dir }]
+            : sort === 'showtimeDate'
+              ? [{ showtime: { date: dir } }, { showtime: { startTime: dir } }]
+              : [{ createdAt: dir }];
+
+    const tiebreak: Prisma.BookingOrderByWithRelationInput[] = primary.some(
+      (entry) => 'createdAt' in entry,
+    )
+      ? [{ id: 'desc' }]
+      : [{ createdAt: 'desc' }, { id: 'desc' }];
+    return [...primary, ...tiebreak];
   }
 
   countAdminTransactions(where: Prisma.BookingWhereInput) {

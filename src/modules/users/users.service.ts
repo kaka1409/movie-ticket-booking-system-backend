@@ -176,6 +176,8 @@ export class UsersService {
         ...params,
         skip: (page - 1) * limit,
         take: limit,
+        sort: query.sort,
+        dir: query.dir,
       }),
       this.usersRepository.countAdminUsers(params),
     ]);
@@ -216,6 +218,9 @@ export class UsersService {
     await this.requireUser(userId);
 
     await this.usersRepository.withTransaction(async (tx) => {
+      // Must precede the count: without it two demotions read the same state.
+      await this.usersRepository.lockRoleChanges(tx);
+
       if (role === 'USER') {
         const activeAdmins = await this.usersRepository.countActiveAdmins(tx);
         const target = await this.usersRepository.getById(userId, tx);

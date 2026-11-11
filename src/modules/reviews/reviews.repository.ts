@@ -3,6 +3,8 @@ import { Prisma, ReviewVoteValue } from 'src/generated/prisma/client';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 import type { ReviewSort } from './types/review-sort.type';
+import type { AdminReviewSortField } from './types/admin-review-sort.type';
+import type { SortOrder } from 'src/common/types/sort-order.type';
 const REVIEW_USER_SELECT = {
   id: true,
   fullname: true,
@@ -252,12 +254,17 @@ export class ReviewsRepository {
     skip: number;
     take: number;
     sort: ReviewSort;
+    /** Header-column sort; when present it replaces the preset `sort` ranking. */
+    sortBy?: AdminReviewSortField;
+    dir?: SortOrder;
   }) {
     return this.prisma.review.findMany({
       where: params.where,
       skip: params.skip,
       take: params.take,
-      orderBy: this.buildReviewOrderBy(params.sort),
+      orderBy: params.sortBy
+        ? this.buildAdminReviewOrderBy(params.sortBy, params.dir ?? 'desc')
+        : this.buildReviewOrderBy(params.sort),
       include: {
         user: {
           select: {
@@ -385,5 +392,28 @@ export class ReviewsRepository {
       return [{ rating: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }];
     }
     return [{ createdAt: 'desc' }, { id: 'desc' }];
+  }
+
+  /** Header-column sort for the admin table; `author`/`movie` ride relations. */
+  private buildAdminReviewOrderBy(
+    sortBy: AdminReviewSortField,
+    dir: SortOrder,
+  ): Prisma.ReviewOrderByWithRelationInput[] {
+    const primary: Prisma.ReviewOrderByWithRelationInput =
+      sortBy === 'rating'
+        ? { rating: dir }
+        : sortBy === 'votes'
+          ? { upvoteCount: dir }
+          : sortBy === 'author'
+            ? { user: { fullname: dir } }
+            : sortBy === 'movie'
+              ? { movie: { title: dir } }
+              : { createdAt: dir };
+
+    const tiebreak: Prisma.ReviewOrderByWithRelationInput[] =
+      'createdAt' in primary
+        ? [{ id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
+    return [primary, ...tiebreak];
   }
 }

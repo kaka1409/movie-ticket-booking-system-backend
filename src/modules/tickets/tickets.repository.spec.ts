@@ -63,6 +63,7 @@ const row = {
   room: {
     id: 'r-2',
     name: 'Screen 4',
+    nameVi: null,
     cinemaId: 'cin-1',
     cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
   },
@@ -143,7 +144,7 @@ describe('TicketsRepository.getEligibleShowtimes', () => {
     // Guard the real seam: the query's include must satisfy the zod contract.
     // A row missing `format` made the controller answer 500, so parse the exact
     // shape Prisma hands back for this include instead of a hand-made literal.
-    const parsed = buildEligibleShowtimeResponseSchema('r-1').parse(row);
+    const parsed = buildEligibleShowtimeResponseSchema('r-1', 'en').parse(row);
 
     expect(parsed).toEqual({
       showtimeId: 'st-9',
@@ -152,7 +153,7 @@ describe('TicketsRepository.getEligibleShowtimes', () => {
       endTime: '14:33',
       format: 'IMAX',
       cinema: { id: 'cin-1', name: 'PrimeSeat Thu Duc' },
-      room: { id: 'r-2', name: 'Screen 4' },
+      room: { id: 'r-2', name: 'Screen 4', nameVi: null },
       requiresSeatSelection: true,
     });
   });

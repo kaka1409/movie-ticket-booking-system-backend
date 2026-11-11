@@ -3,6 +3,8 @@ import { Injectable } from '@nestjs/common';
 import { GetMoviesDto } from './dto/get-movies.dto';
 import { AdminGetMoviesDto } from './dto/admin-get-movies.dto';
 import type { FeaturedState } from './types/featured-state.type';
+import type { AdminMovieSortField } from './types/admin-movie-sort.type';
+import type { SortOrder } from 'src/common/types/sort-order.type';
 import { Prisma, MovieStatus } from 'src/generated/prisma/client';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
@@ -320,6 +322,39 @@ export class MoviesRepository {
     return { AND: [where, featuredConditions[params.featuredState]] };
   }
 
+  /**
+   * Header-click sort for the admin table. Nullable columns keep `nulls: 'last'`
+   * in both directions so unrated/unreleased rows never crowd the top; the
+   * trailing `createdAt`/`id` pair keeps pagination stable when the primary
+   * key ties.
+   */
+  private buildAdminMovieOrderBy(
+    sort: AdminMovieSortField | undefined,
+    dir: SortOrder = 'desc',
+  ): Prisma.MovieOrderByWithRelationInput[] {
+    // No `sort` means the historical default — `dir` alone must not flip it.
+    const primary: Prisma.MovieOrderByWithRelationInput =
+      sort === undefined
+        ? { createdAt: 'desc' }
+        : sort === 'title'
+          ? { title: dir }
+          : sort === 'status'
+            ? { status: dir }
+            : sort === 'releaseDate'
+              ? { releaseDate: { sort: dir, nulls: 'last' } }
+              : sort === 'duration'
+                ? { duration: { sort: dir, nulls: 'last' } }
+                : sort === 'rating'
+                  ? { rating: { sort: dir, nulls: 'last' } }
+                  : { createdAt: dir };
+
+    const tiebreak: Prisma.MovieOrderByWithRelationInput[] =
+      'createdAt' in primary
+        ? [{ id: 'desc' }]
+        : [{ createdAt: 'desc' }, { id: 'desc' }];
+    return [primary, ...tiebreak];
+  }
+
   async getAdminMovies(params: AdminGetMoviesDto) {
     const page = Number(params.page) || 1;
     const limit = Number(params.limit) || 12;
@@ -329,7 +364,7 @@ export class MoviesRepository {
       select: this.MOVIE_ADMIN_FIELDS,
       skip: (page - 1) * limit,
       take: limit,
-      orderBy: [{ createdAt: 'desc' }],
+      orderBy: this.buildAdminMovieOrderBy(params.sort, params.dir),
     });
   }
 

@@ -11,6 +11,9 @@ import {
 } from './mappers/admin-tickets.mapper';
 import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
 import { OPEN_TRANSFER_STATUSES } from './constants';
+import type { AdminTicketSortField } from './types/admin-ticket-sort.type';
+import { inSeatLockOrder } from 'src/common/utils/seat-lock-order.util';
+import type { SortOrder } from 'src/common/types/sort-order.type';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
 /**
@@ -26,8 +29,9 @@ export class TicketsRepository {
   /** Service-owned transaction boundary: the callback gets a client to pass down. */
   withTransaction<T>(
     fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number },
   ): Promise<T> {
-    return this.prisma.$transaction(fn);
+    return this.prisma.$transaction(fn, options);
   }
 
   // ── Listing / detail / mutation baseline ────────────────────────────────
@@ -98,6 +102,23 @@ export class TicketsRepository {
     client: DatabaseClient = this.prisma,
   ) {
     return client.ticket.update({ where: { id: ticketId }, data });
+  }
+
+  /**
+   * Cancel's state transition. The `status: 'active'` clause is what makes two
+   * concurrent cancels refund once: the loser re-checks the row after waiting on
+   * the lock, matches 0 rows and rolls its whole transaction back — including
+   * the refund row it was about to insert.
+   */
+  revokeTicketForRefund(
+    ticketId: string,
+    revokedAt: Date,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticket.updateMany({
+      where: { id: ticketId, status: 'active' },
+      data: { status: 'refunded', revokedAt },
+    });
   }
 
   /**
@@ -581,7 +602,8 @@ export class TicketsRepository {
     data: Prisma.SeatReservationCreateManyInput[],
     client: DatabaseClient = this.prisma,
   ) {
-    return client.seatReservation.createMany({ data });
+    // Insert order IS lock order — see `inSeatLockOrder`.
+    return client.seatReservation.createMany({ data: inSeatLockOrder(data) });
   }
 
   updateBooking(
@@ -598,14 +620,42 @@ export class TicketsRepository {
     where: Prisma.TicketWhereInput;
     skip: number;
     take: number;
+    sort?: AdminTicketSortField;
+    dir?: SortOrder;
   }) {
     return this.prisma.ticket.findMany({
       where: params.where,
       include: ADMIN_TICKET_LIST_INCLUDE,
-      orderBy: { issuedAt: 'desc' },
+      orderBy: this.buildAdminTicketOrderBy(params.sort, params.dir),
       skip: params.skip,
       take: params.take,
     });
+  }
+
+  /** `showtimeDate` walks `booking.showtime` — both to-one relations. */
+  private buildAdminTicketOrderBy(
+    sort: AdminTicketSortField | undefined,
+    dir: SortOrder = 'desc',
+  ): Prisma.TicketOrderByWithRelationInput[] {
+    // No `sort` means the historical default — `dir` alone must not flip it.
+    const primary: Prisma.TicketOrderByWithRelationInput[] =
+      sort === undefined
+        ? [{ issuedAt: 'desc' }]
+        : sort === 'status'
+          ? [{ status: dir }]
+          : sort === 'showtimeDate'
+            ? [
+                { booking: { showtime: { date: dir } } },
+                { booking: { showtime: { startTime: dir } } },
+              ]
+            : [{ issuedAt: dir }];
+
+    const tiebreak: Prisma.TicketOrderByWithRelationInput[] = primary.some(
+      (entry) => 'issuedAt' in entry,
+    )
+      ? [{ id: 'desc' }]
+      : [{ issuedAt: 'desc' }, { id: 'desc' }];
+    return [...primary, ...tiebreak];
   }
 
   countAdminTickets(where: Prisma.TicketWhereInput) {
