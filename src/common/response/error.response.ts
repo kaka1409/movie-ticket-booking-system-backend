@@ -15,16 +15,22 @@ export interface ErrorResponseBody {
   };
 }
 
+/**
+ * Constructor shape of {@link AppException}. Exported so specs can type a
+ * caught value (`Partial<AppExceptionInit>`) instead of reaching for `any`.
+ */
+export interface AppExceptionInit {
+  code: string;
+  message: string;
+  status: number;
+  details?: ErrorDetail[];
+}
+
 export class AppException extends HttpException {
   readonly code: string;
   readonly details?: ErrorDetail[];
 
-  constructor(params: {
-    code: string;
-    message: string;
-    status: number;
-    details?: ErrorDetail[];
-  }) {
+  constructor(params: AppExceptionInit) {
     const body: ErrorResponseBody = {
       error: {
         code: params.code,

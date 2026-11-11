@@ -12,7 +12,11 @@ import { RequestWithId } from '../middlewares/request-id.middleware';
 
 /**
  * P2002→409 (EMAIL_EXISTS on user email, else CONFLICT; seat races
- * pre-mapped to SEAT_TAKEN in services). P2025→404. Unknown codes: log +
+ * pre-mapped to SEAT_TAKEN in services). P2025→404.
+ *
+ * Infrastructure codes get their own answer so an outage is never reported as
+ * an application bug: a deadlock/write conflict is a retryable 409, an
+ * exhausted pool or an unreachable database is a 503. Anything else: log +
  * generic 500, no leak.
  */
 @Catch(Prisma.PrismaClientKnownRequestError)
@@ -42,6 +46,34 @@ export class PrismaExceptionFilter implements ExceptionFilter {
           error: {
             code: ERROR_CODES.NOT_FOUND,
             message: 'Resource not found',
+          },
+        });
+        return;
+      // Deadlock / serialization failure: the client may simply retry.
+      case 'P2034':
+        this.logger.warn(
+          `Prisma write conflict ${exception.code} [${request.requestId ?? 'no-id'}] ${request.method} ${request.url}: ${exception.message}`,
+        );
+        response.status(HttpStatus.CONFLICT).json({
+          error: {
+            code: ERROR_CODES.WRITE_CONFLICT,
+            message: 'The request conflicted with a concurrent change — retry',
+          },
+        });
+        return;
+      // Pool timeout and the "database unreachable" family are infra, not bugs.
+      case 'P2024':
+      case 'P1001':
+      case 'P1002':
+      case 'P1008':
+      case 'P1017':
+        this.logger.error(
+          `Prisma unavailable ${exception.code} [${request.requestId ?? 'no-id'}] ${request.method} ${request.url}: ${exception.message}`,
+        );
+        response.status(HttpStatus.SERVICE_UNAVAILABLE).json({
+          error: {
+            code: ERROR_CODES.SERVICE_UNAVAILABLE,
+            message: 'The service is temporarily unavailable — retry shortly',
           },
         });
         return;
