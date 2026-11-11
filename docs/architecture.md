@@ -49,15 +49,19 @@ PrismaService  (@Global module) — PrismaClient over PrismaPg pool
 
 **Review votes**: `review_vote` holds one row per `(review, user)` and `review.upvote_count`/`downvote_count` mirror it. The vote transaction writes the row and then **recomputes** both tallies with a `groupBy` (never a `+1` delta), so a lost race or a replayed request can't drift the counters; `PUT /reviews/:reviewId/vote` carries the desired side, `DELETE` clears it, and re-sending either is idempotent. The denormalized columns exist for two reasons: the public list must stay one query, and `sort=helpful` needs `ORDER BY upvote_count`, which Prisma cannot express over an aggregate (backed by `review(movie_id, upvote_count DESC)`). Votes invalidate only the `reviews` namespace — the movie score is the review average, so a vote can never move it — and they never notify the author.
 
+**Notifications — two delivery shapes**: a plain `notify*` producer inserts the row and pushes it immediately (never throws: delivery must not fail the request). A money-critical producer instead uses `notify*Within(client, …)` → `NotificationsService.deliverWithin`, which renders and inserts **inside the caller's transaction** on the same client (so a ticket minted earlier in that transaction is visible to its own notice) and returns the row unpublished; the caller calls `publishDelivered(rows)` once the transaction commits. The five groups are booking settle, transfer settle, decline, the expiry sweep (one batch push after the loop) and the ticket refund. A lost payment/refund receipt is unrecoverable, while a lost "offer declined" costs a click — hence only these five. `deliverWithin` deliberately does **not** catch: in PostgreSQL a failed statement aborts the whole transaction, so swallowing it would hide the reason while the caller commits a dead unit; the money transaction rolls back and the provider retries the (conditionally idempotent) capture.
+
 ---
 
 ## 2. Request lifecycle
 
 ```
 request
-  │  access-log middleware                        (main.ts — registered FIRST,
-  │  │  stamps hrtime, emits the line on res 'finish'; before CORS/helmet so
-  │  │  unmatched routes and rejected requests are logged too)
+  │  RequestIdMiddleware                          (main.ts — registered FIRST: a
+  │  │  valid incoming `X-Request-Id` is reused, otherwise a UUID; echoed back)
+  │  pino-http (nestjs-pino)                      (one line per request on
+  │  │  `finish` — method, url, status, duration, reqId, userId; authorization
+  │  │  header and cookies redacted; /health probes skipped)
   │  cookie-parser middleware                      (main.ts)
   │  global ValidationPipe { whitelist, transform, forbidNonWhitelisted }
   │     └─ per-param DTO validation → 400 VALIDATION_ERROR
@@ -244,7 +248,9 @@ There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL
 - **Env is validated at boot** by `src/config/env.validation.ts` (zod) via `ConfigModule.validate` — a missing/malformed `DATABASE_URL`, short `JWT_SECRET`, or a bad duration fails startup with the offending key named.
 - **CORS**: origin comes from `CORS_ORIGINS` (comma-separated allowlist, default `http://localhost:3000`), `credentials: true`.
 - **Swagger**: gated by `ENABLE_SWAGGER` (unset → on unless `NODE_ENV=production`); UI at `http://localhost:8080/docs` (bearer scheme `JWT-auth`; response shapes documented in [`api-contract.md`](api-contract.md), not in Swagger).
-- **`GET /health`**: Terminus probe — `database` (`PrismaHealthIndicator.pingCheck`) plus a `redis` `PING` with a 3 s timeout; either failing → 503.
+- **`GET /health/live`**: liveness only — the process answers HTTP, no dependency is touched (a PG/Redis blip must never restart the container).
+- **`GET /health/ready`**: readiness — `database` (`PrismaHealthIndicator.pingCheck`) plus a `redis` `PING` with a 3 s timeout; either failing → 503, so the load balancer drains the instance without killing it.
+- **`GET /health`**: kept as an alias of `/ready` for existing probes and uptime checks.
 
 ---
 

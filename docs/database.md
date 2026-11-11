@@ -39,7 +39,7 @@ All ids are UUID (`@default(uuid())`), timestamps are `timestamptz`. Table names
 | Table              | Model            | Purpose                                                        |
 | ------------------ | ---------------- | -------------------------------------------------------------- |
 | `cinema`           | `Cinema`         | Theatres (`name`, `address`, `badge`)                          |
-| `room`             | `Room`           | Screens per cinema                                             |
+| `room`             | `Room`           | Screens per cinema (`name`, `name_vi`)                        |
 | `seat_type`        | `SeatType`       | `Standard` / `VIP` / `SweetBox` with `base_price` (VND)        |
 | `seat`             | `Seat`           | Physical seat: `room`, `row_label`, `seat_number`, `seat_type` |
 | `room_seat_config` | `RoomSeatConfig` | Row segment layout (couple-pair ranges for SweetBox rows I/J)  |

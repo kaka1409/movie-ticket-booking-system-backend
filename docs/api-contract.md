@@ -77,8 +77,8 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 
 - Catalog endpoints accept `?lang=en|vn` (optional, default `en`); unknown codes → `400 VALIDATION_ERROR`. Locale codes match the frontend (`en|vn` — note `vn`, not ISO `vi`).
 - Translatable content lives in nullable `*_vi` columns; canonical columns are English. Reads fall back `requested → the other locale → canonical`, so untranslated content degrades to English instead of vanishing (`src/common/utils/locale.ts` `pickLocaleText`).
-- Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`, and notification notices (§10 — those are rendered from a stored `code` + params rather than `*_vi` columns).
-- NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §7), proper nouns (titles, people, cinemas, rooms), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
+- Localized today: movie `synopsis`/`featuredLabel`/`featuredDescription`, genre/format/age-rating `name`, combo `name`/`description`, food item `name`, room `nameVi`/`roomNameVi` (canonical `name`/`roomName` stays English), review-filter labels, food-category labels, payment-method `name`/`description`, showtime-dates `dayOfWeek`, and notification notices (§10 — those are rendered from a stored `code` + params rather than `*_vi` columns).
+- NOT localized (by design): codes/statuses/enums (stable English keys the FE maps — see §7), proper nouns (titles, people, cinemas), user content (reviews, contact), error `message` strings (English; clients must branch on `code`, never display `message`).
 - `?lang=` is part of the URL, so the response cache partitions per language with no extra work.
 
 ---
@@ -90,7 +90,7 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 |      |                                                                                                                        |
 | ---- | ---------------------------------------------------------------------------------------------------------------------- |
 | Auth | public                                                                                                                 |
-| Body | `fullname` (string, min 2) · `email` (valid email) · `password` (min 8, ≥1 uppercase, ≥1 digit, ≥1 special `!@#$%^&*`) |
+| Body | `fullname` (string, min 2) · `email` (valid email) · `phone` (required, VN format `0xxxxxxxxx` or `+84xxxxxxxxx`) · `password` (min 8, ≥1 uppercase, ≥1 digit, ≥1 special `!@#$%^&*`) |
 
 - `201` → `{"data":{"message":"User registered successfully"}}`
 - `409` → `EMAIL_EXISTS` (duplicate email)
@@ -286,7 +286,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
       "address": "…",
       "badge": "string (\"\" when null)",
       "roomCount": 5,
-      "rooms": [{ "id": "uuid", "name": "Room 1" }]
+      "rooms": [{ "id": "uuid", "name": "Room 1", "nameVi": "Phòng 1" }]
     }
   ]
 }
@@ -342,6 +342,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
             "format": "2D",
             "roomId": "uuid",
             "roomName": "Room 1",
+            "roomNameVi": "Phòng 1",
             "isAvailable": true
           }
         ]
@@ -392,7 +393,7 @@ Each `*Min`/`*Max` pair (`ratingMin`/`ratingMax`, `durationMin`/`durationMax`, `
       "ageRating": "…"
     },
     "cinema": { "id": "uuid", "name": "…", "address": "…", "badge": "…" },
-    "room": { "id": "uuid", "name": "Room 1" }
+    "room": { "id": "uuid", "name": "Room 1", "nameVi": "Phòng 1" }
   }
 }
 ```
@@ -713,6 +714,7 @@ Request:
   "movieTitle": "Dune: Part Two",
   "cinemaName": "PrimeSeat Landmark",
   "roomName": "Room 3",
+  "roomNameVi": "Phòng 3",
   "format": "2D",
   "date": "2026-10-18",
   "startTime": "19:00",
@@ -859,9 +861,13 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 
 ## 9. Operations
 
-### `GET /api/v1/health`
+### `GET /api/v1/health/live`
 
-Public liveness/readiness probe (Terminus). `@Public()` by design so a load balancer can reach it without a token.
+Public liveness probe. No dependency is touched: it answers **200** `{ status: "ok" }` as long as the process can serve HTTP, so a PostgreSQL/Redis outage never restarts the container.
+
+### `GET /api/v1/health/ready`
+
+Public readiness probe (Terminus). `@Public()` by design so a load balancer can reach it without a token.
 
 | Check      | Probe                                          |
 | ---------- | ---------------------------------------------- |
@@ -872,6 +878,10 @@ The two dependencies are reported separately on purpose: the API stays up when R
 
 - **200** — every check passing. Body is the Terminus report (`{ status, info, error }`) inside the usual `{ data }` envelope.
 - **503** `SERVICE_UNAVAILABLE` — one or more checks failing. Terminus throws `ServiceUnavailableException`, so the body is the normal error envelope; the failing indicator's details are logged server-side (`Health Check has failed!`) rather than returned.
+
+### `GET /api/v1/health`
+
+Backwards-compatible alias of `/health/ready` (same checks, same 200/503): the probes and uptime checks written before the split keep working.
 
 Downstream semantics of `redis: down`: [`booking-api-contract.md`](booking-api-contract.md) §5.3 — seat holds fail fast with 503, the response cache degrades to a plain PostgreSQL query.
 

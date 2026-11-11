@@ -59,8 +59,7 @@ src/common/
 │   ├── transform.interceptor.ts # Wrap response: { data: ... }
 │   └── cache.interceptor.ts     # Read-through response cache for @Cache routes
 ├── middlewares/
-│   ├── request-id.middleware.ts  # Correlation id on every request
-│   └── access-log.middleware.ts  # One line per request (registered first in main.ts)
+│   └── request-id.middleware.ts  # Correlation id on every request
 ├── pipes/                       # Validation pipes
 ├── response/                    # SuccessResponse wrapper, AppException
 └── utils/                       # duration, format-time, showtime-time, locale, seat-label, token-hash
@@ -607,15 +606,15 @@ src/modules/users/
 - [ ] Retry strategy — `[blocked]`
 - [x] Background jobs — _`ScheduleModule` enabled; refresh-token purge (daily 02:00) + booking sweep (every minute: stale `pending` bookings → `expired`, their still-`pending` payments → `expired`, seats freed) + ticket expiry sweep (every minute: `active` tickets whose showtime ended → `expired` and their still-open transfers → `expired`, one transaction) + lapsed-transfer sweep (every minute: a `pending` transfer past its accept window **or** an `awaiting_payment` deal past its payment deadline → `expired`, its pending attempt expired, the ticket's QR re-armed, both parties notified). Seat holds are **not** swept — each is a Redis key that expires on its own after 600 s_
 - [x] Graceful shutdown — _`app.enableShutdownHooks()` plus `PrismaService`/`RedisService` `onModuleDestroy`_
-- [x] Health checks — _`GET /api/v1/health` (Terminus): `database` + `redis` separately, 503 on failure — api-contract §9_
+- [x] Health checks — _`GET /api/v1/health/live` (no dependency), `GET /api/v1/health/ready` (`database` + `redis` separately, 503 on failure) and `GET /api/v1/health` as an alias of `/ready` — api-contract §9_
 - [x] Hot-path indexes — _`Showtime @@index([movieId, date])`, `Review @@index([movieId])`, `Booking @@index([userId, showtimeId])` (+ `status/expiresAt`, ticket/token indexes) via `20261006153043_add_hot_path_indexes`_
-- [x] Request timeout + body limit — _`httpServer.requestTimeout = 15000`, `json({ limit: '1mb' })`, `urlencoded({ limit: '1mb' })`_
+- [x] Request timeout + body limit — _`httpServer.requestTimeout = 30000` (outlasts the 20 s `createBooking` transaction), `json({ limit: '1mb' })`, `urlencoded({ limit: '1mb' })`_
 - [ ] Money-type convention — _booking/seat/combo responses `Number()` every Prisma `Decimal` today (verified); keep the rule — every new money field must convert before leaving the service, otherwise JSON carries strings_ `[now]`
 
 ### Level 4 — Operations
 
-- [ ] Structured logging — _`Logger` in 13 files: exception filters (5xx/429/Prisma), `AccessLogMiddleware` (one line per request: requestId, user id, method, URL, status, duration — never body/headers/cookies), payments outcome, the full auth lifecycle (register/login/logout/refresh rotation/refresh-token reuse/cron count), plus the Redis and cache paths. Levels gated by `NODE_ENV` (`production → fatal/error/warn/log`, so cache `debug` stays off). Output is still console text (not JSON), and there is no metrics/tracing_ `[now]`
-- [x] Request ID + access log — _`RequestIdMiddleware` on every request (echoed as `X-Request-Id`); `AccessLogMiddleware` is registered **first** in `main.ts` — before CORS/helmet — so unmatched routes, CORS rejections and body-parser failures are logged too. One `log` line per request with requestId, user id, method, URL, status and duration_
+- [x] Structured logging — _`nestjs-pino`: `LoggerModule.forRootAsync` in `app.module.ts` mounted behind `RequestIdMiddleware` (`genReqId` reuses `req.requestId`), `app.useLogger(app.get(PinoLogger))` so every existing `new Logger(...)` line is emitted by pino. One line per request (method, url, status, duration, reqId, `userId` once the guard resolved it); `authorization`/`cookie`/`set-cookie` redacted; `/api/v1/health*` probes skipped. Pretty-printed in development, newline JSON in production (`info`; `debug` outside it). No metrics/tracing yet_
+- [x] Request ID + access log — _`RequestIdMiddleware` is registered **first** in `main.ts` (sets `req.requestId`, echoes `X-Request-Id`; a valid incoming header is reused), pino-http emits the line on `finish` — so unmatched routes, CORS rejections and body-parser failures are logged too_
 - [ ] Metrics `[prod only]`
 - [ ] Tracing `[prod only]`
 - [ ] Docker — _`docker-compose.dev.yml` runs local Postgres 18 + Redis (`pnpm infra:start/stop`); `Dockerfile` + `docker-compose.prod.yml` (api + postgres + redis + nginx, `migrate deploy` at boot, TLS via host certbot) cover VPS single-host deploy; no CI yet_ `[before deploy]`
