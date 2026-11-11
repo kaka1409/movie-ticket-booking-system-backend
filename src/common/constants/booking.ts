@@ -1,5 +1,3 @@
-import { PaymentFailReason } from 'src/generated/prisma/client';
-
 /**
  * Booking flow constants — contract §3.5.
  */
@@ -21,12 +19,3 @@ export const MUTATION_WINDOW_SECONDS = 7200;
  * sold inside this window gets no reminder — the buyer cannot have forgotten.
  */
 export const SHOWTIME_REMINDER_LEAD_HOURS = 12;
-
-/** Failure reasons are the canonical `PaymentFailReason` enum values. */
-const PAYMENT_FAIL_REASONS = Object.values(PaymentFailReason);
-
-export function randomPaymentFailReason(): PaymentFailReason {
-  return PAYMENT_FAIL_REASONS[
-    Math.floor(Math.random() * PAYMENT_FAIL_REASONS.length)
-  ];
-}

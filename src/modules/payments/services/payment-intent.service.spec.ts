@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import { AppException } from 'src/common/response/error.response';
+import type { AppExceptionInit } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
 import { PaymentIntentService } from './payment-intent.service';
@@ -61,7 +61,7 @@ function transferRow(overrides: Record<string, unknown> = {}) {
   return {
     id: 'tr-1',
     status: 'awaiting_payment',
-    /** Frozen at creation — the whole ticket, seats + snacks. */
+    /** Frozen at creation â€” the whole ticket, seats + snacks. */
     amount: 150000,
     paymentExpiresAt: TRANSFER_DEADLINE as Date | null,
     ticketId: 't-1',
@@ -141,7 +141,7 @@ function harness(options: HarnessOptions = {}) {
     expirePaymentIfPending: jest.fn<Promise<{ count: number }>, [string]>(() =>
       Promise.resolve({ count: 1 }),
     ),
-    // ── Transfer charges ────────────────────────────────────────────────
+    // â”€â”€ Transfer charges â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
     getTransferForRecipient: jest.fn<
       Promise<ReturnType<typeof transferRow> | null>,
       [string, string]
@@ -294,7 +294,7 @@ describe('PaymentIntentService.createIntent', () => {
     );
 
     await expect(create(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.BAD_GATEWAY,
       code: ERROR_CODES.SERVICE_UNAVAILABLE,
@@ -330,7 +330,7 @@ describe('PaymentIntentService.createIntent', () => {
     const h = harness({ payable: null });
 
     await expect(create(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.BOOKING_EXPIRED,
@@ -342,7 +342,7 @@ describe('PaymentIntentService.createIntent', () => {
     const h = harness({ booking: bookingRow({ showtime: showtime(-1) }) });
 
     await expect(create(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.INVALID_STATE,
@@ -362,7 +362,7 @@ describe('PaymentIntentService.createIntent', () => {
     const h = harness({ registryThrows: true });
 
     await expect(create(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.SERVICE_UNAVAILABLE,
       code: ERROR_CODES.SERVICE_UNAVAILABLE,
@@ -481,7 +481,7 @@ describe('PaymentIntentService.createTransferIntent', () => {
     const h = harness({ transfer: transferRow({ status: 'pending' }) });
 
     await expect(createTransfer(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.TRANSFER_NOT_PENDING,
@@ -493,7 +493,7 @@ describe('PaymentIntentService.createTransferIntent', () => {
     const h = harness({ payableTransfer: null });
 
     await expect(createTransfer(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.INVALID_STATE,
@@ -533,7 +533,7 @@ describe('PaymentIntentService.createTransferIntent', () => {
     );
 
     await expect(createTransfer(h.service)).rejects.toMatchObject<
-      Partial<AppException>
+      Partial<AppExceptionInit>
     >({
       status: HttpStatus.BAD_GATEWAY,
       code: ERROR_CODES.SERVICE_UNAVAILABLE,

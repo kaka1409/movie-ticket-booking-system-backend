@@ -150,28 +150,6 @@ export class PaymentsRepository {
     });
   }
 
-  getLatestPendingBookingPayment(
-    bookingId: string,
-    client: DatabaseClient = this.prisma,
-  ) {
-    return client.payment.findFirst({
-      where: { bookingId, kind: 'booking', status: 'pending' },
-      orderBy: { createdAt: 'desc' },
-      select: { id: true },
-    });
-  }
-
-  getLatestSuccessfulBookingPayment(
-    bookingId: string,
-    client: DatabaseClient = this.prisma,
-  ) {
-    return client.payment.findFirst({
-      where: { bookingId, kind: 'booking', status: 'success' },
-      orderBy: { createdAt: 'desc' },
-      select: { transactionRef: true },
-    });
-  }
-
   /** Same row, but with the fields a refund has to point at. */
   getLatestSuccessfulBookingPaymentRow(
     bookingId: string,

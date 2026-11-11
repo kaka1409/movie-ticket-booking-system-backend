@@ -20,7 +20,6 @@ import { PaymentsService } from '../services/payments.service';
 import { PaymentIntentService } from '../services/payment-intent.service';
 import type { PaymentOutcome } from '../interfaces/payment-outcome.interface';
 import { PaymentIpnService } from '../services/payment-ipn.service';
-import { PayDto } from '../dto/pay.dto';
 import { CreatePaymentIntentDto } from '../dto/create-payment-intent.dto';
 import { SimulatePaymentDto } from '../dto/simulate-payment.dto';
 import { Idempotent } from '../../../common/decorators/idempotent.decorator';
@@ -228,30 +227,6 @@ export class PaymentsController {
     return new SuccessResponse(
       await this.withIntent(user.id, bookingId, outcome),
     );
-  }
-
-  @Post(':bookingId/pay')
-  @HttpCode(HttpStatus.OK)
-  @ApiOperation({
-    summary: 'Pay for a pending booking (server simulation, contract §4.10)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'Returns { status, transactionRef, reason }',
-  })
-  @ApiResponse({ status: 409, description: 'BOOKING_EXPIRED / INVALID_STATE' })
-  @ApiResponse({ status: 404, description: 'Booking not found or not owned' })
-  async payBooking(
-    @Param('bookingId', ParseUUIDPipe) bookingId: string,
-    @Body() dto: PayDto,
-    @CurrentUser() user: { id: string },
-  ) {
-    const result = await this.paymentsService.payBooking(
-      user.id,
-      bookingId,
-      dto.method,
-    );
-    return new SuccessResponse(result);
   }
 
   /** One wire shape for both demo routes: what happened + where the page stands. */
