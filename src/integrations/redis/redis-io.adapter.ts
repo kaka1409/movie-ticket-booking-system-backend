@@ -1,7 +1,7 @@
 import { IoAdapter } from '@nestjs/platform-socket.io';
 import { createAdapter } from '@socket.io/redis-adapter';
 import Redis from 'ioredis';
-import type { INestApplicationContext } from '@nestjs/common';
+import { Logger, type INestApplicationContext } from '@nestjs/common';
 import type { Server, ServerOptions } from 'socket.io';
 
 export interface RedisConnectionOptions {
@@ -23,6 +23,8 @@ export interface SocketCorsOptions {
  * separate from RedisService's guarded client on purpose.
  */
 export class RedisIoAdapter extends IoAdapter {
+  // `IoAdapter` already owns `logger`; a private shadow is a type error.
+  private readonly redisLogger = new Logger(RedisIoAdapter.name);
   private readonly adapterConstructor: ReturnType<typeof createAdapter>;
   private readonly pubClient: Redis;
   private readonly subClient: Redis;
@@ -52,7 +54,7 @@ export class RedisIoAdapter extends IoAdapter {
       const message = error?.message ?? 'unknown error';
       if (message === lastPubError) return;
       lastPubError = message;
-      console.warn(`RedisIoAdapter pub client error: ${message}`);
+      this.redisLogger.warn(`RedisIoAdapter pub client error: ${message}`);
     });
 
     let lastSubError: string | null = null;
@@ -60,7 +62,7 @@ export class RedisIoAdapter extends IoAdapter {
       const message = error?.message ?? 'unknown error';
       if (message === lastSubError) return;
       lastSubError = message;
-      console.warn(`RedisIoAdapter sub client error: ${message}`);
+      this.redisLogger.warn(`RedisIoAdapter sub client error: ${message}`);
     });
   }
 

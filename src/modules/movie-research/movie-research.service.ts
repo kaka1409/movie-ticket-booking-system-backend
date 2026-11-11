@@ -11,6 +11,7 @@ import { MoviesService } from '../movies/movies.service';
 import { CreateMovieDto } from '../movies/dto/create-movie.dto';
 import { MovieResearchRepository } from './movie-research.repository';
 import { pickTrailerUrl, type TmdbVideo } from './utils/tmdb-trailer.util';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import { filter, map, type Observable, Subject } from 'rxjs';
 
 type ResearchRunEvent = {
@@ -67,21 +68,28 @@ export class MovieResearchService {
     private readonly repo: MovieResearchRepository,
     private readonly config: ConfigService,
     private readonly movies: MoviesService,
+    private readonly redisLock: RedisLockService,
   ) {}
 
   @Cron('0 6 * * *', { timeZone: 'Asia/Bangkok' })
   async scheduledResearch() {
-    if (this.config.get('MOVIE_RESEARCH_ENABLED') !== 'true') return;
-    if (
-      !this.config.get('TMDB_API_KEY') ||
-      !this.config.get('OPENROUTER_API_KEY')
-    ) {
-      this.logger.warn(
-        'Scheduled movie research is enabled but provider keys are missing',
-      );
-      return;
-    }
-    await this.runResearch();
+    await this.redisLock.withLock(
+      'cron:movie-research:scheduled',
+      600_000, // 10 minutes TTL
+      async () => {
+        if (this.config.get('MOVIE_RESEARCH_ENABLED') !== 'true') return;
+        if (
+          !this.config.get('TMDB_API_KEY') ||
+          !this.config.get('OPENROUTER_API_KEY')
+        ) {
+          this.logger.warn(
+            'Scheduled movie research is enabled but provider keys are missing',
+          );
+          return;
+        }
+        await this.runResearch();
+      },
+    );
   }
 
   /** Free OpenRouter models for the admin picker; cached 10 min — the catalog
@@ -621,5 +629,20 @@ export class MovieResearchService {
       if (!movieCreated) await this.repo.releaseCandidateImport(id);
       throw error;
     }
+  }
+
+  async deleteCandidate(id: string) {
+    const candidate = await this.repo.candidate(id);
+    if (!candidate) throw new NotFoundException('Movie suggestion not found');
+    if (candidate.status === 'imported' || candidate.status === 'importing')
+      throw new BadRequestException('Cannot delete an imported suggestion');
+    if (candidate.importedMovieId)
+      throw new BadRequestException(
+        'Cannot delete a suggestion that has been imported as a movie',
+      );
+    const deleted = await this.repo.deleteCandidate(id);
+    if (!deleted.count)
+      throw new BadRequestException('Suggestion cannot be deleted');
+    return { id };
   }
 }

@@ -9,6 +9,7 @@ import {
   IDEMPOTENCY_TTL_SECONDS,
 } from './constants';
 import { IdempotencyRepository } from './idempotency.repository';
+import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import type { IdempotencyClaim } from './types/idempotency-claim.type';
 
 /**
@@ -24,8 +25,18 @@ import type { IdempotencyClaim } from './types/idempotency-claim.type';
 export class IdempotencyService {
   private readonly logger = new Logger(IdempotencyService.name);
 
-  constructor(private readonly repository: IdempotencyRepository) {}
+  constructor(
+    private readonly repository: IdempotencyRepository,
+    private readonly redisLock: RedisLockService,
+  ) {}
 
+  /**
+   * Claim the `(userId, route, key)` slot before the handler runs. Returns
+   * `fresh` (new row inserted — caller must `complete`/`release` it),
+   * `replay` (same body already completed — replay the stored response), or
+   * throws `422 IDEMPOTENCY_KEY_REUSED` / `409 IDEMPOTENCY_IN_PROGRESS`.
+   * A stale `in_progress` lock may be taken over by exactly one caller.
+   */
   async begin(input: {
     userId: string;
     route: string;
@@ -140,11 +151,18 @@ export class IdempotencyService {
     }
   }
 
+  /** Hourly sweep of rows past `expiresAt`; the Redis lock keeps replicas from duplicating the delete. */
   @Cron(CronExpression.EVERY_HOUR)
   async purgeExpiredKeys(): Promise<void> {
-    const { count } = await this.repository.purgeExpired(new Date());
-    if (count > 0)
-      this.logger.log(`cleanup: ${count} expired idempotency keys`);
+    await this.redisLock.withLock(
+      'cron:idempotency:purge-expired',
+      600_000, // 10 minutes TTL
+      async () => {
+        const { count } = await this.repository.purgeExpired(new Date());
+        if (count > 0)
+          this.logger.log(`cleanup: ${count} expired idempotency keys`);
+      },
+    );
   }
 
   private assertKey(key: string): void {

@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -114,5 +115,12 @@ export class MovieResearchController {
   @ApiOperation({ summary: 'Admin: create a movie from a reviewed suggestion' })
   async import(@Param('id', ParseUUIDPipe) id: string) {
     return new SuccessResponse(await this.service.importCandidate(id));
+  }
+
+  @Delete('candidates/:id')
+  @Roles('ADMIN')
+  @ApiOperation({ summary: 'Admin: delete a movie suggestion' })
+  async delete(@Param('id', ParseUUIDPipe) id: string) {
+    return new SuccessResponse(await this.service.deleteCandidate(id));
   }
 }

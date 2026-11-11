@@ -12,6 +12,9 @@ jest.mock('@nestjs/schedule', () => ({
 jest.mock('src/database/prisma/prisma.service', () => ({
   PrismaService: class PrismaService {},
 }));
+jest.mock('src/integrations/redis/redis-lock.service', () => ({
+  RedisLockService: class RedisLockService {},
+}));
 
 const NOW = new Date('2026-10-22T09:00:00.000Z');
 const KEY = 'checkout-2f8a4c1e';
@@ -74,7 +77,15 @@ function harness(options: HarnessOptions = {}) {
     ),
   };
 
-  const service = new IdempotencyService(repository as never);
+  const redisLock = {
+    withLock: async (_key: string, _ttl: number, fn: () => Promise<unknown>) =>
+      fn(),
+  };
+
+  const service = new IdempotencyService(
+    repository as never,
+    redisLock as never,
+  );
   const logger = (service as unknown as { logger: Record<string, () => void> })
     .logger;
   jest.spyOn(logger, 'warn').mockImplementation(() => undefined);

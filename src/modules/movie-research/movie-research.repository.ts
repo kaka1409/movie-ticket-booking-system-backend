@@ -107,6 +107,16 @@ export class MovieResearchRepository {
     });
   }
 
+  deleteCandidate(id: string) {
+    return this.prisma.movieResearchCandidate.deleteMany({
+      where: {
+        id,
+        status: { in: ['pending', 'rejected'] },
+        importedMovieId: null,
+      },
+    });
+  }
+
   activeGenres() {
     return this.prisma.genre.findMany({
       where: { isActive: true },
