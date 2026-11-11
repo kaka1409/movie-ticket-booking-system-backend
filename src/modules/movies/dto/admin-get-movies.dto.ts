@@ -5,6 +5,11 @@ import {
   FEATURED_STATES,
   type FeaturedState,
 } from '../types/featured-state.type';
+import {
+  ADMIN_MOVIE_SORT_FIELDS,
+  type AdminMovieSortField,
+} from '../types/admin-movie-sort.type';
+import { SORT_ORDERS, type SortOrder } from 'src/common/types/sort-order.type';
 
 /**
  * Admin movie table query — extends the public filters with `featuredState`,
@@ -22,4 +27,17 @@ export class AdminGetMoviesDto extends GetMoviesDto {
   @IsOptional()
   @IsIn(FEATURED_STATES)
   featuredState?: FeaturedState;
+
+  @ApiPropertyOptional({
+    description: 'Table column to sort by (default: createdAt desc)',
+    enum: ADMIN_MOVIE_SORT_FIELDS,
+  })
+  @IsOptional()
+  @IsIn(ADMIN_MOVIE_SORT_FIELDS)
+  sort?: AdminMovieSortField;
+
+  @ApiPropertyOptional({ enum: SORT_ORDERS, default: 'desc' })
+  @IsOptional()
+  @IsIn(SORT_ORDERS)
+  dir?: SortOrder;
 }

@@ -16,6 +16,11 @@ import {
   REVIEW_SORT_OPTIONS,
   type ReviewSort,
 } from '../types/review-sort.type';
+import {
+  ADMIN_REVIEW_SORT_FIELDS,
+  type AdminReviewSortField,
+} from '../types/admin-review-sort.type';
+import { SORT_ORDERS, type SortOrder } from 'src/common/types/sort-order.type';
 
 export const ADMIN_REVIEW_STATUSES = ['all', 'live', 'deleted'] as const;
 export type AdminReviewStatus = (typeof ADMIN_REVIEW_STATUSES)[number];
@@ -87,4 +92,18 @@ export class AdminGetReviewsDto {
   @IsOptional()
   @IsIn(REVIEW_SORT_OPTIONS)
   sort?: ReviewSort;
+
+  @ApiPropertyOptional({
+    description:
+      'Header-column sort; when present it overrides the preset `sort` ranking',
+    enum: ADMIN_REVIEW_SORT_FIELDS,
+  })
+  @IsOptional()
+  @IsIn(ADMIN_REVIEW_SORT_FIELDS)
+  sortBy?: AdminReviewSortField;
+
+  @ApiPropertyOptional({ enum: SORT_ORDERS, default: 'desc' })
+  @IsOptional()
+  @IsIn(SORT_ORDERS)
+  dir?: SortOrder;
 }
