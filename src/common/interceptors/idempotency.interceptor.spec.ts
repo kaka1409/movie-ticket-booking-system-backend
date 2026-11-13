@@ -6,6 +6,9 @@ import { Idempotent } from '../decorators/idempotent.decorator';
 import { hashRequest } from '../idempotency/utils/request-hash.util';
 import { IdempotencyInterceptor } from './idempotency.interceptor';
 
+jest.mock('@nestjs/config', () => ({
+  ConfigService: class ConfigService {},
+}));
 jest.mock('@nestjs/schedule', () => ({
   Cron: () => () => undefined,
   CronExpression: { EVERY_HOUR: '0 0 * * * *' },
