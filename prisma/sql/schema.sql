@@ -26,7 +26,7 @@ CREATE TYPE "PaymentFailReason" AS ENUM ('payment_declined', 'insufficient_funds
 CREATE TYPE "RefundStatus" AS ENUM ('pending', 'processing', 'succeeded', 'failed');
 
 -- CreateEnum
-CREATE TYPE "RefundReason" AS ENUM ('user_cancelled', 'modification_downgrade', 'payment_after_expiry', 'duplicate_payment', 'transfer_settlement');
+CREATE TYPE "RefundReason" AS ENUM ('user_cancelled', 'modification_downgrade', 'payment_after_expiry', 'duplicate_payment', 'transfer_settlement', 'admin_cancelled');
 
 -- CreateEnum
 CREATE TYPE "TicketStatus" AS ENUM ('active', 'used', 'expired', 'cancelled', 'refunded');
@@ -52,6 +52,7 @@ CREATE TABLE "user" (
     "phone" TEXT,
     "dob" DATE,
     "avatar_url" TEXT,
+    "avatar_public_id" TEXT,
     "role" "UserRole" NOT NULL DEFAULT 'USER',
     "status" "user_status" NOT NULL DEFAULT 'active',
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -85,6 +86,7 @@ CREATE TABLE "movie" (
     "release_date" DATE,
     "age_rating_id" UUID,
     "poster_url" TEXT,
+    "trailer_url" TEXT,
     "rating" DECIMAL(3,1),
     "status" "MovieStatus" NOT NULL DEFAULT 'coming_soon',
     "is_featured" BOOLEAN NOT NULL DEFAULT false,
@@ -115,6 +117,7 @@ CREATE TABLE "movie_research_candidate" (
     "duration" INTEGER,
     "release_date" DATE,
     "poster_url" TEXT,
+    "trailer_url" TEXT,
     "genres" JSONB NOT NULL DEFAULT '[]',
     "markets" JSONB NOT NULL DEFAULT '[]',
     "source_url" TEXT NOT NULL,
@@ -135,6 +138,8 @@ CREATE TABLE "movie_research_run" (
     "status" TEXT NOT NULL DEFAULT 'running',
     "discovered" INTEGER NOT NULL DEFAULT 0,
     "enriched" INTEGER NOT NULL DEFAULT 0,
+    "processed" INTEGER NOT NULL DEFAULT 0,
+    "model" TEXT,
     "error" TEXT,
     "started_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "finished_at" TIMESTAMPTZ,
@@ -227,6 +232,7 @@ CREATE TABLE "room" (
     "id" UUID NOT NULL,
     "cinema_id" UUID NOT NULL,
     "name" TEXT NOT NULL,
+    "name_vi" TEXT,
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -456,8 +462,8 @@ CREATE TABLE "ticket_modification" (
     "id" UUID NOT NULL,
     "ticket_id" UUID NOT NULL,
     "actor_id" UUID NOT NULL,
-    "from_showtime_id" UUID NOT NULL,
-    "to_showtime_id" UUID NOT NULL,
+    "from_showtime_id" UUID,
+    "to_showtime_id" UUID,
     "from_seat_ids" TEXT[],
     "to_seat_ids" TEXT[],
     "created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -672,6 +678,9 @@ CREATE INDEX "payment_status_expires_at_idx" ON "payment"("status", "expires_at"
 CREATE INDEX "payment_transfer_id_status_idx" ON "payment"("transfer_id", "status");
 
 -- CreateIndex
+CREATE INDEX "payment_method_idx" ON "payment"("method");
+
+-- CreateIndex
 CREATE INDEX "ticket_transfer_recipient_id_status_idx" ON "ticket_transfer"("recipient_id", "status");
 
 -- CreateIndex
@@ -691,6 +700,12 @@ CREATE UNIQUE INDEX "ticket_qr_token_key" ON "ticket"("qr_token");
 
 -- CreateIndex
 CREATE INDEX "ticket_owner_id_status_idx" ON "ticket"("owner_id", "status");
+
+-- CreateIndex
+CREATE INDEX "ticket_modification_from_showtime_id_idx" ON "ticket_modification"("from_showtime_id");
+
+-- CreateIndex
+CREATE INDEX "ticket_modification_to_showtime_id_idx" ON "ticket_modification"("to_showtime_id");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "ticket_modification_ticket_id_key" ON "ticket_modification"("ticket_id");
@@ -813,6 +828,9 @@ ALTER TABLE "payment" ADD CONSTRAINT "payment_booking_id_fkey" FOREIGN KEY ("boo
 ALTER TABLE "payment" ADD CONSTRAINT "payment_transfer_id_fkey" FOREIGN KEY ("transfer_id") REFERENCES "ticket_transfer"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "payment" ADD CONSTRAINT "payment_method_fkey" FOREIGN KEY ("method") REFERENCES "payment_method"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "ticket_transfer" ADD CONSTRAINT "ticket_transfer_ticket_id_fkey" FOREIGN KEY ("ticket_id") REFERENCES "ticket"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -832,6 +850,12 @@ ALTER TABLE "ticket_modification" ADD CONSTRAINT "ticket_modification_ticket_id_
 
 -- AddForeignKey
 ALTER TABLE "ticket_modification" ADD CONSTRAINT "ticket_modification_actor_id_fkey" FOREIGN KEY ("actor_id") REFERENCES "user"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ticket_modification" ADD CONSTRAINT "ticket_modification_from_showtime_id_fkey" FOREIGN KEY ("from_showtime_id") REFERENCES "showtime"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "ticket_modification" ADD CONSTRAINT "ticket_modification_to_showtime_id_fkey" FOREIGN KEY ("to_showtime_id") REFERENCES "showtime"("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "refund" ADD CONSTRAINT "refund_payment_id_fkey" FOREIGN KEY ("payment_id") REFERENCES "payment"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -862,6 +886,10 @@ ALTER TABLE "notification" ADD CONSTRAINT "notification_user_id_fkey" FOREIGN KE
 
 
 -- ============================================================================
+-- Raw DDL that Prisma cannot model. `prisma migrate diff` does not emit it, so
+-- this section is maintained by hand: re-append it after regenerating the file
+-- above and keep it in sync with the migrations. Verified against the live
+-- database on 2026-11-19.
 
 -- gist support for uuid equality, required by the EXCLUDE below.
 CREATE EXTENSION IF NOT EXISTS btree_gist;
@@ -914,3 +942,7 @@ CREATE UNIQUE INDEX "payment_one_pending_transfer_intent"
   ON "payment" ("transfer_id")
   WHERE kind = 'transfer' AND status = 'pending' AND transaction_ref IS NOT NULL;
 
+-- Moderation: the public read and the rating aggregate only ever see live rows.
+CREATE INDEX "review_deleted_at_live_idx"
+  ON "review" ("deleted_at")
+  WHERE "deleted_at" IS NULL;

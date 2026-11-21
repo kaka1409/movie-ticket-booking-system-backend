@@ -480,8 +480,10 @@ model Showtime {
   movie            Movie             @relation(fields: [movieId], references: [id], onDelete: Restrict)
   room             Room              @relation(fields: [roomId], references: [id], onDelete: Restrict)
   format           Format            @relation(fields: [formatId], references: [id], onDelete: Restrict)
-  bookings         Booking[]
-  seatReservations SeatReservation[]
+  bookings          Booking[]
+  seatReservations  SeatReservation[]
+  modificationsFrom TicketModification[] @relation("ModificationFromShowtime")
+  modificationsTo   TicketModification[] @relation("ModificationToShowtime")
 
   @@index([movieId, date])
   @@index([roomId])
@@ -661,6 +663,8 @@ model PaymentMethodOption {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
+  payments Payment[]
+
   @@map("payment_method")
 }
 
@@ -698,11 +702,15 @@ model Payment {
 
   booking  Booking         @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   transfer TicketTransfer? @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  /// Catalog row for `method`. The FK is real, so a method cannot be dropped
+  /// from the catalog while payments of that method exist.
+  methodOption PaymentMethodOption @relation(fields: [method], references: [id], onDelete: Restrict)
   refunds  Refund[]
 
   @@index([bookingId, status])
   @@index([status, expiresAt])
   @@index([transferId, status])
+  @@index([method])
   @@map("payment")
 }
 
@@ -778,16 +786,22 @@ model TicketModification {
   id             String   @id @default(uuid()) @db.Uuid
   ticketId       String   @map("ticket_id") @db.Uuid
   actorId        String   @map("actor_id") @db.Uuid
-  fromShowtimeId String   @map("from_showtime_id") @db.Uuid
-  toShowtimeId   String   @map("to_showtime_id") @db.Uuid
+  fromShowtimeId String?  @map("from_showtime_id") @db.Uuid
+  toShowtimeId   String?  @map("to_showtime_id") @db.Uuid
   fromSeatIds    String[] @map("from_seat_ids")
   toSeatIds      String[] @map("to_seat_ids")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   actor  User   @relation("TicketModifier", fields: [actorId], references: [id], onDelete: Restrict)
+  /// Nullable + SET NULL: a showtime may be deleted once the booking moved
+  /// away, and the audit row must survive (it owns the one-change lock).
+  fromShowtime Showtime? @relation("ModificationFromShowtime", fields: [fromShowtimeId], references: [id], onDelete: SetNull)
+  toShowtime   Showtime? @relation("ModificationToShowtime", fields: [toShowtimeId], references: [id], onDelete: SetNull)
 
   @@unique([ticketId])
+  @@index([fromShowtimeId])
+  @@index([toShowtimeId])
   @@map("ticket_modification")
 }
 
