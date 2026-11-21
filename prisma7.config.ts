@@ -15,5 +15,8 @@ export default defineConfig({
   },
   datasource: {
     url: env("DATABASE_URL"),
+    // Only `migrate diff --from-migrations` (the `db:diff` drift check) needs
+    // this; left undefined so a normal run never creates a shadow database.
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });
