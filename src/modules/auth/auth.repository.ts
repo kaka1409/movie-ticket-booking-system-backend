@@ -64,7 +64,9 @@ export class AuthRepository {
    * exists for.
    */
   lockUserSessions(client: DatabaseClient, userId: string) {
-    return client.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
+    // The function returns `void` (OID 2278), which `$queryRaw` cannot
+    // deserialize (P2010), so run it as a statement and drop the row count.
+    return client.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`;
   }
 
   /**
