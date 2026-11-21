@@ -146,7 +146,9 @@ export class UsersRepository {
    * changes are rare, and it disappears with the commit/rollback.
    */
   lockRoleChanges(client: DatabaseClient) {
-    return client.$queryRaw`SELECT pg_advisory_xact_lock(${ROLE_CHANGE_LOCK_KEY}::bigint)`;
+    // The function returns `void` (OID 2278), which `$queryRaw` cannot
+    // deserialize (P2010), so run it as a statement and drop the row count.
+    return client.$executeRaw`SELECT pg_advisory_xact_lock(${ROLE_CHANGE_LOCK_KEY}::bigint)`;
   }
 
   /** Conditional demote helper is NOT read-then-write — the service guards via countActiveAdmins inside one transaction. */
