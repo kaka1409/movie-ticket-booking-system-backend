@@ -1,8 +1,11 @@
-export class SuccessResponse<T> {
+export class SuccessResponse<
+  T,
+  M extends Record<string, unknown> = Record<string, unknown>,
+> {
   readonly data: T;
-  readonly meta?: Record<string, any>;
+  readonly meta?: M;
 
-  constructor(data: T, meta?: Record<string, any>) {
+  constructor(data: T, meta?: M) {
     this.data = data;
     this.meta = meta;
   }

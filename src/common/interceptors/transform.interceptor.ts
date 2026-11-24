@@ -14,6 +14,17 @@ export interface WrappedResponse<T> {
   meta?: Record<string, unknown>;
 }
 
+/**
+ * The envelope's `M` is constrained to an object, so every instance satisfies
+ * this guard. `instanceof` alone would type its parameters as `any` and trip
+ * `no-unsafe-assignment` on the assignment below.
+ */
+function isSuccessEnvelope(
+  value: unknown,
+): value is SuccessResponse<unknown, Record<string, unknown>> {
+  return value instanceof SuccessResponse;
+}
+
 @Injectable()
 export class TransformInterceptor<T> implements NestInterceptor<
   T,
@@ -34,7 +45,7 @@ export class TransformInterceptor<T> implements NestInterceptor<
 
     return next.handle().pipe(
       map((data: unknown): WrappedResponse<T> => {
-        if (data instanceof SuccessResponse) {
+        if (isSuccessEnvelope(data)) {
           const response: WrappedResponse<T> = { data: data.data as T };
           if (data.meta) {
             response.meta = data.meta;
