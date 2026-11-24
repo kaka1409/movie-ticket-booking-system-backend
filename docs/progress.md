@@ -1,5 +1,13 @@
 # Implementation Progress
 
+## Current status (snapshot — the log below is chronological history)
+
+- **Modules:** 19/19 domain dirs implemented; check-in lives inside `tickets/` (Step 3 complete).
+- **Tests:** 71 `*.spec.ts` / 537 unit tests green; e2e still the Hello World template.
+- **Types & schema:** `strict` on (`strictPropertyInitialization` off for Nest DI); `typecheck` and `lint` clean; 43 migrations, `migrate status` reports the local database up to date.
+- **Latest work:** the payment gateway port (simulated + a MoMo adapter behind `MOMO_ENABLED`), idempotency on the write routes, request-id logging and the health probes; trailer URL + avatar upload behind `MEDIA_STORAGE`.
+- **Biggest open gaps (Step 4 — production readiness):** no CI/CD, no e2e suite, real payment gateway credentials pending (MoMo ships switched off), refund execution is a pending-row outbox with no provider call, forgot/change-password endpoints missing, admin bootstrap path undecided, refresh-token reuse detection missing.
+
 ## Step 1: DB Connection ✅ COMPLETED
 
 - [x] Fix PrismaService to use `@prisma/client` + `PrismaPg` adapter

@@ -70,6 +70,12 @@ src/
 - Frontend is fully implemented — `libs/api.ts` (`apiFetch`) plus `features/*/api.ts` + `action.ts` server actions; treat frontend types as the source of truth for responses
 - All API responses must match frontend TypeScript types in `features/*/types.ts`
 
+## Boundaries
+
+- **Always:** verify with `/verify-be` before handover; put state-transition conditions inside the `WHERE` (`updateMany`), never read-then-write; thread `tx` through repository methods inside a service-owned transaction; ship specs co-located with the file they cover.
+- **Ask first:** `prisma/schema.prisma` changes (the user owns migrations — never `migrate dev|deploy|reset` or `db push`); changing an endpoint's wire shape (the FE `features/*/types.ts` mirrors it); adding an integration or env var; touching `docs/api-contract*.md` semantics.
+- **Never:** `console.*` (pino only); inject `PrismaService` into a service; open a transaction inside a repository (only via `withTransaction`); compare a DB-read `Date` against `Date.now()` or use the host timezone for wall-clock fields; hand-write response literals (zod `*.response.schema.ts`); bare `index.ts` barrels.
+
 ## Read on demand
 
 - Architecture / auth / cron: `docs/architecture.md`

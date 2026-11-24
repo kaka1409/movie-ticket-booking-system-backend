@@ -4,6 +4,20 @@
 > Tickets / transfer / modify / cancel / check-in are specified in [`api-contract.md`](api-contract.md) §7 (implemented); wishlist (§5), notifications (§10), and the realtime push layer (§11) are separate contracts.
 > Source of truth for response shapes: frontend TypeScript types (`movie-ticket-booking-system-frontend/src/features/**`); the HTTP surface is mirrored in [`api-contract.md`](api-contract.md).
 
+## Contents
+
+- [1. Flow overview](#1-flow-overview)
+- [2. Authentication modes](#2-authentication-modes)
+- [3. Data model changes](#3-data-model-changes)
+- [4. Endpoint reference](#4-endpoint-reference)
+- [4A. Payment gateway](#4a-payment-gateway-intent--qr--webhook)
+- [5. Concurrency, state machine, cleanup](#5-concurrency-state-machine-cleanup)
+- [6. Error code catalog](#6-error-code-catalog)
+- [7. Backend implementation checklist](#7-backend-implementation-checklist-order--all-done)
+- [8. Frontend impact](#8-frontend-impact-for-the-fe-integration-pass)
+- [9. Demo / operational notes](#9-demo--operational-notes)
+- [10. Out of scope](#10-out-of-scope-separate-contracts)
+
 ---
 
 ## 1. Flow overview

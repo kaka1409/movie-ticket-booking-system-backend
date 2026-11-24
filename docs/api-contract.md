@@ -6,6 +6,23 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 - **Interactive reference**: Swagger UI at `http://localhost:8080/docs` (request DTOs are annotated; response shapes live in this document).
 - **Frontend cross-check**: response shapes consumed by the client are mirrored in `../movie-ticket-booking-system-frontend/src/features/*/types.ts`.
 
+## Contents
+
+- [0. Conventions](#0-conventions)
+- [1. Auth & User](#1-auth--user-6-endpoints)
+- [2. Movie catalog](#2-movie-catalog-6-endpoints)
+- [3. Cinemas & Showtimes](#3-cinemas--showtimes-5-endpoints)
+- [4. Reviews](#4-reviews-9-endpoints)
+- [5. Wishlist](#5-wishlist-3-endpoints)
+- [6. Booking flow](#6-booking-flow-summary--deep-contract)
+- [7. Tickets](#7-tickets)
+- [8. Error code catalog](#8-error-code-catalog)
+- [9. Operations](#9-operations)
+- [10. Notifications](#10-notifications-3-endpoints)
+- [11. Realtime (Socket.IO)](#11-realtime-socketio)
+- [12. Admin management](#12-admin-management-crud-surface)
+- [Maintenance](#maintenance)
+
 ---
 
 ## 0. Conventions
@@ -13,13 +30,13 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 ### Base URL and envelope
 
 - Base: `http://localhost:8080` — every route is prefixed with `/api/v1` (`main.ts` `setGlobalPrefix`).
-- **Success**: HTTP 2xx with a single envelope:
+- **Success**: normal application endpoints return HTTP 2xx with a single envelope. Explicit raw-response routes (for example, payment-provider IPN) are documented exceptions and may return 204 without a JSON body:
 
 ```json
 { "data": <payload>, "meta": { "…": "optional, only when the controller passes it" } }
 ```
 
-`meta` currently only carries pagination on `GET /movies` (and is `{}` for the `featured=true` variant). Most endpoints return only `data`.
+`meta` is optional endpoint-specific metadata. It is used for pagination on list endpoints (including movies and tickets) and for contextual flags such as the payment-method demo-mode indicator. Most endpoints return only `data`; clients must not assume that metadata is pagination-only or that every response contains it.
 
 - **Error**: 4xx/5xx with the error envelope — never both keys:
 
@@ -39,7 +56,7 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 }
 ```
 
-Produced by `HttpExceptionFilter` (generic `HttpException` → code mapped from status) and `PrismaExceptionFilter` (`P2002` → 409, `P2025` → 404). `AppException` carries an explicit domain code (see §6).
+Produced by `HttpExceptionFilter` (generic `HttpException` → code mapped from status) and `PrismaExceptionFilter` (`P2002` → 409, `P2025` → 404). `AppException` carries an explicit domain code (see §6). Every response also carries an `X-Request-Id` header for log correlation; clients should preserve it when reporting an error. The request ID is a response header, not a duplicate field in the wire error envelope.
 
 ### Authentication modes
 
