@@ -1,10 +1,12 @@
 import {
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
@@ -41,5 +43,34 @@ export class PaymentsIpnController {
     @Body() payload: unknown,
   ): Promise<void> {
     await this.paymentIpnService.handleIpn(provider, payload);
+  }
+
+  /**
+   * VNPay delivers its IPN as a GET with the signed parameters in the query
+   * string, and requires HTTP 200 with its own ack body — not the POST
+   * route's empty 204. A signature failure still throws, so VNPay retries.
+   */
+  @Get('ipn/:provider')
+  @Public()
+  @SkipThrottle()
+  @RawResponse()
+  @ApiOperation({
+    summary: 'Provider webhook (IPN, GET): verify the signature, then settle',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'VNPay ack: {"RspCode":"00","Message":"Confirm Success"}',
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'INVALID_SIGNATURE / amount mismatch',
+  })
+  @ApiResponse({ status: 404, description: 'Unknown order or provider' })
+  async handleIpnGet(
+    @Param('provider') provider: string,
+    @Query() query: unknown,
+  ): Promise<{ RspCode: string; Message: string }> {
+    await this.paymentIpnService.handleIpn(provider, query);
+    return { RspCode: '00', Message: 'Confirm Success' };
   }
 }

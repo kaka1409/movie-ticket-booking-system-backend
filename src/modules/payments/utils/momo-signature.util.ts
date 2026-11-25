@@ -1,4 +1,5 @@
 import * as crypto from 'crypto';
+import type { MomoSignatureTarget } from '../types/momo-signature-target.type';
 
 /**
  * Every surface MoMo signs, with the **exact** field order of its raw string.
@@ -11,9 +12,6 @@ import * as crypto from 'crypto';
  *    `description`): dropping the segment changes the digest.
  * 3. The template is per endpoint, not global.
  */
-export type MomoSignatureTarget =
-  'create' | 'createResponse' | 'ipn' | 'query' | 'refund';
-
 export const MOMO_SIGNATURE_FIELDS: Record<
   MomoSignatureTarget,
   readonly string[]

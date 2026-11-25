@@ -6,9 +6,11 @@ import { PaymentsIpnController } from './controllers/payments-ipn.controller';
 import { PaymentsService } from './services/payments.service';
 import { PaymentIntentService } from './services/payment-intent.service';
 import { PaymentIpnService } from './services/payment-ipn.service';
+import { RefundDispatchService } from './services/refund-dispatch.service';
 import { PaymentsRepository } from './payments.repository';
 import { PaymentGatewayRegistry } from './gateways/gateway.registry';
 import { MoMoGateway } from './gateways/momo.gateway';
+import { VnpayGateway } from './gateways/vnpay.gateway';
 import { SimulatedGateway } from './gateways/simulated.gateway';
 import { TicketsModule } from '../tickets/tickets.module';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -34,9 +36,11 @@ import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
     PaymentsService,
     PaymentIntentService,
     PaymentIpnService,
+    RefundDispatchService,
     PaymentsRepository,
     SimulatedGateway,
     MoMoGateway,
+    VnpayGateway,
     PaymentGatewayRegistry,
   ],
   exports: [PaymentsService, PaymentIntentService, PaymentGatewayRegistry],

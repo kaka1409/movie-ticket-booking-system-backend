@@ -2,6 +2,7 @@ import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.erro
 import { PaymentGatewayRegistry } from './gateway.registry';
 import { MoMoGateway } from './momo.gateway';
 import { SimulatedGateway } from './simulated.gateway';
+import { VnpayGateway } from './vnpay.gateway';
 
 // ESM-only module: only the type shape matters here.
 jest.mock('@nestjs/config', () => ({
@@ -17,9 +18,21 @@ const MOMO_ENV: Record<string, string> = {
   MOMO_SECRET_KEY: 'SK-TEST-456',
 };
 
+const VNPAY_ENV: Record<string, string> = {
+  VNPAY_API_BASE_URL: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+  VNPAY_TMN_CODE: 'DEMOV210',
+  VNPAY_HASH_SECRET: 'HASH-TEST-123',
+};
+
 function momoGateway(configured = true): MoMoGateway {
   return new MoMoGateway({
     get: (key: string) => (configured ? MOMO_ENV[key] : undefined),
+  } as never);
+}
+
+function vnpayGateway(configured = true): VnpayGateway {
+  return new VnpayGateway({
+    get: (key: string) => (configured ? VNPAY_ENV[key] : undefined),
   } as never);
 }
 
@@ -28,14 +41,24 @@ interface RegistryOptions {
   momoEnabled?: boolean;
   /** Credentials present. */
   momoConfigured?: boolean;
+  /** `VNPAY_ENABLED` — may a *new* charge be opened? */
+  vnpayEnabled?: boolean;
+  /** Credentials present. */
+  vnpayConfigured?: boolean;
 }
 
 function registry(
   mode?: string,
-  { momoEnabled = false, momoConfigured = true }: RegistryOptions = {},
+  {
+    momoEnabled = false,
+    momoConfigured = true,
+    vnpayEnabled = false,
+    vnpayConfigured = true,
+  }: RegistryOptions = {},
 ): PaymentGatewayRegistry {
   const env: Record<string, string> = {
     MOMO_ENABLED: momoEnabled ? 'true' : 'false',
+    VNPAY_ENABLED: vnpayEnabled ? 'true' : 'false',
   };
   if (mode !== undefined) env.PAYMENT_GATEWAY_MODE = mode;
 
@@ -43,6 +66,7 @@ function registry(
     { get: (key: string) => env[key] } as never,
     simulated,
     momoGateway(momoConfigured),
+    vnpayGateway(vnpayConfigured),
   );
 }
 
@@ -77,7 +101,11 @@ describe('PaymentGatewayRegistry', () => {
     expect(subject.getGateway('momo')).toBeInstanceOf(MoMoGateway);
     expect(subject.getProvider('momo')).toBeInstanceOf(MoMoGateway);
     expect(subject.isEnabled('momo')).toBe(false);
+    expect(subject.getGateway('vnpay')).toBeInstanceOf(VnpayGateway);
+    expect(subject.getProvider('vnpay')).toBeInstanceOf(VnpayGateway);
+    expect(subject.isEnabled('vnpay')).toBe(false);
     expect(() => subject.forMethod('momo')).toThrow(GatewayNotConfiguredError);
+    expect(() => subject.forMethod('vnpay')).toThrow(GatewayNotConfiguredError);
   });
 
   it('opens new charges once the switch and the credentials are both there', () => {
@@ -101,12 +129,25 @@ describe('PaymentGatewayRegistry', () => {
     );
   });
 
-  it('has no adapter for a method that was not implemented', () => {
-    const subject = registry('sandbox', { momoEnabled: true });
+  it('opens VNPay charges once its switch and credentials are both there', () => {
+    const subject = registry('sandbox', { vnpayEnabled: true });
+
+    expect(subject.isEnabled('vnpay')).toBe(true);
+    expect(subject.forMethod('vnpay')).toBeInstanceOf(VnpayGateway);
+  });
+
+  it('keeps VNPay unreachable when credentials are missing', () => {
+    const subject = registry('sandbox', {
+      vnpayEnabled: true,
+      vnpayConfigured: false,
+    });
 
     expect(subject.getGateway('vnpay')).toBeNull();
     expect(subject.isEnabled('vnpay')).toBe(false);
     expect(() => subject.forMethod('vnpay')).toThrow(GatewayNotConfiguredError);
+    expect(() => subject.forProvider('vnpay')).toThrow(
+      GatewayNotConfiguredError,
+    );
   });
 
   it('is never sellable outside demo mode', () => {
@@ -135,8 +176,11 @@ describe('PaymentGatewayRegistry', () => {
     expect(() => subject.forProvider('momo')).toThrow(
       GatewayNotConfiguredError,
     );
-    expect(() => registry('sandbox').forProvider('vnpay')).toThrow(
-      GatewayNotConfiguredError,
+    expect(() =>
+      registry('sandbox', { vnpayConfigured: false }).forProvider('vnpay'),
+    ).toThrow(GatewayNotConfiguredError);
+    expect(registry('sandbox').forProvider('vnpay')).toBeInstanceOf(
+      VnpayGateway,
     );
   });
 });

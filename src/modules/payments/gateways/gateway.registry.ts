@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import type { PaymentMethod } from 'src/generated/prisma/client';
 import { GatewayNotConfiguredError } from '../errors/gateway-not-configured.error';
 import { MoMoGateway } from './momo.gateway';
+import { VnpayGateway } from './vnpay.gateway';
 import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
 import type { PaymentGatewayMode } from '../types/payment-gateway-mode.type';
 import { SimulatedGateway } from './simulated.gateway';
@@ -27,16 +28,19 @@ import { SimulatedGateway } from './simulated.gateway';
 export class PaymentGatewayRegistry {
   private readonly mode: PaymentGatewayMode;
   private readonly momoEnabled: boolean;
+  private readonly vnpayEnabled: boolean;
 
   constructor(
     configService: ConfigService,
     private readonly simulatedGateway: SimulatedGateway,
     private readonly momoGateway: MoMoGateway,
+    private readonly vnpayGateway: VnpayGateway,
   ) {
     this.mode =
       configService.get<PaymentGatewayMode>('PAYMENT_GATEWAY_MODE') ??
       'simulated';
     this.momoEnabled = configService.get<string>('MOMO_ENABLED') === 'true';
+    this.vnpayEnabled = configService.get<string>('VNPAY_ENABLED') === 'true';
   }
 
   /** Demo mode: no provider credentials required and results are operator-driven. */
@@ -54,8 +58,7 @@ export class PaymentGatewayRegistry {
       case 'momo':
         return this.momoGateway.isConfigured ? this.momoGateway : null;
       case 'vnpay':
-        // No adapter written yet: unavailable instead of a silent demo fallback.
-        return null;
+        return this.vnpayGateway.isConfigured ? this.vnpayGateway : null;
       case 'simulated':
         // The demo adapter is never reachable outside demo mode.
         return null;
@@ -89,6 +92,8 @@ export class PaymentGatewayRegistry {
     switch (providerId) {
       case 'momo':
         return this.momoGateway.isConfigured ? this.momoGateway : null;
+      case 'vnpay':
+        return this.vnpayGateway.isConfigured ? this.vnpayGateway : null;
       default:
         return null;
     }
@@ -116,7 +121,9 @@ export class PaymentGatewayRegistry {
         // the operator opens the sales switch.
         return !this.isSimulated && this.momoEnabled;
       case 'vnpay':
-        return false;
+        // Same rule as MoMo: sellable only outside demo mode with the
+        // operator's sales switch on.
+        return !this.isSimulated && this.vnpayEnabled;
     }
   }
 }
