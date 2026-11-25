@@ -178,7 +178,8 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ count: number }>,
       [string, unknown]
     >(() => Promise.resolve({ count: 1 })),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
   };
 
   const gatewayCreate = jest.fn<

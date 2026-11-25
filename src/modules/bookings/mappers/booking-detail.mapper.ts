@@ -2,16 +2,19 @@ import type { Prisma } from 'src/generated/prisma/client';
 import { buildSeatLabel, SeatSegmentRange } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import type { BookingDetail } from '../interfaces/booking-detail.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /** Booking detail include = single source of truth: mapper type-checks against it so query/mapper can't drift. */
 export const BOOKING_DETAIL_INCLUDE = {
-  // `kind` + latest-first: a booking can collect extra payments from a later
-  // modification, and the status pages must keep showing the payment that
-  // actually paid for the booking, not the newest top-up.
+  // All kinds, newest first, each carrying its refunds: the `payment` block
+  // below still picks the latest `booking` charge (the one that paid for the
+  // order — a booking can collect modification top-ups and transfer charges
+  // on the same `booking_id`), while `refunds` surfaces every refund attempt
+  // across all of them. Per-booking payment sets are tiny, so dropping the
+  // old `kind`/`take: 1` filter costs nothing.
   payments: {
-    where: { kind: 'booking' },
     orderBy: { createdAt: 'desc' },
-    take: 1,
+    include: { refunds: { orderBy: { createdAt: 'desc' } } },
   },
   seats: { include: { seat: { include: { seatType: true } } } },
   combos: { include: { combo: true } },
@@ -40,7 +43,25 @@ export function toBookingDetail(
   booking: BookingWithDetail,
   segments: Map<string, SeatSegmentRange>,
 ): BookingDetail {
-  const payment = booking.payments[0];
+  // Latest `booking`-kind charge — same pick the old `kind` + `take: 1`
+  // filter produced, now explicit because the include carries every kind.
+  const payment = booking.payments.find((row) => row.kind === 'booking');
+  // Refunds across ALL of the booking's payments (booking charge, transfer
+  // charge, top-ups), newest first — merged because each payment's refunds
+  // are only ordered within that payment.
+  const refunds = booking.payments
+    .flatMap((row) => row.refunds.map((refund) => ({ row, refund })))
+    .sort((a, b) => b.refund.createdAt.getTime() - a.refund.createdAt.getTime())
+    .map(({ row, refund }) => ({
+      id: refund.id,
+      amount: Number(refund.amount),
+      status: refund.status,
+      method: row.method,
+      reason: refund.reason ?? null,
+      providerRefundId: refund.providerRefundId ?? null,
+      createdAt: refund.createdAt.toISOString(),
+      completedAt: refund.completedAt ? refund.completedAt.toISOString() : null,
+    }));
 
   return {
     id: booking.id,
@@ -58,7 +79,7 @@ export function toBookingDetail(
       : null,
     showtime: {
       id: booking.showtime.id,
-      date: booking.showtime.date.toISOString().slice(0, 10),
+      date: toDateKey(booking.showtime.date),
       startTime: formatTime(booking.showtime.startTime),
       endTime: formatTime(booking.showtime.endTime),
       format: booking.showtime.format.name,
@@ -110,5 +131,6 @@ export function toBookingDetail(
           phone: booking.contactPhone ?? '',
         }
       : null,
+    refunds,
   };
 }

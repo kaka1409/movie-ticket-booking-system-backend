@@ -16,10 +16,8 @@ import { TicketsService } from './tickets.service';
 import { NotificationsService } from 'src/modules/notifications/notifications.service';
 import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import { requireModificationWindow } from '../utils/ticket-mutation-window.util';
-import {
-  OPEN_TRANSFER_STATUSES,
-  TRANSFER_PAYMENT_WINDOW_SECONDS,
-} from '../constants';
+import { OPEN_TRANSFER_STATUSES } from '../constants';
+import { TRANSFER_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
 import {
   TransferDecisionResponseSchema,
   TransferDetailResponseSchema,
@@ -33,7 +31,7 @@ import {
  *
  *   create  → pending          (offer sent, QR revoked, amount frozen)
  *   accept  → awaiting_payment (recipient's 15-minute payment window opens)
- *   capture → accepted         (ownership + new QR + sender refund, one tx)
+ *   capture → accepted         (ownership + new QR + sender refund, one transaction)
  *   decline / cancel / lapse → declined | cancelled | expired
  *
  * `awaiting_payment` is never a "nearly done" state: if it lapses it is
@@ -80,29 +78,31 @@ export class TicketTransferService {
     const now = new Date();
     let transfer: Awaited<ReturnType<TicketsRepository['createTransfer']>>;
     try {
-      transfer = await this.ticketsRepository.withTransaction(async (tx) => {
-        const created = await this.ticketsRepository.createTransfer(
-          {
+      transfer = await this.ticketsRepository.withTransaction(
+        async (client) => {
+          const created = await this.ticketsRepository.createTransfer(
+            {
+              ticketId,
+              senderId,
+              recipientId: recipient.id,
+              // Frozen here: the recipient pays the whole ticket (seats + snacks)
+              // and the sender is refunded exactly this, so the two payments can
+              // never disagree later.
+              amount: ticket.booking.totalPrice,
+              status: 'pending',
+            },
+            client,
+          );
+          // The old QR dies the moment an offer exists: two usable credentials
+          // for one ticket is the one thing a transfer must never allow.
+          await this.ticketsRepository.updateTicket(
             ticketId,
-            senderId,
-            recipientId: recipient.id,
-            // Frozen here: the recipient pays the whole ticket (seats + snacks)
-            // and the sender is refunded exactly this, so the two payments can
-            // never disagree later.
-            amount: ticket.booking.totalPrice,
-            status: 'pending',
-          },
-          tx,
-        );
-        // The old QR dies the moment an offer exists: two usable credentials
-        // for one ticket is the one thing a transfer must never allow.
-        await this.ticketsRepository.updateTicket(
-          ticketId,
-          { revokedAt: now },
-          tx,
-        );
-        return created;
-      });
+            { revokedAt: now },
+            client,
+          );
+          return created;
+        },
+      );
     } catch (error: unknown) {
       // The pre-check above is check-then-act; the partial unique index
       // `ticket_transfer_one_open_per_ticket` is the real arbiter. A lost race
@@ -183,19 +183,22 @@ export class TicketTransferService {
       throw this.notPending('Transfer is no longer open');
     }
 
-    const closed = await this.closeTransfer(transfer.ticketId, async (tx) => {
-      const result = await this.ticketsRepository.declineTransfer(
-        transfer.id,
-        recipientId,
-        tx,
-      );
-      if (result.count === 0) return false;
-      await this.ticketsRepository.expirePendingPaymentsForTransfer(
-        transfer.id,
-        tx,
-      );
-      return true;
-    });
+    const closed = await this.closeTransfer(
+      transfer.ticketId,
+      async (client) => {
+        const result = await this.ticketsRepository.declineTransfer(
+          transfer.id,
+          recipientId,
+          client,
+        );
+        if (result.count === 0) return false;
+        await this.ticketsRepository.expirePendingPaymentsForTransfer(
+          transfer.id,
+          client,
+        );
+        return true;
+      },
+    );
     if (!closed) throw this.notPending('Transfer is no longer open');
 
     void this.notificationsService.notifyTransferDeclined({
@@ -242,17 +245,17 @@ export class TicketTransferService {
     }
 
     const now = new Date();
-    const closed = await this.closeTransfer(ticketId, async (tx) => {
+    const closed = await this.closeTransfer(ticketId, async (client) => {
       const result = await this.ticketsRepository.cancelTransfer(
         transfer.id,
         senderId,
         now,
-        tx,
+        client,
       );
       if (result.count === 0) return false;
       await this.ticketsRepository.expirePendingPaymentsForTransfer(
         transfer.id,
-        tx,
+        client,
       );
       return true;
     });
@@ -299,16 +302,16 @@ export class TicketTransferService {
 
           const closed = await this.closeTransfer(
             transfer.ticket.id,
-            async (tx) => {
+            async (client) => {
               const result = await this.ticketsRepository.expireTransfer(
                 transfer.id,
                 transfer.status,
-                tx,
+                client,
               );
               if (result.count === 0) return false;
               await this.ticketsRepository.expirePendingPaymentsForTransfer(
                 transfer.id,
-                tx,
+                client,
               );
               return true;
             },
@@ -337,14 +340,14 @@ export class TicketTransferService {
    */
   private closeTransfer(
     ticketId: string,
-    close: (tx: Prisma.TransactionClient) => Promise<boolean>,
+    close: (client: Prisma.TransactionClient) => Promise<boolean>,
   ): Promise<boolean> {
-    return this.ticketsRepository.withTransaction(async (tx) => {
-      const closed = await close(tx);
+    return this.ticketsRepository.withTransaction(async (client) => {
+      const closed = await close(client);
       if (!closed) return false;
       await this.ticketsRepository.clearTicketRevokeIfNoOpenTransfer(
         ticketId,
-        tx,
+        client,
       );
       return true;
     });

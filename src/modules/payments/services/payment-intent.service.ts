@@ -8,8 +8,10 @@ import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { BOOKING_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
-import { TRANSFER_PAYMENT_WINDOW_SECONDS } from 'src/modules/tickets/constants';
+import {
+  BOOKING_PAYMENT_WINDOW_SECONDS,
+  TRANSFER_PAYMENT_WINDOW_SECONDS,
+} from 'src/common/constants/booking';
 import { isShowtimeInFuture } from 'src/common/utils/showtime-time';
 import type { PaymentMethod } from 'src/generated/prisma/client';
 import { PaymentsRepository } from '../payments.repository';
@@ -123,27 +125,29 @@ export class PaymentIntentService {
 
     let attempt: PaymentAttemptRow;
     try {
-      attempt = await this.paymentsRepository.withTransaction(async (tx) => {
-        await this.paymentsRepository.expirePendingPaymentsForBooking(
-          bookingId,
-          tx,
-        );
-        return this.paymentsRepository.createPayment(
-          {
+      attempt = await this.paymentsRepository.withTransaction(
+        async (client) => {
+          await this.paymentsRepository.expirePendingPaymentsForBooking(
             bookingId,
-            method,
-            amount: Number(payable.totalPrice),
-            status: 'pending',
-            kind: 'booking',
-            transactionRef: this.generateTransactionRef(),
-            providerRequestId: crypto.randomUUID(),
-            expiresAt:
-              payable.expiresAt ??
-              new Date(now.getTime() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000),
-          },
-          tx,
-        );
-      });
+            client,
+          );
+          return this.paymentsRepository.createPayment(
+            {
+              bookingId,
+              method,
+              amount: Number(payable.totalPrice),
+              status: 'pending',
+              kind: 'booking',
+              transactionRef: this.generateTransactionRef(),
+              providerRequestId: crypto.randomUUID(),
+              expiresAt:
+                payable.expiresAt ??
+                new Date(now.getTime() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000),
+            },
+            client,
+          );
+        },
+      );
     } catch (error) {
       // The partial unique index refused a second live intent: reuse the one
       // that won instead of surfacing a 409 the user cannot act on.
@@ -243,27 +247,29 @@ export class PaymentIntentService {
 
     let attempt: PaymentAttemptRow;
     try {
-      attempt = await this.paymentsRepository.withTransaction(async (tx) => {
-        await this.paymentsRepository.expirePendingPaymentsForTransfer(
-          transferId,
-          tx,
-        );
-        return this.paymentsRepository.createPayment(
-          {
-            bookingId: payable.ticket.bookingId,
+      attempt = await this.paymentsRepository.withTransaction(
+        async (client) => {
+          await this.paymentsRepository.expirePendingPaymentsForTransfer(
             transferId,
-            method,
-            amount: Number(payable.amount),
-            status: 'pending',
-            kind: 'transfer',
-            transactionRef: this.generateTransactionRef(),
-            providerRequestId: crypto.randomUUID(),
-            // Frozen at accept: a new attempt never buys more time.
-            expiresAt: payable.paymentExpiresAt,
-          },
-          tx,
-        );
-      });
+            client,
+          );
+          return this.paymentsRepository.createPayment(
+            {
+              bookingId: payable.ticket.bookingId,
+              transferId,
+              method,
+              amount: Number(payable.amount),
+              status: 'pending',
+              kind: 'transfer',
+              transactionRef: this.generateTransactionRef(),
+              providerRequestId: crypto.randomUUID(),
+              // Frozen at accept: a new attempt never buys more time.
+              expiresAt: payable.paymentExpiresAt,
+            },
+            client,
+          );
+        },
+      );
     } catch (error) {
       if (this.isUniqueConstraintError(error)) {
         const winner = await this.paymentsRepository.getLiveTransferIntent(

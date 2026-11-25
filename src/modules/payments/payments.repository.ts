@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
 import type { PaymentMethod, Prisma } from 'src/generated/prisma/client';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
+import { resolveSettlementIdentity } from 'src/common/utils/settlement-identity.util';
 
 @Injectable()
 export class PaymentsRepository {
@@ -9,7 +10,7 @@ export class PaymentsRepository {
 
   /** Service-owned transaction boundary: the callback gets a client to pass down. */
   withTransaction<T>(
-    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    fn: (client: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(fn);
   }
@@ -150,16 +151,33 @@ export class PaymentsRepository {
     });
   }
 
-  /** Same row, but with the fields a refund has to point at. */
-  getLatestSuccessfulBookingPaymentRow(
+  /**
+   * Same row, but with the fields a refund has to point at.
+   *
+   * Settlement identity first: `booking.settledPaymentId` was written by the
+   * same conditional update that flipped the booking to `paid`, so it names
+   * the charge that actually settled — never a late duplicate that only
+   * looks newer by `createdAt`. Rows predating the column resolve only when
+   * exactly ONE successful charge exists (provably the settler); with several
+   * successes the winner is unknowable and the lookup reports `resolved:
+   * false` — callers must fail closed, never guess by timestamp.
+   */
+  async getBookingSettlementPaymentRow(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
-    return client.payment.findFirst({
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      select: { settledPaymentId: true },
+    });
+    const successful = await client.payment.findMany({
       where: { bookingId, kind: 'booking', status: 'success' },
-      orderBy: { createdAt: 'desc' },
       select: { id: true, method: true, amount: true },
     });
+    return resolveSettlementIdentity(
+      booking?.settledPaymentId ?? null,
+      successful,
+    );
   }
 
   createPayment(
@@ -189,16 +207,19 @@ export class PaymentsRepository {
    * Settle exactly once. The status guard stops a double settle; `expiresAt`
    * is compared in SQL so PostgreSQL's clock (not the Node process) decides
    * whether the payment window is still open. `expiresAt` is cleared because
-   * a settled booking has no countdown left (contract §4.11).
+   * a settled booking has no countdown left (contract §4.11), and
+   * `settledPaymentId` is stamped in the same write so the winning charge is
+   * durable identity, not an inference from row order.
    */
   settlePendingBooking(
     bookingId: string,
+    paymentId: string,
     now: Date,
     client: DatabaseClient = this.prisma,
   ) {
     return client.booking.updateMany({
       where: { id: bookingId, status: 'pending', expiresAt: { gt: now } },
-      data: { status: 'paid', expiresAt: null },
+      data: { status: 'paid', expiresAt: null, settledPaymentId: paymentId },
     });
   }
 
@@ -297,15 +318,22 @@ export class PaymentsRepository {
   /**
    * The one write that decides who owns the deal: an accepted transfer is a
    * claimable slot, and the request that still sees `awaiting_payment` claims
-   * it. `paymentExpiresAt` is cleared because the countdown is over.
+   * it. `paymentExpiresAt` is cleared because the countdown is over, and
+   * `settledPaymentId` records which charge won — the recipient-cancel refund
+   * must return to that payment, not to a newer duplicate.
    */
   claimTransferSettlement(
     transferId: string,
+    paymentId: string,
     client: DatabaseClient = this.prisma,
   ) {
     return client.ticketTransfer.updateMany({
       where: { id: transferId, status: 'awaiting_payment' },
-      data: { status: 'accepted', paymentExpiresAt: null },
+      data: {
+        status: 'accepted',
+        paymentExpiresAt: null,
+        settledPaymentId: paymentId,
+      },
     });
   }
 
@@ -393,11 +421,154 @@ export class PaymentsRepository {
     });
   }
 
-  /** The refund row is the outbox: P6 sends it, nothing here calls a provider. */
+  /** The refund row is the outbox: the dispatch worker drains it, nothing here calls a provider. */
   createRefund(
     data: Prisma.RefundUncheckedCreateInput,
     client: DatabaseClient = this.prisma,
   ) {
     return client.refund.create({ data });
+  }
+
+  // ── Refund dispatch (outbox worker) ─────────────────────────────────────
+
+  /**
+   * Refunds the worker may act on: fresh `pending` obligations plus `processing`
+   * rows whose claim went stale (`updated_at` is the lease timestamp — the
+   * claim write bumps it, so a crashed worker's row becomes claimable again).
+   * Oldest first so a backlog drains in order.
+   */
+  getEligibleRefunds(staleBefore: Date, limit: number) {
+    return this.prisma.refund.findMany({
+      where: {
+        OR: [
+          { status: 'pending' },
+          { status: 'processing', updatedAt: { lt: staleBefore } },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: {
+        payment: {
+          select: {
+            id: true,
+            method: true,
+            amount: true,
+            transactionRef: true,
+            providerTransactionId: true,
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Atomic claim: only a row still `pending` (or stale-`processing`) may move
+   * to `processing`, so two workers can never execute the same refund. The
+   * claim does three things in one write:
+   *
+   * - stamps `providerRequestId = refund.id` — the stable key that makes
+   *   every retry the same refund on the provider side;
+   * - mints a fresh `claimToken` — ownership fencing: every later resolve is
+   *   conditional on it, so a worker whose lease expired can never overwrite
+   *   the result of the worker that re-claimed the row;
+   * - increments `attempts` HERE, at claim time — a crash between claim and
+   *   resolve still burns an attempt, so a crash-looping row hits the cap.
+   *
+   * Returns the AUTHORITATIVE post-claim `attempts`, read back inside the
+   * same transaction by the just-minted token. The eligibility snapshot's
+   * `attempts` is stale by definition once overlapping dispatches exist
+   * (the cron lock TTL can expire mid-batch), so the cap decision must use
+   * this value — never the snapshot's.
+   */
+  async claimRefund(id: string, staleBefore: Date, claimToken: string) {
+    return this.withTransaction(async (client) => {
+      const claimed = await client.refund.updateMany({
+        where: {
+          id,
+          OR: [
+            { status: 'pending' },
+            { status: 'processing', updatedAt: { lt: staleBefore } },
+          ],
+        },
+        data: {
+          status: 'processing',
+          providerRequestId: id,
+          claimToken,
+          attempts: { increment: 1 },
+        },
+      });
+      if (claimed.count === 0) return { count: 0, attempts: null };
+      // The token was minted by THIS claim, so this read can only see our
+      // own write — the incremented counter is the claim's sequence number.
+      const row = await client.refund.findFirst({
+        where: { id, claimToken },
+        select: { attempts: true },
+      });
+      return { count: 1, attempts: row?.attempts ?? null };
+    });
+  }
+
+  /**
+   * Write the attempt's outcome. Guarded by BOTH `processing` and the claim
+   * token: a row that was resolved, re-queued or re-claimed by a newer worker
+   * matches 0 rows — `count === 0` means lost ownership, never success.
+   */
+  resolveRefund(
+    id: string,
+    claimToken: string,
+    data: Prisma.RefundUpdateManyMutationInput,
+  ) {
+    return this.prisma.refund.updateMany({
+      where: { id, status: 'processing', claimToken },
+      data,
+    });
+  }
+
+  // ── Settlement reconciliation (operator queue) ─────────────────────────
+
+  /**
+   * Record an obligation that cannot be a Refund row: the deal settled but
+   * the payment to refund is unprovable. `transferId` is UNIQUE, so a
+   * replayed settlement path cannot duplicate the record.
+   */
+  createSettlementReconciliation(
+    data: Prisma.SettlementReconciliationUncheckedCreateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.settlementReconciliation.create({ data });
+  }
+
+  /**
+   * The operator queue: unresolved obligations oldest-first, with the handles
+   * an admin needs to identify the deal (transfer status, booking status,
+   * the incoming charge's method/amount).
+   */
+  getPendingSettlementReconciliations(limit = 100) {
+    return this.prisma.settlementReconciliation.findMany({
+      where: { status: 'pending' },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: {
+        transfer: { select: { id: true, status: true, ticketId: true } },
+        booking: { select: { id: true, status: true } },
+        payment: { select: { id: true, method: true, amount: true } },
+      },
+    });
+  }
+
+  /**
+   * Operator resolution. Conditional on still-`pending` so a double-submit
+   * matches 0 rows instead of rewriting history; `resolved` rows keep their
+   * note and timestamp as audit.
+   */
+  resolveSettlementReconciliation(id: string, resolutionNote: string | null) {
+    return this.prisma.settlementReconciliation.updateMany({
+      where: { id, status: 'pending' },
+      data: {
+        status: 'resolved',
+        resolutionNote,
+        resolvedAt: new Date(),
+      },
+    });
   }
 }

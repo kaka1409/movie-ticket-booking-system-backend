@@ -11,11 +11,3 @@ export const OPEN_TRANSFER_STATUSES: TransferStatus[] = [
   'pending',
   'awaiting_payment',
 ];
-
-/**
- * How long the recipient has to pay after accepting (contract §7.4). Short on
- * purpose: accepting keeps the QR revoked and the ticket blocked for both
- * sides, so an unpaid acceptance must not hold it for long. When it lapses the
- * transfer is terminal and the sender has to send the ticket again.
- */
-export const TRANSFER_PAYMENT_WINDOW_SECONDS = 900;

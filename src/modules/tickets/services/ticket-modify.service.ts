@@ -151,7 +151,7 @@ export class TicketModifyService {
 
     const qrToken = this.qrService.mintQrToken();
     try {
-      await this.ticketsRepository.withTransaction(async (tx) => {
+      await this.ticketsRepository.withTransaction(async (client) => {
         // Claim the one-change slot first: a second change loses the unique
         // `ticket_id` insert and rolls the whole transaction back.
         await this.ticketsRepository.createTicketModification(
@@ -163,12 +163,12 @@ export class TicketModifyService {
             fromSeatIds: currentSeatIds,
             toSeatIds: newSeatIds,
           },
-          tx,
+          client,
         );
 
         await this.ticketsRepository.deleteSeatReservations(
           ticket.bookingId,
-          tx,
+          client,
         );
         await this.ticketsRepository.createSeatReservations(
           newSeatIds.map((seatId) => ({
@@ -177,32 +177,39 @@ export class TicketModifyService {
             userId: ownerId,
             bookingId: ticket.bookingId,
           })),
-          tx,
+          client,
         );
 
         // Same room keeps both `BookingSeat` rows and `Booking.totalPrice`
         // untouched; only a room change rewrites the seat snapshot.
         if (bookingSeats) {
-          await this.ticketsRepository.deleteBookingSeats(ticket.bookingId, tx);
+          await this.ticketsRepository.deleteBookingSeats(
+            ticket.bookingId,
+            client,
+          );
           await this.ticketsRepository.createBookingSeats(
             bookingSeats.map((seat) => ({
               bookingId: ticket.bookingId,
               seatId: seat.seatId,
               price: seat.price,
             })),
-            tx,
+            client,
           );
         }
         if (targetShowtime.id !== currentShowtime.id) {
           await this.ticketsRepository.updateBooking(
             ticket.bookingId,
             { showtimeId: targetShowtime.id },
-            tx,
+            client,
           );
         }
 
         // A screenshot of the old ticket must stop working after a change.
-        await this.ticketsRepository.updateTicket(ticketId, { qrToken }, tx);
+        await this.ticketsRepository.updateTicket(
+          ticketId,
+          { qrToken },
+          client,
+        );
       });
     } catch (error) {
       throw this.toModifyError(error);

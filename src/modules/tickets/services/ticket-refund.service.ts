@@ -13,9 +13,10 @@ import { requireModificationWindow } from '../utils/ticket-mutation-window.util'
 import type { CancelResult } from '../interfaces/cancel-result.interface';
 
 /**
- * Cancel kills entitlement (revokedAt), frees the seats and refunds everything
- * the current owner paid as `processing` (simulated gateway — never claim
- * succeeded; shape matches the FE cancel page).
+ * Cancel kills entitlement (revokedAt), frees the seats and queues the refund
+ * as `pending` — the payments outbox worker executes the provider call and
+ * owns every later status. The wire still reports 'processing' (in flight),
+ * matching the FE cancel page.
  *
  * The policy is time-gated, not fee-gated: a cancel outside the mutation window
  * is refused and one inside it refunds 100% of seats + snacks.
@@ -114,11 +115,27 @@ export class TicketRefundService {
       ticketId,
       ownerId,
     );
-    const payment = viaTransfer
-      ? await this.ticketsRepository.getLatestSuccessfulTransferPayment(
+    // Settlement identity, not recency: the payment that actually settled
+    // this order/deal is the only correct refund target — a late duplicate
+    // charge is successful too, but it already carries its own refund.
+    const lookup = viaTransfer
+      ? await this.ticketsRepository.getTransferSettlementPayment(
           viaTransfer.id,
+          viaTransfer.settledPaymentId,
         )
-      : await this.ticketsRepository.getLatestBookingPayment(bookingId);
+      : await this.ticketsRepository.getBookingSettlementPayment(bookingId);
+    if (!lookup.resolved) {
+      // Several successful charges and no explicit settler: the winner cannot
+      // be proven, so refunding ANY of them could pay the wrong rail. Fail
+      // closed before the transaction — an operator must reconcile the row.
+      throw new AppException({
+        code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+        message:
+          'Settlement payment cannot be determined for this order; manual reconciliation required',
+        status: HttpStatus.INTERNAL_SERVER_ERROR,
+      });
+    }
+    const payment = lookup.payment;
     if (!payment) {
       throw new AppException({
         code: ERROR_CODES.REFUND_NOT_ALLOWED,
@@ -135,14 +152,14 @@ export class TicketRefundService {
 
     const now = new Date();
     const notice = await this.ticketsRepository.withTransaction(
-      async (tx) => {
+      async (client) => {
         // First write on purpose: the winner of a concurrent double-cancel is
         // decided by this conditional update, so the loser never reaches the
         // refund insert below.
         const revoked = await this.ticketsRepository.revokeTicketForRefund(
           ticketId,
           now,
-          tx,
+          client,
         );
         if (revoked.count === 0) {
           throw new AppException({
@@ -157,24 +174,27 @@ export class TicketRefundService {
           await this.ticketsRepository.updateBooking(
             bookingId,
             { status: 'cancelled' },
-            tx,
+            client,
           );
         }
-        await this.ticketsRepository.deleteSeatReservations(bookingId, tx);
+        await this.ticketsRepository.deleteSeatReservations(bookingId, client);
         if (refundAmount > 0) {
+          // `pending` is the queueable state every creation path shares; the
+          // dispatch worker claims it into `processing` before calling the
+          // provider. The wire answer stays 'processing' (refund in flight).
           await this.ticketsRepository.createRefund(
             {
               paymentId: payment.id,
               amount: refundAmount,
-              status: 'processing',
+              status: 'pending',
               reason,
             },
-            tx,
+            client,
           );
         }
         // The owner is told the ticket died in the same transaction that
         // revoked it: the money path and its receipt commit together.
-        return this.notificationsService.notifyTicketCancelledWithin(tx, {
+        return this.notificationsService.notifyTicketCancelledWithin(client, {
           userId: ownerId,
           ticketId,
         });

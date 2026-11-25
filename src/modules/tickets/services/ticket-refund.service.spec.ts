@@ -30,6 +30,12 @@ function harness(
   transfer?: { id: string; amount: number } | null,
   revokeCount = 1,
   adminStatus = 'active',
+  bookingLookup:
+    | { resolved: true; payment: { id: string; method: string } | null }
+    | { resolved: false } = {
+    resolved: true,
+    payment: { id: 'pay-1', method: 'vnpay' },
+  },
 ) {
   // Plain stub functions, not jest.fn(): @types/jest types every bare mock
   // as `any` (trips no-unsafe-*), while these stay fully typed and the call
@@ -51,20 +57,26 @@ function harness(
     getOwningAcceptedTransfer: (): Promise<{
       id: string;
       amount: { valueOf: () => number };
+      settledPaymentId: string | null;
     } | null> =>
       Promise.resolve(
         transfer
           ? {
               id: transfer.id,
               amount: { valueOf: () => transfer.amount },
+              settledPaymentId: 'pay-transfer',
             }
           : null,
       ),
-    getLatestSuccessfulTransferPayment: (): Promise<{ id: string }> =>
-      Promise.resolve({ id: 'pay-transfer' }),
-    getLatestBookingPayment: (): Promise<{ id: string; method: string }> =>
-      Promise.resolve({ id: 'pay-1', method: 'vnpay' }),
-    withTransaction: <R>(cb: (tx: unknown) => R): Promise<R> =>
+    getTransferSettlementPayment: (): Promise<{
+      resolved: true;
+      payment: { id: string };
+    }> => Promise.resolve({ resolved: true, payment: { id: 'pay-transfer' } }),
+    getBookingSettlementPayment: (): Promise<
+      | { resolved: true; payment: { id: string; method: string } | null }
+      | { resolved: false }
+    > => Promise.resolve(bookingLookup),
+    withTransaction: <R>(cb: (client: unknown) => R): Promise<R> =>
       Promise.resolve(cb({})),
     revokeTicketForRefund: (
       id: string,
@@ -175,7 +187,7 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
         data: {
           paymentId: 'pay-1',
           amount: 150_000,
-          status: 'processing',
+          status: 'pending',
           reason: 'user_cancelled',
         },
       },
@@ -233,6 +245,39 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
     expect(reservationDeletes).toHaveLength(0);
   });
 
+  it('fails closed when the settlement winner cannot be proven', async () => {
+    // Legacy row: several successful charges, no settledPaymentId. Refunding
+    // ANY candidate could pay the wrong rail — the cancel is refused before
+    // the transaction and an operator reconciles the row.
+    const { service, revokes, refundCreates, bookingUpdates } = harness(
+      150_000,
+      5,
+      null,
+      1,
+      'active',
+      { resolved: false },
+    );
+
+    let caught: unknown;
+    try {
+      await service.cancelTicketWithRefund('t-1', 'u-1');
+    } catch (error: unknown) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(AppException);
+    expect((caught as AppException).code).toBe(
+      ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+    );
+    expect((caught as AppException).getStatus()).toBe(
+      HttpStatus.INTERNAL_SERVER_ERROR,
+    );
+    // Nothing was revoked, freed or queued — the ticket stays live.
+    expect(revokes).toHaveLength(0);
+    expect(refundCreates).toHaveLength(0);
+    expect(bookingUpdates).toHaveLength(0);
+  });
+
   it('rejects cancellation inside 2 hours of showtime', async () => {
     // 90 minutes out: the old one-hour window let this through.
     const { service } = harness(150_000, 1.5);
@@ -271,7 +316,7 @@ describe('TicketRefundService.cancelTicketWithRefund', () => {
         data: {
           paymentId: 'pay-transfer',
           amount: 150_000,
-          status: 'processing',
+          status: 'pending',
           reason: 'user_cancelled',
         },
       },

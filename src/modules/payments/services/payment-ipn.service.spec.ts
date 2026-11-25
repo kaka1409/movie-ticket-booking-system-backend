@@ -52,7 +52,7 @@ function paymentRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-/** A notice row the notification service claims to have written in the tx. */
+/** A notice row the notification service claims to have written in the transaction. */
 function noticeFor(userId: string): DeliveredNotice {
   return {
     userId,
@@ -104,7 +104,8 @@ interface HarnessOptions {
   transfer?: { id: string; ticketId: string } | null;
   latestTransferPayment?: ReturnType<typeof paymentRow> | null;
   liveTransferIntent?: ReturnType<typeof paymentRow> | null;
-  originalBookingPayment?: { id: string } | null;
+  originalBookingPayment?:
+    { resolved: true; payment: { id: string } | null } | { resolved: false };
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -127,7 +128,7 @@ function harness(options: HarnessOptions = {}) {
     >(() => Promise.resolve({ count: options.claimedCount ?? 1 })),
     settlePendingBooking: jest.fn<
       Promise<{ count: number }>,
-      [string, Date, unknown]
+      [string, string, Date, unknown]
     >(() => Promise.resolve({ count: options.settledCount ?? 1 })),
     getBookingStatus: jest.fn<
       Promise<{ status: string } | null>,
@@ -140,6 +141,10 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ id: string }>,
       [Record<string, unknown>, unknown]
     >(() => Promise.resolve({ id: 'r-1' })),
+    createSettlementReconciliation: jest.fn<
+      Promise<{ id: string }>,
+      [Record<string, unknown>, unknown]
+    >(() => Promise.resolve({ id: 'rec-1' })),
     getBookingForOwner: jest.fn<
       Promise<{ id: string } | null>,
       [string, string]
@@ -160,13 +165,15 @@ function harness(options: HarnessOptions = {}) {
       Promise<ReturnType<typeof paymentRow> | null>,
       [string]
     >(() => Promise.resolve(payment)),
-    getLatestSuccessfulBookingPaymentRow: jest.fn<
-      Promise<{ id: string } | null>,
+    getBookingSettlementPaymentRow: jest.fn<
+      Promise<
+        { resolved: true; payment: { id: string } | null } | { resolved: false }
+      >,
       [string, unknown?]
     >(() =>
       Promise.resolve(
         options.originalBookingPayment === undefined
-          ? { id: 'p-original' }
+          ? { resolved: true, payment: { id: 'p-original' } }
           : options.originalBookingPayment,
       ),
     ),
@@ -201,7 +208,7 @@ function harness(options: HarnessOptions = {}) {
     ),
     claimTransferSettlement: jest.fn<
       Promise<{ count: number }>,
-      [string, unknown]
+      [string, string, unknown]
     >(() => Promise.resolve({ count: options.transferClaimCount ?? 1 })),
     expireAcceptedTransfer: jest.fn<
       Promise<{ count: number }>,
@@ -213,7 +220,8 @@ function harness(options: HarnessOptions = {}) {
     >(() =>
       Promise.resolve({ status: options.currentTransferStatus ?? 'expired' }),
     ),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
   };
 
   const queryStatus = jest.fn<Promise<GatewayStatus | null>, [string]>(() =>
@@ -363,6 +371,7 @@ describe('PaymentIpnService.handleIpn', () => {
     expect(captureData.paidAt).toBeInstanceOf(Date);
     expect(h.billing.settlePendingBooking).toHaveBeenCalledWith(
       'b-1',
+      'p-1',
       expect.any(Date),
       expect.anything(),
     );
@@ -668,6 +677,7 @@ describe('PaymentIpnService â€” transfer charges', () => {
     // can be settled, so a twin charge loses here.
     expect(h.billing.claimTransferSettlement).toHaveBeenCalledWith(
       'tr-1',
+      'p-1',
       expect.anything(),
     );
     expect(h.tickets.moveTicketOwnership).toHaveBeenCalledWith(
@@ -703,6 +713,131 @@ describe('PaymentIpnService â€” transfer charges', () => {
       noticeFor('u-2'),
     ]);
     expect(h.notifications.notifyPaymentSuccessWithin).not.toHaveBeenCalled();
+  });
+
+  it('settles the deal but refuses to guess the sender refund target when identity is ambiguous', async () => {
+    // Legacy row: several successful booking charges, no settledPaymentId.
+    // The money DID move and the ticket DOES change hands — but no Refund row
+    // may be created against an arbitrary payment; the caller gets an
+    // operational error after commit instead.
+    const h = harness({
+      payment: transferPaymentRow(),
+      originalBookingPayment: { resolved: false },
+    });
+
+    await expect(
+      h.service.handleIpn('simulated', successPayload()),
+    ).rejects.toMatchObject({
+      code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+    });
+
+    // The settle itself committed: ownership moved, receipts pushed…
+    expect(h.tickets.moveTicketOwnership).toHaveBeenCalled();
+    expect(h.notifications.publishDelivered).toHaveBeenCalled();
+    // …no refund obligation was invented for an unproven payment, but the
+    // debt IS durable: one reconciliation record inside the same transaction.
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledTimes(1);
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transferId: 'tr-1',
+        bookingId: 'b-1',
+        paymentId: 'p-1',
+        reason: 'ambiguous_settlement_identity',
+        status: 'pending',
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('persists a settlement_payment_missing reconciliation when no original payment exists', async () => {
+    // Data corruption / manual surgery: the booking has ZERO successful
+    // charges, yet a ticket exists and ownership transfers. The sender is
+    // owed money nobody recorded — that must be a durable operator
+    // obligation, not a log line, and still no Refund may be invented.
+    const h = harness({
+      payment: transferPaymentRow(),
+      originalBookingPayment: { resolved: true, payment: null },
+    });
+
+    await expect(
+      h.service.handleIpn('simulated', successPayload()),
+    ).rejects.toMatchObject({
+      code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+    });
+
+    // The settle itself committed: ownership moved, receipts pushed…
+    expect(h.tickets.moveTicketOwnership).toHaveBeenCalled();
+    expect(h.notifications.publishDelivered).toHaveBeenCalled();
+    // …no refund was created, but the debt IS durable — one pending
+    // reconciliation record written on the SAME transaction client as the
+    // settle (identity check: the mock's withTransaction hands one client
+    // object to every repository call inside the callback).
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledTimes(1);
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transferId: 'tr-1',
+        bookingId: 'b-1',
+        paymentId: 'p-1',
+        reason: 'settlement_payment_missing',
+        status: 'pending',
+      }),
+      expect.anything(),
+    );
+    expect(h.billing.createSettlementReconciliation.mock.calls[0][1]).toBe(
+      h.billing.claimTransferSettlement.mock.calls[0][2],
+    );
+  });
+
+  it('does not duplicate the missing-payment reconciliation on a replayed IPN', async () => {
+    // Second delivery: capture guard matches 0 rows, so the settle path —
+    // including the reconciliation write — never runs again.
+    const h = harness({
+      payment: transferPaymentRow(),
+      originalBookingPayment: { resolved: true, payment: null },
+      capturedCount: 0,
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('no_change');
+    expect(h.billing.createSettlementReconciliation).not.toHaveBeenCalled();
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+  });
+
+  it('does not duplicate the reconciliation record on a replayed IPN', async () => {
+    // Second delivery of the same charge: the capture guard matches 0 rows,
+    // so the whole settle path — including the reconciliation write — is
+    // skipped. The UNIQUE transfer_id is the second line of defence.
+    const h = harness({
+      payment: transferPaymentRow(),
+      originalBookingPayment: { resolved: false },
+      capturedCount: 0,
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('no_change');
+    expect(h.billing.createSettlementReconciliation).not.toHaveBeenCalled();
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+  });
+
+  it('creates the normal sender refund and no reconciliation when identity resolves', async () => {
+    const h = harness({ payment: transferPaymentRow() });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('transfer_settled');
+    expect(outcome.refundId).toBe('r-1');
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'p-original',
+        reason: 'transfer_settlement',
+      }),
+      expect.anything(),
+    );
+    expect(h.billing.createSettlementReconciliation).not.toHaveBeenCalled();
   });
 
   it('refunds the recipient when the ticket can no longer change hands', async () => {
@@ -755,9 +890,7 @@ describe('PaymentIpnService â€” transfer charges', () => {
     );
     expect(h.tickets.moveTicketOwnership).not.toHaveBeenCalled();
     // The refund goes to the original order exactly once â€” the winner's.
-    expect(
-      h.billing.getLatestSuccessfulBookingPaymentRow,
-    ).not.toHaveBeenCalled();
+    expect(h.billing.getBookingSettlementPaymentRow).not.toHaveBeenCalled();
   });
 
   it('refunds money that arrived for a deal already closed', async () => {
@@ -792,9 +925,7 @@ describe('PaymentIpnService â€” transfer charges', () => {
     expect(outcome.settlement).toBe('settled');
     expect(outcome.transferId).toBeNull();
     expect(h.billing.claimTransferSettlement).not.toHaveBeenCalled();
-    expect(
-      h.billing.getLatestSuccessfulBookingPaymentRow,
-    ).not.toHaveBeenCalled();
+    expect(h.billing.getBookingSettlementPaymentRow).not.toHaveBeenCalled();
   });
 
   it('simulates a transfer charge through the real webhook path', async () => {

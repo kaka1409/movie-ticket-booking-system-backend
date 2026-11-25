@@ -25,10 +25,13 @@ function booking(
     contactPhone: '0900000000',
     payments: [
       {
+        id: 'pay-1',
+        kind: 'booking',
         method: 'vnpay',
         status: 'success',
         reason: null,
         transactionRef: 'PS-123',
+        refunds: [],
       },
     ],
     seats: [
@@ -176,6 +179,117 @@ describe('toBookingDetail', () => {
     expect(result.payment).toBeNull();
     expect(result.transactionRef).toBeNull();
     expect(result.contact).toBeNull();
+  });
+
+  it('maps refunds across every payment, newest first, with the charge’s method', () => {
+    const paymentRow = (
+      overrides: Record<string, unknown>,
+    ): BookingWithDetail['payments'][number] => ({
+      id: 'pay-x',
+      bookingId: 'booking-1',
+      transferId: null,
+      method: 'simulated',
+      amount: decimal('100000'),
+      status: 'success',
+      reason: null,
+      transactionRef: null,
+      kind: 'booking',
+      providerRequestId: null,
+      providerTransactionId: null,
+      payUrl: null,
+      qrPayload: null,
+      deeplink: null,
+      expiresAt: null,
+      ipnReceivedAt: null,
+      paidAt: null,
+      rawIpn: null,
+      createdAt: new Date('2026-10-11T00:00:00.000Z'),
+      updatedAt: new Date('2026-10-11T00:00:00.000Z'),
+      refunds: [],
+      ...overrides,
+    });
+
+    const result = toBookingDetail(
+      booking({
+        payments: [
+          paymentRow({
+            id: 'pay-transfer',
+            kind: 'transfer',
+            transferId: 'tr-1',
+            method: 'simulated',
+            transactionRef: 'PS-T1',
+            refunds: [
+              {
+                id: 'r-new',
+                paymentId: 'pay-transfer',
+                amount: decimal('80000'),
+                status: 'succeeded',
+                reason: 'transfer_settlement',
+                providerRequestId: 'req-1',
+                providerRefundId: 'RF-2',
+                rawPayload: null,
+                failureReason: null,
+                attempts: 1,
+                claimToken: null,
+                createdAt: new Date('2026-10-12T00:00:00.000Z'),
+                updatedAt: new Date('2026-10-12T00:05:00.000Z'),
+                completedAt: new Date('2026-10-12T00:05:00.000Z'),
+              },
+            ],
+          }),
+          paymentRow({
+            id: 'pay-1',
+            method: 'vnpay',
+            transactionRef: 'PS-123',
+            refunds: [
+              {
+                id: 'r-old',
+                paymentId: 'pay-1',
+                amount: decimal('150000'),
+                status: 'pending',
+                reason: 'user_cancelled',
+                providerRequestId: 'req-2',
+                providerRefundId: null,
+                rawPayload: null,
+                failureReason: null,
+                attempts: 0,
+                claimToken: null,
+                createdAt: new Date('2026-10-11T00:00:00.000Z'),
+                updatedAt: new Date('2026-10-11T00:00:00.000Z'),
+                completedAt: null,
+              },
+            ],
+          }),
+        ],
+      }),
+      new Map(),
+    );
+
+    // The `payment` block still reports the booking charge, not the newer
+    // transfer charge — while `refunds` covers both payments' attempts.
+    expect(result.payment?.method).toBe('vnpay');
+    expect(result.refunds).toEqual([
+      {
+        id: 'r-new',
+        amount: 80000,
+        status: 'succeeded',
+        method: 'simulated',
+        reason: 'transfer_settlement',
+        providerRefundId: 'RF-2',
+        createdAt: '2026-10-12T00:00:00.000Z',
+        completedAt: '2026-10-12T00:05:00.000Z',
+      },
+      {
+        id: 'r-old',
+        amount: 150000,
+        status: 'pending',
+        method: 'vnpay',
+        reason: 'user_cancelled',
+        providerRefundId: null,
+        createdAt: '2026-10-11T00:00:00.000Z',
+        completedAt: null,
+      },
+    ]);
   });
 
   it('defaults blank optional movie fields to null', () => {

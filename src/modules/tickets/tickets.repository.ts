@@ -13,6 +13,7 @@ import { CHECKIN_INCLUDE } from './mappers/checkin.mapper';
 import { OPEN_TRANSFER_STATUSES } from './constants';
 import type { AdminTicketSortField } from './types/admin-ticket-sort.type';
 import { inSeatLockOrder } from 'src/common/utils/seat-lock-order.util';
+import { resolveSettlementIdentity } from 'src/common/utils/settlement-identity.util';
 import type { SortOrder } from 'src/common/types/sort-order.type';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 
@@ -28,7 +29,7 @@ export class TicketsRepository {
 
   /** Service-owned transaction boundary: the callback gets a client to pass down. */
   withTransaction<T>(
-    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    fn: (client: Prisma.TransactionClient) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },
   ): Promise<T> {
     return this.prisma.$transaction(fn, options);
@@ -465,19 +466,28 @@ export class TicketsRepository {
     return client.ticketTransfer.findFirst({
       where: { ticketId, recipientId, status: 'accepted' },
       orderBy: { updatedAt: 'desc' },
-      select: { id: true, amount: true },
+      select: { id: true, amount: true, settledPaymentId: true },
     });
   }
 
-  getLatestSuccessfulTransferPayment(
+  /**
+   * The charge that settled this deal. `settledPaymentId` was stamped by the
+   * same conditional update that flipped the transfer to `accepted`; a late
+   * duplicate transfer charge is successful too but must never be the refund
+   * target. Rows predating the column resolve only when exactly ONE
+   * successful charge exists; with several, the winner is unknowable and the
+   * lookup reports `resolved: false` — never a timestamp guess.
+   */
+  async getTransferSettlementPayment(
     transferId: string,
+    settledPaymentId: string | null,
     client: DatabaseClient = this.prisma,
   ) {
-    return client.payment.findFirst({
+    const successful = await client.payment.findMany({
       where: { transferId, kind: 'transfer', status: 'success' },
-      orderBy: { createdAt: 'desc' },
       select: { id: true },
     });
+    return resolveSettlementIdentity(settledPaymentId, successful);
   }
 
   // ── Modify ──────────────────────────────────────────────────────────────
@@ -573,15 +583,31 @@ export class TicketsRepository {
     return client.bookingSeat.createMany({ data });
   }
 
-  getLatestBookingPayment(
+  /**
+   * The charge that settled this booking — `settledPaymentId` first (written
+   * atomically with the `pending → paid` flip). Without it, exactly ONE
+   * successful charge is provably the settler; several successes leave the
+   * winner unknowable and the lookup reports `resolved: false` for the
+   * caller to fail closed on. Never "latest by createdAt" and never earliest
+   * by timestamp: a late duplicate charge is successful too, but it is the
+   * refund target, not the payment the customer must be made whole against.
+   */
+  async getBookingSettlementPayment(
     bookingId: string,
     client: DatabaseClient = this.prisma,
   ) {
-    return client.payment.findFirst({
-      where: { bookingId, kind: 'booking' },
-      orderBy: { createdAt: 'desc' },
+    const booking = await client.booking.findUnique({
+      where: { id: bookingId },
+      select: { settledPaymentId: true },
+    });
+    const successful = await client.payment.findMany({
+      where: { bookingId, kind: 'booking', status: 'success' },
       select: { id: true, method: true },
     });
+    return resolveSettlementIdentity(
+      booking?.settledPaymentId ?? null,
+      successful,
+    );
   }
 
   createRefund(

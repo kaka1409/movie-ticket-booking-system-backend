@@ -114,7 +114,7 @@ function harness(options: HarnessOptions = {}) {
   };
 
   const ticketsRepository = {
-    withTransaction: <R>(callback: (tx: unknown) => R | Promise<R>) =>
+    withTransaction: <R>(callback: (client: unknown) => R | Promise<R>) =>
       Promise.resolve(callback({})),
     getEligibleShowtimes: (
       movieId: string,

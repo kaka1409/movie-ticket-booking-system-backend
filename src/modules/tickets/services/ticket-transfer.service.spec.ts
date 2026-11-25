@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { showtimeStartingInMinutes } from 'src/common/utils/showtime-fixture';
-import { TRANSFER_PAYMENT_WINDOW_SECONDS } from '../constants';
+import { TRANSFER_PAYMENT_WINDOW_SECONDS } from 'src/common/constants/booking';
 import { TicketTransferService } from './ticket-transfer.service';
 
 // ESM-only (@nestjs/config) and the generated Prisma client cannot load under
@@ -85,7 +85,8 @@ function harness(options: HarnessOptions = {}) {
         options.transfer === undefined ? openTransfer() : options.transfer,
       ),
     getUserByIdOrEmail: () => Promise.resolve({ id: 'u-2' }),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
     createTransfer: (data: Record<string, unknown>) =>
       options.createError
         ? Promise.reject(options.createError)
@@ -378,7 +379,8 @@ function sweepHarness(open: unknown[], expireCount = 1) {
 
   const repository = {
     getOpenTransfers: (): Promise<unknown[]> => Promise.resolve(open),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
     expireTransfer: (id: string, from: unknown): Promise<{ count: number }> => {
       expired.push({ id, from });
       return Promise.resolve({ count: expireCount });

@@ -159,6 +159,115 @@ describe('TicketsRepository.getEligibleShowtimes', () => {
   });
 });
 
+describe('TicketsRepository settlement payment lookups', () => {
+  /**
+   * Stub Prisma for the two-query lookup: booking.settledPaymentId + the
+   * successful charges. The decision itself is covered by the util spec;
+   * these tests pin the QUERY contract — successful-only candidates, no
+   * timestamp ordering anywhere.
+   */
+  function makeSettlementRepository(options: {
+    settledPaymentId?: string | null;
+    booking?: { settledPaymentId: string | null } | null;
+    payments: { id: string; method?: string }[];
+  }) {
+    const paymentArgs: { where: Record<string, unknown>; orderBy?: unknown }[] =
+      [];
+    const repository = new TicketsRepository({
+      booking: {
+        findUnique: () =>
+          Promise.resolve(
+            options.booking === undefined
+              ? { settledPaymentId: options.settledPaymentId ?? null }
+              : options.booking,
+          ),
+      },
+      payment: {
+        findMany: (args: (typeof paymentArgs)[number]) => {
+          paymentArgs.push(args);
+          return Promise.resolve(options.payments);
+        },
+      },
+    } as unknown as PrismaService);
+    return { repository, paymentArgs };
+  }
+
+  it('resolves a legacy booking with exactly one successful payment', async () => {
+    const { repository, paymentArgs } = makeSettlementRepository({
+      settledPaymentId: null,
+      payments: [{ id: 'p-only', method: 'simulated' }],
+    });
+
+    const result = await repository.getBookingSettlementPayment('b-1');
+
+    expect(result).toEqual({
+      resolved: true,
+      payment: { id: 'p-only', method: 'simulated' },
+    });
+    // Successful booking charges only — transfer charges share booking_id.
+    expect(paymentArgs[0].where).toEqual({
+      bookingId: 'b-1',
+      kind: 'booking',
+      status: 'success',
+    });
+    expect(paymentArgs[0].orderBy).toBeUndefined();
+  });
+
+  it('refuses a legacy booking with multiple successful payments', async () => {
+    const { repository } = makeSettlementRepository({
+      settledPaymentId: null,
+      payments: [
+        { id: 'p-a', method: 'simulated' },
+        { id: 'p-b', method: 'simulated' },
+      ],
+    });
+
+    const result = await repository.getBookingSettlementPayment('b-1');
+
+    expect(result).toEqual({ resolved: false });
+  });
+
+  it('honours the explicit settler despite a later duplicate success', async () => {
+    const { repository } = makeSettlementRepository({
+      settledPaymentId: 'p-a',
+      payments: [
+        { id: 'p-a', method: 'simulated' },
+        { id: 'p-b', method: 'simulated' },
+      ],
+    });
+
+    const result = await repository.getBookingSettlementPayment('b-1');
+
+    expect(result).toEqual({
+      resolved: true,
+      payment: { id: 'p-a', method: 'simulated' },
+    });
+  });
+
+  it('resolves a legacy transfer with one successful charge, refuses two', async () => {
+    const single = makeSettlementRepository({ payments: [{ id: 'tp-1' }] });
+    const one = await single.repository.getTransferSettlementPayment(
+      'tr-1',
+      null,
+    );
+    expect(one).toEqual({ resolved: true, payment: { id: 'tp-1' } });
+    expect(single.paymentArgs[0].where).toEqual({
+      transferId: 'tr-1',
+      kind: 'transfer',
+      status: 'success',
+    });
+
+    const multiple = makeSettlementRepository({
+      payments: [{ id: 'tp-1' }, { id: 'tp-2' }],
+    });
+    const two = await multiple.repository.getTransferSettlementPayment(
+      'tr-1',
+      null,
+    );
+    expect(two).toEqual({ resolved: false });
+  });
+});
+
 describe('TicketsRepository reminder sweep queries', () => {
   /** Stub client recording the args of both queries the sweep uses. */
   function makeReminderRepository() {

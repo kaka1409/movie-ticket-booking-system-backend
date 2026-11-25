@@ -1,3 +1,5 @@
+import type { BookingRefund } from './booking-refund.interface';
+
 export interface BookingDetail {
   id: string;
   status: string;
@@ -31,4 +33,9 @@ export interface BookingDetail {
   combos: { id: string; name: string; quantity: number; price: number }[];
   foods: { id: string; name: string; quantity: number; price: number }[];
   contact: { name: string; email: string; phone: string } | null;
+  /**
+   * Every refund recorded against this booking's payments (booking charges
+   * and transfer charges alike), newest first. Empty while no refund exists.
+   */
+  refunds: BookingRefund[];
 }

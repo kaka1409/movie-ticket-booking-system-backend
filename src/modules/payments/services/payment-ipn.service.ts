@@ -70,6 +70,13 @@ interface CaptureResult {
   refundId: string | null;
   ticketId: string | null;
   notices: DeliveredNotice[];
+  /**
+   * The deal settled but the sender's refund target could not be proven
+   * (ambiguous legacy settlement identity). The transaction still commits —
+   * the money DID move — and the caller surfaces an operational error after
+   * commit instead of refunding an arbitrary payment.
+   */
+  unresolvedIdentity?: boolean;
 }
 
 /**
@@ -321,78 +328,81 @@ export class PaymentIpnService {
     input: CaptureInput,
     now: Date,
   ): Promise<PaymentOutcome> {
-    const result = await this.paymentsRepository.withTransaction(async (tx) => {
-      const captured = await this.paymentsRepository.capturePayment(
-        payment.id,
-        {
-          status: 'success',
-          reason: null,
-          providerTransactionId: input.providerTransactionId,
-          paidAt: input.paidAt ?? now,
-          ipnReceivedAt: now,
-          rawIpn: input.raw as Prisma.InputJsonValue,
-        },
-        tx,
-      );
-      // Another delivery of the same webhook already decided this attempt:
-      // ack it, never settle twice.
-      if (captured.count === 0) return noChange();
-
-      const settled = await this.paymentsRepository.settlePendingBooking(
-        payment.bookingId,
-        now,
-        tx,
-      );
-      if (settled.count === 1) {
-        const ticket = await this.ticketsService.issueTicketForPaidBooking(
-          payment.bookingId,
-          payment.booking.userId,
-          tx,
+    const result = await this.paymentsRepository.withTransaction(
+      async (client) => {
+        const captured = await this.paymentsRepository.capturePayment(
+          payment.id,
+          {
+            status: 'success',
+            reason: null,
+            providerTransactionId: input.providerTransactionId,
+            paidAt: input.paidAt ?? now,
+            ipnReceivedAt: now,
+            rawIpn: input.raw as Prisma.InputJsonValue,
+          },
+          client,
         );
-        // Written inside the settle transaction: a crash between commit and the
-        // push cannot lose the receipt, because the row is committed with the
-        // money. The push below is best-effort; the inbox re-read covers it.
-        const notice =
-          await this.notificationsService.notifyPaymentSuccessWithin(tx, {
-            userId: payment.booking.userId,
+        // Another delivery of the same webhook already decided this attempt:
+        // ack it, never settle twice.
+        if (captured.count === 0) return noChange();
+
+        const settled = await this.paymentsRepository.settlePendingBooking(
+          payment.bookingId,
+          payment.id,
+          now,
+          client,
+        );
+        if (settled.count === 1) {
+          const ticket = await this.ticketsService.issueTicketForPaidBooking(
+            payment.bookingId,
+            payment.booking.userId,
+            client,
+          );
+          // Written inside the settle transaction: a crash between commit and the
+          // push cannot lose the receipt, because the row is committed with the
+          // money. The push below is best-effort; the inbox re-read covers it.
+          const notice =
+            await this.notificationsService.notifyPaymentSuccessWithin(client, {
+              userId: payment.booking.userId,
+              ticketId: ticket.id,
+            });
+          return {
+            settlement: 'settled' as const,
+            refundId: null,
             ticketId: ticket.id,
-          });
+            notices: [notice],
+          };
+        }
+
+        // The money arrived but the order can no longer be honoured: a twin
+        // attempt paid it first, or the payment window closed meanwhile. Refund
+        // in the same transaction that captured the charge — the row is the
+        // outbox the refund worker drains.
+        const booking = await this.paymentsRepository.getBookingStatus(
+          payment.bookingId,
+          client,
+        );
+        const duplicate = booking?.status === 'paid';
+        const refund = await this.paymentsRepository.createRefund(
+          {
+            paymentId: payment.id,
+            amount: Number(payment.amount),
+            status: 'pending',
+            reason: duplicate ? 'duplicate_payment' : 'payment_after_expiry',
+          },
+          client,
+        );
+
         return {
-          settlement: 'settled' as const,
-          refundId: null,
-          ticketId: ticket.id,
-          notices: [notice],
+          settlement: duplicate
+            ? ('duplicate_charge' as const)
+            : ('late_success' as const),
+          refundId: refund.id,
+          ticketId: null,
+          notices: [],
         };
-      }
-
-      // The money arrived but the order can no longer be honoured: a twin
-      // attempt paid it first, or the payment window closed meanwhile. Refund
-      // in the same transaction that captured the charge — the row is the
-      // outbox the refund worker drains.
-      const booking = await this.paymentsRepository.getBookingStatus(
-        payment.bookingId,
-        tx,
-      );
-      const duplicate = booking?.status === 'paid';
-      const refund = await this.paymentsRepository.createRefund(
-        {
-          paymentId: payment.id,
-          amount: Number(payment.amount),
-          status: 'pending',
-          reason: duplicate ? 'duplicate_payment' : 'payment_after_expiry',
-        },
-        tx,
-      );
-
-      return {
-        settlement: duplicate
-          ? ('duplicate_charge' as const)
-          : ('late_success' as const),
-        refundId: refund.id,
-        ticketId: null,
-        notices: [],
-      };
-    });
+      },
+    );
 
     if (result.settlement === 'settled' && result.ticketId) {
       this.logger.log(
@@ -432,84 +442,102 @@ export class PaymentIpnService {
   ): Promise<PaymentOutcome> {
     const transfer = payment.transfer;
 
-    const result = await this.paymentsRepository.withTransaction(async (tx) => {
-      const captured = await this.paymentsRepository.capturePayment(
-        payment.id,
-        {
-          status: 'success',
-          reason: null,
-          providerTransactionId: input.providerTransactionId,
-          paidAt: input.paidAt ?? now,
-          ipnReceivedAt: now,
-          rawIpn: input.raw as Prisma.InputJsonValue,
-        },
-        tx,
-      );
-      if (captured.count === 0) return noChange();
-
-      // Claim the deal: only a still-`awaiting_payment` transfer can be settled,
-      // so a twin charge and a concurrent expiry both lose here.
-      const claimed = transfer
-        ? await this.paymentsRepository.claimTransferSettlement(transfer.id, tx)
-        : ({ count: 0 } as const);
-
-      if (claimed.count === 1 && transfer) {
-        const handedOver = await this.ticketsService.moveTicketOwnership(
-          transfer.ticketId,
-          transfer.senderId,
-          transfer.recipientId,
-          tx,
+    const result = await this.paymentsRepository.withTransaction(
+      async (client) => {
+        const captured = await this.paymentsRepository.capturePayment(
+          payment.id,
+          {
+            status: 'success',
+            reason: null,
+            providerTransactionId: input.providerTransactionId,
+            paidAt: input.paidAt ?? now,
+            ipnReceivedAt: now,
+            rawIpn: input.raw as Prisma.InputJsonValue,
+          },
+          client,
         );
-        if (handedOver) {
-          // Both receipts belong to the same transaction as the hand-over: the
-          // sender lost the ticket, the recipient's money left.
-          const notices =
-            await this.notificationsService.notifyTransferSettledWithin(tx, {
-              senderId: transfer.senderId,
-              recipientId: transfer.recipientId,
+        if (captured.count === 0) return noChange();
+
+        // Claim the deal: only a still-`awaiting_payment` transfer can be settled,
+        // so a twin charge and a concurrent expiry both lose here.
+        const claimed = transfer
+          ? await this.paymentsRepository.claimTransferSettlement(
+              transfer.id,
+              payment.id,
+              client,
+            )
+          : ({ count: 0 } as const);
+
+        if (claimed.count === 1 && transfer) {
+          const handedOver = await this.ticketsService.moveTicketOwnership(
+            transfer.ticketId,
+            transfer.senderId,
+            transfer.recipientId,
+            client,
+          );
+          if (handedOver) {
+            // Both receipts belong to the same transaction as the hand-over: the
+            // sender lost the ticket, the recipient's money left.
+            const notices =
+              await this.notificationsService.notifyTransferSettledWithin(
+                client,
+                {
+                  senderId: transfer.senderId,
+                  recipientId: transfer.recipientId,
+                  ticketId: transfer.ticketId,
+                },
+              );
+            const originalRefund = await this.refundOriginalOrder(
+              payment,
+              transfer.id,
+              client,
+            );
+            return {
+              settlement: 'transfer_settled' as const,
+              refundId: originalRefund.refundId,
+              unresolvedIdentity: originalRefund.unresolved,
               ticketId: transfer.ticketId,
-            });
+              notices,
+            };
+          }
+          // Defensive: the deal was claimable but the ticket could no longer
+          // change hands. Never leave it `accepted` — nobody owns anything.
+          await this.paymentsRepository.expireAcceptedTransfer(
+            transfer.id,
+            client,
+          );
           return {
-            settlement: 'transfer_settled' as const,
-            refundId: await this.refundOriginalOrder(payment, transfer.id, tx),
-            ticketId: transfer.ticketId,
-            notices,
+            settlement: 'transfer_expired' as const,
+            refundId: await this.refundRecipient(
+              payment,
+              'payment_after_expiry',
+              client,
+            ),
+            ticketId: null,
+            notices: [],
           };
         }
-        // Defensive: the deal was claimable but the ticket could no longer
-        // change hands. Never leave it `accepted` — nobody owns anything.
-        await this.paymentsRepository.expireAcceptedTransfer(transfer.id, tx);
+
+        // Nobody was waiting for this money: the offer closed (expired /
+        // declined / cancelled) or another charge already settled it.
+        const current = transfer
+          ? await this.paymentsRepository.getTransferStatus(transfer.id, client)
+          : null;
+        const duplicate = current?.status === 'accepted';
         return {
-          settlement: 'transfer_expired' as const,
+          settlement: duplicate
+            ? ('duplicate_charge' as const)
+            : ('transfer_expired' as const),
           refundId: await this.refundRecipient(
             payment,
-            'payment_after_expiry',
-            tx,
+            duplicate ? 'duplicate_payment' : 'payment_after_expiry',
+            client,
           ),
           ticketId: null,
           notices: [],
         };
-      }
-
-      // Nobody was waiting for this money: the offer closed (expired /
-      // declined / cancelled) or another charge already settled it.
-      const current = transfer
-        ? await this.paymentsRepository.getTransferStatus(transfer.id, tx)
-        : null;
-      const duplicate = current?.status === 'accepted';
-      return {
-        settlement: duplicate
-          ? ('duplicate_charge' as const)
-          : ('transfer_expired' as const),
-        refundId: await this.refundRecipient(
-          payment,
-          duplicate ? 'duplicate_payment' : 'payment_after_expiry',
-          tx,
-        ),
-        ticketId: null,
-        notices: [],
-      };
-    });
+      },
+    );
 
     if (result.settlement === 'transfer_settled' && transfer) {
       this.logger.log(
@@ -517,6 +545,19 @@ export class PaymentIpnService {
       );
       // After commit: the receipts are durable, this only pushes them.
       this.notificationsService.publishDelivered(result.notices);
+      if (result.unresolvedIdentity) {
+        // The charge settled and the ticket moved, but WHICH original payment
+        // to refund is unprovable — creating a refund against an arbitrary
+        // candidate could pay the wrong rail. The row stays for operators;
+        // the webhook answers 5xx once, and the provider's retry lands on
+        // `no_change` because the capture already committed.
+        throw new AppException({
+          code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+          message:
+            'Transfer settled but the original settlement payment cannot be determined; manual reconciliation required',
+          status: HttpStatus.INTERNAL_SERVER_ERROR,
+        });
+      }
     } else if (
       result.settlement === 'transfer_expired' ||
       result.settlement === 'duplicate_charge'
@@ -540,24 +581,66 @@ export class PaymentIpnService {
    * The platform must never hold two payments for one ticket: once the
    * recipient's charge is captured, the sender's original booking payment is
    * refunded in full. Same transaction, so the debt is recorded exactly once.
+   *
+   * `unresolved` means the settlement payment cannot be identified — either
+   * several successful charges with no explicit settler, or (through manual
+   * DB surgery) none at all. NO refund row is created — picking an arbitrary
+   * payment could pay the wrong rail — the obligation is persisted as a
+   * reconciliation record in THIS transaction, and the caller surfaces the
+   * operational error after commit.
    */
   private async refundOriginalOrder(
     payment: PaymentWithContext,
     transferId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<string | null> {
-    const original =
-      await this.paymentsRepository.getLatestSuccessfulBookingPaymentRow(
-        payment.bookingId,
-        tx,
+    client: Prisma.TransactionClient,
+  ): Promise<{ refundId: string | null; unresolved: boolean }> {
+    // The settlement identity, not "latest successful": a late duplicate
+    // charge is successful too, and refunding it would pay the wrong rail.
+    const lookup = await this.paymentsRepository.getBookingSettlementPaymentRow(
+      payment.bookingId,
+      client,
+    );
+    if (!lookup.resolved) {
+      // No Refund row — picking an arbitrary payment could pay the wrong
+      // rail. Instead the obligation is persisted as a reconciliation record
+      // in THIS transaction, so the debt is durable audit, not a log line.
+      // `transferId` is unique: a replayed settlement cannot duplicate it.
+      this.logger.error(
+        `transfer settled with unresolvable booking settlement identity: transfer=${transferId} booking=${payment.bookingId}`,
       );
+      await this.paymentsRepository.createSettlementReconciliation(
+        {
+          transferId,
+          bookingId: payment.bookingId,
+          paymentId: payment.id,
+          reason: 'ambiguous_settlement_identity',
+          status: 'pending',
+        },
+        client,
+      );
+      return { refundId: null, unresolved: true };
+    }
+    const original = lookup.payment;
     if (!original) {
-      // Only reachable through manual DB surgery (a ticket exists only for a
-      // paid booking). Log loudly: the sender is owed money nobody recorded.
+      // Identity resolved to "no successful settlement payment exists" —
+      // only reachable through manual DB surgery (a ticket exists only for
+      // a paid booking), but the sender is still owed money nobody recorded.
+      // Same durable obligation as the ambiguous case, distinct reason so
+      // operators know the data itself is inconsistent, not just unproven.
       this.logger.error(
         `transfer settled without a booking payment to refund: transfer=${transferId} booking=${payment.bookingId}`,
       );
-      return null;
+      await this.paymentsRepository.createSettlementReconciliation(
+        {
+          transferId,
+          bookingId: payment.bookingId,
+          paymentId: payment.id,
+          reason: 'settlement_payment_missing',
+          status: 'pending',
+        },
+        client,
+      );
+      return { refundId: null, unresolved: true };
     }
 
     const refund = await this.paymentsRepository.createRefund(
@@ -567,15 +650,15 @@ export class PaymentIpnService {
         status: 'pending',
         reason: 'transfer_settlement',
       },
-      tx,
+      client,
     );
-    return refund.id;
+    return { refundId: refund.id, unresolved: false };
   }
 
   private async refundRecipient(
     payment: PaymentWithContext,
     reason: 'payment_after_expiry' | 'duplicate_payment',
-    tx: Prisma.TransactionClient,
+    client: Prisma.TransactionClient,
   ): Promise<string> {
     const refund = await this.paymentsRepository.createRefund(
       {
@@ -584,7 +667,7 @@ export class PaymentIpnService {
         status: 'pending',
         reason,
       },
-      tx,
+      client,
     );
     return refund.id;
   }
@@ -594,29 +677,31 @@ export class PaymentIpnService {
     payment: PaymentWithContext,
     input: DeclineInput,
   ): Promise<PaymentOutcome> {
-    const notice = await this.paymentsRepository.withTransaction(async (tx) => {
-      const claimed = await this.paymentsRepository.claimPendingPayment(
-        payment.id,
-        {
-          status: 'failed',
-          reason: input.reason,
-          providerTransactionId: input.providerTransactionId,
-          ipnReceivedAt: new Date(),
-          rawIpn: input.raw as Prisma.InputJsonValue,
-        },
-        tx,
-      );
-      // Closed meanwhile (swept, or a twin attempt won): the decline is late and
-      // changes nothing.
-      if (claimed.count === 0) return null;
+    const notice = await this.paymentsRepository.withTransaction(
+      async (client) => {
+        const claimed = await this.paymentsRepository.claimPendingPayment(
+          payment.id,
+          {
+            status: 'failed',
+            reason: input.reason,
+            providerTransactionId: input.providerTransactionId,
+            ipnReceivedAt: new Date(),
+            rawIpn: input.raw as Prisma.InputJsonValue,
+          },
+          client,
+        );
+        // Closed meanwhile (swept, or a twin attempt won): the decline is late and
+        // changes nothing.
+        if (claimed.count === 0) return null;
 
-      // The payer, not the order owner: a transfer charge's `booking_id` points
-      // at the ticket's ORIGINAL order, whose user is the sender.
-      return this.notificationsService.notifyPaymentFailedWithin(tx, {
-        userId: payment.transfer?.recipientId ?? payment.booking.userId,
-        bookingId: payment.bookingId,
-      });
-    });
+        // The payer, not the order owner: a transfer charge's `booking_id` points
+        // at the ticket's ORIGINAL order, whose user is the sender.
+        return this.notificationsService.notifyPaymentFailedWithin(client, {
+          userId: payment.transfer?.recipientId ?? payment.booking.userId,
+          bookingId: payment.bookingId,
+        });
+      },
+    );
 
     // The attempt kept the outcome that was recorded earlier; telling the payer
     // about a decline that never happened would be a lie.

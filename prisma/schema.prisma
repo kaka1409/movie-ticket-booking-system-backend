@@ -89,6 +89,16 @@ enum RefundReason {
   admin_cancelled
 }
 
+/// Lifecycle of a durable reconciliation obligation (see
+/// `SettlementReconciliation`): `pending` awaits an operator, `resolved` is
+/// terminal audit history — the row is never deleted.
+enum SettlementReconciliationStatus {
+  pending
+  resolved
+
+  @@map("settlement_reconciliation_status")
+}
+
 enum TicketStatus {
   active
   used
@@ -503,6 +513,11 @@ model Booking {
   contactPhone String?       @map("contact_phone")
   contactEmail String?       @map("contact_email")
   expiresAt    DateTime?     @map("expires_at") @db.Timestamptz
+  /// The payment whose capture flipped this booking `pending → paid`, written
+  /// in the same conditional update. Refunds must point here, never at
+  /// "latest by createdAt" — a late duplicate charge is a successful payment
+  /// too, but it is the one that gets refunded, not the settler.
+  settledPaymentId String?   @map("settled_payment_id") @db.Uuid
   createdAt    DateTime      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt    DateTime      @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -512,11 +527,14 @@ model Booking {
   combos           BookingCombo[]
   foods            BookingFood[]
   payments         Payment[]
+  settledPayment   Payment?          @relation("BookingSettlement", fields: [settledPaymentId], references: [id], onDelete: SetNull)
   ticket           Ticket?
   seatReservations SeatReservation[]
+  settlementReconciliations SettlementReconciliation[]
 
   @@index([userId, showtimeId])
   @@index([status, expiresAt])
+  @@index([settledPaymentId])
   @@map("booking")
 }
 
@@ -706,6 +724,10 @@ model Payment {
   /// from the catalog while payments of that method exist.
   methodOption PaymentMethodOption @relation(fields: [method], references: [id], onDelete: Restrict)
   refunds  Refund[]
+  /// Reverse side of `Booking.settledPayment` / `TicketTransfer.settledPayment`.
+  settledBookings  Booking[]        @relation("BookingSettlement")
+  settledTransfers TicketTransfer[] @relation("TransferSettlement")
+  settlementReconciliations SettlementReconciliation[]
 
   @@index([bookingId, status])
   @@index([status, expiresAt])
@@ -728,6 +750,10 @@ model TicketTransfer {
   /// Deadline of the payment window, stamped once at accept. Null while the
   /// offer waits for a decision and again once the deal is settled or closed.
   paymentExpiresAt DateTime?      @map("payment_expires_at") @db.Timestamptz
+  /// The transfer charge whose capture flipped this deal to `accepted`,
+  /// written in the same conditional update — the recipient-cancel refund
+  /// must point here, not at whichever charge happens to be newest.
+  settledPaymentId String?        @map("settled_payment_id") @db.Uuid
   createdAt        DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -735,11 +761,14 @@ model TicketTransfer {
   sender    User      @relation("SentTransfer", fields: [senderId], references: [id], onDelete: Restrict)
   recipient User      @relation("ReceivedTransfer", fields: [recipientId], references: [id], onDelete: Restrict)
   payments  Payment[]
+  settledPayment Payment? @relation("TransferSettlement", fields: [settledPaymentId], references: [id], onDelete: SetNull)
+  settlementReconciliations SettlementReconciliation[]
 
   @@index([recipientId, status])
   @@index([ticketId])
   @@index([senderId])
   @@index([status, paymentExpiresAt])
+  @@index([settledPaymentId])
   @@map("ticket_transfer")
 }
 
@@ -821,6 +850,16 @@ model Refund {
   rawPayload        Json?     @map("raw_payload")
   completedAt       DateTime? @map("completed_at") @db.Timestamptz
   failureReason     String?   @map("failure_reason")
+  /// Dispatch attempts, counted at CLAIM time (not on provider error) so a
+  /// worker crash between claim and resolve still burns an attempt. The
+  /// dispatch worker requeues a transient failure and gives up after a cap
+  /// so a poisoned or crash-looping row cannot retry forever;
+  /// `processing` + a stale `updated_at` is the crash-recovery lease.
+  attempts          Int       @default(0)
+  /// Ownership fencing: every claim mints a fresh token and every resolve is
+  /// conditional on it, so a worker whose lease expired can never overwrite
+  /// the result written by the worker that re-claimed the row.
+  claimToken        String?   @map("claim_token") @db.Uuid
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -830,6 +869,39 @@ model Refund {
   @@index([paymentId])
   @@index([status])
   @@map("refund")
+}
+
+// ─── Settlement Reconciliation ─────────────────────
+
+/**
+ * Durable record of a financial obligation that could not be expressed as a
+ * Refund: a transfer settled and the ticket moved, but WHICH original booking
+ * payment the sender is owed cannot be proven (ambiguous legacy settlement
+ * identity). Created inside the same transaction as the settlement, so the
+ * debt is never only a log line. `transferId` is unique — one obligation per
+ * deal, and a replayed IPN can never duplicate it. Resolution is an operator
+ * action (`pending → resolved` with a note); the row stays as audit history.
+ */
+model SettlementReconciliation {
+  id         String                          @id @default(uuid()) @db.Uuid
+  transferId String                          @unique @map("transfer_id") @db.Uuid
+  bookingId  String                          @map("booking_id") @db.Uuid
+  /// The incoming transfer charge that triggered the obligation.
+  paymentId  String                          @map("payment_id") @db.Uuid
+  /// Stable machine code, e.g. `ambiguous_settlement_identity`.
+  reason     String
+  status     SettlementReconciliationStatus  @default(pending)
+  resolutionNote String?                     @map("resolution_note")
+  createdAt  DateTime                        @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt  DateTime                        @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  resolvedAt DateTime?                       @map("resolved_at") @db.Timestamptz
+
+  transfer TicketTransfer @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  booking  Booking        @relation(fields: [bookingId], references: [id], onDelete: Restrict)
+  payment  Payment        @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@map("settlement_reconciliation")
 }
 
 // ─── Idempotency ───────────────────────────────────
