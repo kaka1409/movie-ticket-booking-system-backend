@@ -22,7 +22,7 @@ jest.mock('src/modules/notifications/notifications.service', () => ({
 }));
 
 const MOVIE_ID = 'movie-1';
-const TX = { name: 'tx' };
+const CLIENT = { name: 'client' };
 
 function reviewRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -58,7 +58,8 @@ function harness() {
   const repository = {
     getMovieIdBySlug: (): Promise<{ id: string } | null> =>
       Promise.resolve({ id: MOVIE_ID }),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn(TX),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn(CLIENT),
     createReview: () => Promise.resolve(reviewRow()),
     updateReviewById: () => Promise.resolve(reviewRow({ rating: 9 })),
     getReviewById: (): Promise<ReturnType<typeof reviewRow> | null> =>
@@ -155,7 +156,9 @@ describe('ReviewsService — effective movie score', () => {
       comment: 'Good',
     });
 
-    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(harnessed.refreshCalls).toEqual([
+      { movieId: MOVIE_ID, client: CLIENT },
+    ]);
     expect(result.rating).toBe(8);
   });
 
@@ -180,7 +183,9 @@ describe('ReviewsService — effective movie score', () => {
 
     await harnessed.service.updateReview('user-1', 'review-1', { rating: 9 });
 
-    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(harnessed.refreshCalls).toEqual([
+      { movieId: MOVIE_ID, client: CLIENT },
+    ]);
   });
 
   it('recomputes the score after the owner hard-deletes a review', async () => {
@@ -189,7 +194,9 @@ describe('ReviewsService — effective movie score', () => {
     await harnessed.service.deleteReview('user-1', 'review-1', 'USER');
 
     expect(harnessed.hardDeleted).toEqual(['review-1']);
-    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(harnessed.refreshCalls).toEqual([
+      { movieId: MOVIE_ID, client: CLIENT },
+    ]);
   });
 
   it('recomputes the score after an admin soft-deletes someone else review', async () => {
@@ -198,7 +205,9 @@ describe('ReviewsService — effective movie score', () => {
     await harnessed.service.deleteReview('admin-1', 'review-1', 'ADMIN');
 
     expect(harnessed.softDeleted).toEqual(['review-1']);
-    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(harnessed.refreshCalls).toEqual([
+      { movieId: MOVIE_ID, client: CLIENT },
+    ]);
   });
 
   it('writes nothing when a user tries to delete another user review', async () => {
@@ -219,7 +228,9 @@ describe('ReviewsService — effective movie score', () => {
     await harnessed.service.restoreReview('review-1');
 
     expect(harnessed.restored).toEqual(['review-1']);
-    expect(harnessed.refreshCalls).toEqual([{ movieId: MOVIE_ID, client: TX }]);
+    expect(harnessed.refreshCalls).toEqual([
+      { movieId: MOVIE_ID, client: CLIENT },
+    ]);
   });
 
   it('refuses to restore a live review and keeps the score untouched', async () => {

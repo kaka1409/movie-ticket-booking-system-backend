@@ -105,7 +105,7 @@ export class RoomsController {
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
     summary:
-      'Admin: replace the room seat layout (RoomSeatConfig + derived Seat rows, one tx)',
+      'Admin: replace the room seat layout (RoomSeatConfig + derived Seat rows, one transaction)',
   })
   @ApiBody({ type: SetSeatLayoutDto })
   @ApiResponse({

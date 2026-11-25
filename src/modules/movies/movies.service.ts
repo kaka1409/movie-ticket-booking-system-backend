@@ -293,7 +293,25 @@ export class MoviesService {
       });
     }
 
-    await this.moviesRepository.deleteMovieBySlug(slug);
+    try {
+      await this.moviesRepository.deleteMovieBySlug(slug);
+    } catch (error) {
+      // countMovieUsage is a fast-path check, not a lock: a concurrent insert
+      // between it and the delete hits the FK (P2003) — same 409, not a 500.
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2003'
+      ) {
+        throw new AppException({
+          code: ERROR_CODES.MOVIE_IN_USE,
+          message: `Movie "${slug}" is still referenced — archive it with status "ended" instead`,
+          status: HttpStatus.CONFLICT,
+        });
+      }
+      throw error;
+    }
     await this.invalidateMovieNamespace();
     this.logger.log(`movie deleted: slug=${slug}`);
 

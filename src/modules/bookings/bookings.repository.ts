@@ -21,7 +21,7 @@ export class BookingsRepository {
    * `createBooking` raises them because the write set is large.
    */
   withTransaction<T>(
-    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    fn: (client: Prisma.TransactionClient) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },
   ): Promise<T> {
     return this.prisma.$transaction(fn, options);

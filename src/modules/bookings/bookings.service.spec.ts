@@ -59,7 +59,7 @@ function sweepHarness(options: SweepOptions = {}) {
           },
         })),
       ),
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => {
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> => {
       transactions++;
       return fn({});
     },
@@ -130,7 +130,8 @@ function replaceHarness(options: ReplaceOptions) {
   const expiredPayments: string[] = [];
 
   const repository = {
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
     getOwnPendingBooking: () => Promise.resolve({ id: 'b-old' }),
     expireBookingIfPending: () => Promise.resolve({ count: options.flipCount }),
     getBookingStatus: () => Promise.resolve({ status: options.status }),

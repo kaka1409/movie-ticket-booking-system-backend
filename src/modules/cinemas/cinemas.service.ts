@@ -30,7 +30,7 @@ import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.se
  * - delete cinema → 409 IN_USE when rooms exist (cascade would kill them);
  * - room create/delete writes must be showtime-free (409 ROOM_IN_USE);
  *   rename/move are always allowed — history travels with the room;
- * - the seat layout is the ONLY seat path: one tx swaps RoomSeatConfig
+ * - the seat layout is the ONLY seat path: one transaction swaps RoomSeatConfig
  *   segments and re-derives the Seat rows, so seat ids rotate on regeneration
  *   (hence the zero-showtimes guard).
  */
@@ -262,12 +262,12 @@ export class CinemasService {
       }
     }
 
-    await this.cinemasRepository.withTransaction(async (tx) => {
+    await this.cinemasRepository.withTransaction(async (client) => {
       await this.cinemasRepository.replaceRoomLayout(
         roomId,
         segments,
         seats,
-        tx,
+        client,
       );
     });
 

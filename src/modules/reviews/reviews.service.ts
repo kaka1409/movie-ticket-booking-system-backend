@@ -125,15 +125,15 @@ export class ReviewsService {
 
     let review: Awaited<ReturnType<ReviewsRepository['createReview']>>;
     try {
-      review = await this.reviewsRepository.withTransaction(async (tx) => {
-        const created = await this.reviewsRepository.createReview(tx, {
+      review = await this.reviewsRepository.withTransaction(async (client) => {
+        const created = await this.reviewsRepository.createReview(client, {
           userId,
           movieId: movie.id,
           rating: input.rating,
           comment: input.comment,
         });
         // Same transaction: the score never disagrees with the review list.
-        await this.moviesService.refreshRating(movie.id, tx);
+        await this.moviesService.refreshRating(movie.id, client);
         return created;
       });
     } catch (error) {
@@ -160,15 +160,17 @@ export class ReviewsService {
     }
 
     const owned = await this.getOwnedReview(userId, reviewId);
-    const review = await this.reviewsRepository.withTransaction(async (tx) => {
-      const updated = await this.reviewsRepository.updateReviewById(
-        tx,
-        reviewId,
-        input,
-      );
-      await this.moviesService.refreshRating(owned.movieId, tx);
-      return updated;
-    });
+    const review = await this.reviewsRepository.withTransaction(
+      async (client) => {
+        const updated = await this.reviewsRepository.updateReviewById(
+          client,
+          reviewId,
+          input,
+        );
+        await this.moviesService.refreshRating(owned.movieId, client);
+        return updated;
+      },
+    );
     await this.invalidateReviewAggregates();
     this.logger.log(
       `review updated: user=${userId} reviewId=${reviewId} rating=${input.rating ?? 'unchanged'}`,
@@ -187,15 +189,15 @@ export class ReviewsService {
     if (!review) throw new NotFoundException('Review not found');
 
     const isModeration = review.userId !== userId;
-    await this.reviewsRepository.withTransaction(async (tx) => {
+    await this.reviewsRepository.withTransaction(async (client) => {
       if (!isModeration) {
         // Owner path: hard delete (schema says owner deletes stay hard).
-        await this.reviewsRepository.deleteReviewById(tx, reviewId);
+        await this.reviewsRepository.deleteReviewById(client, reviewId);
         this.logger.log(`review deleted: user=${userId} reviewId=${reviewId}`);
       } else if (requesterRole === 'ADMIN') {
         // Moderation path: soft delete so the trail (and restore) survive.
         await this.reviewsRepository.softDeleteReviewById(
-          tx,
+          client,
           reviewId,
           new Date(),
         );
@@ -206,7 +208,7 @@ export class ReviewsService {
         throw new ForbiddenException('You can only manage your own reviews');
       }
 
-      await this.moviesService.refreshRating(review.movieId, tx);
+      await this.moviesService.refreshRating(review.movieId, client);
     });
 
     await this.invalidateReviewAggregates();
@@ -307,9 +309,9 @@ export class ReviewsService {
       await this.reviewsRepository.getReviewByIdIncludingDeleted(reviewId);
     if (!review) throw new NotFoundException('Review not found');
 
-    await this.reviewsRepository.withTransaction(async (tx) => {
+    await this.reviewsRepository.withTransaction(async (client) => {
       const { count } = await this.reviewsRepository.restoreReviewById(
-        tx,
+        client,
         reviewId,
       );
       if (count === 0) {
@@ -320,7 +322,7 @@ export class ReviewsService {
         });
       }
 
-      await this.moviesService.refreshRating(review.movieId, tx);
+      await this.moviesService.refreshRating(review.movieId, client);
     });
 
     await this.invalidateReviewAggregates();
@@ -361,14 +363,16 @@ export class ReviewsService {
   ): Promise<ReviewVoteState> {
     await this.requireVotableReview(userId, reviewId);
 
-    const counts = await this.reviewsRepository.withTransaction(async (tx) => {
-      await this.reviewsRepository.setReviewVote(tx, {
-        reviewId,
-        userId,
-        value,
-      });
-      return this.reviewsRepository.refreshVoteCounts(tx, reviewId);
-    });
+    const counts = await this.reviewsRepository.withTransaction(
+      async (client) => {
+        await this.reviewsRepository.setReviewVote(client, {
+          reviewId,
+          userId,
+          value,
+        });
+        return this.reviewsRepository.refreshVoteCounts(client, reviewId);
+      },
+    );
 
     await this.invalidateReviewLists();
     this.logger.debug(
@@ -384,10 +388,15 @@ export class ReviewsService {
   ): Promise<ReviewVoteState> {
     await this.requireVotableReview(userId, reviewId);
 
-    const counts = await this.reviewsRepository.withTransaction(async (tx) => {
-      await this.reviewsRepository.deleteReviewVote(tx, { reviewId, userId });
-      return this.reviewsRepository.refreshVoteCounts(tx, reviewId);
-    });
+    const counts = await this.reviewsRepository.withTransaction(
+      async (client) => {
+        await this.reviewsRepository.deleteReviewVote(client, {
+          reviewId,
+          userId,
+        });
+        return this.reviewsRepository.refreshVoteCounts(client, reviewId);
+      },
+    );
 
     await this.invalidateReviewLists();
     this.logger.debug(

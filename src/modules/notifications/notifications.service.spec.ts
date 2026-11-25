@@ -213,9 +213,9 @@ describe('NotificationsService', () => {
   describe('producers', () => {
     it('payment success writes with the transaction client and stays unpublished until commit', async () => {
       const { service, createCalls, createClients, publisherCalls } = harness();
-      const tx = { marker: 'tx' };
+      const client = { marker: 'client' };
 
-      const notice = await service.notifyPaymentSuccessWithin(tx as never, {
+      const notice = await service.notifyPaymentSuccessWithin(client as never, {
         userId: 'u-1',
         ticketId: 't-1',
       });
@@ -231,7 +231,7 @@ describe('NotificationsService', () => {
       expect(String(createCalls[0].message)).toContain('Dune: Part Two');
       // The insert (and the title lookup) must run on the caller's connection:
       // a ticket minted in the payment transaction is invisible otherwise.
-      expect(createClients[0]).toBe(tx);
+      expect(createClients[0]).toBe(client);
       // Nothing is pushed before the business transaction commits.
       expect(publisherCalls).toHaveLength(0);
 

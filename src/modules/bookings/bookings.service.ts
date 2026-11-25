@@ -29,6 +29,7 @@ import {
   toAdminTransactionDetail,
   toAdminTransactionSummary,
 } from './mappers/admin-transactions.mapper';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 @Injectable()
 export class BookingsService {
@@ -45,9 +46,9 @@ export class BookingsService {
   ) {}
 
   /**
-   * Create booking (§4.9): server-priced, single tx (expire own pending →
+   * Create booking (§4.9): server-priced, single transaction (expire own pending →
    * validate → price from DB → booking rows → `SeatReservation @@unique`
-   * arbiter vs double-sale). Redis outside tx: pre-check hint + post-commit
+   * arbiter vs double-sale). Redis outside the transaction: pre-check hint + post-commit
    * release only — Redis outage can't abort PG-authorised booking.
    */
   async createBooking(
@@ -65,7 +66,7 @@ export class BookingsService {
       });
     }
 
-    // Pre-tx foreign-hold fail-fast (non-authoritative; Redis-down → log +
+    // Pre-transaction foreign-hold fail-fast (non-authoritative; Redis-down → log +
     // rely on unique constraint).
     const heldByOthers = new Set<string>();
     const owners = await this.seatHoldsService
@@ -84,13 +85,13 @@ export class BookingsService {
 
     try {
       const bookingId = await this.bookingsRepository.withTransaction(
-        async (tx) => {
+        async (client) => {
           const now = new Date();
 
           const ownPending = await this.bookingsRepository.getOwnPendingBooking(
             userId,
             dto.showtimeId,
-            tx,
+            client,
           );
           if (ownPending) {
             // Conditional replace: if the old booking was paid in the
@@ -99,12 +100,12 @@ export class BookingsService {
             const replaced =
               await this.bookingsRepository.expireBookingIfPending(
                 ownPending.id,
-                tx,
+                client,
               );
             if (replaced.count === 0) {
               const current = await this.bookingsRepository.getBookingStatus(
                 ownPending.id,
-                tx,
+                client,
               );
               if (current?.status === 'paid') {
                 throw new AppException({
@@ -119,18 +120,18 @@ export class BookingsService {
             } else {
               await this.bookingsRepository.expirePendingPaymentsForBooking(
                 ownPending.id,
-                tx,
+                client,
               );
               await this.bookingsRepository.deleteReservationsForBooking(
                 ownPending.id,
-                tx,
+                client,
               );
             }
           }
 
           const showtime = await this.bookingsRepository.getShowtime(
             dto.showtimeId,
-            tx,
+            client,
           );
           if (!showtime) {
             throw new NotFoundException('Showtime not found');
@@ -147,7 +148,7 @@ export class BookingsService {
           const seats = await this.bookingsRepository.getSeatsInRoom(
             showtime.roomId,
             seatIds,
-            tx,
+            client,
           );
           if (seats.length !== seatIds.length) {
             throw new NotFoundException(
@@ -162,7 +163,7 @@ export class BookingsService {
             await this.bookingsRepository.getCommittedReservations(
               dto.showtimeId,
               seatIds,
-              tx,
+              client,
             );
 
           const allBlocked = new Set([
@@ -182,8 +183,8 @@ export class BookingsService {
             (sum, seat) => sum + Number(seat.seatType.basePrice),
             0,
           );
-          const comboPrices = await this.loadComboPrices(tx, dto.combos);
-          const foodPrices = await this.loadFoodPrices(tx, dto.foods);
+          const comboPrices = await this.loadComboPrices(client, dto.combos);
+          const foodPrices = await this.loadFoodPrices(client, dto.foods);
           const comboTotal = (dto.combos ?? []).reduce(
             (sum, combo) =>
               sum + (comboPrices.get(combo.comboId) ?? 0) * combo.quantity,
@@ -209,7 +210,7 @@ export class BookingsService {
                 now.getTime() + BOOKING_PAYMENT_WINDOW_SECONDS * 1000,
               ),
             },
-            tx,
+            client,
           );
 
           await this.bookingsRepository.createBookingSeats(
@@ -218,7 +219,7 @@ export class BookingsService {
               seatId: seat.id,
               price: Number(seat.seatType.basePrice),
             })),
-            tx,
+            client,
           );
           if (dto.combos && dto.combos.length > 0) {
             await this.bookingsRepository.createBookingCombos(
@@ -228,7 +229,7 @@ export class BookingsService {
                 quantity: combo.quantity,
                 price: comboPrices.get(combo.comboId) ?? 0,
               })),
-              tx,
+              client,
             );
           }
           if (dto.foods && dto.foods.length > 0) {
@@ -239,7 +240,7 @@ export class BookingsService {
                 quantity: food.quantity,
                 price: foodPrices.get(food.foodItemId) ?? 0,
               })),
-              tx,
+              client,
             );
           }
           await this.bookingsRepository.createPendingPayment(
@@ -249,7 +250,7 @@ export class BookingsService {
               amount: totalPrice,
               status: 'pending',
             },
-            tx,
+            client,
           );
 
           await this.bookingsRepository.createSeatReservations(
@@ -259,7 +260,7 @@ export class BookingsService {
               userId,
               bookingId: booking.id,
             })),
-            tx,
+            client,
           );
 
           return booking.id;
@@ -441,7 +442,7 @@ export class BookingsService {
         booking.contactPhone ?? '',
         booking.contactEmail ?? '',
         booking.showtime.movie.title,
-        booking.showtime.date.toISOString().slice(0, 10),
+        toDateKey(booking.showtime.date),
         formatTime(booking.showtime.startTime),
         booking.showtime.room.cinema.name,
         booking.showtime.room.name,
@@ -461,7 +462,7 @@ export class BookingsService {
 
   /**
    * Admin cancel. `pending` orders close like the expiry sweep (conditional
-   * flip inside one tx — a payment landing mid-cancel wins and the request is
+   * flip inside one transaction — a payment landing mid-cancel wins and the request is
    * re-read into the paid path). `paid` orders delegate to the ticket refund
    * flow, which already knows how to route the money (original order vs a
    * settled transfer) — the admin variant skips the owner/window checks.
@@ -484,19 +485,19 @@ export class BookingsService {
 
     if (booking.status === 'pending') {
       const closed = await this.bookingsRepository.withTransaction(
-        async (tx) => {
+        async (client) => {
           const flipped = await this.bookingsRepository.expireBookingIfPending(
             bookingId,
-            tx,
+            client,
           );
           if (flipped.count === 0) return false;
           await this.bookingsRepository.expirePendingPaymentsForBooking(
             bookingId,
-            tx,
+            client,
           );
           await this.bookingsRepository.deleteReservationsForBooking(
             bookingId,
-            tx,
+            client,
           );
           return true;
         },
@@ -619,30 +620,33 @@ export class BookingsService {
         const notices: DeliveredNotice[] = [];
         for (const booking of candidates) {
           const notice = await this.bookingsRepository.withTransaction(
-            async (tx) => {
+            async (client) => {
               const flipped =
                 await this.bookingsRepository.expireBookingIfPending(
                   booking.id,
-                  tx,
+                  client,
                 );
               if (flipped.count === 0) return null;
               await this.bookingsRepository.expirePendingPaymentsForBooking(
                 booking.id,
-                tx,
+                client,
               );
               await this.bookingsRepository.deleteReservationsForBooking(
                 booking.id,
-                tx,
+                client,
               );
               // Only the row that actually flipped notifies: a booking paid in
               // the race keeps its seats and must never receive an "expired"
               // notice. The row commits with the seat release, so a crash
               // before the push below cannot lose it.
-              return this.notificationsService.notifyBookingExpiredWithin(tx, {
-                userId: booking.userId,
-                movieTitle: booking.showtime.movie.title,
-                movieSlug: booking.showtime.movie.slug,
-              });
+              return this.notificationsService.notifyBookingExpiredWithin(
+                client,
+                {
+                  userId: booking.userId,
+                  movieTitle: booking.showtime.movie.title,
+                  movieSlug: booking.showtime.movie.slug,
+                },
+              );
             },
           );
           if (!notice) continue;
@@ -662,13 +666,16 @@ export class BookingsService {
   }
 
   private async loadComboPrices(
-    tx: Prisma.TransactionClient,
+    client: Prisma.TransactionClient,
     combos?: { comboId: string; quantity: number }[],
   ): Promise<Map<string, number>> {
     if (!combos || combos.length === 0) return new Map();
 
     const uniqueIds = [...new Set(combos.map((c) => c.comboId))];
-    const rows = await this.bookingsRepository.getComboPrices(uniqueIds, tx);
+    const rows = await this.bookingsRepository.getComboPrices(
+      uniqueIds,
+      client,
+    );
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Combo not found');
     }
@@ -676,13 +683,13 @@ export class BookingsService {
   }
 
   private async loadFoodPrices(
-    tx: Prisma.TransactionClient,
+    client: Prisma.TransactionClient,
     foods?: { foodItemId: string; quantity: number }[],
   ): Promise<Map<string, number>> {
     if (!foods || foods.length === 0) return new Map();
 
     const uniqueIds = [...new Set(foods.map((f) => f.foodItemId))];
-    const rows = await this.bookingsRepository.getFoodPrices(uniqueIds, tx);
+    const rows = await this.bookingsRepository.getFoodPrices(uniqueIds, client);
     if (rows.length !== uniqueIds.length) {
       throw new NotFoundException('Food item not found');
     }

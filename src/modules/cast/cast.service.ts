@@ -74,7 +74,7 @@ export class CastService {
       });
     }
 
-    const created = await this.castRepository.createCastMember({
+    const created = await this.createCastMemberRow({
       name: dto.name,
       ...(dto.imageUrl !== undefined && { imageUrl: dto.imageUrl }),
     });
@@ -106,7 +106,7 @@ export class CastService {
       }
     }
 
-    const updated = await this.castRepository.updateCastMemberById(id, {
+    const updated = await this.updateCastMemberRow(id, {
       ...(dto.name !== undefined && { name: dto.name }),
       ...(dto.imageUrl !== undefined && { imageUrl: dto.imageUrl }),
     });
@@ -155,11 +155,21 @@ export class CastService {
     const existing = await this.castRepository.getCastMemberByName(name);
     if (existing) return { id: existing.id };
 
-    const created = await this.castRepository.createCastMember({
-      name,
-      ...(imageUrl !== undefined && { imageUrl }),
-    });
-    return { id: created.id };
+    try {
+      const created = await this.castRepository.createCastMember({
+        name,
+        ...(imageUrl !== undefined && { imageUrl }),
+      });
+      return { id: created.id };
+    } catch (error) {
+      // A concurrent same-name insert won the race — that IS the member we
+      // were asked to find, so re-read and return it.
+      if (this.isUniqueViolation(error)) {
+        const raced = await this.castRepository.getCastMemberByName(name);
+        if (raced) return { id: raced.id };
+      }
+      throw error;
+    }
   }
 
   /**
@@ -315,6 +325,44 @@ export class CastService {
       'code' in error &&
       error.code === 'P2002'
     );
+  }
+
+  /**
+   * The name check-then-write above cannot see a concurrent insert; the unique
+   * index can. A P2002 on `castMember.name` is the same conflict the pre-check
+   * would have raised — surface 409, not a raw 500.
+   */
+  private async createCastMemberRow(data: { name: string; imageUrl?: string }) {
+    try {
+      return await this.castRepository.createCastMember(data);
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new AppException({
+          code: ERROR_CODES.CONFLICT,
+          message: `Cast member "${data.name}" already exists`,
+          status: HttpStatus.CONFLICT,
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async updateCastMemberRow(
+    id: string,
+    data: { name?: string; imageUrl?: string | null },
+  ) {
+    try {
+      return await this.castRepository.updateCastMemberById(id, data);
+    } catch (error) {
+      if (this.isUniqueViolation(error)) {
+        throw new AppException({
+          code: ERROR_CODES.CONFLICT,
+          message: `Cast member "${data.name ?? id}" already exists`,
+          status: HttpStatus.CONFLICT,
+        });
+      }
+      throw error;
+    }
   }
 
   /** Cast rides on the public movie detail payload, so writes invalidate `movies`. */

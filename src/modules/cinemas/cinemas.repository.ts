@@ -207,7 +207,7 @@ export class CinemasRepository {
    * Both tables cascade from the room on delete anyway, but an explicit wipe
    * keeps regeneration the single entry point.
    */
-  replaceRoomLayout(
+  async replaceRoomLayout(
     roomId: string,
     segments: {
       rowLabel: string;
@@ -217,32 +217,32 @@ export class CinemasRepository {
     }[],
     seats: { rowLabel: string; seatNumber: number; seatTypeId: string }[],
     client: Prisma.TransactionClient,
-  ) {
-    return Promise.all([
-      client.roomSeatConfig.deleteMany({ where: { roomId } }),
-      client.seat.deleteMany({ where: { roomId } }),
-      ...segments.map((segment) =>
-        client.roomSeatConfig.create({
-          data: {
-            roomId,
-            rowLabel: segment.rowLabel,
-            segmentStart: segment.segmentStart,
-            segmentEnd: segment.segmentEnd,
-            seatTypeId: segment.seatTypeId,
-          },
-        }),
-      ),
-      ...seats.map((seat) =>
-        client.seat.create({
-          data: {
-            roomId,
-            rowLabel: seat.rowLabel,
-            seatNumber: seat.seatNumber,
-            seatTypeId: seat.seatTypeId,
-          },
-        }),
-      ),
-    ]);
+  ): Promise<void> {
+    // Interactive transactions run on one connection — queries must be
+    // sequential, and createMany collapses each batch into one round-trip.
+    await client.roomSeatConfig.deleteMany({ where: { roomId } });
+    await client.seat.deleteMany({ where: { roomId } });
+    if (segments.length > 0) {
+      await client.roomSeatConfig.createMany({
+        data: segments.map((segment) => ({
+          roomId,
+          rowLabel: segment.rowLabel,
+          segmentStart: segment.segmentStart,
+          segmentEnd: segment.segmentEnd,
+          seatTypeId: segment.seatTypeId,
+        })),
+      });
+    }
+    if (seats.length > 0) {
+      await client.seat.createMany({
+        data: seats.map((seat) => ({
+          roomId,
+          rowLabel: seat.rowLabel,
+          seatNumber: seat.seatNumber,
+          seatTypeId: seat.seatTypeId,
+        })),
+      });
+    }
   }
 
   private readonly ADMIN_CINEMA_SELECT = {

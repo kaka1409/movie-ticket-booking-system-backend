@@ -13,6 +13,7 @@ import { MovieResearchRepository } from './movie-research.repository';
 import { pickTrailerUrl, type TmdbVideo } from './utils/tmdb-trailer.util';
 import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import { filter, map, type Observable, Subject } from 'rxjs';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 type ResearchRunEvent = {
   type: 'candidate' | 'progress' | 'done';
@@ -312,7 +313,7 @@ export class MovieResearchService {
       // Upcoming only: now_playing leaks already-released titles, and TMDB's
       // popularity sort has no date bound — the window keeps "sắp chiếu"
       // honest (today → +90 days).
-      const today = new Date().toISOString().slice(0, 10);
+      const today = toDateKey(new Date());
       const horizon = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000)
         .toISOString()
         .slice(0, 10);
@@ -611,7 +612,9 @@ export class MovieResearchService {
         synopsisVi: candidate.synopsisVi ?? undefined,
         director: candidate.director ?? undefined,
         language: candidate.language ?? undefined,
-        releaseDate: candidate.releaseDate?.toISOString().slice(0, 10),
+        releaseDate: candidate.releaseDate
+          ? toDateKey(candidate.releaseDate)
+          : undefined,
         duration: candidate.duration ?? undefined,
         posterUrl: candidate.posterUrl ?? undefined,
         trailerUrl: candidate.trailerUrl ?? undefined,
@@ -626,7 +629,23 @@ export class MovieResearchService {
       await this.repo.setImportedMovie(id, movie.id);
       return movie;
     } catch (error) {
-      if (!movieCreated) await this.repo.releaseCandidateImport(id);
+      // The movie row and the candidate link live in different services, so
+      // they cannot share a transaction. If the link write failed after the
+      // movie was created, releasing the claim lets an admin retry — the
+      // orphaned movie row is the accepted cost (a duplicate on retry is
+      // cheaper than a candidate stuck in 'importing' forever, which no code
+      // path can recover).
+      if (movieCreated) {
+        try {
+          await this.repo.releaseCandidateImport(id);
+        } catch (releaseError) {
+          this.logger.error(
+            `candidate ${id} stuck 'importing' after a failed import link: ${releaseError instanceof Error ? releaseError.message : 'unknown'}`,
+          );
+        }
+      } else {
+        await this.repo.releaseCandidateImport(id);
+      }
       throw error;
     }
   }

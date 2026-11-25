@@ -204,7 +204,7 @@ export class UsersService {
   /**
    * Role change. Two hard rules: nobody edits their own role (that is how a
    * workspace loses its admins by accident), and a demote that would leave
-   * zero ACTIVE admins is refused inside one tx.
+   * zero ACTIVE admins is refused inside one transaction.
    */
   async updateUserRole(requesterId: string, userId: string, role: UserRole) {
     if (requesterId === userId) {
@@ -217,13 +217,14 @@ export class UsersService {
 
     await this.requireUser(userId);
 
-    await this.usersRepository.withTransaction(async (tx) => {
+    await this.usersRepository.withTransaction(async (client) => {
       // Must precede the count: without it two demotions read the same state.
-      await this.usersRepository.lockRoleChanges(tx);
+      await this.usersRepository.lockRoleChanges(client);
 
       if (role === 'USER') {
-        const activeAdmins = await this.usersRepository.countActiveAdmins(tx);
-        const target = await this.usersRepository.getById(userId, tx);
+        const activeAdmins =
+          await this.usersRepository.countActiveAdmins(client);
+        const target = await this.usersRepository.getById(userId, client);
         if (activeAdmins <= 1 && target?.role === 'ADMIN') {
           throw new AppException({
             code: ERROR_CODES.FORBIDDEN,
@@ -233,7 +234,7 @@ export class UsersService {
         }
       }
 
-      await this.usersRepository.update(userId, { role }, tx);
+      await this.usersRepository.update(userId, { role }, client);
     });
 
     this.logger.log(
@@ -263,19 +264,29 @@ export class UsersService {
       });
     }
 
-    const updated = await this.usersRepository.update(userId, { status });
+    // Ban + session revocation must commit together: a revoked write outside
+    // the transaction could leave a banned user holding live refresh tokens.
+    const { revokedCount } = await this.usersRepository.withTransaction(
+      async (client) => {
+        await this.usersRepository.update(userId, { status }, client);
+        if (status !== 'banned') return { revokedCount: 0 };
+        const { count } =
+          await this.usersRepository.revokeRefreshTokensByUserId(
+            userId,
+            client,
+          );
+        return { revokedCount: count };
+      },
+    );
 
     if (status === 'banned') {
-      const { count } =
-        await this.usersRepository.revokeRefreshTokensByUserId(userId);
       this.logger.warn(
-        `user banned: admin=${requesterId} user=${userId} sessionsRevoked=${count}`,
+        `user banned: admin=${requesterId} user=${userId} sessionsRevoked=${revokedCount}`,
       );
     } else {
       this.logger.log(`user unbanned: admin=${requesterId} user=${userId}`);
     }
 
-    void updated;
     return this.getAdminUserById(userId);
   }
 

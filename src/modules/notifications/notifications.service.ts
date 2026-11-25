@@ -449,10 +449,8 @@ export class NotificationsService {
     input: { senderId: string; recipientId: string; ticketId: string },
     client?: DatabaseClient,
   ): Promise<NoticeDraft> {
-    const [personName, movieTitle] = await Promise.all([
-      this.resolveUserName(input.recipientId, client),
-      this.resolveMovieTitle(input.ticketId, client),
-    ]);
+    const personName = await this.resolveUserName(input.recipientId, client);
+    const movieTitle = await this.resolveMovieTitle(input.ticketId, client);
     return {
       code: 'transfer_accepted',
       params: { ticketId: input.ticketId, personName, movieTitle },
@@ -463,10 +461,8 @@ export class NotificationsService {
     input: { senderId: string; recipientId: string; ticketId: string },
     client?: DatabaseClient,
   ): Promise<NoticeDraft> {
-    const [personName, movieTitle] = await Promise.all([
-      this.resolveUserName(input.senderId, client),
-      this.resolveMovieTitle(input.ticketId, client),
-    ]);
+    const personName = await this.resolveUserName(input.senderId, client);
+    const movieTitle = await this.resolveMovieTitle(input.ticketId, client);
     return {
       code: 'transfer_payment_success',
       params: { ticketId: input.ticketId, personName, movieTitle },

@@ -49,11 +49,11 @@ function tokenRow(overrides: Partial<TokenRow> = {}): TokenRow {
   };
 }
 
-/** Fresh row on the pre-tx read, `current` once the tx has the lock. */
+/** Fresh row on the pre-transaction read, `current` once the lock is held. */
 function harness(options: {
   current: TokenRow | null;
   user?: Record<string, unknown>;
-  /** Simulates the pre-tx row being the stale one (advisory lock bypassed). */
+  /** Simulates the pre-transaction row being the stale one (advisory lock bypassed). */
   revokeCount?: number;
 }) {
   const calls: string[] = [];
@@ -61,7 +61,8 @@ function harness(options: {
   let familyRevocations = 0;
 
   const repository = {
-    withTransaction: <R>(fn: (tx: unknown) => Promise<R>): Promise<R> => fn({}),
+    withTransaction: <R>(fn: (client: unknown) => Promise<R>): Promise<R> =>
+      fn({}),
     getRefreshToken: (): Promise<TokenRow | null> =>
       Promise.resolve(options.current),
     lockUserSessions: (): Promise<unknown> => {

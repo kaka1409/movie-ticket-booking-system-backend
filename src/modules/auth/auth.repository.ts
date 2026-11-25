@@ -9,7 +9,7 @@ export class AuthRepository {
 
   /** Service-owned transaction boundary: the callback gets a client to pass down. */
   withTransaction<T>(
-    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    fn: (client: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(fn);
   }

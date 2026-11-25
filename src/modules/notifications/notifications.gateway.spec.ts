@@ -3,7 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import type { Socket } from 'socket.io';
 import { NotificationsGateway } from './notifications.gateway';
-import { AuthRepository } from '../auth/auth.repository';
+import { AuthService } from '../auth/auth.service';
 
 // @nestjs/config (and jwt) are ESM-only under Jest — inject fakes instead.
 jest.mock('@nestjs/config', () => ({
@@ -11,6 +11,11 @@ jest.mock('@nestjs/config', () => ({
 }));
 jest.mock('@nestjs/jwt', () => ({
   JwtService: class JwtService {},
+}));
+// The real AuthService pulls @nestjs/schedule + redis — mock the module so the
+// spec only needs the DI token, not the implementation.
+jest.mock('../auth/auth.service', () => ({
+  AuthService: class AuthService {},
 }));
 
 interface FakeSocket {
@@ -30,12 +35,14 @@ const makeSocket = (auth: Record<string, unknown>): FakeSocket => ({
 describe('NotificationsGateway', () => {
   let gateway: NotificationsGateway;
   let jwtService: { verify: jest.Mock };
-  let authRepository: { getUserById: jest.Mock };
+  let authService: { getActiveUserById: jest.Mock };
 
   beforeEach(async () => {
     jwtService = { verify: jest.fn() };
-    authRepository = {
-      getUserById: jest.fn().mockResolvedValue({ id: 'u-1', status: 'active' }),
+    authService = {
+      getActiveUserById: jest
+        .fn()
+        .mockResolvedValue({ id: 'u-1', status: 'active' }),
     };
 
     const moduleRef = await Test.createTestingModule({
@@ -43,7 +50,7 @@ describe('NotificationsGateway', () => {
         NotificationsGateway,
         { provide: JwtService, useValue: jwtService },
         { provide: ConfigService, useValue: { getOrThrow: () => 'secret' } },
-        { provide: AuthRepository, useValue: authRepository },
+        { provide: AuthService, useValue: authService },
       ],
     }).compile();
 
@@ -84,10 +91,7 @@ describe('NotificationsGateway', () => {
 
   it('refuses a valid token whose account was banned after the token was minted', async () => {
     jwtService.verify.mockReturnValue({ sub: 'u-1' });
-    authRepository.getUserById.mockResolvedValue({
-      id: 'u-1',
-      status: 'banned',
-    });
+    authService.getActiveUserById.mockResolvedValue(null);
     const socket = makeSocket({ token: 'valid.jwt' });
 
     await gateway.handleConnection(socket as unknown as Socket);
@@ -98,7 +102,7 @@ describe('NotificationsGateway', () => {
 
   it('drops the socket when the account lookup fails', async () => {
     jwtService.verify.mockReturnValue({ sub: 'u-1' });
-    authRepository.getUserById.mockRejectedValue(new Error('db down'));
+    authService.getActiveUserById.mockRejectedValue(new Error('db down'));
     const socket = makeSocket({ token: 'valid.jwt' });
 
     await gateway.handleConnection(socket as unknown as Socket);

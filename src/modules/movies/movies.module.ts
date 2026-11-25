@@ -11,6 +11,6 @@ import { CastModule } from 'src/modules/cast/cast.module';
   imports: [CacheModule, AdminReadAuthModule, CastModule],
   controllers: [MoviesController, AdminMoviesController],
   providers: [MoviesService, MoviesRepository],
-  exports: [MoviesService, MoviesRepository],
+  exports: [MoviesService],
 })
 export class MoviesModule {}

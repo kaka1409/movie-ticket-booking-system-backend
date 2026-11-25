@@ -11,6 +11,6 @@ import { AdminReadAuthModule } from 'src/common/guards/admin-read-auth.module';
   imports: [CacheModule, AdminReadAuthModule],
   controllers: [CinemasController, AdminCinemasController, RoomsController],
   providers: [CinemasService, CinemasRepository],
-  exports: [CinemasService, CinemasRepository],
+  exports: [CinemasService],
 })
 export class CinemasModule {}

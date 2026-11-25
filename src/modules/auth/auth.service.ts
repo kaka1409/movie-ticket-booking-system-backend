@@ -7,6 +7,7 @@ import {
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
+import * as crypto from 'crypto';
 import type { CookieOptions } from 'express';
 import { AuthRepository } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
@@ -159,14 +160,14 @@ export class AuthService {
     const now = new Date();
 
     const rotation = await this.authRepository.withTransaction<RotationOutcome>(
-      async (tx) => {
+      async (client) => {
         // Serialise rotations of one account: the grace check below can only be
         // evaluated once the competing request has finished writing.
-        await this.authRepository.lockUserSessions(tx, token.userId);
+        await this.authRepository.lockUserSessions(client, token.userId);
 
         const current = await this.authRepository.getRefreshToken(
           hashedToken,
-          tx,
+          client,
         );
         if (!current) return { outcome: 'invalid' };
 
@@ -183,7 +184,10 @@ export class AuthService {
 
         // Read the owner before minting: a banned account must not receive a
         // live token that only gets rejected after it was persisted.
-        const owner = await this.authRepository.getUserById(current.userId, tx);
+        const owner = await this.authRepository.getUserById(
+          current.userId,
+          client,
+        );
         if (!owner) return { outcome: 'invalid' };
         if (owner.status === 'banned') {
           return { outcome: 'banned', userId: current.userId };
@@ -192,7 +196,7 @@ export class AuthService {
         const revoked = await this.authRepository.revokeTokenIfActive(
           hashedToken,
           now,
-          tx,
+          client,
         );
         // The advisory lock should make this unreachable; treat it like a race
         // rather than silently minting a second live token.
@@ -206,7 +210,7 @@ export class AuthService {
             userId: current.userId,
             expiresAt: this.computeRefreshTokenExpiry(),
           },
-          tx,
+          client,
         );
         return { outcome: 'rotated', userId: current.userId, user: owner };
       },
@@ -278,6 +282,19 @@ export class AuthService {
         this.logger.log(`cleanup: ${count} expired refresh tokens`);
       },
     );
+  }
+
+  /**
+   * Minimal account lookup for non-HTTP consumers (the notifications socket
+   * gateway). A banned account answers `null`, same as a missing one — callers
+   * only need "may this user hold a channel", not the reason.
+   */
+  async getActiveUserById(
+    userId: string,
+  ): Promise<{ id: string; status: string } | null> {
+    const user = await this.authRepository.getUserById(userId);
+    if (!user || user.status === 'banned') return null;
+    return { id: user.id, status: user.status };
   }
 
   private generateRefreshToken(): string {

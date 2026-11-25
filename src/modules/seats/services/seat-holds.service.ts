@@ -68,7 +68,7 @@ export class SeatHoldsService {
 
   /**
    * Release booked seats post-commit (`POST /bookings`). PG is arbiter;
-   * Redis never inside that tx — leftovers just expire.
+   * Redis never inside that transaction — leftovers just expire.
    */
   async releaseBookedSeatsFromHold(
     userId: string,
