@@ -147,7 +147,7 @@ POST /auth/register
 
 POST /auth/login
   bcrypt.compare ✓ → sign access JWT { sub: userId, role }
-                      (expiry JWT_EXPIRES_IN, default 7d)
+                      (expiry JWT_EXPIRES_IN, default 1h)
                     → generate random 64-hex refresh token
                       → refresh_token row (expiresAt = now + REFRESH_TOKEN_EXPIRES_IN, default 30d)
                     → Set-Cookie: refreshToken
@@ -239,7 +239,7 @@ There is no soft-hold sweep any more: seat holds are Redis keys with a 600 s TTL
 | `PORT`                                   | HTTP port                                      | `8080`                     |
 | `DATABASE_URL`                           | PostgreSQL connection string                   | —                          |
 | `JWT_SECRET`                             | access-token signing key                       | —                          |
-| `JWT_EXPIRES_IN`                         | access-token TTL                               | `7d`                       |
+| `JWT_EXPIRES_IN`                         | access-token TTL                               | `1h`                       |
 | `REFRESH_TOKEN_SECRET`                   | _dead config_ (see §3)                         | —                          |
 | `REFRESH_TOKEN_EXPIRES_IN`               | refresh-cookie/DB TTL                          | `30d`                      |
 | `REDIS_HOST` / `REDIS_PORT` / `REDIS_DB` | Redis connection (seat holds + response cache) | `localhost` / `6379` / `0` |

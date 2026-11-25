@@ -644,6 +644,7 @@ The 11 booking-flow endpoints are specified in full (payloads, concurrency, tran
 | `POST /api/v1/payments/:bookingId/sync`                | Bearer JWT                               | reconcile the attempt with the provider when the webhook never arrived — §4.15                          |
 | `POST /api/v1/payments/:bookingId/simulate`            | Bearer JWT                               | **demo only** — mint a _signed_ provider IPN for the open intent and run the real webhook path — §4.14  |
 | `POST /api/v1/payments/ipn/:provider`                  | provider signature (public, unthrottled) | webhook: verify → capture → settle **or** refund; answers `204` with **no** `{ data }` envelope — §4.16 |
+| `GET /api/v1/payments/ipn/:provider`                   | provider signature (public, unthrottled) | same webhook for GET-style providers (VNPay): query params in, ack `200 {"RspCode":"00","Message":"Confirm Success"}` — §4.16 |
 | `POST /api/v1/payments/:bookingId/pay`                 | Bearer JWT                               | §4.10 legacy 50/50 simulation — single-settle, a repeated submit replays the settled result             |
 | `POST /api/v1/payments/transfers/:transferId/create`   | Bearer JWT                               | open the recipient's charge for an accepted transfer (`Idempotency-Key` supported) — §7.4               |
 | `GET /api/v1/payments/transfers/:transferId/intent`    | Bearer JWT                               | current transfer intent (survives a reload; `404` = never opened) — §7.4                                |

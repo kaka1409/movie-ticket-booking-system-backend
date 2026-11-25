@@ -39,7 +39,7 @@ cinema step          seats step               snack / credentials      payment s
                                       (seats committed)     (retry / expires → released)
 ```
 
-> The payment step **does not redirect**: the server returns a `qrPayload`, the app renders the QR, and the money is recognised by the provider webhook (`POST /payments/ipn/:provider`, §4.16). `POST /payments/:bookingId/pay` (§4.10) is the legacy simulation kept for old pages.
+> The payment step normally **does not redirect**: the server returns a `qrPayload`, the app renders the QR, and the money is recognised by the provider webhook (`POST /payments/ipn/:provider`, §4.16). Redirect-based providers (VNPay, §4.18) are the exception — the intent carries `kind: "redirect"` and a `payUrl` the app follows instead. `POST /payments/:bookingId/pay` (§4.10) is the legacy simulation kept for old pages.
 
 Principles:
 
@@ -562,9 +562,9 @@ Reconciliation for the case the webhook never arrives (lost callback, restart, p
 - **Provider answer:** success → the §4.16 capture path (same settle/refund decision); failure → the attempt turns `failed`; **no answer** (the demo provider has no hosted state) → `no_change`, the attempt stays `pending`.
 - **Response `200`:** `PaymentOutcome` + `intent`.
 
-### 4.16 `POST /payments/ipn/:provider` — provider webhook
+### 4.16 `POST|GET /payments/ipn/:provider` — provider webhook
 
-- **Auth:** none (public route); the **signature is the credential**. `@SkipThrottle()` because a provider retry storm is legitimate traffic, and the response is **raw** (`204`, no `{ data }` envelope) so the provider reads it as an ack — an envelope would look like a failure and make it retry a payment we already settled.
+- **Auth:** none (public route); the **signature is the credential**. `@SkipThrottle()` because a provider retry storm is legitimate traffic. MoMo POSTs a JSON body and is acked `204` with **no** `{ data }` envelope; **VNPay GETs with query-string params and requires HTTP 200 plus its own ack body `{"RspCode":"00","Message":"Confirm Success"}`** — an envelope or a 204 would read as a failed ack and make VNPay retry a payment we already settled.
 - **Decision order:** resolve the provider (unknown/unconfigured → `404`) → verify the signature (`400 INVALID_SIGNATURE`, nothing read) → look up the attempt by `transactionRef` (`404` when it is not ours) → amount guard (`400 PAYMENT_AMOUNT_MISMATCH`, never settle a wrong amount) → apply the outcome.
 - **Capture and settle share one transaction.** A `success` attempt is therefore never left without a decision — no later reader has to guess whether the charge paid for the booking or must be refunded:
 
@@ -637,6 +637,25 @@ The adapter exists and is covered by unit tests plus a stub-server E2E (create �
 | `MOMO_PARTNER_NAME` / `MOMO_STORE_ID`                       | `PrimeSeat` / `PrimeSeatStore` | display metadata, not signed                                         |
 | `MOMO_REQUEST_TYPE`                                         | `captureWallet`                | one-step; returns `qrCodeUrl` + `deeplink` + `payUrl`                |
 | `MOMO_HTTP_TIMEOUT_MS`                                      | `10000`                        | per-call timeout (1 s – 60 s)                                        |
+
+### 4.18 Provider adapter — VNPay (implemented, switched off)
+
+Redirect-based, the opposite shape of MoMo: `createPayment` builds the signed `vpcpay.html` URL (`kind: "redirect"`) and the client is sent to VNPay's hosted page — there is no provider API call at create time and no QR payload.
+
+- **Signature (pay URL, return URL, IPN — one scheme):** take every `vnp_*` param except `vnp_SecureHash`/`vnp_SecureHashType`, sort alphabetically by key, URL-encode values (`encodeURIComponent`, `%20` → `+`), join `key=value` with `&`, then HMAC-SHA512 with `VNPAY_HASH_SECRET` as the key → lowercase hex in `vnp_SecureHash`. `utils/vnpay-signature.util.ts`.
+- **Pay URL params:** `vnp_Version=2.1.0`, `vnp_Command=pay`, `vnp_TmnCode`, `vnp_Amount` (**VND × 100**), `vnp_CurrCode=VND`, `vnp_TxnRef`, `vnp_OrderInfo` (sanitised: unaccented, ≤255), `vnp_OrderType=other`, `vnp_Locale=vn`, `vnp_ReturnUrl`, `vnp_IpnUrl`, `vnp_IpAddr`, `vnp_CreateDate`/`vnp_ExpireDate` (`yyyyMMddHHmmss` **GMT+7** — `utils/vnpay-time.util.ts`), `vnp_SecureHashType=HMACSHA512`.
+- **`vnp_TxnRef` is hex-encoded.** VNPay documents the field as alphanumeric-only but our refs are `PS-XXXXXXXX` (base64url suffix — dashes/underscores). The gateway hex-encodes on create and decodes on IPN, so the echo still resolves to the same `transactionRef`; the encoding is reversible and stays under the 100-char limit.
+- **IPN is a GET** (§4.16): `verifyIpn` recomputes the checksum over the received query params, requires `vnp_SecureHashType=HMACSHA512`, checks `vnp_TmnCode` against our merchant code, then maps `vnp_ResponseCode`/`vnp_TransactionStatus` — success needs **both** `00`; `07` (debited but fraud-flagged) and unknown codes stay `pending`; documented refusals map to `PaymentFailReason` (`24`/`11` → `user_cancelled`, `51` → `insufficient_funds`, `75` → `network_error`, … — `utils/vnpay-result-code.util.ts`).
+- **`queryStatus`/`refund` are honest stubs.** Both merchant-webapi commands (`querydr`/`refund`, pipe-delimited checksum — a *different* scheme) require `vnp_TransactionDate`, the original payment's `vnp_CreateDate`, which the `orderId`-only contract cannot recover. `queryStatus` answers `null` ("no conclusive result") and `refund` answers a business failure rather than send a request VNPay is guaranteed to reject. Wiring them for real needs the create-date persisted on the payment attempt first.
+- **Two switches, same as MoMo:** `VNPAY_TMN_CODE` + `VNPAY_HASH_SECRET` make the adapter reachable (webhooks/reconcile still resolve it); `VNPAY_ENABLED=true` makes the method sellable, and only outside demo mode.
+
+| Env                              | Default                                              | Meaning                                                  |
+| -------------------------------- | ---------------------------------------------------- | -------------------------------------------------------- |
+| `VNPAY_API_BASE_URL`             | `https://sandbox.vnpayment.vn/paymentv2/vpcpay.html` | hosted pay page; `live` must not point at the sandbox host (boot guard) |
+| `VNPAY_TMN_CODE`                 | —                                                    | merchant terminal code                                   |
+| `VNPAY_HASH_SECRET`              | —                                                    | checksum secret                                          |
+| `VNPAY_ENABLED`                  | `false`                                              | sales switch (see above)                                 |
+| `VNPAY_HTTP_TIMEOUT_MS`          | `10000`                                              | per-call timeout (1 s – 60 s), reserved for webapi calls |
 
 ---
 

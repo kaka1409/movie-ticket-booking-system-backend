@@ -46,7 +46,7 @@ pnpm run start:dev                  # start dev server on port 8080
 PORT=8080
 DATABASE_URL="postgresql://postgres:password@localhost:9000/primeseat?schema=public"
 JWT_SECRET="your-secret-key-here"
-JWT_EXPIRES_IN="7d"
+JWT_EXPIRES_IN="1h"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret-here"
 REFRESH_TOKEN_EXPIRES_IN="30d"
 TICKET_QR_SECRET="your-32-plus-char-random-secret-here-please"   # required — signs the check-in QR payload

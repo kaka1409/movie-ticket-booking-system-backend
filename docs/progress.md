@@ -3,10 +3,11 @@
 ## Current status (snapshot — the log below is chronological history)
 
 - **Modules:** 19/19 domain dirs implemented; check-in lives inside `tickets/` (Step 3 complete).
-- **Tests:** 71 `*.spec.ts` / 537 unit tests green; e2e still the Hello World template.
-- **Types & schema:** `strict` on (`strictPropertyInitialization` off for Nest DI); `typecheck` and `lint` clean; 43 migrations, `migrate status` reports the local database up to date.
-- **Latest work:** the payment gateway port (simulated + a MoMo adapter behind `MOMO_ENABLED`), idempotency on the write routes, request-id logging and the health probes; trailer URL + avatar upload behind `MEDIA_STORAGE`.
-- **Biggest open gaps (Step 4 — production readiness):** no CI/CD, no e2e suite, real payment gateway credentials pending (MoMo ships switched off), refund execution is a pending-row outbox with no provider call, forgot/change-password endpoints missing, admin bootstrap path undecided, refresh-token reuse detection missing.
+- **Tests:** 80 `*.spec.ts` / 641 unit tests green; e2e still the Hello World template.
+- **Types & schema:** `strict` on (`strictPropertyInitialization` off for Nest DI); `typecheck` and `lint` clean; 45 migrations, `migrate status` reports the local database up to date.
+- **Latest work:** the payment gateway port (simulated + MoMo and VNPay adapters behind `MOMO_ENABLED`/`VNPAY_ENABLED`; VNPay is redirect-based with a GET IPN), idempotency on the write routes, request-id logging and the health probes; trailer URL + avatar upload behind `MEDIA_STORAGE`; refund settlement identity (`booking`/`ticket_transfer`.`settled_payment_id`, written atomically with the settle flip), the refund outbox worker (`RefundDispatchService`, every minute, token-fenced claim → provider call → terminal state, claim-time attempt cap), and the three-bucket ticket split (`classifyTicketBucket` in `tickets/utils/ticket-obligation.util.ts`): `upcoming` = usable only (sorted by showtime start), `processing` = `GET /tickets/processing` for open money obligations (unresolved refund `pending|processing|failed` on a settlement payment the viewer paid — owned or transferred-away — or an `awaiting_payment` transfer), `past` = everything else once every obligation resolves. Summaries carry `refundStatus`/`refundAmount`/`obligation`; booking + ticket detail carry `refunds[]` across all of the booking's payments. Settlement identity is honoured per viewer arm (booking payer vs transfer recipient), never "latest successful".
+- **Settlement reconciliation:** a transfer that settles while the sender's original payment cannot be identified writes a `settlement_reconciliation` row (pending) inside the settle transaction — never a guessed Refund. Two reasons: `ambiguous_settlement_identity` (several successful booking charges, no provable winner — legacy data; the winner must be established from provider records) and `settlement_payment_missing` (identity resolved to *zero* successful charges — indicates corrupted/manual data; investigate how the booking was paid before refunding). Operator flow: query `settlement_reconciliation WHERE status='pending'` (or `PaymentsRepository.getPendingSettlementReconciliations`), identify the correct historical payment from provider records, then either create the Refund manually against it or record the outcome via `resolveSettlementReconciliation(id, note)` (`pending → resolved`, audit row retained). No admin UI yet.
+- **Biggest open gaps (Step 4 — production readiness):** no CI/CD, no e2e suite, real payment gateway credentials pending (MoMo/VNPay ship switched off; VNPay refund additionally needs the original `vnp_TransactionDate` the contract does not carry), forgot/change-password endpoints missing, admin bootstrap path undecided, refresh-token reuse detection missing.
 
 ## Step 1: DB Connection ✅ COMPLETED
 
@@ -282,12 +283,14 @@ src/modules/payments/
 ├── payments.module.ts
 ├── payments.repository.ts        # Prisma queries (booking + payment + refund rows, catalog, capture/claim)
 ├── controllers/
-│   ├── payments-ipn.controller.ts    # POST /ipn/:provider — public, unthrottled, raw 204 (registered FIRST)
+│   ├── payments-ipn.controller.ts    # POST + GET /ipn/:provider — public, unthrottled (POST raw 204, GET VNPay ack; registered FIRST)
 │   ├── payments.controller.ts        # POST /:bookingId/create | simulate | sync | pay, GET /:bookingId/intent, POST/GET /transfers/:transferId/*
 │   └── payment-methods.controller.ts # GET /payment-methods — reads the payment_method table
 ├── gateways/
 │   ├── simulated.gateway.ts      # demo adapter: MoMo-shaped signed IPN, queryStatus = null
 │   ├── momo.gateway.ts           # MoMo AIOv2: create / verifyIpn / queryStatus / refund (MOMO_ENABLED=false)
+│   ├── vnpay.gateway.ts          # VNPay redirect: signed vpcpay URL + GET-IPN verify (VNPAY_ENABLED=false;
+│   │                             # queryStatus/refund stubbed — need original vnp_CreateDate, see booking-api-contract §4.18)
 │   └── gateway.registry.ts       # getGateway/getProvider (credentials) vs isEnabled/forMethod (sales switch)
 ├── interfaces/                   # PaymentGateway, CreateGatewayPaymentInput, GatewayIpn/Status/Refund,
 │                                 # PaymentIntent(+Source), PaymentOutcome, PayResult, Simulated* shapes
@@ -296,6 +299,9 @@ src/modules/payments/
 ├── utils/
 │   ├── momo-signature.util.ts    # one immutable signed-field order per MoMo surface + HMAC helpers (+ spec)
 │   ├── momo-result-code.util.ts  # MoMo result code → fail reason / tri-state IPN outcome
+│   ├── vnpay-signature.util.ts   # sorted-param HMAC-SHA512 checksum (+ spec, golden vector)
+│   ├── vnpay-result-code.util.ts # vnp_ResponseCode/TransactionStatus → fail reason / tri-state outcome
+│   ├── vnpay-time.util.ts        # yyyyMMddHHmmss GMT+7 ⇄ Date (+ spec)
 │   └── simulated-result-code.util.ts # demo adapter's result code → fail reason
 ├── errors/                       # GatewaySignatureError, GatewayNotConfiguredError, NotPayableError
 ├── mappers/payment-intent.mapper.ts
