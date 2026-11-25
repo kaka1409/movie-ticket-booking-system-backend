@@ -32,4 +32,23 @@ export interface TicketSummary {
     direction: 'sent' | 'received';
     counterpartyName: string;
   } | null;
+  /**
+   * Surfaced refund on the settlement payment(s) the viewer paid for this
+   * ticket: the unresolved one (`pending`/`processing`/`failed`) when one
+   * exists, else the most recent refund of any status. Both `null` when the
+   * ticket never had a refund.
+   */
+  refundStatus: 'pending' | 'processing' | 'failed' | 'succeeded' | null;
+  refundAmount: number | null;
+  /**
+   * The open money obligation — populated only on the `processing` bucket
+   * (everywhere else it is structurally `null`, because upcoming/past rows
+   * have no unresolved refund and no live payment window by definition).
+   */
+  obligation: {
+    kind: 'refund' | 'transfer_payment';
+    direction: 'sent' | 'received';
+    amount: number;
+    refundStatus?: 'pending' | 'processing' | 'failed';
+  } | null;
 }

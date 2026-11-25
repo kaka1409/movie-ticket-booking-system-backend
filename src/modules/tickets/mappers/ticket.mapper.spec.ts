@@ -53,10 +53,13 @@ function booking(overrides = {}) {
     updatedAt: new Date('2026-10-11T10:00:00Z'),
     payments: [
       {
+        id: 'pay-1',
+        kind: 'booking',
         method: 'vnpay',
         status: 'success',
         reason: null,
         transactionRef: 'PS-123',
+        refunds: [],
       },
     ],
     seats: [
@@ -462,6 +465,9 @@ describe('ticket.mapper', () => {
       totalPrice: 150000,
       pendingTransfer: null,
       transfer: null,
+      refundStatus: null,
+      refundAmount: null,
+      obligation: null,
     });
   });
 

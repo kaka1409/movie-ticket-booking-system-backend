@@ -79,6 +79,27 @@ export class TicketsController {
     return new SuccessResponse(items, pagination);
   }
 
+  @Get('processing')
+  @Public()
+  @UseGuards(ReadAuthGuard)
+  @ApiOperation({
+    summary:
+      'My tickets with an open money obligation (refund in flight / transfer awaiting payment)',
+  })
+  @ApiResponse({ status: 200, description: 'Paginated TicketSummary list' })
+  async getProcessingTickets(
+    @Query() query: GetTicketsDto,
+    @CurrentUser() user: AuthenticatedUser,
+  ) {
+    const { items, pagination } =
+      await this.ticketsService.getProcessingTickets(
+        user.id,
+        query.page ?? 1,
+        query.limit ?? 12,
+      );
+    return new SuccessResponse(items, pagination);
+  }
+
   @Get(':id')
   @Public()
   @UseGuards(ReadAuthGuard)

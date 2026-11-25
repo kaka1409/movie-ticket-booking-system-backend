@@ -6,8 +6,10 @@ import {
   toBookingDetail,
 } from '../../bookings/mappers/booking-detail.mapper';
 import { OPEN_TRANSFER_STATUSES } from '../constants';
+import { ticketMoneyState } from '../utils/ticket-obligation.util';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Ticket include tree; booking subtree shared with GET /bookings/:id so same
@@ -42,6 +44,14 @@ export const TICKET_SUMMARY_INCLUDE = {
   booking: {
     include: {
       seats: { include: { seat: { include: { seatType: true } } } },
+      // Every charge on the order (booking + transfer kinds) with its
+      // refunds: the bucket split and the refund badge resolve settlement
+      // identity in memory — one batched load per page, never per card.
+      // `settledPaymentId`/`userId` are booking scalars, always selected.
+      payments: {
+        orderBy: { createdAt: 'desc' },
+        include: { refunds: { orderBy: { createdAt: 'desc' } } },
+      },
       showtime: {
         include: {
           format: true,
@@ -66,6 +76,10 @@ export const TICKET_SUMMARY_INCLUDE = {
       status: true,
       senderId: true,
       recipientId: true,
+      // `amount` feeds the transfer_payment obligation; `settledPaymentId`
+      // is the refund-target pointer the settlement-identity rule honours.
+      amount: true,
+      settledPaymentId: true,
       sender: { select: { fullname: true } },
       recipient: { select: { fullname: true } },
     },
@@ -189,6 +203,7 @@ export function toTicketSummary(
       row.status === 'accepted' &&
       (row.senderId === viewerId || row.recipientId === viewerId),
   );
+  const money = ticketMoneyState(ticket, viewerId);
   return {
     ticketId: ticket.id,
     bookingId: booking.id,
@@ -199,7 +214,7 @@ export function toTicketSummary(
     cinemaName: booking.showtime.room.cinema.name,
     roomName: booking.showtime.room.name,
     roomNameVi: booking.showtime.room.nameVi,
-    showtimeDate: booking.showtime.date.toISOString().slice(0, 10),
+    showtimeDate: toDateKey(booking.showtime.date),
     showtimeStart: formatTime(booking.showtime.startTime),
     showtimeEnd: formatTime(booking.showtime.endTime),
     format: booking.showtime.format.name,
@@ -220,5 +235,8 @@ export function toTicketSummary(
         ? { direction: 'sent', counterpartyName: settled.recipient.fullname }
         : { direction: 'received', counterpartyName: settled.sender.fullname }
       : null,
+    refundStatus: money.refundStatus as TicketSummary['refundStatus'],
+    refundAmount: money.refundAmount,
+    obligation: money.obligation,
   };
 }

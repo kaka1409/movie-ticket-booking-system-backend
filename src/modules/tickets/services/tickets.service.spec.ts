@@ -55,8 +55,9 @@ function harness(
         })),
       ),
     // The sweep owns one transaction boundary; the fake runs the callback with
-    // a stand-in client — repository methods are fakes, so `tx` is opaque.
-    withTransaction: <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn({}),
+    // a stand-in client — repository methods are fakes, so `client` is opaque.
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
+      fn({}),
     expireTickets: (ids: string[]): Promise<{ count: number }> => {
       expireCalls.push(ids);
       return Promise.resolve({ count: ids.length });
@@ -268,12 +269,16 @@ function summaryRow({
   status,
   endInMinutes,
   transfers = [],
+  payments = [],
+  bookingUserId = 'u-1',
 }: {
   id: string;
   ownerId: string;
   status: string;
   endInMinutes: number;
   transfers?: unknown[];
+  payments?: unknown[];
+  bookingUserId?: string;
 }) {
   const showtime = showtimeEndingIn(endInMinutes);
   return {
@@ -284,8 +289,11 @@ function summaryRow({
     transfers,
     booking: {
       id: `b-${id}`,
+      userId: bookingUserId,
       status: 'paid',
+      settledPaymentId: null,
       totalPrice: 150000,
+      payments,
       showtime: {
         ...showtime,
         roomId: 'room-1',
@@ -380,6 +388,184 @@ describe('TicketsService ticket listing', () => {
 
     expect(upcoming.items.map((item) => item.ticketId)).toEqual(['t-received']);
     expect(past.items).toHaveLength(0);
+  });
+
+  const openTransfer = {
+    id: 'tr-1',
+    status: 'awaiting_payment',
+    senderId: 'u-1',
+    recipientId: 'u-2',
+    amount: 150000,
+    settledPaymentId: null,
+    sender: { fullname: 'Nguyen Van A' },
+    recipient: { fullname: 'Nguyen Van B' },
+  };
+
+  const bookingPaymentWithRefund = (status: string) => [
+    {
+      id: 'pay-1',
+      kind: 'booking',
+      status: 'success',
+      transferId: null,
+      refunds: [
+        {
+          id: 'r-1',
+          amount: 150000,
+          status,
+          createdAt: new Date('2026-10-11T12:00:00Z'),
+        },
+      ],
+    },
+  ];
+
+  it('files a ticket with an in-flight refund under processing — from every bucket', async () => {
+    // The bug being fixed: a cancelled ticket hit Past the moment the refund
+    // row was written, while the money was still in flight.
+    const cancelled = summaryRow({
+      id: 't-ref',
+      ownerId: 'u-1',
+      status: 'refunded',
+      endInMinutes: 120,
+      payments: bookingPaymentWithRefund('pending'),
+    });
+    const { service } = listingHarness([cancelled]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+    const upcoming = await service.getUpcomingTickets('u-1', 1, 20);
+
+    expect(processing.items.map((item) => item.ticketId)).toEqual(['t-ref']);
+    expect(processing.items[0].obligation).toEqual({
+      kind: 'refund',
+      direction: 'received',
+      amount: 150000,
+      refundStatus: 'pending',
+    });
+    expect(processing.items[0].refundStatus).toBe('pending');
+    expect(past.items).toHaveLength(0);
+    expect(upcoming.items).toHaveLength(0);
+  });
+
+  it('keeps a failed refund in processing — it needs a human, not silence', async () => {
+    const cancelled = summaryRow({
+      id: 't-ref',
+      ownerId: 'u-1',
+      status: 'refunded',
+      endInMinutes: 120,
+      payments: bookingPaymentWithRefund('failed'),
+    });
+    const { service } = listingHarness([cancelled]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+
+    expect(processing.items.map((item) => item.ticketId)).toEqual(['t-ref']);
+    expect(processing.items[0].obligation?.refundStatus).toBe('failed');
+    expect(past.items).toHaveLength(0);
+  });
+
+  it('releases the ticket to past once the refund succeeded', async () => {
+    const cancelled = summaryRow({
+      id: 't-ref',
+      ownerId: 'u-1',
+      status: 'refunded',
+      endInMinutes: 120,
+      payments: bookingPaymentWithRefund('succeeded'),
+    });
+    const { service } = listingHarness([cancelled]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+
+    expect(processing.items).toHaveLength(0);
+    expect(past.items.map((item) => item.ticketId)).toEqual(['t-ref']);
+    // The history card still says a refund happened — just resolved.
+    expect(past.items[0].refundStatus).toBe('succeeded');
+    expect(past.items[0].obligation).toBeNull();
+  });
+
+  it('files a transferred-away ticket under processing while its booking refund is open', async () => {
+    // Ownership moved on accept, but the sender's original payment refund is
+    // still pending — the money obligation outlives the hand-over.
+    const sentAway = summaryRow({
+      id: 't-sent',
+      ownerId: 'u-2',
+      status: 'active',
+      endInMinutes: 120,
+      bookingUserId: 'u-1',
+      transfers: [
+        {
+          id: 'tr-1',
+          status: 'accepted',
+          senderId: 'u-1',
+          recipientId: 'u-2',
+          amount: 150000,
+          settledPaymentId: null,
+          sender: { fullname: 'Nguyen Van A' },
+          recipient: { fullname: 'Nguyen Van B' },
+        },
+      ],
+      payments: bookingPaymentWithRefund('processing'),
+    });
+    const { service } = listingHarness([sentAway]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+
+    expect(processing.items.map((item) => item.ticketId)).toEqual(['t-sent']);
+    expect(processing.items[0].obligation).toEqual({
+      kind: 'refund',
+      direction: 'sent',
+      amount: 150000,
+      refundStatus: 'processing',
+    });
+    expect(past.items).toHaveLength(0);
+  });
+
+  it('files a ticket awaiting the recipient’s payment under processing', async () => {
+    // awaiting_payment: QR revoked, deal open — previously leaked into
+    // upcoming because the old filter only checked showtime/status.
+    const mine = summaryRow({
+      id: 't-mine',
+      ownerId: 'u-1',
+      status: 'active',
+      endInMinutes: 120,
+      transfers: [openTransfer],
+    });
+    const { service } = listingHarness([mine]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const upcoming = await service.getUpcomingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+
+    expect(processing.items.map((item) => item.ticketId)).toEqual(['t-mine']);
+    expect(processing.items[0].obligation).toEqual({
+      kind: 'transfer_payment',
+      direction: 'received',
+      amount: 150000,
+    });
+    expect(upcoming.items).toHaveLength(0);
+    // The deal is a live money obligation, so it is processing — not past.
+    expect(past.items).toHaveLength(0);
+  });
+
+  it('files a pending (undecided) offer under past — not usable, not owed', async () => {
+    const mine = summaryRow({
+      id: 't-mine',
+      ownerId: 'u-1',
+      status: 'active',
+      endInMinutes: 120,
+      transfers: [{ ...openTransfer, status: 'pending' }],
+    });
+    const { service } = listingHarness([mine]);
+
+    const processing = await service.getProcessingTickets('u-1', 1, 20);
+    const upcoming = await service.getUpcomingTickets('u-1', 1, 20);
+    const past = await service.getPastTickets('u-1', 1, 20);
+
+    expect(processing.items).toHaveLength(0);
+    expect(upcoming.items).toHaveLength(0);
+    expect(past.items.map((item) => item.ticketId)).toEqual(['t-mine']);
   });
 });
 

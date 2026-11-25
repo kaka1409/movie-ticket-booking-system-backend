@@ -27,6 +27,7 @@ import type { AdminTicketSummary } from '../interfaces/admin-ticket.interface';
 import type { AdminTicketDetail } from '../interfaces/admin-ticket-detail.interface';
 import type { AdminGetTicketsDto } from '../dto/admin-get-tickets.dto';
 import { toTicketDetail, toTicketSummary } from '../mappers/ticket.mapper';
+import { classifyTicketBucket } from '../utils/ticket-obligation.util';
 import {
   toAdminTicketDetail,
   toAdminTicketSummary,
@@ -45,13 +46,13 @@ export class TicketsService {
     private readonly redisLock: RedisLockService,
   ) {}
 
-  /** Mint inside pay tx — paid-without-ticket (or vice versa) must never exist. */
+  /** Mint inside the payment transaction — paid-without-ticket must never exist. */
   async issueTicketForPaidBooking(
     bookingId: string,
     ownerId: string,
-    tx: Prisma.TransactionClient,
+    client: Prisma.TransactionClient,
   ) {
-    return tx.ticket.create({
+    return client.ticket.create({
       data: {
         bookingId,
         ownerId,
@@ -72,7 +73,7 @@ export class TicketsService {
     ticketId: string,
     senderId: string,
     recipientId: string,
-    tx: Prisma.TransactionClient,
+    client: Prisma.TransactionClient,
   ): Promise<string | null> {
     const qrToken = this.qrService.mintQrToken();
     const claimed = await this.repository.claimOwnership(
@@ -80,12 +81,16 @@ export class TicketsService {
       senderId,
       recipientId,
       qrToken,
-      tx,
+      client,
     );
     return claimed.count === 1 ? qrToken : null;
   }
 
-  /** Upcoming = mine + usable + show not ended. paid filter guards manual DB edits. */
+  /**
+   * Upcoming = usable only: mine + active + paid + show not ended + no open
+   * transfer offer. A ticket with an open money obligation never lands here
+   * — `classifyTicketBucket` gives processing precedence over usability.
+   */
   async getUpcomingTickets(
     ownerId: string,
     page: number,
@@ -93,12 +98,17 @@ export class TicketsService {
   ): Promise<TicketPage<TicketSummary>> {
     const rows = await this.repository.getTicketsByOwnerId(ownerId);
     const now = new Date();
-    const upcoming = rows.filter(
-      (ticket) =>
-        ticket.status === 'active' &&
-        ticket.booking.status === 'paid' &&
-        getShowtimeEnd(ticket.booking.showtime).getTime() > now.getTime(),
-    );
+    const upcoming = rows
+      .filter(
+        (ticket) => classifyTicketBucket(ticket, ownerId, now) === 'upcoming',
+      )
+      // Soonest screening first — the card grid reads as a countdown, and
+      // pagination makes a client-side resort wrong anyway.
+      .sort(
+        (a, b) =>
+          getShowtimeStart(a.booking.showtime).getTime() -
+          getShowtimeStart(b.booking.showtime).getTime(),
+      );
     return this.paginateTicketPage(
       await this.toSummaries(upcoming, ownerId),
       page,
@@ -107,10 +117,36 @@ export class TicketsService {
   }
 
   /**
-   * Past = history: my settled tickets **plus** the tickets I transferred away —
-   * ownership moved on accept, so they vanish from the upcoming query and would
-   * otherwise leave no trace. A transferred-away ticket is past the moment the
-   * recipient accepts, regardless of its showtime still being in the future.
+   * Processing = open money obligations: an unresolved refund
+   * (`pending`/`processing`/`failed` — failed still needs a human) on a
+   * settlement payment the viewer paid for the ticket, a transferred-away
+   * ticket whose booking-settlement refund is still open, or a ticket whose
+   * accepted transfer is waiting on the recipient's payment.
+   */
+  async getProcessingTickets(
+    ownerId: string,
+    page: number,
+    limit: number,
+  ): Promise<TicketPage<TicketSummary>> {
+    const rows = await this.repository.getTicketsForPast(ownerId);
+    const now = new Date();
+    const processing = rows.filter(
+      (ticket) => classifyTicketBucket(ticket, ownerId, now) === 'processing',
+    );
+    return this.paginateTicketPage(
+      await this.toSummaries(processing, ownerId),
+      page,
+      limit,
+    );
+  }
+
+  /**
+   * Past = history: everything that is neither usable nor still owed. My
+   * settled tickets **plus** the tickets I transferred away — ownership moved
+   * on accept, so they vanish from the owned set and would otherwise leave no
+   * trace. A ticket only lands here once every money obligation is resolved:
+   * a transferred-away ticket whose settlement refund is still in flight
+   * stays in `processing`, not here.
    */
   async getPastTickets(
     ownerId: string,
@@ -120,10 +156,7 @@ export class TicketsService {
     const rows = await this.repository.getTicketsForPast(ownerId);
     const now = new Date();
     const past = rows.filter(
-      (ticket) =>
-        ticket.ownerId !== ownerId ||
-        ticket.status !== 'active' ||
-        getShowtimeEnd(ticket.booking.showtime).getTime() <= now.getTime(),
+      (ticket) => classifyTicketBucket(ticket, ownerId, now) === 'past',
     );
     return this.paginateTicketPage(
       await this.toSummaries(past, ownerId),
@@ -352,11 +385,13 @@ export class TicketsService {
 
         if (ids.length === 0) return;
 
-        const [expired, closedTransfers] =
-          await this.repository.withTransaction(async (tx) => [
-            await this.repository.expireTickets(ids, tx),
-            await this.repository.expireOpenTransfersForTickets(ids, tx),
-          ]);
+        const { expired, closedTransfers } =
+          await this.repository.withTransaction(async (client) => {
+            const expired = await this.repository.expireTickets(ids, client);
+            const closedTransfers =
+              await this.repository.expireOpenTransfersForTickets(ids, client);
+            return { expired, closedTransfers };
+          });
         this.logger.log(
           `cleanup: ${expired.count} expired tickets, ${closedTransfers.count} transfers closed`,
         );
