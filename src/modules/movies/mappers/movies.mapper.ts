@@ -2,6 +2,7 @@ import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import type { MovieViewInput } from '../interfaces/movie-view-input.interface';
 import type { AdminMovieRow } from '../interfaces/admin-movie-row.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Aggregate mapper for the movie card / detail payload: joins genres + cast
@@ -47,7 +48,7 @@ export function mapMovie(movie: MovieViewInput, lang: SupportedLocale) {
     releaseDate: movie.releaseDate
       ? typeof movie.releaseDate === 'string'
         ? movie.releaseDate
-        : movie.releaseDate.toISOString().slice(0, 10)
+        : toDateKey(movie.releaseDate)
       : '',
     cast: movie.castMembers
       ? movie.castMembers.map((item) => ({

@@ -6,7 +6,7 @@ import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import { CreateAgeRatingDto } from './dto/create-age-rating.dto';
 import { UpdateAgeRatingDto } from './dto/update-age-rating.dto';
-import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 @Injectable()
@@ -29,14 +29,12 @@ export class AgeRatingsService {
   async getAdminAgeRatings() {
     const rows = await this.ageRatingsRepository.getAgeRatings();
 
-    return Promise.all(
-      rows.map(async (row) =>
-        AdminAgeRatingResponseSchema.parse({
-          ...row,
-          nameVi: row.nameVi,
-          movieCount: await this.ageRatingsRepository.getMovieCount(row.id),
-        }),
-      ),
+    return rows.map((row) =>
+      AdminAgeRatingResponseSchema.parse({
+        ...row,
+        nameVi: row.nameVi,
+        movieCount: row._count.movies,
+      }),
     );
   }
 

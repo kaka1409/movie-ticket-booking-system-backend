@@ -19,7 +19,7 @@ import type { CreateSeatTypeDto } from '../dto/create-seat-type.dto';
 import type { UpdateSeatTypeDto } from '../dto/update-seat-type.dto';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 type SeatTypeWithUsage = {

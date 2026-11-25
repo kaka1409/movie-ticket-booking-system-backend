@@ -18,6 +18,7 @@ export class FoodRepository {
     return this.prisma.foodItem.findMany({
       where: category ? { category } : undefined,
       orderBy: [{ category: 'asc' }, { name: 'asc' }],
+      include: { _count: { select: { bookings: true } } },
     });
   }
 

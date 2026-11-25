@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Admin showtime write payload (POST/PATCH/DELETE answers). `date` is the
@@ -15,7 +16,7 @@ export const AdminShowtimeResponseSchema = z.object({
     cinema: z.object({ id: z.string(), name: z.string() }),
   }),
   format: z.object({ id: z.string(), name: z.string() }),
-  date: z.date().transform((value) => value.toISOString().slice(0, 10)),
+  date: z.date().transform((value) => toDateKey(value)),
   startTime: z.string(),
   endTime: z.string(),
 });

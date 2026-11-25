@@ -49,6 +49,7 @@ import type { AdminSeedShowtimesResult } from './interfaces/admin-seed-result.in
 import type { SeedShowtimesDto } from './dto/seed-showtimes.dto';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 import { SeatHoldsService } from '../seats/services/seat-holds.service';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Admin write rules (see booking-api-contract): `PATCH` refuses a showtime
@@ -269,7 +270,7 @@ export class ShowtimesService {
 
     await this.invalidateShowtimeNamespaces();
     this.logger.log(
-      `showtime updated: id=${id} ${date.toISOString().slice(0, 10)} ${formatTime(startTimeClock)}-${formatTime(endTimeClock)}`,
+      `showtime updated: id=${id} ${toDateKey(date)} ${formatTime(startTimeClock)}-${formatTime(endTimeClock)}`,
     );
 
     return this.toAdminShowtime(updated);
@@ -383,7 +384,7 @@ export class ShowtimesService {
       new Date(`${to}T00:00:00.000Z`),
     );
     return rows.map((row) => ({
-      date: row.date.toISOString().slice(0, 10),
+      date: toDateKey(row.date),
       count: row._count._all,
     }));
   }
@@ -555,7 +556,7 @@ export class ShowtimesService {
     const existingByCell = new Set(
       existing.map(
         (row) =>
-          `${row.roomId}|${row.date.toISOString().slice(0, 10)}|${formatTime(row.startTime)}`,
+          `${row.roomId}|${toDateKey(row.date)}|${formatTime(row.startTime)}`,
       ),
     );
     const existingByRoom = new Map<string, typeof existing>();
@@ -576,7 +577,7 @@ export class ShowtimesService {
       skipped[reason] += 1;
       if (skippedSample.length < 10) {
         skippedSample.push({
-          date: candidate.date.toISOString().slice(0, 10),
+          date: toDateKey(candidate.date),
           roomId: candidate.roomId,
           startTime: candidate.startTime,
           reason,
@@ -592,7 +593,7 @@ export class ShowtimesService {
         skip('past', candidate);
         continue;
       }
-      const cellKey = `${candidate.roomId}|${candidate.date.toISOString().slice(0, 10)}|${candidate.startTime}`;
+      const cellKey = `${candidate.roomId}|${toDateKey(candidate.date)}|${candidate.startTime}`;
       if (existingByCell.has(cellKey)) {
         skip('exists', candidate);
         continue;
@@ -657,12 +658,8 @@ export class ShowtimesService {
 
   // ─── helpers ─────────────────────────────────────────────────
 
-  private resolveMovieLoaders(slug: string) {
-    return this.showtimesRepository.getMovieDetailBySlug(slug);
-  }
-
   private async requireSchedulableMovie(slug: string) {
-    const movie = await this.resolveMovieLoaders(slug);
+    const movie = await this.showtimesRepository.getMovieDetailBySlug(slug);
     if (!movie) {
       throw new NotFoundException(`Movie with slug ${slug} not found`);
     }

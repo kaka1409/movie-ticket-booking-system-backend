@@ -6,7 +6,7 @@ import { makeComboResponseSchema } from './schemas/combo.response.schema';
 import { AdminComboResponseSchema } from './schemas/admin-combo.response.schema';
 import { CreateComboDto } from './dto/create-combo.dto';
 import { UpdateComboDto } from './dto/update-combo.dto';
-import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 @Injectable()
@@ -30,16 +30,12 @@ export class ComboService {
   async getAdminCombos() {
     const combos = await this.comboRepository.getCombos();
 
-    return Promise.all(
-      combos.map(async (combo) =>
-        AdminComboResponseSchema.parse({
-          ...combo,
-          price: Number(combo.price),
-          bookingCount: await this.comboRepository.getBookingComboCount(
-            combo.id,
-          ),
-        }),
-      ),
+    return combos.map((combo) =>
+      AdminComboResponseSchema.parse({
+        ...combo,
+        price: Number(combo.price),
+        bookingCount: combo._count.bookings,
+      }),
     );
   }
 

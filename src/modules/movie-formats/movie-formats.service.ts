@@ -13,7 +13,7 @@ import { CreateFormatDto } from './dto/create-format.dto';
 import { UpdateFormatDto } from './dto/update-format.dto';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
-import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 @Injectable()
@@ -36,16 +36,12 @@ export class MovieFormatsService {
   async getAdminFormats() {
     const rows = await this.movieFormatsRepository.getFormats();
 
-    return Promise.all(
-      rows.map(async (row) =>
-        AdminFormatResponseSchema.parse({
-          ...row,
-          nameVi: row.nameVi,
-          showtimeCount: await this.movieFormatsRepository.getShowtimeCount(
-            row.id,
-          ),
-        }),
-      ),
+    return rows.map((row) =>
+      AdminFormatResponseSchema.parse({
+        ...row,
+        nameVi: row.nameVi,
+        showtimeCount: row._count.showtimes,
+      }),
     );
   }
 

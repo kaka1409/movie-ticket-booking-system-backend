@@ -1,5 +1,6 @@
 import type { SupportedLocale } from 'src/common/utils/locale';
 import type { ShowtimeDateOptionView } from '../interfaces/showtime-date-option-view.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Distinct-date record → date-strip option. The weekday token is localized
@@ -13,7 +14,7 @@ export function toShowtimeDateOption(
   lang: SupportedLocale = 'en',
 ): ShowtimeDateOptionView {
   const day = new Date(record.date);
-  const dateStr = day.toISOString().slice(0, 10);
+  const dateStr = toDateKey(day);
   const weekday = new Intl.DateTimeFormat(lang === 'vn' ? 'vi-VN' : 'en-US', {
     weekday: 'short',
     timeZone: 'UTC',

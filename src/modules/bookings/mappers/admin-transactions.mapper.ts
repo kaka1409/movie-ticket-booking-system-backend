@@ -4,6 +4,7 @@ import { SeatSegmentRange, buildSeatLabel } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import type { AdminTransactionSummary } from '../interfaces/admin-transaction.interface';
 import type { AdminTransactionDetail } from '../interfaces/admin-transaction-detail.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * List row: booking + latest booking-kind payment + ticket state. `seats` is
@@ -114,7 +115,7 @@ export function toAdminTransactionSummary(
     },
     showtime: {
       id: booking.showtime.id,
-      date: booking.showtime.date.toISOString().slice(0, 10),
+      date: toDateKey(booking.showtime.date),
       startTime: formatTime(booking.showtime.startTime),
       cinemaName: booking.showtime.room.cinema.name,
       roomName: booking.showtime.room.name,
@@ -168,7 +169,7 @@ export function toAdminTransactionDetail(
     },
     showtime: {
       id: showtime.id,
-      date: showtime.date.toISOString().slice(0, 10),
+      date: toDateKey(showtime.date),
       startTime: formatTime(showtime.startTime),
       endTime: formatTime(showtime.endTime),
       format: showtime.format.name,

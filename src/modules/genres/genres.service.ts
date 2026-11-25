@@ -6,7 +6,7 @@ import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import { CreateGenreDto } from './dto/create-genre.dto';
 import { UpdateGenreDto } from './dto/update-genre.dto';
-import { requireNotInUse } from 'src/modules/food/utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 @Injectable()
@@ -29,14 +29,12 @@ export class GenresService {
   async getAdminGenres() {
     const rows = await this.genresRepository.getGenres();
 
-    return Promise.all(
-      rows.map(async (row) =>
-        AdminGenreResponseSchema.parse({
-          ...row,
-          nameVi: row.nameVi,
-          movieCount: await this.genresRepository.getMovieGenreCount(row.id),
-        }),
-      ),
+    return rows.map((row) =>
+      AdminGenreResponseSchema.parse({
+        ...row,
+        nameVi: row.nameVi,
+        movieCount: row._count.movies,
+      }),
     );
   }
 

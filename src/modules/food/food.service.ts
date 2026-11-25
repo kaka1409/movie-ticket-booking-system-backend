@@ -10,7 +10,7 @@ import { resolveLocale } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
 import { CreateFoodItemDto } from './dto/create-food-item.dto';
 import { UpdateFoodItemDto } from './dto/update-food-item.dto';
-import { requireNotInUse } from './utils/snack-in-use.util';
+import { requireNotInUse } from 'src/common/utils/in-use.util';
 import { CacheInvalidationService } from 'src/common/cache/cache-invalidation.service';
 
 const CATEGORY_LABELS: Record<string, { en: string; vn: string }> = {
@@ -63,14 +63,12 @@ export class FoodService {
   async getAdminFoodItems() {
     const items = await this.foodRepository.getItems();
 
-    return Promise.all(
-      items.map(async (item) =>
-        AdminFoodItemResponseSchema.parse({
-          ...item,
-          price: Number(item.price),
-          bookingCount: await this.foodRepository.getBookingFoodCount(item.id),
-        }),
-      ),
+    return items.map((item) =>
+      AdminFoodItemResponseSchema.parse({
+        ...item,
+        price: Number(item.price),
+        bookingCount: item._count.bookings,
+      }),
     );
   }
 

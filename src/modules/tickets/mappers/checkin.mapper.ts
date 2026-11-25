@@ -2,6 +2,7 @@ import type { Prisma } from 'src/generated/prisma/client';
 import { SeatSegmentRange, buildSeatLabel } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import type { CheckinResult } from '../interfaces/checkin-result.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /** Gate include tree — one query for the staff response (owner, show data, seats). */
 export const CHECKIN_INCLUDE = {
@@ -44,7 +45,7 @@ export function toCheckinResult(
     roomName: booking.showtime.room.name,
     roomNameVi: booking.showtime.room.nameVi,
     format: booking.showtime.format.name,
-    date: booking.showtime.date.toISOString().slice(0, 10),
+    date: toDateKey(booking.showtime.date),
     startTime: formatTime(booking.showtime.startTime),
     endTime: formatTime(booking.showtime.endTime),
     seatLabels: booking.seats.map((row) =>

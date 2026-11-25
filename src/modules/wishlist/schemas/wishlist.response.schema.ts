@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MovieStatus } from 'src/generated/prisma/client';
 import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /** Wishlist item row for GET /wishlist?lang=: entry timestamps plus the movie card payload (status included for FE filtering). */
 const WishlistMovieRowSchema = z.object({
@@ -53,7 +54,7 @@ export const makeWishlistItemSchema = (lang: SupportedLocale) =>
         status: row.movie.status,
         ageRating: row.movie.ageRating?.name ?? '',
         releaseDate: row.movie.releaseDate
-          ? row.movie.releaseDate.toISOString().slice(0, 10)
+          ? toDateKey(row.movie.releaseDate)
           : '',
       },
     };

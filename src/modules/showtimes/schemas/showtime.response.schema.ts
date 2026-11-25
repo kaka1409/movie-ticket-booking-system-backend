@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { formatTime } from 'src/common/utils/format-time';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /** Grouped/detail/eligible shapes. Nullability per this contract: posterUrl→undefined, duration→0, ageRating/badge→''. */
 const ShowtimeMovieRowSchema = z.object({
@@ -63,7 +64,7 @@ const ShowtimeDetailRowSchema = z.object({
 export const ShowtimeDetailResponseSchema = ShowtimeDetailRowSchema.transform(
   (row) => ({
     id: row.id,
-    date: row.date.toISOString().slice(0, 10),
+    date: toDateKey(row.date),
     startTime: formatTime(row.startTime),
     endTime: formatTime(row.endTime),
     format: row.format.name,

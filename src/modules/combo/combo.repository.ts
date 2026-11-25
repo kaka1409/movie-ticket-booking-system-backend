@@ -17,6 +17,7 @@ export class ComboRepository {
   getCombos() {
     return this.prisma.combo.findMany({
       orderBy: { createdAt: 'asc' },
+      include: { _count: { select: { bookings: true } } },
     });
   }
 

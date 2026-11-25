@@ -6,6 +6,7 @@ import type { SeatSegmentRange } from 'src/common/utils/seat-label';
 import { formatTime } from 'src/common/utils/format-time';
 import { toBookingDetail } from '../../bookings/mappers/booking-detail.mapper';
 import type { BookingDetail } from '../../bookings/interfaces/booking-detail.interface';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Admin list row: current owner + buyer + showtime context. `transfers` rides
@@ -89,7 +90,7 @@ export function toAdminTicketSummary(
     },
     showtime: {
       id: booking.showtime.id,
-      date: booking.showtime.date.toISOString().slice(0, 10),
+      date: toDateKey(booking.showtime.date),
       startTime: formatTime(booking.showtime.startTime),
       movie: {
         id: booking.showtime.movie.id,

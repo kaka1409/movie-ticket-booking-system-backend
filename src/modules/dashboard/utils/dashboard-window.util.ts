@@ -5,6 +5,7 @@
  * the raw SQL aggregates return (`YYYY-MM-DD` for day ranges, `YYYY-MM` for
  * the monthly one), so service code can join rows to buckets without date math.
  */
+import { toDateKey } from 'src/common/utils/date-key.util';
 import {
   CINEMA_TIME_ZONE,
   todayInZone,
@@ -39,9 +40,7 @@ export interface DashboardWindow {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function dateKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
+const dateKey = toDateKey;
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0');

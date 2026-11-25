@@ -45,6 +45,7 @@ import {
   type DashboardPaymentHealth,
 } from './schemas/dashboard-payment-health.response.schema';
 import type { Prisma } from 'src/generated/prisma/client';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const TOP_MOVIES_LIMIT = 5;
@@ -182,8 +183,8 @@ export class DashboardService {
     const locale = resolveLocale(lang);
     const today = todayInZone();
     const from = new Date(today.getTime() - 30 * DAY_MS);
-    const dateFrom = from.toISOString().slice(0, 10);
-    const dateTo = today.toISOString().slice(0, 10);
+    const dateFrom = toDateKey(from);
+    const dateTo = toDateKey(today);
 
     const [revenueRows, occupancyRows] = await Promise.all([
       this.dashboardRepository.getMovieRevenueRows(dateFrom, dateTo),
@@ -331,7 +332,7 @@ export class DashboardService {
           roomName: booking.showtime.room.name,
           roomNameVi: booking.showtime.room.nameVi,
           showtime: {
-            date: booking.showtime.date.toISOString().slice(0, 10),
+            date: toDateKey(booking.showtime.date),
             startTime: formatTime(booking.showtime.startTime),
           },
           seatCount: booking.seats.length,

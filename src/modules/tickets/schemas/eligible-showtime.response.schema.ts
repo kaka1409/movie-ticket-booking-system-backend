@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { formatTime } from 'src/common/utils/format-time';
 import { pickLocaleText } from 'src/common/utils/locale';
 import type { SupportedLocale } from 'src/common/utils/locale';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /** Movable-to showtimes: same movie, same cinema, different row, outside the mutation window. start/end formatted HH:mm; date sliced. */
 const EligibleCinemaRowSchema = z.object({
@@ -39,7 +40,7 @@ export function buildEligibleShowtimeResponseSchema(
 ) {
   return EligibleShowtimeRowSchema.transform((row) => ({
     showtimeId: row.id,
-    date: row.date.toISOString().slice(0, 10),
+    date: toDateKey(row.date),
     startTime: formatTime(row.startTime),
     endTime: formatTime(row.endTime),
     format:

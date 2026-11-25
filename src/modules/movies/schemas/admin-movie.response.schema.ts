@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MovieStatus } from 'src/generated/prisma/client';
+import { toDateKey } from 'src/common/utils/date-key.util';
 
 /**
  * Admin table row for GET /movies/list: every status, both locale name
@@ -41,7 +42,7 @@ export const AdminMovieResponseSchema = z.object({
   releaseDate: z
     .date()
     .nullable()
-    .transform((value) => value?.toISOString().slice(0, 10) ?? undefined),
+    .transform((value) => (value ? toDateKey(value) : undefined)),
   ageRatingId: z
     .string()
     .nullable()
@@ -74,11 +75,11 @@ export const AdminMovieResponseSchema = z.object({
   featuredFrom: z
     .date()
     .nullable()
-    .transform((value) => value?.toISOString().slice(0, 10) ?? undefined),
+    .transform((value) => (value ? toDateKey(value) : undefined)),
   featuredTo: z
     .date()
     .nullable()
-    .transform((value) => value?.toISOString().slice(0, 10) ?? undefined),
+    .transform((value) => (value ? toDateKey(value) : undefined)),
   featuredOrder: z
     .number()
     .int()
