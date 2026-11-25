@@ -6,7 +6,7 @@
 PORT=8080
 DATABASE_URL="YOUR-DATABASE-URL"
 JWT_SECRET="your-secret-key"
-JWT_EXPIRES_IN="7d"
+JWT_EXPIRES_IN="1h"
 REFRESH_TOKEN_SECRET="your-refresh-token-secret"
 REFRESH_TOKEN_EXPIRES_IN="30d"
 TICKET_QR_SECRET="your-32-plus-char-random-secret-here"   # required — signs the check-in QR payload
@@ -34,6 +34,12 @@ MOMO_PARTNER_NAME="PrimeSeat"
 MOMO_STORE_ID="PrimeSeatStore"
 MOMO_REQUEST_TYPE="captureWallet"
 MOMO_HTTP_TIMEOUT_MS=10000
+# VNPay — redirect-based; base URL is the hosted pay page (vpcpay.html)
+VNPAY_API_BASE_URL="https://sandbox.vnpayment.vn/paymentv2/vpcpay.html"  # live: production pay host (boot guard)
+VNPAY_TMN_CODE=""
+VNPAY_HASH_SECRET=""
+VNPAY_ENABLED="false"                  # sales switch only — webhooks/sync still resolve the adapter
+VNPAY_HTTP_TIMEOUT_MS=10000
 
 # AI assisted movie discovery (optional until configured)
 TMDB_API_KEY="your-tmdb-api-key"

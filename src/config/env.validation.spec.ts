@@ -64,3 +64,46 @@ describe('validateEnv — payment gateway mode', () => {
     ).toThrow(/sandbox host/);
   });
 });
+
+describe('validateEnv — VNPay gateway', () => {
+  it('defaults to the sandbox pay URL with the method switched off', () => {
+    const env = validateEnv(baseEnv());
+
+    expect(env.VNPAY_API_BASE_URL).toBe(
+      'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+    );
+    expect(env.VNPAY_ENABLED).toBe('false');
+    expect(env.VNPAY_HTTP_TIMEOUT_MS).toBe(10_000);
+  });
+
+  it('accepts explicit VNPay credentials without requiring them', () => {
+    const env = validateEnv(
+      baseEnv({
+        VNPAY_TMN_CODE: 'DEMOV210',
+        VNPAY_HASH_SECRET: 'secret',
+        VNPAY_ENABLED: 'true',
+      }),
+    );
+
+    expect(env.VNPAY_TMN_CODE).toBe('DEMOV210');
+    expect(env.VNPAY_ENABLED).toBe('true');
+  });
+
+  it('refuses a live mode pointed at the VNPay sandbox host', () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          NODE_ENV: 'production',
+          PAYMENT_GATEWAY_MODE: 'live',
+          PUBLIC_API_BASE_URL: 'https://api.example.com',
+          MOMO_PARTNER_CODE: 'MOMOPARTNER',
+          MOMO_ACCESS_KEY: 'access',
+          MOMO_SECRET_KEY: 'secret',
+          MOMO_API_BASE_URL: 'https://payment.momo.vn',
+          VNPAY_API_BASE_URL:
+            'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html',
+        }),
+      ),
+    ).toThrow(/VNPAY_API_BASE_URL.*sandbox host|sandbox host.*VNPAY/s);
+  });
+});

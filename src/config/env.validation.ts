@@ -35,7 +35,7 @@ const envSchema = z
       .string()
       .regex(DURATION_REGEX, invalidDurationMessage('JWT_EXPIRES_IN'))
       .optional()
-      .default('7d'),
+      .default('1h'),
     REFRESH_TOKEN_EXPIRES_IN: z
       .string()
       .regex(DURATION_REGEX, invalidDurationMessage('REFRESH_TOKEN_EXPIRES_IN'))
@@ -114,6 +114,26 @@ const envSchema = z
       .max(60_000)
       .optional()
       .default(10_000),
+    /**
+     * VNPay is redirect-based: the "API base URL" is the hosted pay page
+     * (`vpcpay.html`), not a JSON endpoint. Credentials are optional like
+     * MoMo's — the adapter self-gates on their presence.
+     */
+    VNPAY_API_BASE_URL: z
+      .url()
+      .optional()
+      .default('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),
+    VNPAY_TMN_CODE: z.string().optional(),
+    VNPAY_HASH_SECRET: z.string().optional(),
+    /** Sales switch: credentials may exist while the method stays unsellable. */
+    VNPAY_ENABLED: z.enum(['true', 'false']).optional().default('false'),
+    VNPAY_HTTP_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(60_000)
+      .optional()
+      .default(10_000),
     TMDB_API_KEY: z.string().optional(),
     TMDB_API_BASE_URL: z
       .url()
@@ -154,6 +174,18 @@ const envSchema = z
         path: ['MOMO_API_BASE_URL'],
         message:
           'MOMO_API_BASE_URL is the sandbox host but PAYMENT_GATEWAY_MODE is "live" (use https://payment.momo.vn)',
+      });
+    }
+
+    if (
+      env.PAYMENT_GATEWAY_MODE === 'live' &&
+      env.VNPAY_API_BASE_URL.includes('sandbox.vnpayment.vn')
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['VNPAY_API_BASE_URL'],
+        message:
+          'VNPAY_API_BASE_URL is the sandbox host but PAYMENT_GATEWAY_MODE is "live"',
       });
     }
 
