@@ -2,7 +2,9 @@ import {
   Injectable,
   Logger,
   HttpStatus,
+  NotFoundException,
   UnauthorizedException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { JwtService } from '@nestjs/jwt';
@@ -12,14 +14,34 @@ import type { CookieOptions } from 'express';
 import { AuthRepository } from './auth.repository';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import { EmailDto } from './dto/email.dto';
+import { VerifyEmailDto } from './dto/verify-email.dto';
+import { ResetPasswordDto } from './dto/reset-password.dto';
+import { ChangePasswordDto } from 'src/modules/users/dto/change-password.dto';
+import { ChangeEmailDto } from 'src/modules/users/dto/change-email.dto';
+import { GoogleLoginDto } from './dto/google-login.dto';
+import { verifyGoogleIdToken } from './utils/google-id-token.util';
 import { ConfigService } from '@nestjs/config';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
 import { parseDuration } from 'src/common/utils/duration';
 import { sha256Hex } from 'src/common/utils/token-hash';
+import type { SupportedLocale } from 'src/common/utils/locale';
+import { EmailTokenPurpose } from 'src/generated/prisma/client';
+import { MailService } from 'src/integrations/mail/mail.service';
+import { renderVerifyEmail } from 'src/integrations/mail/templates/verify-email.template';
+import { renderResetPassword } from 'src/integrations/mail/templates/reset-password.template';
 import { UserResponseSchema } from 'src/modules/users/schemas/user.response.schema';
 import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import type { RotationOutcome } from './types/rotation-outcome.type';
+
+function invalidEmailToken(): AppException {
+  return new AppException({
+    code: ERROR_CODES.EMAIL_TOKEN_INVALID,
+    message: 'This link is invalid or has expired',
+    status: HttpStatus.BAD_REQUEST,
+  });
+}
 
 /**
  * How long after a revoke a repeated presentation still counts as a parallel
@@ -29,8 +51,17 @@ import type { RotationOutcome } from './types/rotation-outcome.type';
  */
 export const REUSE_GRACE_MS = 10_000;
 
+/**
+ * Auth mail renders in Vietnamese: `User` has no locale column and the
+ * product is VN-first — same choice as the e-ticket outbox.
+ */
+const AUTH_MAIL_LOCALE: SupportedLocale = 'vn';
+
+const VERIFY_EMAIL_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;
+const RESET_PASSWORD_TOKEN_TTL_MS = 60 * 60 * 1000;
+
 @Injectable()
-export class AuthService {
+export class AuthService implements OnApplicationBootstrap {
   private readonly logger = new Logger(AuthService.name);
 
   /**
@@ -43,7 +74,71 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
     private readonly redisLock: RedisLockService,
+    private readonly mailService: MailService,
   ) {}
+
+  /**
+   * Env-seeded admin (option A): when the ADMIN_* group is configured the
+   * matching account is created — or an existing one promoted — as ADMIN on
+   * every boot. Two guards keep it from fighting the app's own flows:
+   *
+   * - No user at ADMIN_EMAIL but admins already exist → skip the create.
+   *   Otherwise an admin who changed their email would resurrect a fresh
+   *   ADMIN (with the env password) at the abandoned address next boot.
+   * - An existing user's password is only rewritten when the env password
+   *   actually differs — `PATCH /user/password` must not be reverted by a
+   *   redeploy.
+   *
+   * Idempotent, never touches other users' roles, never logs the password,
+   * and a DB failure only warns: bootstrap must not keep the API down.
+   */
+  async onApplicationBootstrap() {
+    const email = this.configService.get<string>('ADMIN_EMAIL');
+    const password = this.configService.get<string>('ADMIN_PASSWORD');
+    const fullname = this.configService.get<string>('ADMIN_FULLNAME');
+    // env.validation enforces all-or-nothing; a partial group cannot reach
+    // here, but a missing value still means "no bootstrap configured".
+    if (!email || !password || !fullname) return;
+
+    try {
+      const existing = await this.authRepository.getUserByEmail(email);
+      if (!existing) {
+        const adminCount = await this.authRepository.countAdmins();
+        if (adminCount > 0) {
+          this.logger.warn(
+            `admin bootstrap: no user at ${email} but ${adminCount} admin(s) exist — skipping create (email changed?)`,
+          );
+          return;
+        }
+        await this.authRepository.createUser({
+          fullname,
+          email,
+          passwordHash: await bcrypt.hash(password, 10),
+          role: 'ADMIN',
+          emailVerifiedAt: new Date(),
+        });
+        this.logger.log(`admin bootstrap: created admin account ${email}`);
+        return;
+      }
+      const passwordHash = (await bcrypt.compare(
+        password,
+        existing.passwordHash,
+      ))
+        ? undefined
+        : await bcrypt.hash(password, 10);
+      await this.authRepository.promoteUserToAdmin(existing.id, {
+        passwordHash,
+        emailVerifiedAt: existing.emailVerifiedAt ?? new Date(),
+      });
+      this.logger.log(`admin bootstrap: ensured admin account ${email}`);
+    } catch (error) {
+      this.logger.error(
+        `admin bootstrap failed for ${email}: ${
+          error instanceof Error ? error.message : 'unknown error'
+        } — continuing boot`,
+      );
+    }
+  }
 
   async register(dto: RegisterDto) {
     const existingEmail = await this.authRepository.getUserByEmail(dto.email);
@@ -56,16 +151,364 @@ export class AuthService {
       });
 
     const passwordHash = await bcrypt.hash(dto.password, 10);
+    const verifyToken = this.generateSecureToken();
 
-    const created = await this.authRepository.createUser({
-      fullname: dto.fullname,
-      email: dto.email,
-      phone: dto.phone,
-      passwordHash: passwordHash,
-    });
+    // User and its verification token commit together: a token-less account
+    // could never log in, so the pair must not be splittable.
+    const created = await this.authRepository.withTransaction(
+      async (client) => {
+        const user = await this.authRepository.createUser(
+          {
+            fullname: dto.fullname,
+            email: dto.email,
+            phone: dto.phone,
+            passwordHash: passwordHash,
+          },
+          client,
+        );
+        await this.authRepository.createEmailToken(
+          {
+            userId: user.id,
+            purpose: EmailTokenPurpose.VERIFY_EMAIL,
+            tokenHash: sha256Hex(verifyToken),
+            expiresAt: new Date(Date.now() + VERIFY_EMAIL_TOKEN_TTL_MS),
+          },
+          client,
+        );
+        return user;
+      },
+    );
+
+    // Delivery is best-effort: the account exists either way and the user can
+    // resend from /resend-verification, so a provider failure only warns.
+    await this.sendVerifyEmail(created, verifyToken);
 
     this.logger.log(`register success: user=${created.id} email=${dto.email}`);
     return { message: 'User registered successfully' };
+  }
+
+  /**
+   * Consume an email token and act on its purpose. VERIFY_EMAIL stamps
+   * `emailVerifiedAt`; VERIFY_NEW_EMAIL rewrites `user.email` to the
+   * proven new address (and revokes every session, same rule as a
+   * password reset). The consume is a conditional `updateMany` — a
+   * replayed, expired or already-used token answers the same 400 as an
+   * unknown one. A P2002 on the new address surfaces through the global
+   * Prisma filter as 409 EMAIL_EXISTS.
+   */
+  async verifyEmail(dto: VerifyEmailDto) {
+    const record = await this.authRepository.getEmailTokenByHash(
+      sha256Hex(dto.token),
+    );
+    if (
+      !record ||
+      (record.purpose !== EmailTokenPurpose.VERIFY_EMAIL &&
+        record.purpose !== EmailTokenPurpose.VERIFY_NEW_EMAIL)
+    ) {
+      throw invalidEmailToken();
+    }
+    if (record.purpose === EmailTokenPurpose.VERIFY_NEW_EMAIL) {
+      return this.consumeNewEmailVerification(record);
+    }
+
+    const now = new Date();
+    await this.authRepository.withTransaction(async (client) => {
+      const consumed = await this.authRepository.consumeEmailToken(
+        record.id,
+        EmailTokenPurpose.VERIFY_EMAIL,
+        now,
+        client,
+      );
+      if (consumed.count === 0) throw invalidEmailToken();
+      await this.authRepository.markEmailVerified(record.userId, now, client);
+    });
+
+    this.logger.log(`email verified: user=${record.userId}`);
+    return { message: 'Email verified successfully' };
+  }
+
+  /**
+   * Authenticated password change: prove the current password, then write
+   * the new hash and revoke every live session in ONE transaction — same
+   * contract as reset-password, so a stolen session dies with the change.
+   */
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.authRepository.getUserById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    // A ban revokes refresh tokens but a live access token survives until
+    // expiry — credential mutations stay closed for banned accounts.
+    if (user.status === 'banned') {
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+
+    const isValid = await bcrypt.compare(
+      dto.currentPassword,
+      user.passwordHash,
+    );
+    if (!isValid) {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Current password is incorrect',
+        status: HttpStatus.UNAUTHORIZED,
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.authRepository.withTransaction(async (client) => {
+      await this.authRepository.updateUserPasswordHash(
+        userId,
+        passwordHash,
+        client,
+      );
+      await this.authRepository.revokeAllActiveTokensForUser(userId, client);
+    });
+
+    this.logger.log(`password changed: user=${userId}`);
+    return { message: 'Password updated successfully' };
+  }
+
+  /**
+   * Authenticated email change, step 1: prove the current password, then
+   * mint a VERIFY_NEW_EMAIL token carrying the target address and mail the
+   * link to the NEW mailbox — only its owner can complete the switch. The
+   * account's email is untouched until /verify-email consumes the token.
+   */
+  async requestEmailChange(userId: string, dto: ChangeEmailDto) {
+    const user = await this.authRepository.getUserById(userId);
+    if (!user) throw new NotFoundException('User not found');
+    if (user.status === 'banned') {
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+
+    const isValid = await bcrypt.compare(dto.password, user.passwordHash);
+    if (!isValid) {
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Password is incorrect',
+        status: HttpStatus.UNAUTHORIZED,
+      });
+    }
+
+    if (dto.newEmail === user.email) {
+      throw new AppException({
+        code: ERROR_CODES.VALIDATION_ERROR,
+        message: 'New email must be different from the current one',
+        status: HttpStatus.BAD_REQUEST,
+      });
+    }
+    const taken = await this.authRepository.getUserByEmail(dto.newEmail);
+    if (taken) {
+      throw new AppException({
+        code: ERROR_CODES.EMAIL_EXISTS,
+        message: 'Email already exists',
+        status: HttpStatus.CONFLICT,
+      });
+    }
+
+    const rawToken = this.generateSecureToken();
+    await this.authRepository.withTransaction(async (client) => {
+      await this.authRepository.rotateEmailTokensForUser(
+        userId,
+        EmailTokenPurpose.VERIFY_NEW_EMAIL,
+        new Date(),
+        client,
+      );
+      await this.authRepository.createEmailToken(
+        {
+          userId,
+          purpose: EmailTokenPurpose.VERIFY_NEW_EMAIL,
+          tokenHash: sha256Hex(rawToken),
+          newEmail: dto.newEmail,
+          expiresAt: new Date(Date.now() + VERIFY_EMAIL_TOKEN_TTL_MS),
+        },
+        client,
+      );
+    });
+
+    // Delivery goes to the NEW address — that is the mailbox being proven.
+    // Best-effort like every auth mail: the token row is already committed.
+    const rendered = renderVerifyEmail(
+      {
+        name: user.fullname,
+        verificationUrl: `${this.feBaseUrl()}/verify-email?token=${rawToken}`,
+      },
+      AUTH_MAIL_LOCALE,
+    );
+    const result = await this.mailService.sendEmail({
+      to: dto.newEmail,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    if (!result.success) {
+      this.logger.warn(
+        `mail send failed: user=${userId} to=${dto.newEmail} error=${result.error}`,
+      );
+    }
+
+    this.logger.log(`email change requested: user=${userId}`);
+    return {
+      message: 'Verification link sent to the new email address',
+    };
+  }
+
+  /**
+   * VERIFY_NEW_EMAIL consume: rewrite `user.email` to the token's stored
+   * `newEmail`, stamp `emailVerifiedAt` and revoke every live session — all
+   * in one transaction with the conditional consume. Same fencing as
+   * verify-email: `count === 0` answers the shared 400.
+   */
+  private async consumeNewEmailVerification(record: {
+    id: string;
+    userId: string;
+    newEmail: string | null;
+  }) {
+    if (!record.newEmail) throw invalidEmailToken();
+
+    const now = new Date();
+    await this.authRepository.withTransaction(async (client) => {
+      const consumed = await this.authRepository.consumeEmailToken(
+        record.id,
+        EmailTokenPurpose.VERIFY_NEW_EMAIL,
+        now,
+        client,
+      );
+      if (consumed.count === 0) throw invalidEmailToken();
+      await this.authRepository.updateUserEmailAndVerify(
+        record.userId,
+        record.newEmail as string,
+        now,
+        client,
+      );
+      await this.authRepository.revokeAllActiveTokensForUser(
+        record.userId,
+        client,
+      );
+    });
+
+    this.logger.log(`email changed: user=${record.userId}`);
+    return { message: 'Email updated successfully' };
+  }
+
+  /**
+   * Owner-or-silent semantics: the answer is always 200 so the endpoint never
+   * leaks which emails have accounts. Only an existing, still-unverified
+   * account gets a fresh token — rotation retires every live VERIFY_EMAIL
+   * token first so only the newest link works.
+   */
+  async resendVerification(dto: EmailDto) {
+    const user = await this.authRepository.getUserByEmail(dto.email);
+
+    if (user && user.emailVerifiedAt === null) {
+      const rawToken = this.generateSecureToken();
+      await this.authRepository.withTransaction(async (client) => {
+        await this.authRepository.rotateEmailTokensForUser(
+          user.id,
+          EmailTokenPurpose.VERIFY_EMAIL,
+          new Date(),
+          client,
+        );
+        await this.authRepository.createEmailToken(
+          {
+            userId: user.id,
+            purpose: EmailTokenPurpose.VERIFY_EMAIL,
+            tokenHash: sha256Hex(rawToken),
+            expiresAt: new Date(Date.now() + VERIFY_EMAIL_TOKEN_TTL_MS),
+          },
+          client,
+        );
+      });
+      await this.sendVerifyEmail(user, rawToken);
+    }
+
+    return {
+      message:
+        'If an unverified account exists for this email, a new verification link has been sent',
+    };
+  }
+
+  /**
+   * Same owner-or-silent contract as resend-verification. Unverified accounts
+   * are allowed: completing a reset proves mailbox ownership, which is the
+   * same thing verification proves.
+   */
+  async forgotPassword(dto: EmailDto) {
+    const user = await this.authRepository.getUserByEmail(dto.email);
+
+    if (user) {
+      const rawToken = this.generateSecureToken();
+      await this.authRepository.withTransaction(async (client) => {
+        await this.authRepository.rotateEmailTokensForUser(
+          user.id,
+          EmailTokenPurpose.RESET_PASSWORD,
+          new Date(),
+          client,
+        );
+        await this.authRepository.createEmailToken(
+          {
+            userId: user.id,
+            purpose: EmailTokenPurpose.RESET_PASSWORD,
+            tokenHash: sha256Hex(rawToken),
+            expiresAt: new Date(Date.now() + RESET_PASSWORD_TOKEN_TTL_MS),
+          },
+          client,
+        );
+      });
+      await this.sendResetPasswordEmail(user, rawToken);
+    }
+
+    return {
+      message:
+        'If an account exists for this email, a password reset link has been sent',
+    };
+  }
+
+  /**
+   * Consume a RESET_PASSWORD token, write the new hash and revoke every live
+   * session in ONE transaction — a stolen session must die with the reset, so
+   * the three writes can never commit apart. `count === 0` on the consume
+   * means the token was already used or expired: same 400 either way.
+   */
+  async resetPassword(dto: ResetPasswordDto) {
+    const record = await this.findEmailTokenByRaw(
+      dto.token,
+      EmailTokenPurpose.RESET_PASSWORD,
+    );
+
+    const passwordHash = await bcrypt.hash(dto.password, 10);
+    const now = new Date();
+    await this.authRepository.withTransaction(async (client) => {
+      const consumed = await this.authRepository.consumeEmailToken(
+        record.id,
+        EmailTokenPurpose.RESET_PASSWORD,
+        now,
+        client,
+      );
+      if (consumed.count === 0) throw invalidEmailToken();
+      // Consuming a reset token proves mailbox ownership — same stamp as
+      // verify-email, so a reset account is never left unverified.
+      await this.authRepository.markEmailVerified(record.userId, now, client);
+      await this.authRepository.updateUserPasswordHash(
+        record.userId,
+        passwordHash,
+        client,
+      );
+      await this.authRepository.revokeAllActiveTokensForUser(
+        record.userId,
+        client,
+      );
+    });
+
+    this.logger.log(`password reset: user=${record.userId}`);
+    return { message: 'Password reset successfully' };
   }
 
   async login(dto: LoginDto) {
@@ -100,13 +543,168 @@ export class AuthService {
       });
     }
 
-    const payload = {
-      sub: user.id,
-      role: user.role,
-    };
+    // After the password check on purpose: an unverified verdict must never
+    // leak to someone probing with a wrong password.
+    if (user.emailVerifiedAt === null) {
+      this.logger.warn(
+        `login refused: user=${user.id} reason=email_unverified`,
+      );
+      throw new AppException({
+        code: ERROR_CODES.EMAIL_NOT_VERIFIED,
+        message: 'Please verify your email before logging in',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
 
-    const accessToken = this.jwtService.sign(payload);
-    const refreshToken = this.generateRefreshToken();
+    this.logger.log(`login success: user=${user.id} email=${user.email}`);
+    return this.issueSession(user);
+  }
+
+  /**
+   * Google Sign-In (GIS credential flow). The FE posts the ID-token
+   * `credential`; we verify it against Google's JWKS (signature + iss +
+   * aud + exp) and require `email_verified === true`, then resolve the
+   * account in three steps:
+   *
+   * 1. `google_sub` match → that account logs in.
+   * 2. Email match on a verified, unlinked account → link `google_sub`,
+   *    password login keeps working.
+   * 3. Otherwise → create a USER account (random unusable password hash,
+   *    `emailVerifiedAt = now` — Google already proved the mailbox).
+   *
+   * Every path ends in the same access-token + refresh-cookie session as
+   * password login; a banned account is refused exactly like `login`.
+   */
+  async loginWithGoogle(dto: GoogleLoginDto) {
+    const audiences = this.googleAudiences();
+    if (audiences.length === 0) {
+      // Misconfiguration, not a bad credential — but the wire answer stays
+      // the same 401 so the endpoint never advertises its config state.
+      this.logger.error('google sign-in attempted but GOOGLE_CLIENT_ID* unset');
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid email or password',
+        status: HttpStatus.UNAUTHORIZED,
+      });
+    }
+
+    let identity;
+    try {
+      identity = await verifyGoogleIdToken(dto.credential, audiences);
+    } catch (error) {
+      this.logger.warn(
+        `google sign-in failed: ${error instanceof Error ? error.message : 'bad credential'}`,
+      );
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid email or password',
+        status: HttpStatus.UNAUTHORIZED,
+      });
+    }
+
+    if (!identity.emailVerified) {
+      this.logger.warn(
+        `google sign-in refused: sub=${identity.sub} unverified`,
+      );
+      throw new AppException({
+        code: ERROR_CODES.INVALID_CREDENTIALS,
+        message: 'Invalid email or password',
+        status: HttpStatus.UNAUTHORIZED,
+      });
+    }
+
+    let user = await this.authRepository.getUserByGoogleSub(identity.sub);
+
+    if (!user) {
+      const byEmail = await this.authRepository.getUserByEmail(identity.email);
+      if (byEmail) {
+        if (byEmail.googleSub && byEmail.googleSub !== identity.sub) {
+          // The mailbox belongs to a different Google identity — linking
+          // would let one Google account hijack another's login path.
+          this.logger.warn(
+            `google sign-in conflict: email=${identity.email} linked to another sub`,
+          );
+          throw new AppException({
+            code: ERROR_CODES.CONFLICT,
+            message: 'This email is linked to a different Google account',
+            status: HttpStatus.CONFLICT,
+          });
+        }
+        if (byEmail.emailVerifiedAt === null) {
+          // Linking stamps nothing on email_verified_at; an unverified
+          // password account must verify (or reset) before Google can join.
+          throw new AppException({
+            code: ERROR_CODES.EMAIL_NOT_VERIFIED,
+            message: 'Please verify your email before logging in',
+            status: HttpStatus.FORBIDDEN,
+          });
+        }
+        user = await this.authRepository.linkGoogleSub(
+          byEmail.id,
+          identity.sub,
+        );
+        this.logger.log(`google account linked: user=${byEmail.id}`);
+      } else {
+        user = await this.authRepository.createUser({
+          fullname: identity.name?.trim() || identity.email.split('@')[0],
+          email: identity.email,
+          // Random secret nobody knows — the account can never password-login
+          // until the owner sets one via forgot-password.
+          passwordHash: await bcrypt.hash(
+            crypto.randomBytes(32).toString('hex'),
+            10,
+          ),
+          googleSub: identity.sub,
+          role: 'USER',
+          emailVerifiedAt: new Date(),
+        });
+        this.logger.log(`google sign-in created user=${user.id}`);
+      }
+    }
+
+    if (user.status === 'banned') {
+      this.logger.warn(`google sign-in refused: user=${user.id} reason=banned`);
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
+
+    this.logger.log(`google sign-in success: user=${user.id}`);
+    return this.issueSession(user);
+  }
+
+  /**
+   * Allowed `aud` values for Google ID tokens: GOOGLE_CLIENT_ID plus any
+   * comma-separated extras in GOOGLE_CLIENT_IDS (staging/prod pairs).
+   */
+  private googleAudiences(): string[] {
+    const extra = this.configService.get<string>('GOOGLE_CLIENT_IDS') ?? '';
+    return [
+      ...new Set(
+        [
+          this.configService.get<string>('GOOGLE_CLIENT_ID'),
+          ...extra.split(','),
+        ]
+          .map((value) => value?.trim())
+          .filter((value): value is string => Boolean(value)),
+      ),
+    ];
+  }
+
+  /**
+   * Shared session mint for every credential path (password + Google):
+   * sign the access token, store the sha256 of a fresh refresh token and
+   * return the same wire shape `login` has always produced.
+   */
+  private async issueSession(user: {
+    id: string;
+    role: string;
+    [key: string]: unknown;
+  }) {
+    const accessToken = this.jwtService.sign({ sub: user.id, role: user.role });
+    const refreshToken = this.generateSecureToken();
 
     await this.authRepository.createRefreshToken({
       token: sha256Hex(refreshToken),
@@ -114,7 +712,6 @@ export class AuthService {
       expiresAt: this.computeRefreshTokenExpiry(),
     });
 
-    this.logger.log(`login success: user=${user.id} email=${user.email}`);
     return {
       accessToken,
       refreshToken,
@@ -156,7 +753,7 @@ export class AuthService {
 
     if (!token) throw new UnauthorizedException('Invalid refresh token');
 
-    const newRefreshToken = this.generateRefreshToken();
+    const newRefreshToken = this.generateSecureToken();
     const now = new Date();
 
     const rotation = await this.authRepository.withTransaction<RotationOutcome>(
@@ -284,6 +881,22 @@ export class AuthService {
     );
   }
 
+  /** Same nightly sweep for email tokens: expired or already-consumed rows are dead weight. */
+  @Cron(CronExpression.EVERY_DAY_AT_2AM)
+  async cleanupExpiredEmailTokens() {
+    await this.redisLock.withLock(
+      'cron:auth:cleanup-expired-email-tokens',
+      600_000, // 10 minutes TTL
+      async () => {
+        const { count } = await this.authRepository.deleteStaleEmailTokens(
+          new Date(),
+        );
+
+        this.logger.log(`cleanup: ${count} stale email tokens`);
+      },
+    );
+  }
+
   /**
    * Minimal account lookup for non-HTTP consumers (the notifications socket
    * gateway). A banned account answers `null`, same as a missing one — callers
@@ -297,7 +910,76 @@ export class AuthService {
     return { id: user.id, status: user.status };
   }
 
-  private generateRefreshToken(): string {
+  /**
+   * Raw token → stored row. Unknown hash and wrong purpose answer the same
+   * 400 — the endpoint must not reveal which half of the pair was wrong. The
+   * liveness check still happens inside the transaction via
+   * `consumeEmailToken`, so this read is only a lookup, never the guard.
+   */
+  private async findEmailTokenByRaw(
+    rawToken: string,
+    purpose: EmailTokenPurpose,
+  ) {
+    const record = await this.authRepository.getEmailTokenByHash(
+      sha256Hex(rawToken),
+    );
+    if (!record || record.purpose !== purpose) throw invalidEmailToken();
+    return record;
+  }
+
+  private async sendVerifyEmail(
+    user: { id: string; email: string; fullname: string },
+    rawToken: string,
+  ) {
+    const rendered = renderVerifyEmail(
+      {
+        name: user.fullname,
+        verificationUrl: `${this.feBaseUrl()}/verify-email?token=${rawToken}`,
+      },
+      AUTH_MAIL_LOCALE,
+    );
+    await this.deliverMail(user, rendered);
+  }
+
+  private async sendResetPasswordEmail(
+    user: { id: string; email: string; fullname: string },
+    rawToken: string,
+  ) {
+    const rendered = renderResetPassword(
+      {
+        name: user.fullname,
+        resetUrl: `${this.feBaseUrl()}/reset-password?token=${rawToken}`,
+      },
+      AUTH_MAIL_LOCALE,
+    );
+    await this.deliverMail(user, rendered);
+  }
+
+  /** A refused send is logged, never thrown — the owning flow already committed. */
+  private async deliverMail(
+    user: { id: string; email: string },
+    rendered: { subject: string; html: string; text: string },
+  ) {
+    const result = await this.mailService.sendEmail({
+      to: user.email,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    if (!result.success) {
+      this.logger.warn(
+        `mail send failed: user=${user.id} to=${user.email} error=${result.error}`,
+      );
+    }
+  }
+
+  private feBaseUrl(): string {
+    return (
+      this.configService.get<string>('FE_BASE_URL') ?? 'http://localhost:3000'
+    );
+  }
+
+  private generateSecureToken(): string {
     const array = new Uint8Array(32);
     crypto.getRandomValues(array);
     return Array.from(array, (byte) => byte.toString(16).padStart(2, '0')).join(

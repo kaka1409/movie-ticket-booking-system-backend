@@ -151,8 +151,6 @@ export class UsersRepository {
     return client.$executeRaw`SELECT pg_advisory_xact_lock(${ROLE_CHANGE_LOCK_KEY}::bigint)`;
   }
 
-  /** Conditional demote helper is NOT read-then-write — the service guards via countActiveAdmins inside one transaction. */
-
   /** Ban kills every live session of the account (hash = the stored token). */
   revokeRefreshTokensByUserId(
     userId: string,

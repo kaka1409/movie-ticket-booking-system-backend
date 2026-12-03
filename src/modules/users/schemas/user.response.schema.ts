@@ -9,6 +9,7 @@ const UserResponseRowSchema = z.object({
   dob: z.date().nullable(),
   avatarUrl: z.string().nullable(),
   role: z.string(),
+  emailVerifiedAt: z.date().nullable(),
 });
 
 export const UserResponseSchema = UserResponseRowSchema.transform((row) => ({
@@ -19,6 +20,7 @@ export const UserResponseSchema = UserResponseRowSchema.transform((row) => ({
   dob: row.dob,
   avatarUrl: row.avatarUrl,
   role: row.role,
+  emailVerified: row.emailVerifiedAt !== null,
 }));
 
 export type UserResponse = z.output<typeof UserResponseSchema>;

@@ -16,6 +16,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBody,
   ApiConsumes,
@@ -28,8 +29,11 @@ import { Public } from 'src/common/decorators/public';
 import { CurrentUser } from 'src/common/decorators/current-user';
 import { ReadAuthGuard } from 'src/common/guards/read-auth.guard';
 import { UsersService } from '../users.service';
+import { AuthService } from 'src/modules/auth/auth.service';
 import { UpdateUserDto } from '../dto/update-user.dto';
 import { SearchUserDto } from '../dto/search-user.dto';
+import { ChangePasswordDto } from '../dto/change-password.dto';
+import { ChangeEmailDto } from '../dto/change-email.dto';
 import type { AuthenticatedUser } from 'src/common/types/authenticated-user.type';
 import { AVATAR_MAX_UPLOAD_BYTES } from '../utils/normalize-avatar.util';
 
@@ -37,7 +41,10 @@ import { AVATAR_MAX_UPLOAD_BYTES } from '../utils/normalize-avatar.util';
 @ApiBearerAuth('JWT-auth')
 @Controller('user')
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly authService: AuthService,
+  ) {}
 
   @Get('search')
   @Public()
@@ -77,6 +84,45 @@ export class UsersController {
     @Body() updateUserDto: UpdateUserDto,
   ) {
     return this.usersService.updateUserById(user.id, updateUserDto);
+  }
+
+  // Both routes gate on bcrypt.compare of the current password — an
+  // online brute-force oracle, so they get the auth-route throttle.
+  @Patch('password')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({ summary: 'Change account password (revokes all sessions)' })
+  @ApiResponse({ status: 200, description: 'Password updated successfully' })
+  @ApiResponse({ status: 401, description: 'Current password is incorrect' })
+  changePassword(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangePasswordDto,
+  ) {
+    return this.authService.changePassword(user.id, dto);
+  }
+
+  @Patch('email')
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
+  @ApiOperation({
+    summary:
+      'Start an email change: mails a verification link to the new address',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Verification link sent to the new email address',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Password is incorrect',
+  })
+  @ApiResponse({
+    status: 409,
+    description: 'EMAIL_EXISTS — the new address is taken',
+  })
+  requestEmailChange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: ChangeEmailDto,
+  ) {
+    return this.authService.requestEmailChange(user.id, dto);
   }
 
   // ─── Avatar (declared before any `:id` route) ───────────────────

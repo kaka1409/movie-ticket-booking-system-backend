@@ -1,7 +1,7 @@
 import { UserResponseSchema } from './user.response.schema';
 
 describe('UserResponseSchema', () => {
-  it('renames fullname to name and strips credentials', () => {
+  it('renames fullname to name, maps emailVerified and strips credentials', () => {
     expect(
       UserResponseSchema.parse({
         id: 'u-1',
@@ -11,6 +11,7 @@ describe('UserResponseSchema', () => {
         dob: new Date('2000-01-09T00:00:00.000Z'),
         avatarUrl: null,
         role: 'USER',
+        emailVerifiedAt: new Date('2026-01-01T00:00:00.000Z'),
         passwordHash: 'must not leak',
         createdAt: new Date(),
       }),
@@ -22,10 +23,11 @@ describe('UserResponseSchema', () => {
       dob: new Date('2000-01-09T00:00:00.000Z'),
       avatarUrl: null,
       role: 'USER',
+      emailVerified: true,
     });
   });
 
-  it('passes nullable profile fields through untouched', () => {
+  it('reports an unverified account when emailVerifiedAt is null', () => {
     expect(
       UserResponseSchema.parse({
         id: 'u-2',
@@ -35,6 +37,7 @@ describe('UserResponseSchema', () => {
         dob: null,
         avatarUrl: 'https://img/x.png',
         role: 'ADMIN',
+        emailVerifiedAt: null,
       }),
     ).toEqual({
       id: 'u-2',
@@ -44,6 +47,7 @@ describe('UserResponseSchema', () => {
       dob: null,
       avatarUrl: 'https://img/x.png',
       role: 'ADMIN',
+      emailVerified: false,
     });
   });
 });

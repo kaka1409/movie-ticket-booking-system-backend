@@ -107,3 +107,40 @@ describe('validateEnv — VNPay gateway', () => {
     ).toThrow(/VNPAY_API_BASE_URL.*sandbox host|sandbox host.*VNPAY/s);
   });
 });
+
+describe('validateEnv — admin bootstrap group', () => {
+  const ADMIN_GROUP = {
+    ADMIN_EMAIL: 'root@prime.dev',
+    ADMIN_PASSWORD: 'Admin@123',
+    ADMIN_FULLNAME: 'Root Admin',
+  };
+
+  it('accepts a fully configured group', () => {
+    const env = validateEnv(baseEnv(ADMIN_GROUP));
+
+    expect(env.ADMIN_EMAIL).toBe(ADMIN_GROUP.ADMIN_EMAIL);
+  });
+
+  it('accepts the group being completely unset (no-op bootstrap)', () => {
+    const env = validateEnv(baseEnv());
+
+    expect(env.ADMIN_EMAIL).toBeUndefined();
+  });
+
+  it('refuses a partial group — every missing key is named', () => {
+    expect(() =>
+      validateEnv(baseEnv({ ADMIN_EMAIL: ADMIN_GROUP.ADMIN_EMAIL })),
+    ).toThrow(/ADMIN_PASSWORD.*required|ADMIN_FULLNAME.*required/s);
+  });
+
+  it('refuses an ADMIN_PASSWORD that fails the RegisterDto rules', () => {
+    expect(() =>
+      validateEnv(
+        baseEnv({
+          ...ADMIN_GROUP,
+          ADMIN_PASSWORD: 'weakpass',
+        }),
+      ),
+    ).toThrow(/ADMIN_PASSWORD/);
+  });
+});

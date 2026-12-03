@@ -150,6 +150,15 @@ const envSchema = z
       .optional()
       .default('true'),
     /**
+     * Demo escape hatch: skip the showtime start/end window at the gate so
+     * staff can rehearse QR check-in outside showtime hours. Both bounds are
+     * bypassed — never enable on a live deployment.
+     */
+    CHECKIN_WINDOW_BYPASS: z
+      .enum(['true', 'false'])
+      .optional()
+      .default('false'),
+    /**
      * Avatar object storage. `disabled` (the default) keeps a fresh clone
      * booting: the upload route answers 503 MEDIA_NOT_CONFIGURED instead of the
      * app refusing to start without credentials.
@@ -161,6 +170,60 @@ const envSchema = z
     CLOUDINARY_CLOUD_NAME: z.string().optional(),
     CLOUDINARY_API_KEY: z.string().optional(),
     CLOUDINARY_API_SECRET: z.string().optional(),
+    /**
+     * Transactional email. `disabled` (the default) logs the rendered mail and
+     * still reports success, so a fresh clone boots and dev flows work with no
+     * provider account.
+     */
+    EMAIL_PROVIDER: z
+      .enum(['disabled', 'resend'])
+      .optional()
+      .default('disabled'),
+    EMAIL_FROM: z
+      .string()
+      .optional()
+      .default('PrimeSeat <no-reply@primeseat.local>'),
+    RESEND_API_KEY: z.string().optional(),
+    RESEND_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .min(1_000)
+      .max(60_000)
+      .optional()
+      .default(10_000),
+    /**
+     * Inbox that receives contact-form notifications. Optional — empty means
+     * "store only": submissions still persist, the mail step is skipped.
+     */
+    ADMIN_NOTIFY_EMAIL: z
+      .string()
+      .optional()
+      .refine(
+        (value) => !value || z.email().safeParse(value).success,
+        'ADMIN_NOTIFY_EMAIL must be a valid email address',
+      ),
+    /**
+     * Optional admin bootstrap: all three set → the account is created (or
+     * promoted) as ADMIN on every boot; all unset → no-op. env validation
+     * enforces the all-or-nothing rule below.
+     */
+    ADMIN_EMAIL: z
+      .string()
+      .optional()
+      .refine(
+        (value) => !value || z.email().safeParse(value).success,
+        'ADMIN_EMAIL must be a valid email address',
+      ),
+    ADMIN_PASSWORD: z.string().optional(),
+    ADMIN_FULLNAME: z.string().optional(),
+    /**
+     * Google Sign-In (GIS credential flow). GOOGLE_CLIENT_ID is the primary
+     * OAuth client id — the ID token's `aud` must match it (or one of the
+     * comma-separated GOOGLE_CLIENT_IDS, e.g. a staging + prod pair).
+     * Unset → POST /auth/google rejects every credential.
+     */
+    GOOGLE_CLIENT_ID: z.string().optional(),
+    GOOGLE_CLIENT_IDS: z.string().optional(),
   })
   .superRefine((env, ctx) => {
     // A "live" deployment pointed at the sandbox host would look healthy while
@@ -204,6 +267,49 @@ const envSchema = z
           message: `${key} is required when MEDIA_STORAGE is "cloudinary"`,
         });
       }
+    }
+
+    // Same fail-fast rule as MEDIA_STORAGE: a chosen provider without its
+    // credential would only surface on the first send.
+    if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY is required when EMAIL_PROVIDER is "resend"',
+      });
+    }
+
+    // Admin bootstrap is all-or-nothing: a partial group would boot an
+    // account with a missing credential, which is worse than no bootstrap.
+    const adminKeys = [
+      'ADMIN_EMAIL',
+      'ADMIN_PASSWORD',
+      'ADMIN_FULLNAME',
+    ] as const;
+    const adminSet = adminKeys.filter((key) => env[key]);
+    if (adminSet.length > 0 && adminSet.length < adminKeys.length) {
+      for (const key of adminKeys) {
+        if (env[key]) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} is required when the ADMIN_* bootstrap group is set`,
+        });
+      }
+    }
+    // The seeded password must satisfy the same rules as RegisterDto —
+    // a weaker bootstrap credential would be a standing hole.
+    if (
+      env.ADMIN_PASSWORD &&
+      (!env.ADMIN_PASSWORD.match(/^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*])/) ||
+        env.ADMIN_PASSWORD.length < 8)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ADMIN_PASSWORD'],
+        message:
+          'ADMIN_PASSWORD must be at least 8 characters with one uppercase letter, one number and one special character',
+      });
     }
 
     if (env.PAYMENT_GATEWAY_MODE === 'simulated') {
