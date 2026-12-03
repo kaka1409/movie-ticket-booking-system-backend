@@ -137,6 +137,7 @@ export class CinemasRepository {
         id: true,
         name: true,
         nameVi: true,
+        seatColumnCount: true,
         cinemaId: true,
         cinema: { select: { id: true, name: true } },
         _count: { select: { showtimes: true, seats: true } },
@@ -243,6 +244,21 @@ export class CinemasRepository {
         })),
       });
     }
+  }
+
+  /**
+   * Persist the editor's grid width next to the layout swap — same transaction,
+   * so a room never carries segments under a stale column count.
+   */
+  setRoomSeatColumnCount(
+    roomId: string,
+    seatColumnCount: number | null,
+    client: Prisma.TransactionClient,
+  ) {
+    return client.room.update({
+      where: { id: roomId },
+      data: { seatColumnCount },
+    });
   }
 
   private readonly ADMIN_CINEMA_SELECT = {

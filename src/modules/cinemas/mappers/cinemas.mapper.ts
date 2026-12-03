@@ -61,6 +61,7 @@ interface AdminRoomIdentityRow {
   id: string;
   name: string;
   nameVi?: string | null;
+  seatColumnCount?: number | null;
   cinemaId: string;
   cinema?: { id: string; name: string } | null;
 }
@@ -95,6 +96,7 @@ export function mapAdminSeatLayout(
     id: room.id,
     name: room.name,
     nameVi: room.nameVi ?? null,
+    seatColumnCount: room.seatColumnCount ?? null,
     cinemaId: room.cinemaId,
     cinemaName: room.cinema?.name ?? '',
     rows: [...rows.values()],

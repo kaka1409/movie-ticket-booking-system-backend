@@ -5,6 +5,7 @@ const room = {
   id: 'room-1',
   name: 'Screen 1',
   nameVi: null,
+  seatColumnCount: 12,
   cinemaId: 'cinema-1',
   cinema: { id: 'cinema-1', name: 'PrimeSeat Thu Duc' },
 };
@@ -41,6 +42,7 @@ describe('mapAdminSeatLayout', () => {
       id: 'room-1',
       name: 'Screen 1',
       nameVi: null,
+      seatColumnCount: 12,
       cinemaId: 'cinema-1',
       cinemaName: 'PrimeSeat Thu Duc',
       rows: [

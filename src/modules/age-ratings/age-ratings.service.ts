@@ -96,8 +96,12 @@ export class AgeRatingsService {
     return ageRating;
   }
 
-  /** Ratings feed movie filters AND movie detail cards. */
+  /** Ratings feed movie filters/cards AND the ageRating label embedded in showtime payloads. */
   private invalidateAgeRatingNamespaces(): Promise<void> {
-    return this.cacheInvalidation.invalidateNamespaces('age-ratings', 'movies');
+    return this.cacheInvalidation.invalidateNamespaces(
+      'age-ratings',
+      'movies',
+      'showtimes',
+    );
   }
 }

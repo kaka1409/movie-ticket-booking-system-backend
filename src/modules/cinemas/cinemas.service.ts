@@ -269,6 +269,14 @@ export class CinemasService {
         seats,
         client,
       );
+      // The grid width travels with the layout: gaps are only meaningful next
+      // to the column count they were painted against. An omitted count resets
+      // to NULL (legacy render path) rather than keeping a stale value.
+      await this.cinemasRepository.setRoomSeatColumnCount(
+        roomId,
+        dto.seatColumnCount ?? null,
+        client,
+      );
     });
 
     await this.invalidateCinemaNamespaces();

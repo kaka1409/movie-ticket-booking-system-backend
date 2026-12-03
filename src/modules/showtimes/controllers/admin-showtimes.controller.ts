@@ -24,7 +24,7 @@ import { ScheduleDateDto } from '../dto/schedule-date.dto';
 import { ScheduleSummaryDto } from '../dto/schedule-summary.dto';
 import { ShowtimesService } from '../showtimes.service';
 
-/** Admin showtime writes — the whole surface lives under `/admin/showtimes`. */
+/** Admin showtime reads and writes — the whole surface lives under `/admin/showtimes`. */
 @ApiTags('Admin Showtimes')
 @UseInterceptors(CacheInterceptor)
 @Controller('admin/showtimes')

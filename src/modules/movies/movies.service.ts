@@ -391,7 +391,8 @@ export class MoviesService {
     }
   }
 
+  /** Movie title/poster/duration/ageRating are denormalised into showtime payloads too. */
   private async invalidateMovieNamespace(): Promise<void> {
-    await this.cacheInvalidation.invalidateNamespaces('movies');
+    await this.cacheInvalidation.invalidateNamespaces('movies', 'showtimes');
   }
 }

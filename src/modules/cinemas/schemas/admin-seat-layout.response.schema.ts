@@ -23,6 +23,8 @@ export const AdminSeatLayoutResponseSchema = z.object({
   id: z.string(),
   name: z.string(),
   nameVi: z.string().nullable(),
+  /** Editor grid width in seat columns; null = legacy layout, gaps unsupported. */
+  seatColumnCount: z.number().int().nullable(),
   cinemaId: z.string(),
   cinemaName: z.string(),
   rows: z.array(AdminSeatLayoutRowSchema),

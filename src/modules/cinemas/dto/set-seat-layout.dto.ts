@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -67,4 +68,17 @@ export class SetSeatLayoutDto {
   @ValidateNested({ each: true })
   @Type(() => SeatLayoutRowInputDto)
   rows?: SeatLayoutRowInputDto[];
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 40,
+    description:
+      'Editor grid width in seat columns (the aisle gutter is not a column); seat numbers run 1..N across it, so unpainted columns persist as gaps between segments',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(40)
+  seatColumnCount?: number;
 }

@@ -98,7 +98,7 @@ export class SeatHoldsService {
       .map(([seatId]) => seatId);
 
     // Every seat in one request shares a single deadline; read it from the
-    // first key rather than trusting a value written by an older version.
+    // first key.
     const firstOwnSeat = own.find(Boolean);
     if (!firstOwnSeat) return { seatIds: [], expiresAt: null };
 

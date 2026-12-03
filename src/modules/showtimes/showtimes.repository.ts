@@ -348,7 +348,7 @@ export class ShowtimesRepository {
       select: {
         id: true,
         roomId: true,
-        room: { select: { name: true, nameVi: true } },
+        room: { select: { name: true, nameVi: true, seatColumnCount: true } },
       },
     });
     if (!showtime) return null;

@@ -9,7 +9,11 @@ export class SeatsRepository {
   getShowtimeRoom(showtimeId: string) {
     return this.prisma.showtime.findUnique({
       where: { id: showtimeId },
-      select: { id: true, roomId: true },
+      select: {
+        id: true,
+        roomId: true,
+        room: { select: { seatColumnCount: true } },
+      },
     });
   }
 

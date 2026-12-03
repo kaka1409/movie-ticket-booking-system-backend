@@ -18,5 +18,7 @@ export interface AdminShowtimeSeatsResult {
   showtimeId: string;
   roomName: string;
   roomNameVi: string | null;
+  /** Room grid width; null = legacy layout saved before gap preservation. */
+  seatColumnCount: number | null;
   rows: AdminSeatRow[];
 }

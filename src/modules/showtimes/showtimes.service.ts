@@ -443,6 +443,7 @@ export class ShowtimesService {
       showtimeId: data.showtime.id,
       roomName: data.showtime.room.name,
       roomNameVi: data.showtime.room.nameVi,
+      seatColumnCount: data.showtime.room.seatColumnCount,
       rows: Array.from(rows.values()),
     };
   }

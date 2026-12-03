@@ -232,6 +232,7 @@ export class SeatsService {
     return {
       showtimeId,
       rows,
+      seatColumnCount: showtime.room.seatColumnCount,
       seatPrices,
       maxSeatsPerBooking: MAX_SEATS_PER_BOOKING,
       holdTtlSeconds: SEAT_HOLD_TTL_SECONDS,
