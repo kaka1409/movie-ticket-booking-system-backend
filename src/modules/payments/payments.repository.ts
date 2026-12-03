@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from 'src/database/prisma/prisma.service';
-import type { PaymentMethod, Prisma } from 'src/generated/prisma/client';
+import {
+  EmailMessageStatus,
+  type PaymentMethod,
+  type Prisma,
+} from 'src/generated/prisma/client';
 import type { DatabaseClient } from 'src/common/types/database-client.type';
 import { resolveSettlementIdentity } from 'src/common/utils/settlement-identity.util';
+import { ADMIN_REFUND_INCLUDE } from './mappers/admin-refund.mapper';
+import { ADMIN_RECONCILIATION_INCLUDE } from './mappers/admin-reconciliation.mapper';
 
 @Injectable()
 export class PaymentsRepository {
@@ -22,7 +28,6 @@ export class PaymentsRepository {
     });
   }
 
-  /** Admin table = same query, runtime `enabled` state is attached by the service. */
   getPaymentMethodOptionById(id: string) {
     return this.prisma.paymentMethodOption.findUnique({
       where: { id: id as PaymentMethod },
@@ -359,6 +364,43 @@ export class PaymentsRepository {
     });
   }
 
+  /**
+   * How `recipientId` acquired THIS ticket: the latest accepted transfer they
+   * received. Chains are legal (a settled deal leaves the ticket `active`), so
+   * a user can appear as recipient more than once — `updatedAt` order picks
+   * the deal whose charge they actually paid most recently, which is the one
+   * a forward transfer must refund.
+   */
+  getTicketAcquisitionTransfer(
+    ticketId: string,
+    recipientId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.ticketTransfer.findFirst({
+      where: { ticketId, recipientId, status: 'accepted' },
+      orderBy: { updatedAt: 'desc' },
+      select: { id: true, amount: true, settledPaymentId: true },
+    });
+  }
+
+  /**
+   * The charge that settled an accepted transfer deal — same identity rule as
+   * the booking flavour: `settledPaymentId` was stamped by the claim write,
+   * one successful charge is provable, several without a pointer is
+   * `resolved: false`. Never a timestamp guess.
+   */
+  async getTransferSettlementPaymentRow(
+    transferId: string,
+    settledPaymentId: string | null,
+    client: DatabaseClient = this.prisma,
+  ) {
+    const successful = await client.payment.findMany({
+      where: { transferId, kind: 'transfer', status: 'success' },
+      select: { id: true },
+    });
+    return resolveSettlementIdentity(settledPaymentId, successful);
+  }
+
   // ── Webhook / reconciliation path ────────────────────────────────────────
 
   /**
@@ -455,6 +497,21 @@ export class PaymentsRepository {
             amount: true,
             transactionRef: true,
             providerTransactionId: true,
+            // VNPay refund handles — the refund API needs both verbatim.
+            vnpTransactionNo: true,
+            vnpTransactionDate: true,
+            // Refund-status email: the payer is the recipient — for
+            // `kind='transfer'` charges that is the transfer's recipient,
+            // not the booking owner — and its ticket is the mail's CTA.
+            kind: true,
+            bookingId: true,
+            booking: {
+              select: {
+                userId: true,
+                ticket: { select: { id: true } },
+              },
+            },
+            transfer: { select: { recipientId: true } },
           },
         },
       },
@@ -517,9 +574,151 @@ export class PaymentsRepository {
     id: string,
     claimToken: string,
     data: Prisma.RefundUpdateManyMutationInput,
+    client: DatabaseClient = this.prisma,
   ) {
-    return this.prisma.refund.updateMany({
+    return client.refund.updateMany({
       where: { id, status: 'processing', claimToken },
+      data,
+    });
+  }
+
+  // ── Email outbox (booking e-tickets) ──────────────────────────────
+
+  /**
+   * Producer write: the EmailMessage row commits with the settle, so a crash
+   * after commit can never lose the e-ticket — the cron worker drains it.
+   */
+  createEmailMessage(
+    data: Prisma.EmailMessageUncheckedCreateInput,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.emailMessage.create({ data });
+  }
+
+  /**
+   * Everything the producer needs to snapshot the e-ticket payload, read
+   * inside the settle transaction: showtime wall clock + movie/room/cinema
+   * names + booked seat coordinates + SweetBox segments for the §4.1 label
+   * parity (`buildSeatLabel`). `totalPrice` is the amount actually paid.
+   */
+  getBookingEticketSource(
+    bookingId: string,
+    client: DatabaseClient = this.prisma,
+  ) {
+    return client.booking.findUnique({
+      where: { id: bookingId },
+      select: {
+        id: true,
+        totalPrice: true,
+        seats: {
+          select: {
+            seat: { select: { rowLabel: true, seatNumber: true } },
+          },
+        },
+        showtime: {
+          select: {
+            date: true,
+            startTime: true,
+            movie: { select: { title: true } },
+            room: {
+              select: {
+                name: true,
+                nameVi: true,
+                cinema: { select: { name: true } },
+                seatConfigs: {
+                  where: { seatType: { name: 'SweetBox' } },
+                  select: {
+                    rowLabel: true,
+                    segmentStart: true,
+                    segmentEnd: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  }
+
+  /**
+   * Messages the worker may act on: fresh `PENDING` rows plus `PROCESSING`
+   * rows whose claim went stale (`updated_at` is the lease timestamp — the
+   * claim write bumps it, so a crashed worker's row becomes claimable
+   * again). Oldest first so a backlog drains in order. The recipient address
+   * rides along so the worker never re-queries the user table.
+   */
+  getEligibleEmailMessages(staleBefore: Date, limit: number) {
+    return this.prisma.emailMessage.findMany({
+      where: {
+        OR: [
+          { status: EmailMessageStatus.PENDING },
+          {
+            status: EmailMessageStatus.PROCESSING,
+            updatedAt: { lt: staleBefore },
+          },
+        ],
+      },
+      orderBy: { createdAt: 'asc' },
+      take: limit,
+      include: { user: { select: { email: true } } },
+    });
+  }
+
+  /**
+   * Atomic claim — same contract as `claimRefund`: only a row still
+   * `PENDING` (or stale-`PROCESSING`) moves to `PROCESSING`, the claim mints
+   * a fresh `claimToken` (ownership fencing for every later resolve) and
+   * increments `attempts` HERE so a crash between claim and resolve still
+   * burns an attempt. Returns the AUTHORITATIVE post-claim `attempts`, read
+   * back inside the same transaction by the just-minted token.
+   */
+  async claimEmailMessage(id: string, staleBefore: Date, claimToken: string) {
+    return this.withTransaction(async (client) => {
+      const claimed = await client.emailMessage.updateMany({
+        where: {
+          id,
+          OR: [
+            { status: EmailMessageStatus.PENDING },
+            {
+              status: EmailMessageStatus.PROCESSING,
+              updatedAt: { lt: staleBefore },
+            },
+          ],
+        },
+        data: {
+          status: EmailMessageStatus.PROCESSING,
+          claimToken,
+          attempts: { increment: 1 },
+        },
+      });
+      if (claimed.count === 0) return { count: 0, attempts: null };
+      // The token was minted by THIS claim, so this read can only see our
+      // own write — the incremented counter is the claim's sequence number.
+      const row = await client.emailMessage.findFirst({
+        where: { id, claimToken },
+        select: { attempts: true },
+      });
+      return { count: 1, attempts: row?.attempts ?? null };
+    });
+  }
+
+  /**
+   * Write the attempt's outcome. Guarded by BOTH `PROCESSING` and the claim
+   * token: a row resolved, re-queued or re-claimed by a newer worker matches
+   * 0 rows — `count === 0` means lost ownership, never success.
+   */
+  resolveEmailMessage(
+    id: string,
+    claimToken: string,
+    data: Prisma.EmailMessageUpdateManyMutationInput,
+  ) {
+    return this.prisma.emailMessage.updateMany({
+      where: {
+        id,
+        status: EmailMessageStatus.PROCESSING,
+        claimToken,
+      },
       data,
     });
   }
@@ -568,6 +767,90 @@ export class PaymentsRepository {
         status: 'resolved',
         resolutionNote,
         resolvedAt: new Date(),
+      },
+    });
+  }
+
+  // ── Admin reconciliation queue ────────────────────────────────────────
+
+  /** Obligations filtered by status, oldest first — the operator queue. */
+  getAdminReconciliations({
+    where,
+    skip,
+    take,
+  }: {
+    where: Prisma.SettlementReconciliationWhereInput;
+    skip: number;
+    take: number;
+  }) {
+    return this.prisma.settlementReconciliation.findMany({
+      where,
+      orderBy: { createdAt: 'asc' },
+      skip,
+      take,
+      include: ADMIN_RECONCILIATION_INCLUDE,
+    });
+  }
+
+  countAdminReconciliations(where: Prisma.SettlementReconciliationWhereInput) {
+    return this.prisma.settlementReconciliation.count({ where });
+  }
+
+  getAdminReconciliationById(id: string) {
+    return this.prisma.settlementReconciliation.findUnique({
+      where: { id },
+      include: ADMIN_RECONCILIATION_INCLUDE,
+    });
+  }
+
+  // ── Admin refund table ────────────────────────────────────────────────
+
+  /** Refunds newest-first with the charge + booking-owner join. */
+  getAdminRefunds({
+    where,
+    skip,
+    take,
+  }: {
+    where: Prisma.RefundWhereInput;
+    skip: number;
+    take: number;
+  }) {
+    return this.prisma.refund.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take,
+      include: ADMIN_REFUND_INCLUDE,
+    });
+  }
+
+  countAdminRefunds(where: Prisma.RefundWhereInput) {
+    return this.prisma.refund.count({ where });
+  }
+
+  getAdminRefundById(id: string) {
+    return this.prisma.refund.findUnique({
+      where: { id },
+      include: ADMIN_REFUND_INCLUDE,
+    });
+  }
+
+  /**
+   * Operator retry of a terminally failed refund. Conditional on still-
+   * `failed` so a double-submit or a row the worker already re-claimed
+   * matches 0 rows — the service answers 409, never a silent rewrite.
+   * `attempts`/`claimToken`/`failureReason`/`completedAt` reset so the
+   * outbox worker treats the row as a fresh obligation.
+   */
+  retryFailedRefund(id: string) {
+    return this.prisma.refund.updateMany({
+      where: { id, status: 'failed' },
+      data: {
+        status: 'pending',
+        attempts: 0,
+        claimToken: null,
+        failureReason: null,
+        completedAt: null,
       },
     });
   }

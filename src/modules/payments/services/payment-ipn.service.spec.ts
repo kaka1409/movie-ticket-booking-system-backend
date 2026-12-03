@@ -82,6 +82,30 @@ function transferPaymentRow(overrides: Record<string, unknown> = {}) {
   });
 }
 
+/** The booking read the e-ticket outbox producer snapshots from. */
+function eticketSourceRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'b-1',
+    totalPrice: 125000,
+    seats: [
+      { seat: { rowLabel: 'A', seatNumber: 5 } },
+      { seat: { rowLabel: 'A', seatNumber: 6 } },
+    ],
+    showtime: {
+      date: new Date(Date.UTC(2026, 0, 15)),
+      startTime: new Date(Date.UTC(1970, 0, 1, 19, 30)),
+      movie: { title: 'Dune: Part Two' },
+      room: {
+        name: 'Screen 1',
+        nameVi: 'Phòng 1',
+        cinema: { name: 'PrimeSeat Landmark 81' },
+        seatConfigs: [{ rowLabel: 'I', segmentStart: 1, segmentEnd: 2 }],
+      },
+    },
+    ...overrides,
+  };
+}
+
 interface HarnessOptions {
   payment?: ReturnType<typeof paymentRow> | null;
   capturedCount?: number;
@@ -95,6 +119,11 @@ interface HarnessOptions {
   providerStatus?: GatewayStatus | null;
   /** Force what the webhook says, independent of the simulated signer. */
   ipnOutcome?: GatewayIpnOutcome;
+  /** Provider-native refund handles the forced webhook carries (VNPay). */
+  ipnRefundHandles?: {
+    transactionNo: string | null;
+    transactionDate: string | null;
+  };
   /** The transfer claim (`awaiting_payment` â†’ `accepted`) result. */
   transferClaimCount?: number;
   /** `null` = the ticket could no longer change hands (defensive unwind). */
@@ -105,6 +134,15 @@ interface HarnessOptions {
   latestTransferPayment?: ReturnType<typeof paymentRow> | null;
   liveTransferIntent?: ReturnType<typeof paymentRow> | null;
   originalBookingPayment?:
+    { resolved: true; payment: { id: string } | null } | { resolved: false };
+  /** The accepted transfer that delivered the ticket to the sender (`null` = bought it). */
+  acquisitionTransfer?: {
+    id: string;
+    amount: number;
+    settledPaymentId: string | null;
+  } | null;
+  /** Settlement identity of the sender's acquisition deal. */
+  acquisitionSettlement?:
     { resolved: true; payment: { id: string } | null } | { resolved: false };
 }
 
@@ -145,6 +183,13 @@ function harness(options: HarnessOptions = {}) {
       Promise<{ id: string }>,
       [Record<string, unknown>, unknown]
     >(() => Promise.resolve({ id: 'rec-1' })),
+    createEmailMessage: jest.fn<
+      Promise<{ id: string }>,
+      [Record<string, unknown>, unknown]
+    >(() => Promise.resolve({ id: 'em-1' })),
+    getBookingEticketSource: jest.fn<Promise<unknown>, [string, unknown?]>(() =>
+      Promise.resolve(eticketSourceRow()),
+    ),
     getBookingForOwner: jest.fn<
       Promise<{ id: string } | null>,
       [string, string]
@@ -175,6 +220,32 @@ function harness(options: HarnessOptions = {}) {
         options.originalBookingPayment === undefined
           ? { resolved: true, payment: { id: 'p-original' } }
           : options.originalBookingPayment,
+      ),
+    ),
+    getTicketAcquisitionTransfer: jest.fn<
+      Promise<{
+        id: string;
+        amount: number;
+        settledPaymentId: string | null;
+      } | null>,
+      [string, string, unknown?]
+    >(() =>
+      Promise.resolve(
+        options.acquisitionTransfer === undefined
+          ? null
+          : options.acquisitionTransfer,
+      ),
+    ),
+    getTransferSettlementPaymentRow: jest.fn<
+      Promise<
+        { resolved: true; payment: { id: string } | null } | { resolved: false }
+      >,
+      [string, string | null, unknown?]
+    >(() =>
+      Promise.resolve(
+        options.acquisitionSettlement === undefined
+          ? { resolved: true, payment: { id: 'p-acquisition' } }
+          : options.acquisitionSettlement,
       ),
     ),
     // â”€â”€ Transfer charge path â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
@@ -241,6 +312,7 @@ function harness(options: HarnessOptions = {}) {
             outcome: options.ipnOutcome,
             failReason: null,
             occurredAt: null,
+            refundHandles: options.ipnRefundHandles,
             raw: { source: 'test' },
           },
     refund: (input) => simulated.refund(input),
@@ -389,6 +461,98 @@ describe('PaymentIpnService.handleIpn', () => {
     expect(h.notifications.publishDelivered).toHaveBeenCalledWith([
       noticeFor('u-1'),
     ]);
+    // The e-ticket outbox row commits in the same transaction, snapshotting
+    // everything the mail worker needs (it never re-queries business rows).
+    expect(h.billing.getBookingEticketSource).toHaveBeenCalledWith(
+      'b-1',
+      expect.anything(),
+    );
+    expect(h.billing.createEmailMessage).toHaveBeenCalledWith(
+      {
+        userId: 'u-1',
+        bookingId: 'b-1',
+        kind: 'booking_eticket',
+        payload: {
+          movieTitle: 'Dune: Part Two',
+          cinemaName: 'PrimeSeat Landmark 81',
+          roomName: 'Phòng 1', // nameVi wins for the 'vn' render
+          seatLabels: ['A5', 'A6'],
+          showtimeDate: '2026-01-15',
+          showtimeStart: '19:30',
+          totalAmount: 125000,
+          ticketId: 't-1',
+          bookingId: 'b-1',
+          bookingReference: ORDER_ID,
+        },
+      },
+      expect.anything(),
+    );
+  });
+
+  it('persists the VNPay refund handles inside the capture transaction', async () => {
+    const h = harness({
+      payment: paymentRow({
+        method: 'vnpay',
+        // The documented transaction date is the pay request's vnp_CreateDate,
+        // recovered verbatim from the persisted pay URL.
+        payUrl:
+          'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Command=pay&vnp_CreateDate=20261022100500&vnp_SecureHash=abc',
+      }),
+      ipnOutcome: 'success',
+      ipnRefundHandles: {
+        transactionNo: '14000001',
+        transactionDate: '20261022101530', // vnp_PayDate — only a fallback
+      },
+    });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    const captureData = h.billing.capturePayment.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(captureData.vnpTransactionNo).toBe('14000001');
+    expect(captureData.vnpTransactionDate).toBe('20261022100500');
+  });
+
+  it('falls back to the IPN pay date when the pay URL carries no create date', async () => {
+    const h = harness({
+      payment: paymentRow({ method: 'vnpay', payUrl: null }),
+      ipnOutcome: 'success',
+      ipnRefundHandles: {
+        transactionNo: '14000001',
+        transactionDate: '20261022101530',
+      },
+    });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    const captureData = h.billing.capturePayment.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(captureData.vnpTransactionNo).toBe('14000001');
+    expect(captureData.vnpTransactionDate).toBe('20261022101530');
+  });
+
+  it('never writes VNPay handles for other gateways', async () => {
+    const h = harness({
+      payment: paymentRow({ method: 'momo' }),
+      ipnOutcome: 'success',
+      ipnRefundHandles: {
+        transactionNo: '14000001',
+        transactionDate: '20261022101530',
+      },
+    });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    const captureData = h.billing.capturePayment.mock.calls[0][1] as Record<
+      string,
+      unknown
+    >;
+    expect(captureData).not.toHaveProperty('vnpTransactionNo');
+    expect(captureData).not.toHaveProperty('vnpTransactionDate');
   });
 
   it('acks a replayed webhook without settling twice', async () => {
@@ -401,6 +565,8 @@ describe('PaymentIpnService.handleIpn', () => {
     expect(h.tickets.issueTicketForPaidBooking).not.toHaveBeenCalled();
     expect(h.notifications.notifyPaymentSuccessWithin).not.toHaveBeenCalled();
     expect(h.notifications.publishDelivered).not.toHaveBeenCalled();
+    // A replayed capture never reaches the settled branch — no e-ticket row.
+    expect(h.billing.createEmailMessage).not.toHaveBeenCalled();
   });
 
   it('refunds a twin charge when another attempt already paid the booking', async () => {
@@ -420,6 +586,8 @@ describe('PaymentIpnService.handleIpn', () => {
       expect.anything(),
     );
     expect(h.tickets.issueTicketForPaidBooking).not.toHaveBeenCalled();
+    // The money was refunded, not settled — no e-ticket may be enqueued.
+    expect(h.billing.createEmailMessage).not.toHaveBeenCalled();
   });
 
   it('captures a late success and queues the refund instead of losing the money', async () => {
@@ -838,6 +1006,203 @@ describe('PaymentIpnService â€” transfer charges', () => {
       expect.anything(),
     );
     expect(h.billing.createSettlementReconciliation).not.toHaveBeenCalled();
+  });
+
+  it('refunds the sender’s own transfer charge on hop 2 (B→C), not the booking payment again', async () => {
+    // A bought the ticket; A→B settled (A was refunded the booking charge);
+    // now B→C settles. B paid `pay-b1` to receive the ticket — THAT is the
+    // rail the refund must land on. Refunding `p-original` (A's booking
+    // charge) again would pay A twice and leave B unpaid.
+    const h = harness({
+      payment: transferPaymentRow({
+        transfer: transferRow({
+          id: 'tr-2',
+          senderId: 'u-2',
+          recipientId: 'u-3',
+        }),
+      }),
+      acquisitionTransfer: {
+        id: 'tr-1',
+        amount: 125000,
+        settledPaymentId: 'pay-b1',
+      },
+      acquisitionSettlement: { resolved: true, payment: { id: 'pay-b1' } },
+    });
+
+    const outcome = await h.service.handleIpn('simulated', successPayload());
+
+    expect(outcome.settlement).toBe('transfer_settled');
+    // The acquisition lookup keys on (ticket, recipientId = senderId).
+    expect(h.billing.getTicketAcquisitionTransfer).toHaveBeenCalledWith(
+      't-1',
+      'u-2',
+      expect.anything(),
+    );
+    // Identity comes from the previous deal's settledPaymentId — never a
+    // timestamp guess — and the booking rail is never touched.
+    expect(h.billing.getTransferSettlementPaymentRow).toHaveBeenCalledWith(
+      'tr-1',
+      'pay-b1',
+      expect.anything(),
+    );
+    expect(h.billing.getBookingSettlementPaymentRow).not.toHaveBeenCalled();
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({
+        paymentId: 'pay-b1',
+        amount: 125000,
+        reason: 'transfer_settlement',
+      }),
+      expect.anything(),
+    );
+    expect(h.billing.createSettlementReconciliation).not.toHaveBeenCalled();
+  });
+
+  it('refunds the immediate sender’s charge on a longer chain (A→B→C→D)', async () => {
+    // C acquired the ticket from B's deal (`tr-2`, paid `pay-c1`) and now
+    // sends it to D. Each hop refunds the sender's OWN most recent charge.
+    const h = harness({
+      payment: transferPaymentRow({
+        transfer: transferRow({
+          id: 'tr-3',
+          senderId: 'u-3',
+          recipientId: 'u-4',
+        }),
+      }),
+      acquisitionTransfer: {
+        id: 'tr-2',
+        amount: 125000,
+        settledPaymentId: 'pay-c1',
+      },
+      acquisitionSettlement: { resolved: true, payment: { id: 'pay-c1' } },
+    });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    expect(h.billing.getTicketAcquisitionTransfer).toHaveBeenCalledWith(
+      't-1',
+      'u-3',
+      expect.anything(),
+    );
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: 'pay-c1' }),
+      expect.anything(),
+    );
+  });
+
+  it('refunds a re-acquired buyer’s transfer charge, not the booking charge', async () => {
+    // Edge: the ORIGINAL buyer (booking.userId = u-1) sent the ticket away and
+    // later received it BACK through a transfer — their most recent payment
+    // is that transfer charge, so acquisition wins over the buyer shortcut.
+    const h = harness({
+      payment: transferPaymentRow({
+        transfer: transferRow({
+          id: 'tr-9',
+          senderId: 'u-1',
+          recipientId: 'u-4',
+        }),
+      }),
+      acquisitionTransfer: {
+        id: 'tr-8',
+        amount: 125000,
+        settledPaymentId: 'pay-back',
+      },
+      acquisitionSettlement: { resolved: true, payment: { id: 'pay-back' } },
+    });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: 'pay-back' }),
+      expect.anything(),
+    );
+    expect(h.billing.getBookingSettlementPaymentRow).not.toHaveBeenCalled();
+  });
+
+  it('keeps the booking rail for hop 1 when the sender never received the ticket', async () => {
+    const h = harness({ payment: transferPaymentRow() });
+
+    await h.service.handleIpn('simulated', successPayload());
+
+    // u-1 is the booking payer AND has no accepted incoming transfer — the
+    // acquisition probe runs (chains make "buyer" alone insufficient) but
+    // answers null, so the booking settlement charge stays the target.
+    expect(h.billing.getTicketAcquisitionTransfer).toHaveBeenCalledWith(
+      't-1',
+      'u-1',
+      expect.anything(),
+    );
+    expect(h.billing.getBookingSettlementPaymentRow).toHaveBeenCalled();
+    expect(h.billing.createRefund).toHaveBeenCalledWith(
+      expect.objectContaining({ paymentId: 'p-original' }),
+      expect.anything(),
+    );
+  });
+
+  it('refuses to guess when the sender’s acquisition deal identity is ambiguous', async () => {
+    const h = harness({
+      payment: transferPaymentRow({
+        transfer: transferRow({
+          id: 'tr-2',
+          senderId: 'u-2',
+          recipientId: 'u-3',
+        }),
+      }),
+      acquisitionTransfer: {
+        id: 'tr-1',
+        amount: 125000,
+        settledPaymentId: null,
+      },
+      acquisitionSettlement: { resolved: false },
+    });
+
+    await expect(
+      h.service.handleIpn('simulated', successPayload()),
+    ).rejects.toMatchObject({
+      code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+    });
+
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transferId: 'tr-2',
+        reason: 'ambiguous_settlement_identity',
+        status: 'pending',
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('records sender_settlement_unresolved when a non-buyer sender has no acquisition deal', async () => {
+    // Data corruption: u-2 sends a ticket they never verifiably paid for.
+    // Falling back to the booking payment would refund the ORIGINAL buyer a
+    // second time — fail closed into the operator queue instead.
+    const h = harness({
+      payment: transferPaymentRow({
+        transfer: transferRow({
+          id: 'tr-2',
+          senderId: 'u-2',
+          recipientId: 'u-3',
+        }),
+      }),
+      acquisitionTransfer: null,
+    });
+
+    await expect(
+      h.service.handleIpn('simulated', successPayload()),
+    ).rejects.toMatchObject({
+      code: ERROR_CODES.SETTLEMENT_IDENTITY_UNRESOLVED,
+    });
+
+    expect(h.billing.createRefund).not.toHaveBeenCalled();
+    expect(h.billing.getBookingSettlementPaymentRow).not.toHaveBeenCalled();
+    expect(h.billing.createSettlementReconciliation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        transferId: 'tr-2',
+        reason: 'sender_settlement_unresolved',
+        status: 'pending',
+      }),
+      expect.anything(),
+    );
   });
 
   it('refunds the recipient when the ticket can no longer change hands', async () => {

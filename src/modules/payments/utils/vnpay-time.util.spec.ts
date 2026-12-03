@@ -1,4 +1,8 @@
-import { formatVnpayDateTime, parseVnpayDateTime } from './vnpay-time.util';
+import {
+  formatVnpayDateTime,
+  parseVnpayDateTime,
+  readVnpayCreateDate,
+} from './vnpay-time.util';
 
 describe('vnpay-time.util', () => {
   it('formats an instant as yyyyMMddHHmmss in GMT+7', () => {
@@ -32,5 +36,26 @@ describe('vnpay-time.util', () => {
     expect(() => formatVnpayDateTime(new Date('nope'))).toThrow(
       /invalid date/i,
     );
+  });
+});
+
+describe('readVnpayCreateDate', () => {
+  it('recovers vnp_CreateDate from a persisted pay URL', () => {
+    const payUrl =
+      'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Version=2.1.0&vnp_Command=pay&vnp_TmnCode=DEMOV210&vnp_CreateDate=20261022100500&vnp_SecureHash=abc';
+    expect(readVnpayCreateDate(payUrl)).toBe('20261022100500');
+  });
+
+  it('returns null for absent, malformed or non-stamp values', () => {
+    expect(readVnpayCreateDate(null)).toBeNull();
+    expect(readVnpayCreateDate(undefined)).toBeNull();
+    expect(readVnpayCreateDate('')).toBeNull();
+    expect(readVnpayCreateDate('not-a-url')).toBeNull();
+    expect(
+      readVnpayCreateDate('https://x.vn/pay?vnp_CreateDate=not-a-date'),
+    ).toBeNull();
+    expect(
+      readVnpayCreateDate('https://x.vn/pay?vnp_TmnCode=DEMOV210'),
+    ).toBeNull();
   });
 });

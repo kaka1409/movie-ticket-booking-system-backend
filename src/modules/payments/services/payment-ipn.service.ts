@@ -23,6 +23,8 @@ import type { GatewayStatus } from '../interfaces/gateway-status.interface';
 import type { PaymentGateway } from '../interfaces/payment-gateway.interface';
 import type { PaymentOutcome } from '../interfaces/payment-outcome.interface';
 import type { PaymentSettlement } from '../types/payment-settlement.type';
+import { toBookingETicketPayload } from '../utils/booking-eticket.util';
+import { readVnpayCreateDate } from '../utils/vnpay-time.util';
 import { SimulatedGateway } from '../gateways/simulated.gateway';
 import type { SimulatedOutcome } from '../types/simulated-outcome.type';
 import { TicketsService } from '../../tickets/services/tickets.service';
@@ -51,6 +53,14 @@ interface CaptureInput {
   amount: number;
   paidAt: Date | null;
   raw: Record<string, unknown>;
+  /**
+   * Provider-native refund handles from the webhook (VNPay populates this;
+   * other gateways leave it unset). Persisted verbatim for the refund API.
+   */
+  refundHandles?: {
+    transactionNo: string | null;
+    transactionDate: string | null;
+  };
 }
 
 interface DeclineInput {
@@ -139,6 +149,7 @@ export class PaymentIpnService {
           amount: ipn.amount,
           paidAt: ipn.occurredAt,
           raw: ipn.raw,
+          refundHandles: ipn.refundHandles,
         })
       : this.declineCharge(payment, {
           providerTransactionId: ipn.providerTransactionId,
@@ -339,6 +350,7 @@ export class PaymentIpnService {
             paidAt: input.paidAt ?? now,
             ipnReceivedAt: now,
             rawIpn: input.raw as Prisma.InputJsonValue,
+            ...this.vnpayCaptureFields(payment, input),
           },
           client,
         );
@@ -366,6 +378,30 @@ export class PaymentIpnService {
               userId: payment.booking.userId,
               ticketId: ticket.id,
             });
+          // The e-ticket email is an outbox row in the SAME transaction: it
+          // exists iff the booking actually settled — a replayed capture or
+          // a late duplicate that loses `settled.count === 0` never reaches
+          // this branch, so it can never enqueue a second e-ticket.
+          const eticketSource =
+            await this.paymentsRepository.getBookingEticketSource(
+              payment.bookingId,
+              client,
+            );
+          if (eticketSource) {
+            await this.paymentsRepository.createEmailMessage(
+              {
+                userId: payment.booking.userId,
+                bookingId: payment.bookingId,
+                kind: 'booking_eticket',
+                payload: toBookingETicketPayload(
+                  eticketSource,
+                  ticket.id,
+                  payment.transactionRef ?? payment.bookingId,
+                ),
+              },
+              client,
+            );
+          }
           return {
             settlement: 'settled' as const,
             refundId: null,
@@ -453,6 +489,7 @@ export class PaymentIpnService {
             paidAt: input.paidAt ?? now,
             ipnReceivedAt: now,
             rawIpn: input.raw as Prisma.InputJsonValue,
+            ...this.vnpayCaptureFields(payment, input),
           },
           client,
         );
@@ -579,12 +616,19 @@ export class PaymentIpnService {
 
   /**
    * The platform must never hold two payments for one ticket: once the
-   * recipient's charge is captured, the sender's original booking payment is
-   * refunded in full. Same transaction, so the debt is recorded exactly once.
+   * recipient's charge is captured, the sender is refunded in full on the
+   * charge THEY paid. Same transaction, so the debt is recorded exactly once.
+   *
+   * Who the sender is decides the rail: the booking payer gets the booking
+   * settlement charge back; a re-seller (chains are legal — a settled deal
+   * leaves the ticket `active`) gets THEIR transfer settlement charge back.
+   * Resolving to the original booking payment on every hop would refund the
+   * first buyer twice and leave every later sender unpaid.
    *
    * `unresolved` means the settlement payment cannot be identified — either
-   * several successful charges with no explicit settler, or (through manual
-   * DB surgery) none at all. NO refund row is created — picking an arbitrary
+   * several successful charges with no explicit settler, no acquisition deal
+   * on record for a non-buyer sender, or (through manual DB surgery) no
+   * successful charge at all. NO refund row is created — picking an arbitrary
    * payment could pay the wrong rail — the obligation is persisted as a
    * reconciliation record in THIS transaction, and the caller surfaces the
    * operational error after commit.
@@ -594,26 +638,53 @@ export class PaymentIpnService {
     transferId: string,
     client: Prisma.TransactionClient,
   ): Promise<{ refundId: string | null; unresolved: boolean }> {
+    const transfer = payment.transfer;
+    // Acquisition first, exactly like `TicketRefundService.refundTicket`:
+    // whoever the sender is, the charge they paid MOST RECENTLY for this
+    // ticket is the refund rail — a buyer who re-acquired through a transfer
+    // paid a transfer charge last, not the booking charge.
+    const acquisition = transfer
+      ? await this.paymentsRepository.getTicketAcquisitionTransfer(
+          transfer.ticketId,
+          transfer.senderId,
+          client,
+        )
+      : null;
+    const senderIsBuyer =
+      !!transfer && transfer.senderId === payment.booking.userId;
+
     // The settlement identity, not "latest successful": a late duplicate
     // charge is successful too, and refunding it would pay the wrong rail.
-    const lookup = await this.paymentsRepository.getBookingSettlementPaymentRow(
-      payment.bookingId,
-      client,
-    );
+    const lookup = acquisition
+      ? await this.paymentsRepository.getTransferSettlementPaymentRow(
+          acquisition.id,
+          acquisition.settledPaymentId,
+          client,
+        )
+      : senderIsBuyer
+        ? await this.paymentsRepository.getBookingSettlementPaymentRow(
+            payment.bookingId,
+            client,
+          )
+        : ({ resolved: false } as const);
     if (!lookup.resolved) {
       // No Refund row — picking an arbitrary payment could pay the wrong
       // rail. Instead the obligation is persisted as a reconciliation record
       // in THIS transaction, so the debt is durable audit, not a log line.
       // `transferId` is unique: a replayed settlement cannot duplicate it.
+      const reason =
+        transfer && !senderIsBuyer && !acquisition
+          ? 'sender_settlement_unresolved'
+          : 'ambiguous_settlement_identity';
       this.logger.error(
-        `transfer settled with unresolvable booking settlement identity: transfer=${transferId} booking=${payment.bookingId}`,
+        `transfer settled with unresolvable sender settlement identity: transfer=${transferId} booking=${payment.bookingId} reason=${reason}`,
       );
       await this.paymentsRepository.createSettlementReconciliation(
         {
           transferId,
           bookingId: payment.bookingId,
           paymentId: payment.id,
-          reason: 'ambiguous_settlement_identity',
+          reason,
           status: 'pending',
         },
         client,
@@ -670,6 +741,34 @@ export class PaymentIpnService {
       client,
     );
     return refund.id;
+  }
+
+  /**
+   * VNPay refund handles (`vnp_transaction_no`/`vnp_transaction_date`),
+   * written only for `method = 'vnpay'` — every other gateway leaves the
+   * columns untouched rather than overwriting them with null. The refund API
+   * requires BOTH the gateway transaction number and the transaction
+   * datetime, and neither is derivable after the fact.
+   *
+   * `vnpTransactionDate` prefers the `vnp_CreateDate` recovered from the
+   * stored pay URL: the refund/querydr docs define the transaction date as
+   * the pay request's create date, and the persisted URL holds the exact
+   * value we signed. The IPN's `vnp_PayDate` (when the customer actually
+   * paid) is the fallback for rows whose URL is unreadable.
+   */
+  private vnpayCaptureFields(
+    payment: PaymentWithContext,
+    input: CaptureInput,
+  ): Prisma.PaymentUpdateManyMutationInput {
+    if (payment.method !== 'vnpay' || !input.refundHandles) return {};
+    const transactionNo = input.refundHandles.transactionNo;
+    const transactionDate =
+      readVnpayCreateDate(payment.payUrl) ??
+      input.refundHandles.transactionDate;
+    return {
+      ...(transactionNo ? { vnpTransactionNo: transactionNo } : {}),
+      ...(transactionDate ? { vnpTransactionDate: transactionDate } : {}),
+    };
   }
 
   /** Money refused. Only a still-live attempt is allowed to turn `failed`. */

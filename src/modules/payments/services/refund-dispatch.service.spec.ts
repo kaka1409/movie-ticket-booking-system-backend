@@ -23,8 +23,10 @@ type RefundStatus = 'pending' | 'processing' | 'succeeded' | 'failed';
 
 interface StoreRow {
   id: string;
+  paymentId: string;
   amount: number;
   status: RefundStatus;
+  reason: string | null;
   attempts: number;
   updatedAt: Date;
   claimToken: string | null;
@@ -38,14 +40,23 @@ interface StoreRow {
     amount: number;
     transactionRef: string | null;
     providerTransactionId: string | null;
+    vnpTransactionNo: string | null;
+    vnpTransactionDate: string | null;
+    bookingId: string;
+    booking: {
+      userId: string;
+      ticket: { id: string } | null;
+    };
   };
 }
 
 function storeRow(overrides: Partial<StoreRow> = {}): StoreRow {
   return {
     id: 'r-1',
+    paymentId: 'pay-1',
     amount: 125000,
     status: 'pending',
+    reason: 'user_cancelled',
     attempts: 0,
     updatedAt: new Date(),
     claimToken: null,
@@ -59,6 +70,10 @@ function storeRow(overrides: Partial<StoreRow> = {}): StoreRow {
       amount: 125000,
       transactionRef: 'PS-ABCD1234',
       providerTransactionId: 'SIM-PS-ABCD1234',
+      vnpTransactionNo: null,
+      vnpTransactionDate: null,
+      bookingId: 'b-1',
+      booking: { userId: 'u-1', ticket: { id: 't-1' } },
     },
     ...overrides,
   };
@@ -76,8 +91,10 @@ const isEligible = (row: StoreRow, staleBefore: Date) =>
  * not a mock that always says yes.
  */
 function makeStore(rows: StoreRow[]) {
+  const emails: unknown[] = [];
   return {
     rows,
+    emails,
     getEligibleRefunds: jest.fn(
       (staleBefore: Date, limit: number): Promise<StoreRow[]> =>
         Promise.resolve(
@@ -140,6 +157,14 @@ function makeStore(rows: StoreRow[]) {
         return Promise.resolve({ count: 1 });
       },
     ),
+    // The terminal resolve runs inside withTransaction: the fake just hands
+    // the callback a client token the repo mocks ignore.
+    withTransaction: <T>(fn: (client: unknown) => Promise<T>) =>
+      fn({ __tx: true }),
+    createEmailMessage: jest.fn((data: unknown) => {
+      emails.push(data);
+      return Promise.resolve({ id: 'em-1' });
+    }),
   };
 }
 
@@ -229,6 +254,11 @@ describe('RefundDispatchService', () => {
         requestId: 'r-1',
         amount: 125000,
         description: 'PrimeSeat refund r-1',
+        providerRefs: {
+          transactionNo: null,
+          transactionDate: null,
+          originalAmount: 125000,
+        },
       },
     ]);
     // Claim-time accounting: one claim, one attempt, fenced by the token.
@@ -584,9 +614,7 @@ describe('RefundDispatchService', () => {
     const store = makeStore([
       storeRow({
         payment: {
-          id: 'p-1',
-          method: 'simulated',
-          amount: 125000,
+          ...storeRow().payment,
           transactionRef: null,
           providerTransactionId: null,
         },
@@ -615,6 +643,30 @@ describe('RefundDispatchService', () => {
     });
   });
 
+  it('carries the stored VNPay refund handles to the gateway', async () => {
+    const h = harness({
+      rows: [
+        storeRow({
+          payment: {
+            ...storeRow().payment,
+            method: 'vnpay',
+            providerTransactionId: '14000001',
+            vnpTransactionNo: '14000001',
+            vnpTransactionDate: '20261022100500',
+          },
+        }),
+      ],
+    });
+
+    await h.service.dispatchRefunds();
+
+    expect(h.refundCalls[0].providerRefs).toEqual({
+      transactionNo: '14000001',
+      transactionDate: '20261022100500',
+      originalAmount: 125000,
+    });
+  });
+
   it('processes every eligible refund in the batch', async () => {
     const store = makeStore([
       storeRow(),
@@ -626,5 +678,97 @@ describe('RefundDispatchService', () => {
 
     expect(h.refundCalls.map((call) => call.requestId)).toEqual(['r-1', 'r-2']);
     expect(store.rows.map((r) => r.status)).toEqual(['succeeded', 'succeeded']);
+  });
+
+  it('enqueues a refund_status email when the refund succeeds', async () => {
+    const store = makeStore([storeRow()]);
+    const h = harness({ store });
+
+    await h.service.dispatchRefunds();
+
+    expect(store.emails).toHaveLength(1);
+    const message = store.emails[0] as {
+      userId: string;
+      bookingId: string;
+      kind: string;
+      payload: Record<string, unknown>;
+    };
+    expect(message).toMatchObject({
+      userId: 'u-1',
+      bookingId: 'b-1',
+      kind: 'refund_status',
+    });
+    expect(message.payload).toMatchObject({
+      refundId: 'r-1',
+      paymentId: 'pay-1',
+      bookingId: 'b-1',
+      ticketId: 't-1',
+      amount: 125000,
+      outcome: 'succeeded',
+      reason: 'user_cancelled',
+      transactionRef: 'PS-ABCD1234',
+    });
+    expect(typeof message.payload.occurredAt).toBe('string');
+  });
+
+  it('enqueues refund_status with outcome failed when the provider refuses', async () => {
+    const store = makeStore([storeRow()]);
+    const h = harness({
+      store,
+      gateway: gatewayStub([], {
+        result: {
+          succeeded: false,
+          providerRefundId: null,
+          failureReason: 'insufficient balance',
+        },
+      }),
+    });
+
+    await h.service.dispatchRefunds();
+
+    expect(store.rows[0].status).toBe('failed');
+    expect(store.emails).toHaveLength(1);
+    const message = store.emails[0] as {
+      payload: Record<string, unknown>;
+    };
+    expect(message.payload).toMatchObject({
+      outcome: 'failed',
+      failureReason: 'insufficient balance',
+    });
+  });
+
+  it('enqueues refund_status when a terminal fail needs no provider call', async () => {
+    const store = makeStore([
+      storeRow({
+        payment: {
+          ...storeRow().payment,
+          transactionRef: null,
+          providerTransactionId: null,
+        },
+      }),
+    ]);
+    const h = harness({ store });
+
+    await h.service.dispatchRefunds();
+
+    expect(h.refundCalls).toHaveLength(0);
+    expect(store.emails).toHaveLength(1);
+    const message = store.emails[0] as {
+      payload: Record<string, unknown>;
+    };
+    expect(message.payload).toMatchObject({ outcome: 'failed' });
+  });
+
+  it('sends no email while the attempt is requeued pending', async () => {
+    const store = makeStore([storeRow()]);
+    const h = harness({
+      store,
+      gateway: gatewayStub([], { error: new Error('socket hangup') }),
+    });
+
+    await h.service.dispatchRefunds();
+
+    expect(store.rows[0].status).toBe('pending');
+    expect(store.emails).toHaveLength(0);
   });
 });

@@ -41,3 +41,22 @@ export function parseVnpayDateTime(
   const asUtc = Date.UTC(year, month - 1, day, hours, minutes, seconds);
   return new Date(asUtc - VNPAY_OFFSET_MS);
 }
+
+/**
+ * The refund/querydr API wants the ORIGINAL pay request's `vnp_CreateDate`
+ * (docs: "giống vnp_CreateDate của vnp_Command=pay"). We embed that exact
+ * value in the signed pay URL persisted on the payment row, so reading it
+ * back is precise — no clock math, no guessing. Null when the URL is absent,
+ * unparseable, or the param is not a `yyyyMMddHHmmss` stamp.
+ */
+export function readVnpayCreateDate(
+  payUrl: string | null | undefined,
+): string | null {
+  if (!payUrl) return null;
+  try {
+    const value = new URL(payUrl).searchParams.get('vnp_CreateDate');
+    return value && /^\d{14}$/.test(value) ? value : null;
+  } catch {
+    return null;
+  }
+}

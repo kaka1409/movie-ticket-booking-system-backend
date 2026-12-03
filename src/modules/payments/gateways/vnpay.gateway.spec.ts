@@ -1,6 +1,10 @@
 import { GatewaySignatureError } from '../errors/gateway-signature.error';
 import { VnpayGateway } from './vnpay.gateway';
 import { buildVnpaySignData, signVnpay } from '../utils/vnpay-signature.util';
+import {
+  buildVnpayRefundRequestSignData,
+  buildVnpayWebapiResponseSignData,
+} from '../utils/vnpay-webapi.util';
 
 // ESM-only module: only the type shape matters here.
 jest.mock('@nestjs/config', () => ({
@@ -18,6 +22,99 @@ const AMOUNT_X100 = '12500000';
 const ORDER_INFO = 'PrimeSeat booking PS-ABCD1234';
 const IPN_URL = 'https://api.example.com/api/v1/payments/ipn/vnpay';
 const REDIRECT_URL = 'https://app.example.com/booking/payment/p-1';
+const WEBAPI_URL =
+  'https://sandbox.vnpayment.vn/merchant_webapi/api/transaction';
+/** UUID-shaped refund id — sanitised to 32 alphanumerics for vnp_RequestId. */
+const REFUND_ID = '123e4567-e89b-42d3-a456-426614174000';
+const REFUND_REQUEST_ID = '123e4567e89b42d3a456426614174000';
+const TRANSACTION_NO = '14000001';
+const TRANSACTION_DATE = '20261022100500';
+
+type FetchResponseStub = {
+  ok: boolean;
+  status: number;
+  json: () => Promise<unknown>;
+};
+
+type FetchMock = jest.Mock<Promise<FetchResponseStub>, [string, RequestInit]>;
+
+const realFetch = global.fetch;
+
+function mockFetch(
+  body: unknown,
+  init: { ok?: boolean; status?: number } = {},
+): FetchMock {
+  const response: FetchResponseStub = {
+    ok: init.ok ?? true,
+    status: init.status ?? 200,
+    json: () => Promise.resolve(body),
+  };
+  const mock = jest.fn<Promise<FetchResponseStub>, [string, RequestInit]>(() =>
+    Promise.resolve(response),
+  );
+  global.fetch = mock as unknown as typeof fetch;
+  return mock;
+}
+
+function sentJson(mock: FetchMock): Record<string, unknown> {
+  const body = mock.mock.calls[0][1].body;
+  if (typeof body !== 'string') {
+    throw new Error('request body was not a JSON string');
+  }
+  const parsed: unknown = JSON.parse(body);
+  if (typeof parsed !== 'object' || parsed === null) {
+    throw new Error('request body was not a JSON object');
+  }
+  return parsed as Record<string, unknown>;
+}
+
+/** A signed webapi refund response, the shape `merchant_webapi` returns. */
+function refundResponse(
+  overrides: Record<string, unknown> = {},
+): Record<string, unknown> {
+  const response: Record<string, unknown> = {
+    vnp_ResponseId: '20261129103000123',
+    vnp_Command: 'refund',
+    vnp_ResponseCode: '00',
+    vnp_Message: 'Success',
+    vnp_TmnCode: TMN_CODE,
+    vnp_TxnRef: TXN_REF,
+    vnp_Amount: AMOUNT_X100,
+    vnp_BankCode: 'NCB',
+    vnp_PayDate: '20261022103000',
+    vnp_TransactionNo: TRANSACTION_NO,
+    vnp_TransactionType: '02',
+    vnp_TransactionStatus: '00',
+    vnp_OrderInfo: ORDER_INFO,
+    ...overrides,
+  };
+  response.vnp_SecureHash = signVnpay(
+    buildVnpayWebapiResponseSignData(response),
+    HASH_SECRET,
+  );
+  return response;
+}
+
+function refundRequest(overrides: Record<string, unknown> = {}) {
+  return {
+    orderId: ORDER_ID,
+    providerTransactionId: TRANSACTION_NO,
+    requestId: REFUND_ID,
+    amount: AMOUNT,
+    description: 'PrimeSeat refund r-1',
+    providerRefs: {
+      transactionNo: TRANSACTION_NO,
+      transactionDate: TRANSACTION_DATE,
+      originalAmount: AMOUNT,
+    },
+    ...overrides,
+  };
+}
+
+afterEach(() => {
+  global.fetch = realFetch;
+  jest.restoreAllMocks();
+});
 
 function gateway(overrides: Record<string, string> = {}): VnpayGateway {
   const env: Record<string, string> = {
@@ -146,6 +243,11 @@ describe('VnpayGateway', () => {
       // 20261022101530 GMT+7 -> 03:15:30 UTC.
       expect(ipn.occurredAt?.toISOString()).toBe('2026-10-22T03:15:30.000Z');
       expect(ipn.raw.vnp_TxnRef).toBe(TXN_REF);
+      // Refund handles ride along verbatim for the settle path to persist.
+      expect(ipn.refundHandles).toEqual({
+        transactionNo: '14000001',
+        transactionDate: '20261022101530',
+      });
     });
 
     it('maps a documented refusal to failure with a fail reason', () => {
@@ -208,22 +310,140 @@ describe('VnpayGateway', () => {
     });
   });
 
-  describe('queryStatus / refund', () => {
-    it('answers "no conclusive result" — the original transaction date is not recoverable', async () => {
+  describe('queryStatus', () => {
+    it('answers "no conclusive result" — nothing calls querydr for VNPay', async () => {
       await expect(gateway().queryStatus()).resolves.toBeNull();
     });
+  });
 
-    it('refuses the refund as a business failure, not a transport error', async () => {
-      const refund = await gateway().refund({
-        orderId: ORDER_ID,
-        providerTransactionId: '14000001',
-        requestId: 'refund-1',
-        amount: AMOUNT,
-        description: 'refund',
+  describe('refund', () => {
+    it('posts a signed refund request to the merchant webapi', async () => {
+      const fetchMock = mockFetch(refundResponse());
+
+      const result = await gateway().refund(refundRequest());
+
+      expect(fetchMock.mock.calls[0][0]).toBe(WEBAPI_URL);
+      expect(fetchMock.mock.calls[0][1].method).toBe('POST');
+      expect(fetchMock.mock.calls[0][1].headers).toMatchObject({
+        'Content-Type': 'application/json',
       });
-      expect(refund.succeeded).toBe(false);
-      expect(refund.providerRefundId).toBeNull();
-      expect(refund.failureReason).toMatch(/vnp_TransactionDate/);
+
+      const body = sentJson(fetchMock);
+      expect(body.vnp_Command).toBe('refund');
+      expect(body.vnp_Version).toBe('2.1.0');
+      expect(body.vnp_TmnCode).toBe(TMN_CODE);
+      expect(body.vnp_TransactionType).toBe('02');
+      expect(body.vnp_TxnRef).toBe(TXN_REF);
+      expect(body.vnp_Amount).toBe(AMOUNT_X100);
+      expect(body.vnp_TransactionNo).toBe(TRANSACTION_NO);
+      expect(body.vnp_TransactionDate).toBe(TRANSACTION_DATE);
+      expect(body.vnp_RequestId).toBe(REFUND_REQUEST_ID);
+      expect(body.vnp_CreateDate).toMatch(/^\d{14}$/);
+      expect(body.vnp_SecureHash).toMatch(/^[0-9a-f]{128}$/);
+
+      // The request signature must verify over the pipe-joined field list.
+      const { vnp_SecureHash, ...params } = body;
+      const expected = signVnpay(
+        buildVnpayRefundRequestSignData(
+          params as Parameters<typeof buildVnpayRefundRequestSignData>[0],
+        ),
+        HASH_SECRET,
+      );
+      expect(vnp_SecureHash).toBe(expected);
+
+      expect(result).toEqual({
+        succeeded: true,
+        providerRefundId: TRANSACTION_NO,
+        failureReason: null,
+      });
+    });
+
+    it('uses the partial refund type when the amount is below the charge', async () => {
+      // VNPay echoes the refund amount it processed — a partial refund
+      // answers with the partial figure, not the original charge total.
+      const fetchMock = mockFetch(refundResponse({ vnp_Amount: '6250000' }));
+
+      await gateway().refund(
+        refundRequest({
+          amount: AMOUNT / 2,
+          providerRefs: {
+            transactionNo: TRANSACTION_NO,
+            transactionDate: TRANSACTION_DATE,
+            originalAmount: AMOUNT,
+          },
+        }),
+      );
+
+      expect(sentJson(fetchMock).vnp_TransactionType).toBe('03');
+      expect(sentJson(fetchMock).vnp_Amount).toBe('6250000');
+    });
+
+    it('reports a provider refusal as a value, not an exception', async () => {
+      mockFetch(
+        refundResponse({
+          vnp_ResponseCode: '91',
+          vnp_Message: 'Transaction not found',
+        }),
+      );
+
+      await expect(gateway().refund(refundRequest())).resolves.toEqual({
+        succeeded: false,
+        providerRefundId: null,
+        failureReason: 'VNPay refund refused (code=91): Transaction not found',
+      });
+    });
+
+    it('throws on code 94 so the outbox requeues the in-flight refund', async () => {
+      mockFetch(
+        refundResponse({
+          vnp_ResponseCode: '94',
+          vnp_Message: 'Refund request already processing',
+        }),
+      );
+
+      await expect(gateway().refund(refundRequest())).rejects.toThrow(/94/);
+    });
+
+    it('fails locally when the stored transaction handles are missing', async () => {
+      const fetchMock = mockFetch(refundResponse());
+
+      const result = await gateway().refund(
+        refundRequest({ providerRefs: undefined }),
+      );
+
+      expect(result.succeeded).toBe(false);
+      expect(result.failureReason).toMatch(/vnp_transaction_no/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('rejects an unsigned or tampered refund response', async () => {
+      const response = refundResponse();
+      response.vnp_ResponseCode = '91'; // tampered after signing
+      mockFetch(response);
+
+      await expect(gateway().refund(refundRequest())).rejects.toThrow(
+        GatewaySignatureError,
+      );
+    });
+
+    it('rejects a signed response whose echo does not match the request', async () => {
+      mockFetch(refundResponse({ vnp_Amount: '99999999' }));
+
+      await expect(gateway().refund(refundRequest())).rejects.toThrow(
+        /echoes do not match/,
+      );
+    });
+
+    it('throws on transport failure so the outbox retries', async () => {
+      const failing = jest.fn<
+        Promise<FetchResponseStub>,
+        [string, RequestInit]
+      >(() => Promise.reject(new Error('ECONNREFUSED')));
+      global.fetch = failing as unknown as typeof fetch;
+
+      await expect(gateway().refund(refundRequest())).rejects.toThrow(
+        /unreachable/,
+      );
     });
   });
 });

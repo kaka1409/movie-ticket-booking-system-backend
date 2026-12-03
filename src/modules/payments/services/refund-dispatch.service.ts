@@ -6,6 +6,7 @@ import { RedisLockService } from 'src/integrations/redis/redis-lock.service';
 import { PaymentsRepository } from '../payments.repository';
 import { PaymentGatewayRegistry } from '../gateways/gateway.registry';
 import type { GatewayRefundRequest } from '../interfaces/gateway-refund-request.interface';
+import { toRefundStatusPayload } from '../utils/refund-status.util';
 
 /** Row shape `getEligibleRefunds` returns: the obligation plus its charge. */
 type EligibleRefund = Prisma.RefundGetPayload<{
@@ -17,6 +18,17 @@ type EligibleRefund = Prisma.RefundGetPayload<{
         amount: true;
         transactionRef: true;
         providerTransactionId: true;
+        vnpTransactionNo: true;
+        vnpTransactionDate: true;
+        kind: true;
+        bookingId: true;
+        booking: {
+          select: {
+            userId: true;
+            ticket: { select: { id: true } };
+          };
+        };
+        transfer: { select: { recipientId: true } };
       };
     };
   };
@@ -105,10 +117,9 @@ export class RefundDispatchService {
     if (attempt > RefundDispatchService.MAX_ATTEMPTS) {
       // Crash- or error-looped row: end it terminally WITHOUT another
       // provider call. Still token-guarded — a newer owner may exist.
-      const resolved = await this.resolve(refund.id, claimToken, {
+      const resolved = await this.resolveTerminal(refund, claimToken, {
         status: 'failed',
         failureReason: `refund attempts exhausted (${attempt})`,
-        completedAt: new Date(),
       });
       if (resolved) {
         this.logger.error(
@@ -123,7 +134,7 @@ export class RefundDispatchService {
       // No provider order id means no refund request can ever be built —
       // permanent, retrying cannot invent one.
       await this.fail(
-        refund.id,
+        refund,
         claimToken,
         'payment has no transactionRef to refund',
       );
@@ -135,7 +146,7 @@ export class RefundDispatchService {
     const gateway = this.gatewayRegistry.getGateway(payment.method);
     if (!gateway) {
       await this.fail(
-        refund.id,
+        refund,
         claimToken,
         `no adapter configured for method "${payment.method}"`,
       );
@@ -150,16 +161,22 @@ export class RefundDispatchService {
       requestId: refund.id,
       amount: Math.round(Number(refund.amount)),
       description: `PrimeSeat refund ${refund.id}`,
+      // Provider-native handles stored on the charge: VNPay's refund API
+      // needs the original transaction number + date (and the charge amount
+      // picks full vs partial refund type); other gateways ignore this.
+      providerRefs: {
+        transactionNo: payment.vnpTransactionNo,
+        transactionDate: payment.vnpTransactionDate,
+        originalAmount: Math.round(Number(payment.amount)),
+      },
     };
 
     try {
       const result = await gateway.refund(request);
-      const now = new Date();
-      const resolved = await this.resolve(refund.id, claimToken, {
+      const resolved = await this.resolveTerminal(refund, claimToken, {
         status: result.succeeded ? 'succeeded' : 'failed',
         providerRefundId: result.providerRefundId,
         failureReason: result.failureReason,
-        completedAt: now,
       });
       if (!resolved) return; // lease was re-claimed mid-call; newer owner wins
       if (result.succeeded) {
@@ -213,11 +230,69 @@ export class RefundDispatchService {
     return true;
   }
 
-  private fail(refundId: string, claimToken: string, failureReason: string) {
-    return this.resolve(refundId, claimToken, {
+  /**
+   * Terminal outcome (`succeeded`/`failed`): the refund flip and its
+   * `refund_status` EmailMessage commit in ONE transaction — the mail
+   * obligation exists iff the state change did, and a lost claim writes
+   * neither. Requeues (`pending`) stay on plain `resolve`: no mail is owed
+   * until the outcome is known.
+   */
+  private async resolveTerminal(
+    refund: EligibleRefund,
+    claimToken: string,
+    outcome: {
+      status: 'succeeded' | 'failed';
+      providerRefundId?: string | null;
+      failureReason?: string | null;
+    },
+  ): Promise<boolean> {
+    const payment = refund.payment;
+    const now = new Date();
+    return this.paymentsRepository.withTransaction(async (client) => {
+      const result = await this.paymentsRepository.resolveRefund(
+        refund.id,
+        claimToken,
+        {
+          status: outcome.status,
+          providerRefundId: outcome.providerRefundId ?? null,
+          failureReason: outcome.failureReason ?? null,
+          completedAt: now,
+        },
+        client,
+      );
+      if (result.count === 0) {
+        this.logger.warn(
+          `refund resolve lost ownership (row re-claimed or resolved): refund=${refund.id}`,
+        );
+        return false;
+      }
+      // The payer, not the booking owner: a `transfer` charge was paid by
+      // the deal's recipient, so the refund mail goes to them.
+      const recipientId =
+        payment.kind === 'transfer'
+          ? (payment.transfer?.recipientId ?? payment.booking.userId)
+          : payment.booking.userId;
+      await this.paymentsRepository.createEmailMessage(
+        {
+          userId: recipientId,
+          bookingId: payment.bookingId,
+          kind: 'refund_status',
+          payload: toRefundStatusPayload(refund, outcome, now),
+        },
+        client,
+      );
+      return true;
+    });
+  }
+
+  private fail(
+    refund: EligibleRefund,
+    claimToken: string,
+    failureReason: string,
+  ) {
+    return this.resolveTerminal(refund, claimToken, {
       status: 'failed',
       failureReason,
-      completedAt: new Date(),
     });
   }
 }

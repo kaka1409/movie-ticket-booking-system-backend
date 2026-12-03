@@ -146,3 +146,96 @@ describe('PaymentsRepository settlement reconciliation queries', () => {
     expect(data.resolvedAt).toBeInstanceOf(Date);
   });
 });
+
+describe('PaymentsRepository transfer settlement lookups', () => {
+  function makeLookupRepository(options: {
+    acquisition?: Record<string, unknown> | null;
+    successfulTransferPayments?: { id: string }[];
+  }) {
+    const calls: { findFirst?: unknown; findMany?: unknown } = {};
+    const client = {
+      ticketTransfer: {
+        findFirst: (args: Record<string, unknown>) => {
+          calls.findFirst = args;
+          return Promise.resolve(options.acquisition ?? null);
+        },
+      },
+      payment: {
+        findMany: (args: Record<string, unknown>) => {
+          calls.findMany = args;
+          return Promise.resolve(options.successfulTransferPayments ?? []);
+        },
+      },
+    };
+    const repository = new PaymentsRepository({} as PrismaService);
+    return { repository, client, calls };
+  }
+
+  it('finds the latest accepted deal that delivered the ticket to the sender', async () => {
+    const { repository, client, calls } = makeLookupRepository({
+      acquisition: { id: 'tr-1', amount: 125000, settledPaymentId: 'pay-1' },
+    });
+
+    const deal = await repository.getTicketAcquisitionTransfer(
+      't-1',
+      'u-2',
+      client as never,
+    );
+
+    expect(deal).toEqual({
+      id: 'tr-1',
+      amount: 125000,
+      settledPaymentId: 'pay-1',
+    });
+    expect(calls.findFirst).toMatchObject({
+      where: { ticketId: 't-1', recipientId: 'u-2', status: 'accepted' },
+      orderBy: { updatedAt: 'desc' },
+    });
+  });
+
+  it('resolves the transfer settlement by settledPaymentId, never by timestamp', async () => {
+    const { repository, client, calls } = makeLookupRepository({
+      successfulTransferPayments: [{ id: 'pay-a' }, { id: 'pay-b' }],
+    });
+
+    const lookup = await repository.getTransferSettlementPaymentRow(
+      'tr-1',
+      'pay-b',
+      client as never,
+    );
+
+    expect(lookup).toEqual({ resolved: true, payment: { id: 'pay-b' } });
+    expect(calls.findMany).toEqual({
+      where: { transferId: 'tr-1', kind: 'transfer', status: 'success' },
+      select: { id: true },
+    });
+  });
+
+  it('fails closed when several successful charges have no settler', async () => {
+    const { repository, client } = makeLookupRepository({
+      successfulTransferPayments: [{ id: 'pay-a' }, { id: 'pay-b' }],
+    });
+
+    const lookup = await repository.getTransferSettlementPaymentRow(
+      'tr-1',
+      null,
+      client as never,
+    );
+
+    expect(lookup).toEqual({ resolved: false });
+  });
+
+  it('resolves a single successful charge with no pointer', async () => {
+    const { repository, client } = makeLookupRepository({
+      successfulTransferPayments: [{ id: 'pay-a' }],
+    });
+
+    const lookup = await repository.getTransferSettlementPaymentRow(
+      'tr-1',
+      null,
+      client as never,
+    );
+
+    expect(lookup).toEqual({ resolved: true, payment: { id: 'pay-a' } });
+  });
+});
