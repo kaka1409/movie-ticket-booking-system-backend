@@ -32,7 +32,7 @@ pnpm infra:start                  # Postgres on :9000 + Redis on :9001 (coexists
 cp .env.example .env.local          # configure database URL + JWT secret
 # Edit .env.local with your actual DATABASE_URL (user/db must match POSTGRES_*)
 pnpm prisma generate                # generate Prisma Client
-pnpm prisma migrate dev           # apply all migrations (creates 35 tables)
+pnpm prisma migrate dev           # apply all migrations (creates 39 tables)
 pnpm run start:dev                  # start dev server on port 8080
 ```
 
@@ -160,7 +160,7 @@ src/
 
 Schema reference: [`docs/database.md`](docs/database.md) — table inventory, FK/restore order, unique constraints, status vocabularies.
 
-- 35 tables (user, refresh_token, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, movie_research_candidate, movie_research_run, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment_method, payment, ticket, ticket_transfer, ticket_modification, refund, review, review_vote, wishlist, notification, idempotency_key)
+- 39 tables (user, refresh_token, email_token, email_message, movie, genre, movie_genre, format, age_rating, cast_member, movie_cast, movie_research_candidate, movie_research_run, cinema, room, seat_type, seat, room_seat_config, showtime, booking, booking_seat, seat_reservation, combo, booking_combo, food_item, booking_food, payment_method, payment, ticket, ticket_transfer, ticket_modification, refund, settlement_reconciliation, review, review_vote, wishlist, notification, idempotency_key)
 - Paid transfer is whole-ticket: `ticket_transfer` carries `amount` (the booking total frozen at offer time) and `payment_expires_at`; the recipient's charge is a `payment` row with `kind = 'transfer'` + `transfer_id`. There is no seat-subset table and no snack flag.
 - `format` and `age_rating` are real lookups (`showtime.format_id` / `movie.age_rating_id` FKs) seeded with `2D`/`IMAX`/`4DX` and `P`/`PG-13`/`R`/`NC-17`; `GET /movies` filters by name (`?format=IMAX&ageRating=PG-13`)
 - Demo data (36 movies, 6 cinemas / 30 rooms, 750 showtimes, 4 combos, 8 food items — dump snapshot 2026-10-21) — full pg_dump backup: `prisma/sql/backup.sql`
@@ -178,6 +178,10 @@ All endpoints use `/api/v1/` prefix. Full request/response contracts: [`docs/api
 | Auth          | POST               | `/api/v1/auth/login`                            | No                     | Login — returns accessToken + user, sets httpOnly `refreshToken` cookie                                                                                       |
 | Auth          | POST               | `/api/v1/auth/refresh`                          | No                     | Rotate refresh cookie → new accessToken + user                                                                                                                |
 | Auth          | POST               | `/api/v1/auth/logout`                           | No                     | Revoke refresh token, clear cookie                                                                                                                            |
+| Auth          | POST               | `/api/v1/auth/verify-email`                     | No                     | Consume VERIFY_EMAIL token → stamp `email_verified_at` (400 `EMAIL_TOKEN_INVALID`)                                                                            |
+| Auth          | POST               | `/api/v1/auth/resend-verification`              | No                     | Always 200; rotates + resends verify mail for unverified accounts                                                                                            |
+| Auth          | POST               | `/api/v1/auth/forgot-password`                  | No                     | Always 200; emails a RESET_PASSWORD link                                                                                                                      |
+| Auth          | POST               | `/api/v1/auth/reset-password`                   | No                     | Consume token + set password + revoke all sessions in one tx                                                                                                  |
 | User          | GET                | `/api/v1/user`                                  | JWT                    | Get current user profile                                                                                                                                      |
 | User          | PATCH              | `/api/v1/user`                                  | JWT                    | Update current user profile                                                                                                                                   |
 | User          | GET                | `/api/v1/user/search`                           | Bearer/cookie          | Transfer recipient lookup by exact email (query: email) — 404 for unknown/self                                                                                |

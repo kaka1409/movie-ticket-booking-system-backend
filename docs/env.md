@@ -41,11 +41,44 @@ VNPAY_HASH_SECRET=""
 VNPAY_ENABLED="false"                  # sales switch only — webhooks/sync still resolve the adapter
 VNPAY_HTTP_TIMEOUT_MS=10000
 
+# Transactional email (verified/reset links, booking e-tickets).
+# `disabled` logs the rendered mail and still reports success — dev flows work
+# with no provider. `resend` fails fast at boot without RESEND_API_KEY.
+EMAIL_PROVIDER="disabled"                 # disabled | resend
+EMAIL_FROM="PrimeSeat <no-reply@primeseat.local>"
+RESEND_API_KEY=""                         # required when EMAIL_PROVIDER=resend
+RESEND_TIMEOUT_MS=10000
+
+# Support inbox: POST /contact stores the row always; when set, a
+# notification mail goes to this mailbox (unset/empty = store-only).
+ADMIN_NOTIFY_EMAIL=""
+
+# Optional admin bootstrap — all-or-nothing (env validation fails boot on a
+# partial group). When all three are set, the account is created — or an
+# existing one promoted — as role=ADMIN with emailVerifiedAt=now() on every
+# boot; the env password is re-applied each time (bcrypt, never logged).
+# ADMIN_PASSWORD must satisfy the register rules (8+, upper, digit, special).
+ADMIN_EMAIL=""
+ADMIN_PASSWORD=""
+ADMIN_FULLNAME=""
+
+# Google Sign-In (GIS button → POST /auth/google). GOOGLE_CLIENT_ID is the
+# OAuth client id the ID token's `aud` must match; GOOGLE_CLIENT_IDS is an
+# optional comma-separated list of extra accepted audiences (staging/prod).
+# Both unset → /auth/google rejects every credential with 401.
+GOOGLE_CLIENT_ID=""
+GOOGLE_CLIENT_IDS=""
+
 # AI assisted movie discovery (optional until configured)
 TMDB_API_KEY="your-tmdb-api-key"
 OPENROUTER_API_KEY="your-openrouter-api-key"
 OPENROUTER_MODEL="openai/gpt-4o-mini"
 MOVIE_RESEARCH_ENABLED="true"
+
+# Demo only: "true" skips the showtime start/end window at the check-in gate
+# (staff QR rehearsal outside showtime hours). Default "false" — never enable
+# on a live deployment.
+CHECKIN_WINDOW_BYPASS="false"
 ```
 
 Convention: `.env.example` (committed, template) and `.env.local` (gitignored, actual values). Postgres container credentials live in `.env.local` (gitignored, filled in by hand — placeholders only in `.env.example`) and must match the user/database in `DATABASE_URL`; compose fails fast when they are missing. Never commit real secrets. Every variable is validated at boot by `env.validation.ts` — a missing/invalid one fails startup instead of surfacing later.

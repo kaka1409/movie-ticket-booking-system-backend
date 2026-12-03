@@ -29,7 +29,7 @@ src/
   config/env.validation.ts   zod schema - boot fails fast on invalid env
   database/prisma/           @Global PrismaModule + PrismaService (PrismaPg adapter, session TZ=UTC)
   generated/prisma/          generated client (committed)
-  integrations/redis/        seat holds + response cache (email/qr/vnpay are placeholders)
+  integrations/              generic plumbing only: mail/ (SMTP + templates), media/ (storage), redis/ (holds + cache)
   modules/<domain>/          one folder per domain (auth, movies, showtimes, bookings, payments, tickets, ...)
 ```
 

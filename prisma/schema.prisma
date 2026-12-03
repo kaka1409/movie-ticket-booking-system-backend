@@ -123,6 +123,35 @@ enum IdempotencyStatus {
   completed
 }
 
+/// Purpose of an `EmailToken`: verify the address at register, or prove mailbox
+/// ownership for a password reset. Member names are the wire strings.
+enum EmailTokenPurpose {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+  /// Prove ownership of a NEW address during an email change: consuming the
+  /// token rewrites `user.email` to `email_token.new_email`, not just the
+  /// verified stamp.
+  VERIFY_NEW_EMAIL
+}
+
+/// Outbox lifecycle for `EmailMessage` (booking e-tickets). Uppercase members
+/// mirror the dispatch states; the worker claims via `claimToken` fencing.
+enum EmailMessageStatus {
+  PENDING
+  PROCESSING
+  SUCCEEDED
+  FAILED
+}
+
+/// Lifecycle of a `ContactMessage`: `NEW` on submit, then an operator moves it
+/// through READ/REPLIED/CLOSED. One-way only — there is no reply thread.
+enum ContactMessageStatus {
+  NEW
+  READ
+  REPLIED
+  CLOSED
+}
+
 // ─── User ──────────────────────────────────────────
 
 /// Account lifecycle beside `role`: `banned` rejects login/refresh (the user
@@ -148,6 +177,12 @@ model User {
   avatarPublicId String?       @map("avatar_public_id")
   role          UserRole       @default(USER)
   status        UserStatus     @default(active)
+  /// NULL = unverified. Backfilled to `created_at` for pre-existing accounts;
+  /// login rejects NULL (hard gate), so the backfill is what keeps them usable.
+  emailVerifiedAt DateTime?    @map("email_verified_at") @db.Timestamptz
+  /// Google account subject (`sub` claim) for GIS sign-in. NULL = password-only
+  /// account; unique so one Google identity can never own two rows.
+  googleSub      String?       @unique @map("google_sub")
   refreshTokens RefreshToken[]
   createdAt     DateTime       @default(now()) @map("created_at") @db.Timestamptz
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -163,8 +198,94 @@ model User {
   idempotencyKeys     IdempotencyKey[]
   ticketModifications TicketModification[] @relation("TicketModifier")
   reviewVotes         ReviewVote[]
+  emailTokens         EmailToken[]
+  emailMessages       EmailMessage[]
+  contactMessages     ContactMessage[]
 
   @@map("user")
+}
+
+// ─── Email Token ───────────────────────────────────
+// Single-use, purpose-scoped proof that the user controls `user.email`.
+// Only the sha256 of the raw token is stored — the raw value exists solely in
+// the emailed link, so a DB read can never mint a usable token.
+
+model EmailToken {
+  id        String            @id @default(uuid()) @db.Uuid
+  userId    String            @map("user_id") @db.Uuid
+  purpose   EmailTokenPurpose
+  tokenHash String            @unique @map("token_hash")
+  /// Target address for VERIFY_NEW_EMAIL tokens only — NULL for the other
+  /// purposes, which always act on the account's current email.
+  newEmail  String?           @map("new_email")
+  expiresAt DateTime          @map("expires_at") @db.Timestamptz
+  usedAt    DateTime?         @map("used_at") @db.Timestamptz
+  createdAt DateTime          @default(now()) @map("created_at") @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@map("email_token")
+}
+
+// ─── Email Message (outbox) ────────────────────────
+// Durable queue for async mail (booking e-tickets): the row commits with the
+// business write, a cron worker claims it with `claimToken` fencing and calls
+// the transport after commit. `payload` snapshots everything the template
+// needs so the worker never re-queries business tables.
+
+model EmailMessage {
+  id        String             @id @default(uuid()) @db.Uuid
+  userId    String             @map("user_id") @db.Uuid
+  bookingId String?            @map("booking_id") @db.Uuid
+  /// Open string like `Notification.type` ('booking_eticket'); the worker
+  /// resolves the template from it.
+  kind      String
+  payload   Json
+  status    EmailMessageStatus @default(PENDING)
+  /// Dispatch attempts, counted at CLAIM time; a stale `updated_at` on
+  /// PROCESSING is the crash-recovery lease (same shape as `refund`).
+  attempts  Int                @default(0)
+  /// Ownership fencing: every claim mints a fresh token and every resolve is
+  /// conditional on it.
+  claimToken String?           @map("claim_token") @db.Uuid
+  providerMessageId String?    @map("provider_message_id")
+  failureReason   String?      @map("failure_reason")
+  createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime           @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+  completedAt DateTime?        @map("completed_at") @db.Timestamptz
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  booking Booking? @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("email_message")
+}
+
+// ─── Contact Message ───────────────────────────────
+// One-way support inbox: a visitor submits name/email/subject/message, the
+// row is stored and a notification mail goes to the admin mailbox
+// (`ADMIN_NOTIFY_EMAIL`). There is deliberately no reply thread — the admin
+// answers from their own email client. `userId` links the sender when the
+// endpoint ever sits behind auth; today it stays NULL (public submit).
+
+model ContactMessage {
+  id        String               @id @default(uuid()) @db.Uuid
+  name      String?
+  email     String
+  subject   String
+  message   String               @db.Text
+  status    ContactMessageStatus @default(NEW)
+  userId    String?              @map("user_id") @db.Uuid
+  createdAt DateTime             @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt DateTime             @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@map("contact_message")
 }
 
 model RefreshToken {
@@ -259,10 +380,15 @@ model MovieResearchCandidate {
   status          String   @default("pending")
   importedMovieId String?  @unique @map("imported_movie_id") @db.Uuid
   importedMovie   Movie?   @relation(fields: [importedMovieId], references: [id], onDelete: SetNull)
+  // The run that FIRST discovered this candidate; later runs refresh the row
+  // but must not overwrite it (upsertCandidate excludes it from `update`).
+  runId           String?  @map("run_id") @db.Uuid
+  run             MovieResearchRun? @relation(fields: [runId], references: [id], onDelete: SetNull)
   discoveredAt    DateTime @default(now()) @map("discovered_at") @db.Timestamptz
   updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   @@index([status, releaseDate])
+  @@index([runId])
   @@map("movie_research_candidate")
 }
 
@@ -276,6 +402,8 @@ model MovieResearchRun {
   error          String?  @db.Text
   startedAt      DateTime @default(now()) @map("started_at") @db.Timestamptz
   finishedAt     DateTime? @map("finished_at") @db.Timestamptz
+
+  candidates     MovieResearchCandidate[]
 
   @@index([startedAt])
   @@map("movie_research_run")
@@ -402,6 +530,10 @@ model Room {
   cinemaId String @map("cinema_id") @db.Uuid
   name     String
   nameVi   String? @map("name_vi")
+  // Grid width in seat columns; the editor's aisle gutter is NOT a column, so
+  // seat numbers run 1..seatColumnCount continuously across it. NULL = legacy
+  // layout (pre-gap-preservation) — consumers fall back to the old render path.
+  seatColumnCount Int? @map("seat_column_count")
 
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz
@@ -531,6 +663,7 @@ model Booking {
   ticket           Ticket?
   seatReservations SeatReservation[]
   settlementReconciliations SettlementReconciliation[]
+  emailMessages    EmailMessage[]
 
   @@index([userId, showtimeId])
   @@index([status, expiresAt])
@@ -704,6 +837,11 @@ model Payment {
   // are written, so "intent" is derived, never a second column.
   providerRequestId     String?   @map("provider_request_id")
   providerTransactionId String?   @map("provider_transaction_id")
+  /// VNPay refund handles, captured from the IPN at settle time: the refund
+  /// API requires BOTH the gateway transaction number and its creation
+  /// timestamp (`yyyyMMddHHmmss`, GMT+7) — neither is derivable later.
+  vnpTransactionNo   String?   @map("vnp_transaction_no")
+  vnpTransactionDate String?   @map("vnp_transaction_date")
   payUrl                String?   @map("pay_url") @db.Text
   qrPayload             String?   @map("qr_payload") @db.Text
   deeplink              String?   @db.Text

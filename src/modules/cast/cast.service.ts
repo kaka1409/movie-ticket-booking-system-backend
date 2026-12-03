@@ -174,8 +174,8 @@ export class CastService {
 
   /**
    * Resolves a movie-create cast payload into link rows: members are
-   * find-or-created by name (deduping the old nested-create behaviour), and
-   * `sortOrder` is the input index — lower first, matching cast display order.
+   * find-or-created by name, and `sortOrder` is the input index — lower
+   * first, matching cast display order.
    */
   async resolveCastRows(
     cast: { name: string; roleName?: string; imageUrl?: string }[],
@@ -192,7 +192,7 @@ export class CastService {
     return rows;
   }
 
-  // ─── MovieCast links (moved from MoviesService) ───────────────
+  // ─── MovieCast links ─────────────────────────────────────────
 
   async getMovieCast(slug: string) {
     const movie = await this.requireMovieBySlug(slug);

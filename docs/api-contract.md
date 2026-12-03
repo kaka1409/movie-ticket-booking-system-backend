@@ -21,6 +21,7 @@ Authoritative reference for every HTTP endpoint the backend exposes outside the 
 - [10. Notifications](#10-notifications-3-endpoints)
 - [11. Realtime (Socket.IO)](#11-realtime-socketio)
 - [12. Admin management](#12-admin-management-crud-surface)
+- [13. Contact](#13-contact)
 - [Maintenance](#maintenance)
 
 ---
@@ -100,7 +101,16 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 
 ---
 
-## 1. Auth & User (6 endpoints)
+## 1. Auth & User (11 endpoints)
+
+> Email verification is a hard gate: `register` sends a verification mail and
+> `login` rejects accounts whose `emailVerifiedAt` is NULL with `403
+> EMAIL_NOT_VERIFIED`. Accounts predating the gate were backfilled
+> (`email_verified_at = created_at`) and are unaffected. Auth mail is sent
+> synchronously after the token row commits; the booking e-ticket goes through
+> the `email_message` outbox drained by `EmailDispatchService` (architecture §5).
+> All transactional mail renders in `vn` — `User` has no locale column and the
+> product is VN-first.
 
 ### `POST /api/v1/auth/register`
 
@@ -109,7 +119,7 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 | Auth | public                                                                                                                 |
 | Body | `fullname` (string, min 2) · `email` (valid email) · `phone` (required, VN format `0xxxxxxxxx` or `+84xxxxxxxxx`) · `password` (min 8, ≥1 uppercase, ≥1 digit, ≥1 special `!@#$%^&*`) |
 
-- `201` → `{"data":{"message":"User registered successfully"}}`
+- `201` → `{"data":{"message":"User registered successfully"}}` — a VERIFY_EMAIL token (24 h) is stored hashed and the verification mail is sent after commit; the account stays unverified until the link is consumed.
 - `409` → `EMAIL_EXISTS` (duplicate email)
 - `400` → `VALIDATION_ERROR`
 
@@ -122,6 +132,7 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 
 - `200` → `{"data":{"accessToken":"<jwt>","user":{…user shape below…}}}` plus `Set-Cookie: refreshToken=…; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000`
 - `401` → `UNAUTHORIZED` (unknown email or wrong password — message `"Invalid email or password"`)
+- `403` → `EMAIL_NOT_VERIFIED` (password correct but `emailVerifiedAt` is NULL — the FE offers a resend)
 
 **User shape** (everywhere user objects appear):
 
@@ -133,9 +144,63 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
   "phone": "0901234567 | null",
   "dob": "1995-03-15T00:00:00.000Z | null",
   "avatarUrl": "https://… | null",
-  "role": "USER | ADMIN"
+  "role": "USER | ADMIN",
+  "emailVerified": true
 }
 ```
+
+`emailVerified` mirrors `user.email_verified_at IS NOT NULL`.
+
+### `POST /api/v1/auth/google`
+
+Google Sign-In (GIS credential flow — the FE renders Google's button and posts the ID-token `credential`; no OAuth redirect, no password).
+
+|      |            |
+| ---- | ---------- |
+| Auth | public, throttled 10/min |
+| Body | `credential` (string — the signed Google ID token JWT) |
+
+- The token is verified against Google's JWKS (`https://www.googleapis.com/oauth2/v3/certs`): signature, `iss` (`accounts.google.com`), `aud` (`GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_IDS`) and `exp` — plus `email_verified === true` is required.
+- `200` → same payload as `POST /auth/login` (`accessToken` + `user`, refresh cookie set). Resolution order: `user.google_sub` match → login; else verified email match → link `google_sub` (password login keeps working); else create a `USER` account (`emailVerifiedAt=now`, random unusable password hash — password login impossible until a reset).
+- `400` → `VALIDATION_ERROR` (missing credential) · `401` → `INVALID_CREDENTIALS` (bad signature/expired/wrong audience/unverified Google email/endpoint not configured) · `403` → `ACCOUNT_BANNED` · `403` → `EMAIL_NOT_VERIFIED` (email matches an unverified password account — it must verify before linking) · `409` → `CONFLICT` (email already linked to a *different* Google `sub`) · `429` → throttled
+
+### `POST /api/v1/auth/verify-email`
+
+|      |            |
+| ---- | ---------- |
+| Auth | public     |
+| Body | `token` (string, from the emailed link) |
+
+- `200` → `{"data":{"message":"Email verified successfully"}}` — consumes a VERIFY_EMAIL token and stamps `email_verified_at` in one transaction. The same endpoint also consumes **VERIFY_NEW_EMAIL** tokens (issued by `PATCH /user/email`): it rewrites `user.email` to the token's stored `new_email`, stamps `email_verified_at` and revokes every live session — answer is `{"data":{"message":"Email updated successfully"}}`.
+- `400` → `EMAIL_TOKEN_INVALID` (unknown, wrong-purpose, used or expired token — all answer the same; a VERIFY_NEW_EMAIL token without `new_email` answers the same) · `409` → `EMAIL_EXISTS` when the proven new address was claimed meanwhile (P2002 → global Prisma filter)
+
+### `POST /api/v1/auth/resend-verification`
+
+|      |            |
+| ---- | ---------- |
+| Auth | public, throttled 5/min |
+| Body | `email` (valid email) |
+
+- `200` → `{"data":{"message":"If the account exists and is unverified, a new verification email has been sent"}}` — **always** 200 (no account enumeration). Rotates unused VERIFY_EMAIL tokens and sends a fresh link only when the user exists and `emailVerifiedAt` is NULL.
+
+### `POST /api/v1/auth/forgot-password`
+
+|      |            |
+| ---- | ---------- |
+| Auth | public, throttled 5/min |
+| Body | `email` (valid email) |
+
+- `200` → `{"data":{"message":"If the account exists, a password reset email has been sent"}}` — **always** 200. Rotates RESET_PASSWORD tokens (1 h TTL) and mails `${FE_BASE_URL}/reset-password?token=…`.
+
+### `POST /api/v1/auth/reset-password`
+
+|      |            |
+| ---- | ---------- |
+| Auth | public, throttled 10/min |
+| Body | `token` (string) · `password` (same rules as register) |
+
+- `200` → `{"data":{"message":"Password updated successfully"}}` — consumes the token, writes the new bcrypt hash and revokes every live refresh token in ONE transaction (a stolen session dies with the reset).
+- `400` → `EMAIL_TOKEN_INVALID` · `VALIDATION_ERROR`
 
 ### `POST /api/v1/auth/refresh`
 
@@ -174,6 +239,30 @@ Three mutations honour an optional `Idempotency-Key` header: `POST /bookings`, `
 
 - `200` → `{"data":<user shape>}` (updated)
 - `401` → `UNAUTHORIZED` · `400` → `VALIDATION_ERROR`
+
+### `PATCH /api/v1/user/password`
+
+Change the account password. Proves the current password, writes the new bcrypt hash and revokes every live refresh token in ONE transaction — every device is logged out, same contract as `POST /auth/reset-password`.
+
+|      |                                                                                              |
+| ---- | -------------------------------------------------------------------------------------------- |
+| Auth | Bearer JWT                                                                                   |
+| Body | `currentPassword` (string, required) · `newPassword` (register rules: 8+, upper, digit, special) |
+
+- `200` → `{"data":{"message":"Password updated successfully"}}`
+- `401` → `INVALID_CREDENTIALS` (wrong current password) · `400` → `VALIDATION_ERROR` · `404` → `NOT_FOUND`
+
+### `PATCH /api/v1/user/email`
+
+Start an email change — step 1 of 2. Proves the account password, rotates live VERIFY_NEW_EMAIL tokens and mails a verification link to the **new** address (only its owner can finish). The account's `email` is untouched until `POST /auth/verify-email` consumes the token.
+
+|      |                                                          |
+| ---- | -------------------------------------------------------- |
+| Auth | Bearer JWT                                               |
+| Body | `newEmail` (valid email) · `password` (current password) |
+
+- `200` → `{"data":{"message":"Verification link sent to the new email address"}}` — always 200 once the password checks out, even if the mail send fails (token is already committed; resend via a second call)
+- `400` → `VALIDATION_ERROR` (new email equals the current one) · `401` → `INVALID_CREDENTIALS` · `404` → `NOT_FOUND` · `409` → `EMAIL_EXISTS` (address taken)
 
 ### `GET /api/v1/user/search`
 
@@ -844,6 +933,8 @@ Error envelope: `{"error":{"code":"…","message":"…"}}`. Codes are defined in
 | `NOT_FOUND`                             | 404     | unknown resource (`NotFoundException` → mapped) or Prisma `P2025` (via `PrismaExceptionFilter`); foreign booking on `GET /bookings/:id`                                                                                                                                                                                            |
 | `CONFLICT`                              | 409     | generic 409 without a domain code (status → code map)                                                                                                                                                                                                                                                                              |
 | `EMAIL_EXISTS`                          | 409     | `POST /auth/register` duplicate email                                                                                                                                                                                                                                                                                              |
+| `EMAIL_NOT_VERIFIED`                    | 403     | `POST /auth/login` with correct credentials on an account whose `email_verified_at` is NULL                                                                                                                                                                                                                                        |
+| `EMAIL_TOKEN_INVALID`                   | 400     | `POST /auth/verify-email` / `POST /auth/reset-password`: unknown, wrong-purpose, used or expired `email_token` — one code for all of them                                                                                                                                                                                          |
 | `ALREADY_REVIEWED`                      | 409     | second review for the same movie                                                                                                                                                                                                                                                                                                   |
 | `ALREADY_WISHLISTED`                    | 409     | second wishlist entry for the same movie (§5)                                                                                                                                                                                                                                                                                      |
 | `SEAT_TAKEN`                            | 409     | seat-hold conflict or booking-create seat conflict (§6)                                                                                                                                                                                                                                                                            |
@@ -1015,6 +1106,27 @@ Common error semantics across this section:
 | Transactions                    | GET·POST              | `/admin/transactions`, `/admin/transactions/export`, `/admin/transactions/:id`, `/admin/transactions/:id/cancel` | A booking IS the order record: list filters on booking status + latest `kind=booking` payment (status/method) + showtime date + free-text search (customer/contact/movie), DB-paginated; `export` streams CSV (≤5000 rows, same filters). Detail carries every payment kind + refunds + ticket. Cancel: `pending` closes unpaid (conditional flip — a payment landing mid-cancel wins and re-reads into the paid path); `paid` delegates to the ticket refund flow, which routes the money (original order vs settled transfer) |
 | Tickets (admin)                 | GET·POST              | `/admin/tickets`, `/admin/tickets/:id`, `/admin/tickets/:id/check-in`, `/admin/tickets/:id/cancel` | Entitlement surface beside the QR gate scan (§7.1): DB-paginated list (`status`/showtime date/`ownerSearch` on owner or buyer), detail without the QR credential, manual check-in by id, staff cancel (`admin_cancelled`) — same paid-transfer money routing as the customer cancel minus owner/window checks |
 | Reviews moderation             | GET·PATCH             | `/admin/reviews`, `/admin/reviews/deleted`, `/admin/reviews/:reviewId/restore` | See §4: ADMIN soft-deletes others' reviews; `/admin/reviews` is the full review table (author/movie/rating/status filters), `/admin/reviews/deleted` the restore queue                                                                                                                                                                                                                                                                                                                                          |
+| Contact messages               | GET·PATCH             | `/admin/contact-messages`, `/admin/contact-messages/:id/status` | One-way support inbox (§13): `GET` lists newest-first with optional `?status=` + pagination (admin read = Bearer **or** refresh cookie); `PATCH /:id/status` sets `NEW`/`READ`/`REPLIED`/`CLOSED` (Bearer-only write). No reply thread — the admin answers from their own mailbox                                                                                                                                                              |
+| Refunds (admin)                | GET·POST              | `/admin/refunds`, `/admin/refunds/:id`, `/admin/refunds/:id/retry` | The refund outbox as a table: `GET` paginates newest-first with optional `?status=` (`pending`/`processing`/`succeeded`/`failed`), each row joining the charge (`payment.method`/`amount`/`transactionRef`), its booking and the booking's owner (`user.id`/`name`/`email`). `GET /:id` is the same shape for one row. `POST /:id/retry` requeues a **`failed`** refund for the dispatch worker — conditional flip (`status='failed'` inside the WHERE, `attempts`/`claimToken`/`failureReason`/`completedAt` reset), so a non-failed or already-retried row answers `409 CONFLICT`; unknown id → `404`. Bearer-only write                                                                                                                                                              |
+| Reconciliations (admin)        | GET·POST              | `/admin/reconciliations`, `/admin/reconciliations/:id`, `/admin/reconciliations/:id/resolve` | The settlement-obligation queue: rows written when a deal settled but the payment to refund could not be proven. `GET` paginates **oldest-first** with optional `?status=` (`pending`/`resolved`); each row joins the `transfer` (status/ticketId/amount/recipient), its `booking` (+ owner) and the triggering `payment` (`method`/`amount`/`transactionRef`). `POST /:id/resolve` takes `{note?}` and flips `pending → resolved` conditionally (`status='pending'` inside the WHERE, `resolutionNote`/`resolvedAt` stamped) — double-submit → `409 CONFLICT`, unknown id → `404`. The operator settles the money by hand; the row is audit, not a money path. Bearer-only write |
+
+---
+
+## 13. Contact
+
+One-way support: a visitor submits a message, it is stored in `contact_message` (`status = NEW`) and — when `ADMIN_NOTIFY_EMAIL` is configured — a notification mail goes to that mailbox. There is no reply thread; the admin answers from their own email client. Always succeeds once the row saves (mail is best-effort).
+
+### `POST /api/v1/contact`
+
+|      |            |
+| ---- | ---------- |
+| Auth | public, throttled 5/min |
+| Body | `email` (valid email, required) · `subject` (required, ≤200) · `message` (required, ≤5000) · `name` (optional, ≤120) |
+
+- `201` → `{"data":{"message":"..."}}`
+- `400` → `VALIDATION_ERROR` · `429` → `RATE_LIMITED`
+
+Admin reads/writes: see §12 (`/admin/contact-messages`).
 
 ---
 

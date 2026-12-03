@@ -26,7 +26,7 @@ export interface ProgramSlotTemplate {
   weekend: ProgramSlotDef[];
 }
 
-/** Knobs live here: edit a ladder once and both seed paths pick it up. */
+/** Slot ladders for the admin seed endpoint; `prisma/sql/seed_showtimes_rolling.sql` keeps its own copy. */
 export const PROGRAM_SLOT_TEMPLATES: ProgramSlotTemplate[] = [
   {
     key: 'standard',
