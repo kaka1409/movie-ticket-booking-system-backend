@@ -12,6 +12,7 @@ import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { HealthModule } from './modules/health/health.module';
 import { PrismaModule } from './database/prisma/prisma.module';
 import { RedisModule } from './integrations/redis/redis.module';
+import { MailModule } from './integrations/mail/mail.module';
 import { AuthModule } from './modules/auth/auth.module';
 import { UsersModule } from './modules/users/users.module';
 import { MoviesModule } from './modules/movies/movies.module';
@@ -24,6 +25,7 @@ import { MovieFormatsModule } from './modules/movie-formats/movie-formats.module
 import { AgeRatingsModule } from './modules/age-ratings/age-ratings.module';
 import { CastModule } from './modules/cast/cast.module';
 import { ComboModule } from './modules/combo/combo.module';
+import { ContactModule } from './modules/contact/contact.module';
 import { FoodModule } from './modules/food/food.module';
 import { PaymentsModule } from './modules/payments/payments.module';
 import { SeatsModule } from './modules/seats/seats.module';
@@ -96,6 +98,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
     PrismaModule,
     RedisModule,
+    MailModule,
     AuthModule,
     UsersModule,
     MoviesModule,
@@ -109,6 +112,7 @@ import { DashboardModule } from './modules/dashboard/dashboard.module';
     AgeRatingsModule,
     CastModule,
     ComboModule,
+    ContactModule,
     FoodModule,
     PaymentsModule,
     SeatsModule,
