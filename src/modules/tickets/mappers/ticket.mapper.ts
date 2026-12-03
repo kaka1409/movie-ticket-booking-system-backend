@@ -6,7 +6,10 @@ import {
   toBookingDetail,
 } from '../../bookings/mappers/booking-detail.mapper';
 import { OPEN_TRANSFER_STATUSES } from '../constants';
-import { ticketMoneyState } from '../utils/ticket-obligation.util';
+import {
+  ticketMoneyState,
+  visibleTicketPayments,
+} from '../utils/ticket-obligation.util';
 import type { TicketDetail } from '../interfaces/ticket-detail.interface';
 import type { TicketSummary } from '../interfaces/ticket-summary.interface';
 import { toDateKey } from 'src/common/utils/date-key.util';
@@ -76,7 +79,7 @@ export const TICKET_SUMMARY_INCLUDE = {
       status: true,
       senderId: true,
       recipientId: true,
-      // `amount` feeds the transfer_payment obligation; `settledPaymentId`
+      // `amount` feeds the transfer obligations; `settledPaymentId`
       // is the refund-target pointer the settlement-identity rule honours.
       amount: true,
       settledPaymentId: true,
@@ -122,7 +125,14 @@ export function toTicketDetail(
   segments: Map<string, SeatSegmentRange>,
   viewerId: string,
 ): TicketDetail {
-  const booking = toBookingDetail(ticket.booking, segments);
+  // `refunds` is money, so it follows the same settlement rule as the summary
+  // badge: only charges THIS viewer paid — a recipient never sees the sender's
+  // booking-settlement refund, nor the sender a recipient's transfer charge.
+  const booking = toBookingDetail(
+    ticket.booking,
+    segments,
+    visibleTicketPayments(ticket, viewerId),
+  );
   // The newest open row belongs to the current holder; an accepted row is the
   // settled deal — and only one the viewer was the sender of says anything
   // about a ticket they no longer own.

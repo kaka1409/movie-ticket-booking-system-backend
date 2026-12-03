@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 import { AppException } from 'src/common/response/error.response';
 import { ERROR_CODES } from 'src/common/constants/error-codes';
@@ -40,6 +41,7 @@ export class TicketCheckinService {
     private readonly repository: TicketsRepository,
     private readonly qrService: TicketQrService,
     private readonly seatsService: SeatsService,
+    private readonly config: ConfigService,
   ) {}
 
   /**
@@ -128,6 +130,9 @@ export class TicketCheckinService {
   }
 
   private assertWithinShowtime(showtime: CheckinShowtime): void {
+    // Demo escape hatch (CHECKIN_WINDOW_BYPASS): rehearsing the gate outside
+    // showtime hours skips both the opens-at-start and ended bounds.
+    if (this.config.get('CHECKIN_WINDOW_BYPASS') === 'true') return;
     const now = Date.now();
     if (now < getShowtimeStart(showtime).getTime()) {
       // The sweep runs every minute, so a scan can land in the gap between the

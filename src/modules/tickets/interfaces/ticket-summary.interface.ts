@@ -46,7 +46,7 @@ export interface TicketSummary {
    * have no unresolved refund and no live payment window by definition).
    */
   obligation: {
-    kind: 'refund' | 'transfer_payment';
+    kind: 'refund' | 'transfer_payment' | 'transfer_offer';
     direction: 'sent' | 'received';
     amount: number;
     refundStatus?: 'pending' | 'processing' | 'failed';

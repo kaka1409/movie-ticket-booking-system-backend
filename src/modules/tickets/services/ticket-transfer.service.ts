@@ -140,6 +140,13 @@ export class TicketTransferService {
       throw this.notPending('Transfer is no longer awaiting a decision');
     }
 
+    // The ban can land between offer creation and this accept — re-check the
+    // recipient's status before opening the payment window.
+    const recipient = await this.ticketsRepository.getUserByIdOrEmail({
+      id: recipientId,
+    });
+    this.requireActiveRecipient(recipient);
+
     // The decision can land long after the sender opened the transfer — a
     // ticket already inside the showtime cutoff is no longer transferable.
     requireModificationWindow(transfer.ticket.booking.showtime, 'transfer');
@@ -407,7 +414,23 @@ export class TicketTransferService {
         status: HttpStatus.UNPROCESSABLE_ENTITY,
       });
     }
+    this.requireActiveRecipient(recipient);
     return recipient;
+  }
+
+  /**
+   * A banned account cannot receive a ticket: it cannot log in to accept the
+   * offer, let alone pay for it. Same answer the auth flows give a banned
+   * credential mutation — 403 ACCOUNT_BANNED.
+   */
+  private requireActiveRecipient(recipient: { status?: string } | null) {
+    if (recipient?.status === 'banned') {
+      throw new AppException({
+        code: ERROR_CODES.ACCOUNT_BANNED,
+        message: 'This account is banned — contact support',
+        status: HttpStatus.FORBIDDEN,
+      });
+    }
   }
 
   private async requireTransfer(transferId: string) {

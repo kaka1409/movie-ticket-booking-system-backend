@@ -280,7 +280,12 @@ export class TicketsRepository {
     where: { id: string } | { email: string },
     client: DatabaseClient = this.prisma,
   ) {
-    return client.user.findUnique({ where, select: { id: true } });
+    return client.user.findUnique({
+      where,
+      // `status` lets the transfer flow refuse a banned recipient instead of
+      // handing a dead account a paid entitlement.
+      select: { id: true, status: true },
+    });
   }
 
   /**

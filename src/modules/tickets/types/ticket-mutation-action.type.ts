@@ -1,2 +1,2 @@
-/** The three ticket mutations that share the 1-hour-before-showtime cutoff. */
+/** The three ticket mutations that share the 2-hour-before-showtime cutoff. */
 export type TicketMutationAction = 'transfer' | 'modify' | 'cancel';

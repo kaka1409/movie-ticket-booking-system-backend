@@ -25,7 +25,6 @@ export type TicketWithCheckin = Prisma.TicketGetPayload<{
   include: typeof CHECKIN_INCLUDE;
 }>;
 
-/** What the gate sees after a successful scan. */
 /** Row → gate response. Seat labels use the same convention as ticket summaries. */
 export function toCheckinResult(
   ticket: TicketWithCheckin,

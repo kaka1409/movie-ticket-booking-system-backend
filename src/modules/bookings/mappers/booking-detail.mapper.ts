@@ -10,8 +10,8 @@ export const BOOKING_DETAIL_INCLUDE = {
   // below still picks the latest `booking` charge (the one that paid for the
   // order — a booking can collect modification top-ups and transfer charges
   // on the same `booking_id`), while `refunds` surfaces every refund attempt
-  // across all of them. Per-booking payment sets are tiny, so dropping the
-  // old `kind`/`take: 1` filter costs nothing.
+  // across all of them. Per-booking payment sets are tiny, so the include
+  // carries every kind without a `take` cap.
   payments: {
     orderBy: { createdAt: 'desc' },
     include: { refunds: { orderBy: { createdAt: 'desc' } } },
@@ -33,23 +33,15 @@ export type BookingWithDetail = Prisma.BookingGetPayload<{
 }>;
 
 /**
- * Map a booking row (plus the SweetBox segment index) to the API shape
- * (contract §4.11). Pure — no Prisma, no Nest, no I/O.
- *
- * Money and dates cross the boundary here, so every `Decimal`→`number` and
- * `Date`→ISO conversion lives in this one function.
+ * Refund rows across the given payments, newest first — merged because each
+ * payment's refunds are only ordered within that payment. `payments` defaults
+ * to every charge on the booking; callers that must hide other people's money
+ * (ticket detail scopes to the viewer's settlement charges) pass a subset.
  */
-export function toBookingDetail(
-  booking: BookingWithDetail,
-  segments: Map<string, SeatSegmentRange>,
-): BookingDetail {
-  // Latest `booking`-kind charge — same pick the old `kind` + `take: 1`
-  // filter produced, now explicit because the include carries every kind.
-  const payment = booking.payments.find((row) => row.kind === 'booking');
-  // Refunds across ALL of the booking's payments (booking charge, transfer
-  // charge, top-ups), newest first — merged because each payment's refunds
-  // are only ordered within that payment.
-  const refunds = booking.payments
+export function toBookingRefundEntries(
+  payments: BookingWithDetail['payments'],
+): BookingDetail['refunds'] {
+  return payments
     .flatMap((row) => row.refunds.map((refund) => ({ row, refund })))
     .sort((a, b) => b.refund.createdAt.getTime() - a.refund.createdAt.getTime())
     .map(({ row, refund }) => ({
@@ -62,6 +54,26 @@ export function toBookingDetail(
       createdAt: refund.createdAt.toISOString(),
       completedAt: refund.completedAt ? refund.completedAt.toISOString() : null,
     }));
+}
+
+/**
+ * Map a booking row (plus the SweetBox segment index) to the API shape
+ * (contract §4.11). Pure — no Prisma, no Nest, no I/O.
+ *
+ * Money and dates cross the boundary here, so every `Decimal`→`number` and
+ * `Date`→ISO conversion lives in this one function. `refundPayments` scopes
+ * which charges feed `refunds` — every charge by default; the ticket detail
+ * passes only the settlement payments the viewer paid.
+ */
+export function toBookingDetail(
+  booking: BookingWithDetail,
+  segments: Map<string, SeatSegmentRange>,
+  refundPayments: BookingWithDetail['payments'] = booking.payments,
+): BookingDetail {
+  // Latest `booking`-kind charge — the include carries every kind, so the
+  // pick is explicit.
+  const payment = booking.payments.find((row) => row.kind === 'booking');
+  const refunds = toBookingRefundEntries(refundPayments);
 
   return {
     id: booking.id,

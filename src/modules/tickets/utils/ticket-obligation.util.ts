@@ -59,7 +59,7 @@ export interface TicketObligationRow {
 
 /** What the processing card needs to say about the open obligation. */
 export interface TicketObligation {
-  kind: 'refund' | 'transfer_payment';
+  kind: 'refund' | 'transfer_payment' | 'transfer_offer';
   /**
    * Provenance of the obligation, mirroring `TicketSummary.transfer.direction`:
    * `sent` = it hangs on a ticket the viewer transferred away; `received` =
@@ -121,11 +121,15 @@ function isSuccessful(payment: TicketObligationPaymentRow): boolean {
  *
  * One batched `booking.payments` payload feeds both arms, so this stays
  * in-memory per row — no per-ticket queries.
+ *
+ * Generic over the row so detail mappers can reuse the same payment rows
+ * (with their full refund entries) that the summary badge filters down to
+ * `{status, amount, createdAt}`.
  */
-export function visibleTicketRefunds(
-  ticket: TicketObligationRow,
+export function visibleTicketPayments<T extends TicketObligationRow>(
+  ticket: T,
   viewerId: string,
-): VisibleRefund[] {
+): T['booking']['payments'] {
   const payments = ticket.booking.payments ?? [];
   const settlementIds = new Set<string>();
 
@@ -159,8 +163,17 @@ export function visibleTicketRefunds(
     }
   }
 
-  return payments
-    .filter((payment) => settlementIds.has(payment.id))
+  return payments.filter((payment) => settlementIds.has(payment.id));
+}
+
+/** Refunds on the payments THIS viewer actually paid for this ticket, newest
+ * first — the `{status, amount, createdAt}` projection of
+ * `visibleTicketPayments` used by the money-state/bucket logic. */
+export function visibleTicketRefunds(
+  ticket: TicketObligationRow,
+  viewerId: string,
+): VisibleRefund[] {
+  return visibleTicketPayments(ticket, viewerId)
     .flatMap((payment) =>
       (payment.refunds ?? []).map((refund) => ({
         status: refund.status,
@@ -207,6 +220,20 @@ export function ticketMoneyState(
         direction: 'received',
         amount: Number(awaiting.amount),
       };
+    } else {
+      // Offer still waiting on the recipient's answer — no money window yet,
+      // but the ticket's future is spoken for, so it belongs in processing.
+      const pending = ticket.transfers.find(
+        (transfer) =>
+          transfer.status === 'pending' && transfer.senderId === viewerId,
+      );
+      if (pending) {
+        obligation = {
+          kind: 'transfer_offer',
+          direction: 'sent',
+          amount: Number(pending.amount),
+        };
+      }
     }
   }
 
@@ -223,8 +250,8 @@ export function ticketMoneyState(
  * as "upcoming" even while it looks perfectly usable.
  *
  * - `processing`: unresolved refund on a payment the viewer made for this
- *   ticket (any ticket status, owned or sent away), or an `awaiting_payment`
- *   transfer the viewer is waiting on.
+ *   ticket (any ticket status, owned or sent away), or an open transfer the
+ *   viewer sent (`pending` offer or `awaiting_payment` deal).
  * - `upcoming`: owned + active + paid + showtime not ended + no open
  *   transfer offer.
  * - `past`: everything else — a ticket only lands here once every money

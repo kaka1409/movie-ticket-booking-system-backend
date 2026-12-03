@@ -331,7 +331,15 @@ export class BookingsService {
       booking.seats.map((row) => row.seat.rowLabel),
     );
 
-    return toBookingDetail(booking, segments);
+    // `kind='transfer'` charges are the recipients' money, not the buyer's —
+    // their refunds surface on the ticket detail, where the payer is the
+    // viewer. Everything else on the order (booking charge, top-ups) is the
+    // buyer's own.
+    return toBookingDetail(
+      booking,
+      segments,
+      booking.payments.filter((payment) => payment.kind !== 'transfer'),
+    );
   }
 
   // ─── Admin transactions ───────────────────────────────────────

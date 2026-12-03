@@ -196,6 +196,8 @@ describe('toBookingDetail', () => {
       kind: 'booking',
       providerRequestId: null,
       providerTransactionId: null,
+      vnpTransactionNo: null,
+      vnpTransactionDate: null,
       payUrl: null,
       qrPayload: null,
       deeplink: null,
@@ -290,6 +292,54 @@ describe('toBookingDetail', () => {
         completedAt: null,
       },
     ]);
+  });
+
+  it('scopes refunds to the payments the caller passes', () => {
+    const refund = {
+      id: 'r-1',
+      amount: decimal('1000'),
+      status: 'succeeded',
+      reason: null,
+      providerRefundId: null,
+      createdAt: new Date('2026-10-11T00:00:00.000Z'),
+      completedAt: null,
+    };
+    const payments = [
+      {
+        id: 'pay-booking',
+        kind: 'booking',
+        method: 'vnpay',
+        status: 'success',
+        reason: null,
+        transactionRef: 'PS-1',
+        refunds: [refund],
+      },
+      {
+        id: 'pay-transfer',
+        kind: 'transfer',
+        method: 'simulated',
+        status: 'success',
+        reason: null,
+        transactionRef: 'PS-T1',
+        refunds: [
+          {
+            ...refund,
+            id: 'r-2',
+            createdAt: new Date('2026-10-12T00:00:00.000Z'),
+          },
+        ],
+      },
+    ] as unknown as BookingWithDetail['payments'];
+
+    const scoped = toBookingDetail(
+      booking({ payments }),
+      new Map(),
+      payments.filter((payment) => payment.kind !== 'transfer'),
+    );
+    const full = toBookingDetail(booking({ payments }), new Map());
+
+    expect(scoped.refunds.map((row) => row.id)).toEqual(['r-1']);
+    expect(full.refunds.map((row) => row.id)).toEqual(['r-2', 'r-1']);
   });
 
   it('defaults blank optional movie fields to null', () => {

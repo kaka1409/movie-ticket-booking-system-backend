@@ -70,6 +70,8 @@ interface HarnessOptions {
   declineCount?: number;
   cancelCount?: number;
   expireCount?: number;
+  /** What `getUserByIdOrEmail` resolves — `null` models a vanished user. */
+  recipient?: { id: string; status: string } | null;
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -77,6 +79,7 @@ function harness(options: HarnessOptions = {}) {
   const windowWrites: { id: string; paymentExpiresAt: Date }[] = [];
   const expiredPayments: string[] = [];
   const cleared: string[] = [];
+  const userLookups: unknown[] = [];
 
   const repository = {
     getOpenTransferByTicketId: () => Promise.resolve(options.transfer ?? null),
@@ -84,7 +87,14 @@ function harness(options: HarnessOptions = {}) {
       Promise.resolve(
         options.transfer === undefined ? openTransfer() : options.transfer,
       ),
-    getUserByIdOrEmail: () => Promise.resolve({ id: 'u-2' }),
+    getUserByIdOrEmail: (where: unknown) => {
+      userLookups.push(where);
+      return Promise.resolve(
+        options.recipient === undefined
+          ? { id: 'u-2', status: 'active' }
+          : options.recipient,
+      );
+    },
     withTransaction: <T>(fn: (client: unknown) => Promise<T>): Promise<T> =>
       fn({}),
     createTransfer: (data: Record<string, unknown>) =>
@@ -148,6 +158,7 @@ function harness(options: HarnessOptions = {}) {
     windowWrites,
     expiredPayments,
     cleared,
+    userLookups,
   };
 }
 
@@ -207,6 +218,21 @@ describe('TicketTransferService.createTicketTransfer', () => {
     expect(error).toBe(boom);
   });
 
+  it('refuses a banned recipient instead of offering them the ticket', async () => {
+    const { service, userLookups } = harness({
+      recipient: { id: 'u-2', status: 'banned' },
+    });
+
+    const error = await capture(
+      service.createTicketTransfer('t-1', 'u-1', dto),
+    );
+
+    expect(error.code).toBe(ERROR_CODES.ACCOUNT_BANNED);
+    expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
+    // The lookup went out by email — the DTO transform already lowercased it.
+    expect(userLookups).toEqual([{ email: 'b@example.com' }]);
+  });
+
   it('asks the service preamble for a modifiable ticket (open deal wins over "not active")', async () => {
     const { service } = harness();
     const repository = (
@@ -264,6 +290,29 @@ describe('TicketTransferService.acceptTicketTransfer', () => {
 
     expect(error.code).toBe(ERROR_CODES.NOT_TRANSFER_RECIPIENT);
     expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
+  });
+
+  it('refuses when the recipient was banned after the offer was created', async () => {
+    // The ban lands between create and accept: the offer is still pending, so
+    // the accept path re-reads the user by id before opening the window.
+    const { service, windowWrites, userLookups } = harness({
+      recipient: { id: 'u-2', status: 'banned' },
+    });
+
+    const error = await capture(service.acceptTicketTransfer('tr-1', 'u-2'));
+
+    expect(error.code).toBe(ERROR_CODES.ACCOUNT_BANNED);
+    expect(error.getStatus()).toBe(HttpStatus.FORBIDDEN);
+    expect(windowWrites).toHaveLength(0);
+    expect(userLookups).toEqual([{ id: 'u-2' }]);
+  });
+
+  it('re-checks the recipient by id on every accept', async () => {
+    const { service, userLookups } = harness();
+
+    await service.acceptTicketTransfer('tr-1', 'u-2');
+
+    expect(userLookups).toEqual([{ id: 'u-2' }]);
   });
 
   it('refuses once the showtime cutoff passed', async () => {

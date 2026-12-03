@@ -549,7 +549,7 @@ describe('TicketsService ticket listing', () => {
     expect(past.items).toHaveLength(0);
   });
 
-  it('files a pending (undecided) offer under past — not usable, not owed', async () => {
+  it('files a pending (undecided) offer under processing for the sender', async () => {
     const mine = summaryRow({
       id: 't-mine',
       ownerId: 'u-1',
@@ -563,9 +563,14 @@ describe('TicketsService ticket listing', () => {
     const upcoming = await service.getUpcomingTickets('u-1', 1, 20);
     const past = await service.getPastTickets('u-1', 1, 20);
 
-    expect(processing.items).toHaveLength(0);
+    expect(processing.items.map((item) => item.ticketId)).toEqual(['t-mine']);
+    expect(processing.items[0].obligation).toEqual({
+      kind: 'transfer_offer',
+      direction: 'sent',
+      amount: 150000,
+    });
     expect(upcoming.items).toHaveLength(0);
-    expect(past.items.map((item) => item.ticketId)).toEqual(['t-mine']);
+    expect(past.items).toHaveLength(0);
   });
 });
 
@@ -738,11 +743,13 @@ describe('TicketsService.getTicketDetail', () => {
     status,
     senderId,
     recipientId,
+    settledPaymentId = null,
   }: {
     id: string;
     status: string;
     senderId: string;
     recipientId: string;
+    settledPaymentId?: string | null;
   }) {
     return {
       id,
@@ -750,6 +757,7 @@ describe('TicketsService.getTicketDetail', () => {
       senderId,
       recipientId,
       amount: 150000,
+      settledPaymentId,
       paymentExpiresAt: null,
       createdAt: new Date('2026-10-11T11:00:00Z'),
       updatedAt: new Date('2026-10-11T11:20:00Z'),
@@ -768,6 +776,80 @@ describe('TicketsService.getTicketDetail', () => {
     };
   }
 
+  /** A payment row as `BOOKING_DETAIL_INCLUDE` returns it. */
+  function detailPayment({
+    id,
+    kind = 'booking',
+    status = 'success',
+    transferId = null,
+    method = 'simulated',
+    refunds = [],
+  }: {
+    id: string;
+    kind?: string;
+    status?: string;
+    transferId?: string | null;
+    method?: string;
+    refunds?: ReturnType<typeof detailRefund>[];
+  }) {
+    return {
+      id,
+      bookingId: 'b-1',
+      transferId,
+      method,
+      amount: 150000,
+      status,
+      reason: null,
+      transactionRef: null,
+      kind,
+      providerRequestId: null,
+      providerTransactionId: null,
+      vnpTransactionNo: null,
+      vnpTransactionDate: null,
+      payUrl: null,
+      qrPayload: null,
+      deeplink: null,
+      expiresAt: null,
+      ipnReceivedAt: null,
+      paidAt: null,
+      rawIpn: null,
+      createdAt: new Date('2026-10-11T10:00:00Z'),
+      updatedAt: new Date('2026-10-11T10:00:00Z'),
+      refunds,
+    };
+  }
+
+  function detailRefund({
+    id,
+    paymentId,
+    amount = 150000,
+    status = 'succeeded',
+    createdAt = new Date('2026-10-12T00:00:00Z'),
+  }: {
+    id: string;
+    paymentId: string;
+    amount?: number;
+    status?: string;
+    createdAt?: Date;
+  }) {
+    return {
+      id,
+      paymentId,
+      amount,
+      status,
+      reason: 'user_cancelled',
+      providerRequestId: null,
+      providerRefundId: null,
+      rawPayload: null,
+      failureReason: null,
+      attempts: 1,
+      claimToken: null,
+      createdAt,
+      updatedAt: createdAt,
+      completedAt: status === 'succeeded' ? createdAt : null,
+    };
+  }
+
   /**
    * Full detail row — the service maps it through the real ticket mapper, so
    * the booking subtree has to satisfy `toBookingDetail`.
@@ -776,6 +858,9 @@ describe('TicketsService.getTicketDetail', () => {
     ownerId = 'u-1',
     status = 'active',
     transfers = [] as ReturnType<typeof transferRow>[],
+    payments = [] as ReturnType<typeof detailPayment>[],
+    userId = 'u-1',
+    settledPaymentId = null as string | null,
   } = {}) {
     return {
       id: 't-1',
@@ -788,6 +873,8 @@ describe('TicketsService.getTicketDetail', () => {
       transfers,
       booking: {
         id: 'b-1',
+        userId,
+        settledPaymentId,
         status: 'paid',
         totalPrice: 150000,
         contactName: null,
@@ -795,7 +882,7 @@ describe('TicketsService.getTicketDetail', () => {
         contactEmail: null,
         expiresAt: null,
         createdAt: new Date('2026-10-11T10:00:00Z'),
-        payments: [],
+        payments,
         seats: [],
         combos: [],
         foods: [],
@@ -943,5 +1030,104 @@ describe('TicketsService.getTicketDetail', () => {
       viewerRole: 'sender',
       incomingTransfer: null,
     });
+  });
+
+  it('shows each side of a settled deal only the refunds on the charge they paid', async () => {
+    // u-1 booked and paid `pay-b1`; u-2 received the ticket and paid `pay-t1`.
+    // Each payment carries a refund — neither viewer may see the other's.
+    const row = detailRow({
+      ownerId: 'u-2',
+      transfers: [
+        transferRow({
+          id: 'tr-1',
+          status: 'accepted',
+          senderId: 'u-1',
+          recipientId: 'u-2',
+          settledPaymentId: 'pay-t1',
+        }),
+      ],
+      payments: [
+        detailPayment({
+          id: 'pay-b1',
+          refunds: [detailRefund({ id: 'r-booking', paymentId: 'pay-b1' })],
+        }),
+        detailPayment({
+          id: 'pay-t1',
+          kind: 'transfer',
+          transferId: 'tr-1',
+          method: 'vnpay',
+          refunds: [detailRefund({ id: 'r-transfer', paymentId: 'pay-t1' })],
+        }),
+      ],
+    });
+    const { service } = detailService(row);
+
+    const sender = await service.getTicketDetail('t-1', 'u-1');
+    expect(sender.refunds.map((refund) => refund.id)).toEqual(['r-booking']);
+
+    const recipient = await service.getTicketDetail('t-1', 'u-2');
+    expect(recipient.refunds.map((refund) => refund.id)).toEqual([
+      'r-transfer',
+    ]);
+  });
+
+  it('keeps an owner’s booking-charge refunds visible when no transfer exists', async () => {
+    const row = detailRow({
+      payments: [
+        detailPayment({
+          id: 'pay-b1',
+          refunds: [detailRefund({ id: 'r-booking', paymentId: 'pay-b1' })],
+        }),
+      ],
+    });
+    const { service } = detailService(row);
+
+    const detail = await service.getTicketDetail('t-1', 'u-1');
+
+    expect(detail.refunds.map((refund) => refund.id)).toEqual(['r-booking']);
+  });
+
+  it('still shows the recipient their own refund after they cancel the ticket', async () => {
+    // The recipient cancelled the received ticket: the refund targets THEIR
+    // transfer charge, so it must stay visible to them (by design).
+    const row = detailRow({
+      ownerId: 'u-2',
+      status: 'refunded',
+      transfers: [
+        transferRow({
+          id: 'tr-1',
+          status: 'accepted',
+          senderId: 'u-1',
+          recipientId: 'u-2',
+          settledPaymentId: 'pay-t1',
+        }),
+      ],
+      payments: [
+        detailPayment({
+          id: 'pay-b1',
+          refunds: [detailRefund({ id: 'r-booking', paymentId: 'pay-b1' })],
+        }),
+        detailPayment({
+          id: 'pay-t1',
+          kind: 'transfer',
+          transferId: 'tr-1',
+          method: 'vnpay',
+          refunds: [
+            detailRefund({
+              id: 'r-transfer',
+              paymentId: 'pay-t1',
+              status: 'pending',
+            }),
+          ],
+        }),
+      ],
+    });
+    const { service } = detailService(row);
+
+    const recipient = await service.getTicketDetail('t-1', 'u-2');
+    expect(recipient.refunds.map((refund) => refund.id)).toEqual([
+      'r-transfer',
+    ]);
+    expect(recipient.refunds[0].status).toBe('pending');
   });
 });

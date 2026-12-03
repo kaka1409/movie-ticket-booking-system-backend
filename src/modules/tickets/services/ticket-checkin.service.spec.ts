@@ -67,6 +67,7 @@ function harness(
     verify?: { ticketId: string; qrToken: string } | null;
     markCount?: number;
     reRead?: unknown;
+    checkinWindowBypass?: boolean;
   } = {},
 ) {
   const markCalls: { ticketId: string; usedAt: Date }[] = [];
@@ -107,10 +108,18 @@ function harness(
       ),
   };
 
+  const config = {
+    get: (key: string) =>
+      key === 'CHECKIN_WINDOW_BYPASS' && options.checkinWindowBypass
+        ? 'true'
+        : undefined,
+  };
+
   const service = new TicketCheckinService(
     repository as unknown as import('../tickets.repository').TicketsRepository,
     qr as unknown as import('./ticket-qr.service').TicketQrService,
     seats as unknown as import('../../seats/services/seats.service').SeatsService,
+    config as unknown as import('@nestjs/config').ConfigService,
   );
 
   return { service, markCalls, reads };
@@ -268,6 +277,23 @@ describe('TicketCheckinService.checkIn', () => {
     const error = await capture(service.checkIn('t-1.tok-1.sig', 'staff-1'));
 
     expect(error.code).toBe(ERROR_CODES.TICKET_EXPIRED);
+  });
+
+  it('CHECKIN_WINDOW_BYPASS lets a scan through before the showtime starts', async () => {
+    const { service, markCalls } = harness({
+      checkinWindowBypass: true,
+      current: ticket({
+        booking: {
+          ...ticket().booking,
+          showtime: showtime({ ...showtimeAt(30) }),
+        },
+      }),
+    });
+
+    const result = await service.checkIn('t-1.tok-1.sig', 'staff-1');
+
+    expect(markCalls).toHaveLength(1);
+    expect(result.status).toBe('used');
   });
 
   it('reports the loser of a concurrent scan as already used', async () => {

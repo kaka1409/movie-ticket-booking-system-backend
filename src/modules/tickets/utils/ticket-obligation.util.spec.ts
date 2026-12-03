@@ -251,6 +251,20 @@ describe('ticketMoneyState', () => {
     // The recipient does not own the ticket yet — nothing is theirs to see.
     expect(ticketMoneyState(row, 'u-2').obligation).toBeNull();
   });
+
+  it('emits a transfer_offer obligation while the recipient has not answered', () => {
+    const row = ticket({
+      transfers: [transfer({ id: 'tr-1', status: 'pending', amount: 150000 })],
+    });
+
+    expect(ticketMoneyState(row, 'u-1').obligation).toEqual({
+      kind: 'transfer_offer',
+      direction: 'sent',
+      amount: 150000,
+    });
+    // The offer is the sender's to watch — the recipient owns nothing yet.
+    expect(ticketMoneyState(row, 'u-2').obligation).toBeNull();
+  });
 });
 
 describe('classifyTicketBucket', () => {
@@ -270,14 +284,25 @@ describe('classifyTicketBucket', () => {
     ).toBe('past');
   });
 
-  it('moves a ticket with a pending offer out of upcoming — but not to processing', () => {
-    // A `pending` transfer is not a money obligation yet: the QR is revoked
-    // so it is not usable, but nothing is owed, so it is history for now.
+  it('moves a ticket with a pending offer to processing for the sender', () => {
+    // The offer revokes the QR, so the ticket is not usable — and the sender
+    // is still waiting on the recipient, so it is not history either.
     const row = ticket({
       transfers: [transfer({ id: 'tr-1', status: 'pending' })],
     });
 
-    expect(classifyTicketBucket(row, 'u-1', NOW)).toBe('past');
+    expect(classifyTicketBucket(row, 'u-1', NOW)).toBe('processing');
+    // The recipient does not own the ticket — the offer never reaches their
+    // lists at all.
+    expect(classifyTicketBucket(row, 'u-2', NOW)).toBe('past');
+  });
+
+  it('returns a declined-offer ticket to upcoming for the sender', () => {
+    const row = ticket({
+      transfers: [transfer({ id: 'tr-1', status: 'declined' })],
+    });
+
+    expect(classifyTicketBucket(row, 'u-1', NOW)).toBe('upcoming');
   });
 
   it('moves a ticket with an awaiting_payment deal to processing', () => {
