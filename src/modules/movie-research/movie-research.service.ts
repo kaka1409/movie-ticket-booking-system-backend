@@ -3,6 +3,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  type OnApplicationBootstrap,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Cron } from '@nestjs/schedule';
@@ -49,7 +50,7 @@ type TmdbDetails = TmdbMovie & {
 };
 
 @Injectable()
-export class MovieResearchService {
+export class MovieResearchService implements OnApplicationBootstrap {
   private readonly logger = new Logger(MovieResearchService.name);
   private running = false;
   private backfilling = false;
@@ -71,6 +72,21 @@ export class MovieResearchService {
     private readonly movies: MoviesService,
     private readonly redisLock: RedisLockService,
   ) {}
+
+  /** Any run still marked running/paused at boot belongs to a dead process —
+   *  its in-memory flags and abort handle are gone, so its controls could
+   *  never succeed. Fail the rows instead of leaving zombie 'running' runs. */
+  async onApplicationBootstrap() {
+    try {
+      const { count } = await this.repo.failOrphanedRuns();
+      if (count > 0)
+        this.logger.warn(
+          `Marked ${count} interrupted movie research run(s) as failed`,
+        );
+    } catch (error) {
+      this.logger.warn(`Orphaned-run sweep failed: ${String(error)}`);
+    }
+  }
 
   @Cron('0 6 * * *', { timeZone: 'Asia/Bangkok' })
   async scheduledResearch() {
@@ -414,6 +430,7 @@ export class MovieResearchService {
             aiModel: model ?? null,
             status: 'pending',
             importedMovieId: null,
+            runId: run.id,
           });
           this.runEvents.next({
             type: 'candidate',

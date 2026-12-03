@@ -46,6 +46,20 @@ export class MovieResearchRepository {
     });
   }
 
+  /** Run control lives in memory, so a process restart orphans rows still
+   *  marked running/paused — sweep them at boot or they advertise dead
+   *  pause/stop controls forever. */
+  failOrphanedRuns() {
+    return this.prisma.movieResearchRun.updateMany({
+      where: { status: { in: ['running', 'paused'] } },
+      data: {
+        status: 'failed',
+        error: 'Run interrupted by a server restart',
+        finishedAt: new Date(),
+      },
+    });
+  }
+
   recentRuns() {
     return this.prisma.movieResearchRun.findMany({
       orderBy: { startedAt: 'desc' },
@@ -72,6 +86,9 @@ export class MovieResearchRepository {
     const refreshable = { ...data };
     delete refreshable.status;
     delete refreshable.importedMovieId;
+    // First-discovery wins: `runId` is only written on create — a later run
+    // re-surfacing the same tmdbId refreshes the row but keeps the origin run.
+    delete refreshable.runId;
     return this.prisma.movieResearchCandidate.upsert({
       where: { tmdbId },
       create: data,
